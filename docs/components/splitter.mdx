@@ -16,11 +16,12 @@ the panels on either side of it, or focus it and use the arrow keys. A panel
 can collapse: past its minimum, with Enter on its handle, or with a
 double-click.
 
-There is no native element underneath. Each handle gets `role="separator"`,
+There is no native element underneath. Each handle gets `role="slider"`,
 a tab stop, and a value: the size of the panel before it. UniAria writes the
 layout inline, as flex sizes, so a drag renders nothing in React or Vue.
 
-It follows the WAI-ARIA [Window Splitter pattern](https://www.w3.org/WAI/ARIA/apg/patterns/windowsplitter/).
+It follows the WAI-ARIA [Window Splitter pattern](https://www.w3.org/WAI/ARIA/apg/patterns/windowsplitter/),
+except for the handle's role ([Accessibility](#accessibility)).
 
 <Preview
   title="Splitter"
@@ -366,10 +367,10 @@ Item parts repeat once per panel and are keyed by the panel's key: in React
 and Vue you pass it to `getItemProps(part, key)`, on the element each part
 carries it as `data-key`.
 
-| Part     | Element            | Notes                                                                                                                                                                                                                                                |
-| -------- | ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `panel`  | any, usually `div` | One per panel. Gets an `id`, `flex-grow`, `flex-shrink`, `flex-basis`, `min-width: 0` and `min-height: 0` inline, and `inert` while collapsed to 0. Its content, and scrolling it, are yours.                                                        |
-| `handle` | any, usually `div` | Between two panels, keyed by the panel before. Gets `role="separator"`, `tabindex="0"`, `aria-orientation`, `aria-controls` (the panel before), `aria-valuenow`, `aria-valuemin`, `aria-valuemax`, `aria-disabled`, and `touch-action: none` inline. |
+| Part     | Element            | Notes                                                                                                                                                                                                                                                               |
+| -------- | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `panel`  | any, usually `div` | One per panel. Gets an `id`, `flex-grow`, `flex-shrink`, `flex-basis`, `min-width: 0` and `min-height: 0` inline, and `inert` while collapsed to 0. Its content, and scrolling it, are yours.                                                                       |
+| `handle` | any, usually `div` | Between two panels, keyed by the panel before. Gets `role="slider"`, `tabindex="0"`, `aria-orientation`, `aria-controls` (the panel before), `aria-valuenow`, `aria-valuemin`, `aria-valuemax`, `aria-valuetext`, `aria-disabled`, and `touch-action: none` inline. |
 
 Name each handle with `aria-label` or `aria-labelledby`, usually the name of
 the panel before it. Panel ids are made from the root's id and the key
@@ -547,17 +548,24 @@ on to the next panel on that side, so one handle can push several panels.
   the handles get `touch-action: none`, so a touch drags instead of
   scrolling.
 - **A name.** Give each handle an `aria-label` or `aria-labelledby`: a
-  separator without one reads as "separator, 25".
+  handle without one reads as "slider, 25%".
+- **A slider, not a separator.** The APG makes a splitter's handle a
+  focusable `separator`. NVDA keeps the arrow keys for reading there, until
+  a person presses NVDA+Space, while it passes them to a slider by itself.
+  Add your own `aria-roledescription` to the handle if you want another word
+  than "slider".
 - **Values.** `aria-valuenow` is the size of the panel before, and
   `aria-valuemin` and `aria-valuemax` the smallest and largest it can get by
-  that handle, each rounded to a whole percent.
+  that handle, each rounded to a whole percent. `aria-valuetext` is the size
+  as a percentage in the page's language ("25%").
 - **Collapsed panels.** A panel collapsed to 0 is `inert`. Focus inside it
   would be lost, so it moves first to the handle beside the panel: the one
   after it, or for the last panel the one before.
 - **Spoken output.** A handle labelled "Files", with the panel before at 25%
-  and able to go from 10% to 60%, reads "separator, Files, orientated
-  vertically, max value 60, min value 10, 1 control, 25". "1 control" is the
-  panel before. A disabled handle adds "disabled" before its value.
+  and able to go from 10% to 60%, reads "slider, Files, orientated
+  horizontally, max value 60, min value 10, 1 control, current value 25%". "1
+  control" is the panel before. A disabled handle adds "disabled" before its
+  value.
 - **Agents.** The [agent bridge](../guide/agents.md) lists a splitter as
   `resizable`, with its `layout` and its `collapsed` panels as state, and the
   actions `setLayout` (every panel's size by key; the step fails, changing
@@ -584,6 +592,8 @@ React Aria has no splitter.
   Kit's double-click does. A single click does nothing: UI Kit's collapses.
 - **Shift with an arrow** takes a page step, as UI SDK and UI Kit do; the
   APG has no such key.
+- **A handle is a slider** with its size as its value text. UI SDK's is the
+  APG's separator, without a value text ([Accessibility](#accessibility)).
 - **Saving** to `localStorage`, or to a cookie the server renders from,
   with `storageKey`, as UI SDK's `autoSaveId`. UniAria uses the key as
   given, and keeps an entry for each set of panels, as UI SDK does, but
