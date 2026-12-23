@@ -23,6 +23,7 @@ import type {
   InteractionContext,
 } from '../../dom';
 import { focusedElementIn } from '../../dom/focusable';
+import { modalityTrackerFor } from '../../dom/modality';
 import type { ChangeOptions } from '../../runtime';
 
 /** A range's two ends, the earlier first. */
@@ -286,9 +287,16 @@ export function createRangePicker(
         held = key;
         drag.handlers.pointerdown?.(event);
       },
-      pointerenter(event, key) {
-        const date = options.dateAt(key);
+      // Not `pointerenter`: a day that turns up under a resting mouse, as
+      // when a key shows another month, gets one too, and the preview would
+      // leave the day the key went to.
+      pointermove(event, key) {
         if (first.get() === null || event.pointerType === 'touch') return;
+        // A drag holds the pointer on the day it started on.
+        if (drag.isDragging()) return;
+        const day = options.dayElement(key);
+        if (day && modalityTrackerFor(day)?.isRestingMove(event)) return;
+        const date = options.dateAt(key);
         // An empty place says nothing about where the range would end.
         if (date !== null) aimed.set(date);
       },

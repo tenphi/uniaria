@@ -192,6 +192,36 @@ describe('a range half picked', () => {
     expect(isSelecting(host)).toBe(true);
   });
 
+  it('keeps the preview on the day a key went to while the mouse rests', async () => {
+    const { host, day } = render(RANGE);
+    const preview = () => host.instance.getState().preview;
+    let last: PointerEvent | undefined;
+    const onMove = (event: PointerEvent) => (last = event);
+    document.addEventListener('pointermove', onMove);
+    const cell = day('Wednesday, December 30, 2026');
+    await pointer.click(cell);
+    document.removeEventListener('pointermove', onMove);
+    await keyboard.press('ArrowDown');
+    const expected = ['2026-12-30', '2027-01-06'];
+    expect(preview()).toEqual(expected);
+    // What WebKit sends as another day turns up under the pointer.
+    const { pointerId, clientX, clientY, screenX, screenY } = last!;
+    for (const type of ['pointerenter', 'pointermove']) {
+      cell.dispatchEvent(
+        new PointerEvent(type, {
+          bubbles: type === 'pointermove',
+          pointerType: 'mouse',
+          pointerId,
+          clientX,
+          clientY,
+          screenX,
+          screenY,
+        }),
+      );
+    }
+    expect(preview()).toEqual(expected);
+  });
+
   it('is dropped as the element leaves the page during a drag', async () => {
     const { host, day } = render(RANGE);
     const changes = record(host);

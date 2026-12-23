@@ -165,6 +165,7 @@ Step 2.
 - **While one end is picked,** that day alone is selected. The old range isn't
   shown, though `value` still holds it.
 - **The preview** goes to the hovered or the focused day, whichever moved last.
+  A mouse at rest doesn't move it, though another day turns up under it.
   When the pointer leaves the calendar, the focused day counts again. It is `null`,
   and only the first end shows, when that day can't end the range, or when neither
   is there.
