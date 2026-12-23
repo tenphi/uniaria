@@ -375,14 +375,15 @@ A range, with `selectedLabel`, the same day in React and the elements
 | `aria-description`    | not said    | "selected"                |
 | the word in its name  | "selected"  | "selected"                |
 
-NVDA, with one date picked:
+NVDA needs the word for the only selected day of a table alone:
 
-| Step                   | The attribute alone ([run 6](https://github.com/tenphi/uniaria/actions/runs/51388544737)) |
-| ---------------------- | ----------------------------------------------------------------------------------------- |
-| Enter on the day       | "selected"                                                                                |
-| Arrow Left, back to it | "Wednesday, December 23, 2026, column 4, current date"                                    |
+| What happens                                   | The attribute alone ([run 6](https://github.com/tenphi/uniaria/actions/runs/51388544737)) | With the word on Windows ([run 7](https://github.com/tenphi/uniaria/actions/runs/51434100615)) |
+| ---------------------------------------------- | ----------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| Enter on a day                                 | "selected"                                                                                | "selected"                                                                                     |
+| Arrow Left, back to it                         | "Wednesday, December 23, 2026, column 4, current date"                                    | "Wednesday, December 23, 2026, selected, column 4, current date"                               |
+| Arrow Right to a range's only day in its month | not tried                                                                                 | "January 2027, table. Friday, January 1, 2027, selected, row 2, column 6"                      |
 
-VoiceOver, in the same run: "Wednesday, December 23, 2026, selected" on the pick, and
+VoiceOver, in run 6: "Wednesday, December 23, 2026, selected" on the pick, and
 "Wednesday, December 23, 2026, selected 23 current date column 4, row 20 – 26" on the
 way back.
 
