@@ -345,18 +345,19 @@ Confirmed with the built component on 2026-12-23, in React and the elements
 | a page key, the day in the same cell | "Saturday, March 14, 2026"                                                                                 | the same                                                                                                 |
 | Next                                 | "January 2027"                                                                                             | the same                                                                                                 |
 
-A range, tried the same day in React and the elements
-([run 4](https://github.com/tenphi/uniaria/actions/runs/51367898285)):
+A range, with `selectedLabel`, the same day in React and the elements
+([run 4](https://github.com/tenphi/uniaria/actions/runs/51381646246)):
 
 | What happens                      | VoiceOver                                                                            | NVDA                                                             |
 | --------------------------------- | ------------------------------------------------------------------------------------ | ---------------------------------------------------------------- |
-| Enter on the first end            | "Choose the end date"                                                                | "Choose the end date", then "selected"                           |
-| Enter on the second end           | the day again, without "selected"                                                    | "selected"                                                       |
-| Arrow Right to a day in the range | "Wednesday, December 23, 2026 23 current date column 4, row 20 – 26"                 | "Wednesday, December 23, 2026, selected, column 4, current date" |
+| Enter on the first end            | "Wednesday, December 23, 2026, selected. Choose the end date"                        | "Choose the end date", then "selected"                           |
+| Enter on the second end           | "Thursday, December 24, 2026, selected"                                              | "selected"                                                       |
+| Arrow Right to a day in the range | "Wednesday, December 23, 2026, selected 23 current date column 4, row 20 – 26"       | "Wednesday, December 23, 2026, selected, column 4, current date" |
+| Arrow Right to a day after it     | "Thursday, December 24, 2026 24 column 5, row 20 – 26"                               | "Thursday, December 24, 2026, column 5"                          |
 | Arrow Right into the second month | "Friday, January 1, 2027 1 column 6, row 1 – 2 January 2027 table 7 columns, 7 rows" | "January 2027, table. Friday, January 1, 2027, row 2, column 6"  |
 
-That run was without `selectedLabel`: VoiceOver leaves `aria-selected` out on a
-`gridcell`. Three ways to say it, tried with VoiceOver on 2026-12-23
+**Why the word is in the name.** VoiceOver leaves `aria-selected` out on a
+`gridcell`. Three ways to say it, tried on 2026-12-23
 ([run 5](https://github.com/tenphi/uniaria/actions/runs/51376457306)):
 
 | What the day has      | On the pick | On coming back to the day |
@@ -365,7 +366,7 @@ That run was without `selectedLabel`: VoiceOver leaves `aria-selected` out on a
 | `aria-description`    | not said    | "selected"                |
 | the word in its name  | "selected"  | "selected"                |
 
-So the word is in the name. The runs use Chromium: Safari isn't known.
+The runs use Chromium: Safari isn't known.
 
 ## Expected spoken output
 
