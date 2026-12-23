@@ -9,7 +9,9 @@
  * `handleSubmit`, with real presses and Enter, and the native post;
  * focus after a failed submit; resetting; program writes and server
  * errors; public state; announcements and spoken output. Everything here
- * is phase 7.
+ * is phase 7, except that an error shown on leaving a field is announced
+ * politely, phase 39 (owner, 2026-12-23, #484): an assertive message cut
+ * off the reading of the control focus moved to.
  *
  * The fields are nested components, each named by a `data-field`
  * attribute on its root. Message text is pinned with `validationMessages`,
@@ -45,6 +47,8 @@ type MountedForm = Mounted<FormProps, FormState>;
 type Props = Readonly<Record<string, unknown>>;
 
 const PHASE = { phase: 7 } as const;
+/** An error shown on leaving a field waits for the reader (#484). */
+const PHASE_39 = { phase: 39 } as const;
 
 const EVENTS = ['submitted', 'submitFailed', 'valuesChange'];
 
@@ -2453,7 +2457,7 @@ export const formConformance = defineConformance<FormProps, FormState>(
     // another scenario can't count.
     group('announcements', () => {
       scenario(
-        'an error shown on leaving a field is announced assertively, with its label',
+        'an error shown on leaving a field is announced politely, with its label',
         async ({ mount, keyboard, listen }) => {
           const heard = await listen();
           const mounted = await mount({
@@ -2467,14 +2471,14 @@ export const formConformance = defineConformance<FormProps, FormState>(
           controlOf(mounted, 'email').focus();
           await typeText(keyboard, 'jane');
           await keyboard.tab();
-          const expected = ['assertive: Email Use a real address'];
+          const expected = ['polite: Email Use a real address'];
           await expect
             .poll(() => heardOf(heard, 'Use a real address'))
             .toEqual(expected);
           await settle();
           expect(await heardOf(heard, 'Use a real address')).toEqual(expected);
         },
-        PHASE,
+        PHASE_39,
       );
 
       scenario(
@@ -2548,7 +2552,7 @@ export const formConformance = defineConformance<FormProps, FormState>(
           await keyboard.tab();
           await expect
             .poll(() => heardOf(heard, 'Add 3 more'))
-            .toEqual(['assertive: Username Add 3 more']);
+            .toEqual(['polite: Username Add 3 more']);
 
           await focusEnd(keyboard, input);
           await typeText(keyboard, 'b');
@@ -2558,7 +2562,7 @@ export const formConformance = defineConformance<FormProps, FormState>(
           await settle();
           expect(await heardOf(heard, 'Add 2 more')).toEqual([]);
         },
-        PHASE,
+        PHASE_39,
       );
 
       scenario(
@@ -2680,13 +2684,13 @@ export const formConformance = defineConformance<FormProps, FormState>(
           const heard = {
             voiceover: {
               field: /Email required edit text/,
-              // The message may cut off "Submit button" (#484).
-              left: /Email Enter your email/,
+              left: /Submit button.*Email Enter your email/,
               invalid: /Email Enter your email required invalid data/,
             },
             nvda: {
               field: /Email, edit, required/,
-              left: /Email Enter your email\. .*Submit, button/,
+              // Both, in either order: NVDA reads the message first.
+              left: /(?=.*Submit, button)(?=.*Email Enter your email)/,
               invalid: /Email, edit, required, invalid entry, Enter your email/,
             },
           }[screenReader.name];
@@ -2705,12 +2709,13 @@ export const formConformance = defineConformance<FormProps, FormState>(
           await screenReader.press('Tab');
           expect.soft(await screenReader.spoken()).toMatch(heard.field);
           await screenReader.press('Tab');
-          // An error shown on blur is announced with its field's label.
+          // The control that has focus now, then the error shown on blur
+          // with its field's label (#484).
           expect.soft(await screenReader.spoken()).toMatch(heard.left);
           await screenReader.press('Enter');
           expect.soft(await screenReader.spoken()).toMatch(heard.invalid);
         },
-        { ...PHASE, needs: ['screenReader'] },
+        { ...PHASE_39, needs: ['screenReader'] },
       );
     });
   },

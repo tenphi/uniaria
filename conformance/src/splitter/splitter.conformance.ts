@@ -1,7 +1,7 @@
 /**
  * Splitter conformance, from the spec approved by @tenphi on 2026-12-06
  * (`packages/core/src/components/splitter/spec.md`): panels and handles as
- * item parts keyed by `data-key`, each handle a `separator` for the panel
+ * item parts keyed by `data-key`, each handle a `slider` for the panel
  * before it; the inline layout styles and the consumer's inline values they
  * yield to; the keyboard map in both orientations and right to left, a held
  * key's single commit; pointer drags from where the handle was pressed, the
@@ -24,6 +24,12 @@
  * one (`disabledHandleKeys`): marked alone, out of the tab order, taking no
  * input, stopping the other handles' keys, drags and Enter and an agent's
  * actions but not the app's, ending a drag, and read as disabled.
+ *
+ * Phase 39 (owner, 2026-12-23): a handle is a `slider` rather than the
+ * APG's `separator`, which NVDA keeps the arrows from in browse mode (#480),
+ * and its value text is the size as a percentage in the page's language,
+ * since VoiceOver otherwise reads how far the size is between its bounds
+ * (#478).
  *
  * Every scenario passes `panels`, which React needs and the element then
  * takes as set; reading panels from markup is the element's own test.
@@ -59,6 +65,8 @@ const PHASE = { phase: 11 } as const;
 const TOUCH = { phase: 11, needs: ['touch'] } as const;
 /** Saved layouts and disabled handles (owner, 2026-12-08, #362). */
 const PHASE_30 = { phase: 30 } as const;
+/** A handle as a slider with its size as a percentage (#478, #480). */
+const PHASE_39 = { phase: 39 } as const;
 
 const EVENTS = ['layoutChange', 'layoutCommit'];
 
@@ -416,21 +424,22 @@ export const splitterConformance = defineConformance<
 >('splitter', ({ scenario, group }) => {
   group('anatomy', () => {
     scenario(
-      'each handle is a separator for the panel before it, with its value and bounds',
+      'each handle is a slider for the panel before it, with its value and bounds',
       async ({ mount }) => {
         const mounted = await mount({
           template: splitter(),
           props: { panels: BOUNDED },
         });
         const files = panel(mounted, 'files');
-        const separator = handle(mounted, 'files');
-        expect(separator.getAttribute('role')).toBe('separator');
-        expect(separator.getAttribute('tabindex')).toBe('0');
-        expect(separator.getAttribute('aria-orientation')).toBe('vertical');
+        const resizer = handle(mounted, 'files');
+        expect(resizer.getAttribute('role')).toBe('slider');
+        expect(resizer.getAttribute('tabindex')).toBe('0');
+        expect(resizer.getAttribute('aria-orientation')).toBe('horizontal');
         expect(files.id).toMatch(/-panel-files$/);
-        expect(separator.getAttribute('aria-controls')).toBe(files.id);
-        expect(values(separator)).toEqual(['25', '10', '60']);
-        expect(separator.getAttribute('aria-disabled')).not.toBe('true');
+        expect(resizer.getAttribute('aria-controls')).toBe(files.id);
+        expect(values(resizer)).toEqual(['25', '10', '60']);
+        expect(resizer.getAttribute('aria-valuetext')).toBe('25%');
+        expect(resizer.getAttribute('aria-disabled')).not.toBe('true');
         for (const element of [
           mounted.part(),
           ...mounted.parts('panel'),
@@ -446,7 +455,7 @@ export const splitterConformance = defineConformance<
           'data-focused',
           'data-focus-visible',
         ]) {
-          expect(separator.hasAttribute(name), name).toBe(false);
+          expect(resizer.hasAttribute(name), name).toBe(false);
         }
         for (const element of mounted.parts('panel')) {
           for (const name of ['data-collapsed', 'data-collapsible', 'inert']) {
@@ -458,7 +467,7 @@ export const splitterConformance = defineConformance<
         expect(mounted.state().isDragging).toBe(false);
         expect(mounted.state().isDisabled).toBe(false);
       },
-      PHASE,
+      PHASE_39,
     );
 
     scenario(
@@ -518,14 +527,37 @@ export const splitterConformance = defineConformance<
     );
 
     scenario(
-      'vertical: the handle is a horizontal separator and the panels stack',
+      'the size is read as a percentage in the page’s language, following the keys and the language',
+      async ({ mount, keyboard }) => {
+        const mounted = await mount({
+          template: splitter({ root: { lang: 'de-DE' } }),
+          props: { panels: BOUNDED },
+        });
+        const resizer = handle(mounted, 'files');
+        // German puts a no-break space before the sign.
+        expect(resizer.getAttribute('aria-valuetext')).toBe('25\u00a0%');
+        resizer.focus();
+        await keyboard.press('ArrowRight');
+        expect(values(resizer)[0]).toBe('26');
+        expect(resizer.getAttribute('aria-valuetext')).toBe('26\u00a0%');
+
+        mounted.part().setAttribute('lang', 'en-US');
+        await expect
+          .poll(() => resizer.getAttribute('aria-valuetext'))
+          .toBe('26%');
+      },
+      PHASE_39,
+    );
+
+    scenario(
+      'vertical: the handle is a vertical slider and the panels stack',
       async ({ mount }) => {
         const mounted = await mount({
           template: splitter({ isVertical: true }),
           props: { panels: BOUNDED, orientation: 'vertical' },
         });
         expect(handle(mounted, 'files').getAttribute('aria-orientation')).toBe(
-          'horizontal',
+          'vertical',
         );
         expect(mounted.part().style.flexDirection).toBe('column');
         for (const element of [
@@ -539,7 +571,7 @@ export const splitterConformance = defineConformance<
           panel(mounted, 'files').getBoundingClientRect().height,
         ).toBeCloseTo(100, 0);
       },
-      PHASE,
+      PHASE_39,
     );
 
     scenario(
@@ -559,7 +591,7 @@ export const splitterConformance = defineConformance<
         const root = mounted.part();
         const files = panel(mounted, 'files');
         const editor = panel(mounted, 'editor');
-        const separator = handle(mounted, 'files');
+        const resizer = handle(mounted, 'files');
         expect(root.style.display).toBe('inline-flex');
         expect(root.style.flexDirection).toBe('row');
         expect(files.style.minWidth).toBe('40px');
@@ -567,7 +599,7 @@ export const splitterConformance = defineConformance<
         expect(grow(files)).toBe(50);
         expect(editor.style.flex).toBe('1 1 0px');
         expect(editor.style.minWidth).toBe('0px');
-        expect(separator.style.touchAction).toBe('pan-y');
+        expect(resizer.style.touchAction).toBe('pan-y');
       },
       PHASE,
     );
@@ -762,13 +794,13 @@ export const splitterConformance = defineConformance<
           props: { panels: TWO },
           events: EVENTS,
         });
-        const separator = handle(mounted, 'files');
-        separator.focus();
+        const resizer = handle(mounted, 'files');
+        resizer.focus();
         const keys = watchKeys(mounted);
         try {
           await keyboard.press('ArrowRight');
           expectLayout(mounted.state().layout, { files: 51, editor: 49 });
-          expect(values(separator)[0]).toBe('51');
+          expect(values(resizer)[0]).toBe('51');
           expect(grow(panel(mounted, 'files'))).toBe(51);
           await keyboard.press('ArrowLeft');
           await keyboard.press('ArrowLeft');
@@ -875,14 +907,14 @@ export const splitterConformance = defineConformance<
           template: splitter(),
           props: { panels: BOUNDED },
         });
-        const separator = handle(mounted, 'files');
-        separator.focus();
+        const resizer = handle(mounted, 'files');
+        resizer.focus();
         await keyboard.press('Home');
         expectLayout(mounted.state().layout, { files: 10, editor: 90 });
-        expect(values(separator)).toEqual(['10', '10', '60']);
+        expect(values(resizer)).toEqual(['10', '10', '60']);
         await keyboard.press('End');
         expectLayout(mounted.state().layout, { files: 60, editor: 40 });
-        expect(values(separator)).toEqual(['60', '10', '60']);
+        expect(values(resizer)).toEqual(['60', '10', '60']);
       },
       PHASE,
     );
@@ -894,14 +926,14 @@ export const splitterConformance = defineConformance<
           template: splitter(),
           props: { panels: COLLAPSIBLE },
         });
-        const separator = handle(mounted, 'files');
-        separator.focus();
+        const resizer = handle(mounted, 'files');
+        resizer.focus();
         await keyboard.press('Home');
         expectLayout(mounted.state().layout, { files: 0, editor: 100 });
         expect(panel(mounted, 'files').hasAttribute('data-collapsed')).toBe(
           true,
         );
-        expect(values(separator)).toEqual(['0', '0', '100']);
+        expect(values(resizer)).toEqual(['0', '0', '100']);
         await keyboard.press('ArrowRight');
         expectLayout(mounted.state().layout, { files: 20, editor: 80 });
         expect(panel(mounted, 'files').hasAttribute('data-collapsed')).toBe(
@@ -1058,11 +1090,11 @@ export const splitterConformance = defineConformance<
           props: { panels: TWO },
           events: EVENTS,
         });
-        const separator = handle(mounted, 'files');
-        await pointer.down(separator);
+        const resizer = handle(mounted, 'files');
+        await pointer.down(resizer);
         await pointer.move(mark(mounted, 241));
         expectLayout(mounted.state().layout, { files: 60, editor: 40 });
-        expect(values(separator)[0]).toBe('60');
+        expect(values(resizer)[0]).toBe('60');
         expect(grow(panel(mounted, 'files'))).toBeCloseTo(60, 0);
         expect(mounted.state().isDragging).toBe(true);
         await pointer.move(mark(mounted, 161));
@@ -1254,11 +1286,11 @@ export const splitterConformance = defineConformance<
           props: { panels: TWO },
           events: EVENTS,
         });
-        const separator = handle(mounted, 'files');
-        await pointer.click(separator);
-        expect(activeElement(mounted)).toBe(separator);
-        expect(separator.hasAttribute('data-focused')).toBe(true);
-        expect(separator.hasAttribute('data-focus-visible')).toBe(false);
+        const resizer = handle(mounted, 'files');
+        await pointer.click(resizer);
+        expect(activeElement(mounted)).toBe(resizer);
+        expect(resizer.hasAttribute('data-focused')).toBe(true);
+        expect(resizer.hasAttribute('data-focus-visible')).toBe(false);
         expect(mounted.events).toEqual([]);
       },
       PHASE,
@@ -1357,11 +1389,11 @@ export const splitterConformance = defineConformance<
           template: splitter(),
           props: { panels: TWO },
         });
-        const separator = handle(mounted, 'files');
-        await pointer.move(separator);
-        expect(separator.hasAttribute('data-hovered')).toBe(true);
-        await pointer.moveOutside(separator);
-        expect(separator.hasAttribute('data-hovered')).toBe(false);
+        const resizer = handle(mounted, 'files');
+        await pointer.move(resizer);
+        expect(resizer.hasAttribute('data-hovered')).toBe(true);
+        await pointer.moveOutside(resizer);
+        expect(resizer.hasAttribute('data-hovered')).toBe(false);
       },
       PHASE,
     );
@@ -1418,9 +1450,9 @@ export const splitterConformance = defineConformance<
           props: { panels: TWO, isDisabled: true },
           events: EVENTS,
         });
-        const separator = handle(mounted, 'files');
-        expect(separator.getAttribute('aria-disabled')).toBe('true');
-        expect(separator.hasAttribute('tabindex')).toBe(false);
+        const resizer = handle(mounted, 'files');
+        expect(resizer.getAttribute('aria-disabled')).toBe('true');
+        expect(resizer.hasAttribute('tabindex')).toBe(false);
         for (const element of [
           mounted.part(),
           ...mounted.parts('panel'),
@@ -1432,18 +1464,18 @@ export const splitterConformance = defineConformance<
         byId(mounted, 'before').focus();
         await keyboard.tab();
         expect(activeElement(mounted)).toBe(byId(mounted, 'after'));
-        separator.focus();
+        resizer.focus();
         await keyboard.press('ArrowRight');
         await keyboard.press('Home');
-        await pointer.down(separator);
+        await pointer.down(resizer);
         await pointer.move(mark(mounted, 241));
         await pointer.up();
         expectLayout(mounted.state().layout, { files: 50, editor: 50 });
         expect(mounted.events).toEqual([]);
 
         await mounted.setProps({ isDisabled: false });
-        expect(separator.getAttribute('tabindex')).toBe('0');
-        expect(separator.getAttribute('aria-disabled')).not.toBe('true');
+        expect(resizer.getAttribute('tabindex')).toBe('0');
+        expect(resizer.getAttribute('aria-disabled')).not.toBe('true');
         expect(mounted.part().hasAttribute('data-disabled')).toBe(false);
       },
       PHASE,
@@ -1576,9 +1608,9 @@ export const splitterConformance = defineConformance<
           props: { panels: COLLAPSIBLE },
         });
         const renders = mounted.renderCount();
-        const separator = handle(mounted, 'files');
-        await pointer.move(separator);
-        await pointer.down(separator);
+        const resizer = handle(mounted, 'files');
+        await pointer.move(resizer);
+        await pointer.down(resizer);
         await pointer.move(mark(mounted, 241));
         await pointer.up();
         await keyboard.press('ArrowLeft');
@@ -1649,14 +1681,14 @@ export const splitterConformance = defineConformance<
 
   group('spoken output', () => {
     scenario(
-      'reads a handle as a separator with its name, orientation, bounds, panel and value',
+      'reads a handle as a slider with its name, orientation, bounds, panel and size',
       async ({ mount, spoken }) => {
         await mount({ template: splitter(), props: { panels: BOUNDED } });
         expect(await spoken()).toContain(
-          'separator, Files, orientated vertically, max value 60, min value 10, 1 control, 25',
+          'slider, Files, orientated horizontally, max value 60, min value 10, 1 control, current value 25%',
         );
       },
-      PHASE,
+      PHASE_39,
     );
   });
 
@@ -1983,8 +2015,8 @@ export const splitterConformance = defineConformance<
           props: { panels: TWO, storageKey: KEY, storage: memory.storage },
         });
         const renders = mounted.renderCount();
-        const separator = handle(mounted, 'files');
-        await pointer.down(separator);
+        const resizer = handle(mounted, 'files');
+        await pointer.down(resizer);
         await pointer.move(mark(mounted, 241));
         await pointer.up();
         await keyboard.press('ArrowLeft');
@@ -2009,11 +2041,12 @@ export const splitterConformance = defineConformance<
         });
         const files = handle(mounted, 'files');
         const editor = handle(mounted, 'editor');
-        expect(editor.getAttribute('role')).toBe('separator');
+        expect(editor.getAttribute('role')).toBe('slider');
         expect(editor.getAttribute('aria-disabled')).toBe('true');
         expect(editor.hasAttribute('tabindex')).toBe(false);
         expect(editor.hasAttribute('data-disabled')).toBe(true);
         expect(values(editor)).toEqual(['50', '30', '65']);
+        expect(editor.getAttribute('aria-valuetext')).toBe('50%');
         for (const element of [
           mounted.part(),
           ...mounted.parts('panel'),
@@ -2038,7 +2071,7 @@ export const splitterConformance = defineConformance<
         expect(editor.hasAttribute('data-disabled')).toBe(false);
         expect(values(files)).toEqual(['25', '10', '60']);
       },
-      PHASE_30,
+      PHASE_39,
     );
 
     scenario(
@@ -2049,16 +2082,16 @@ export const splitterConformance = defineConformance<
           props: { panels: COLLAPSIBLE, disabledHandleKeys: ['files'] },
           events: EVENTS,
         });
-        const separator = handle(mounted, 'files');
-        await pointer.move(separator);
-        expect(separator.hasAttribute('data-hovered')).toBe(false);
-        await pointer.down(separator);
-        expect(activeElement(mounted)).not.toBe(separator);
+        const resizer = handle(mounted, 'files');
+        await pointer.move(resizer);
+        expect(resizer.hasAttribute('data-hovered')).toBe(false);
+        await pointer.down(resizer);
+        expect(activeElement(mounted)).not.toBe(resizer);
         await pointer.move(mark(mounted, 241));
         expect(mounted.state().isDragging).toBe(false);
-        expect(separator.hasAttribute('data-dragging')).toBe(false);
+        expect(resizer.hasAttribute('data-dragging')).toBe(false);
         await pointer.up();
-        await doubleClick(pointer, separator);
+        await doubleClick(pointer, resizer);
         expectLayout(mounted.state().layout, { files: 50, editor: 50 });
         expect(mounted.state().collapsedKeys).toEqual([]);
         expect(mounted.events).toEqual([]);
@@ -2201,13 +2234,13 @@ export const splitterConformance = defineConformance<
           props: { panels: TWO },
           events: EVENTS,
         });
-        const separator = handle(mounted, 'files');
-        await pointer.down(separator);
+        const resizer = handle(mounted, 'files');
+        await pointer.down(resizer);
         await pointer.move(mark(mounted, 241));
         await mounted.setProps({ disabledHandleKeys: ['files'] });
         expect(mounted.state().isDragging).toBe(false);
-        expect(separator.hasAttribute('data-dragging')).toBe(false);
-        expect(separator.hasAttribute('data-disabled')).toBe(true);
+        expect(resizer.hasAttribute('data-dragging')).toBe(false);
+        expect(resizer.hasAttribute('data-disabled')).toBe(true);
         expectLayout(mounted.state().layout, { files: 60, editor: 40 });
         expectLayouts(commits(mounted), [{ files: 60, editor: 40 }]);
         await pointer.move(mark(mounted, 161));
@@ -2311,42 +2344,38 @@ export const splitterConformance = defineConformance<
           props: { panels: BOUNDED, disabledHandleKeys: ['files'] },
         });
         expect(await spoken()).toContain(
-          'separator, Files, orientated vertically, max value 60, min value 10, 1 control, disabled, 25',
+          'slider, Files, orientated horizontally, max value 60, min value 10, 1 control, disabled, current value 25%',
         );
       },
-      PHASE_30,
+      PHASE_39,
     );
   });
 
   group('real screen readers', () => {
     scenario(
-      'Tab reads the handle with its name and value, and an arrow reads the new value',
+      'Tab reads the handle with its name and size, and an arrow moves it and reads the new size',
       async ({ mount, screenReader }) => {
         const heard = {
-          voiceover: /vertical splitter Files/,
-          // The value comes first in browse mode.
-          nvda: /Files, separator, 25|25, Files, separator/,
+          voiceover: { landed: /25% Files slider/, moved: /26%/ },
+          nvda: { landed: /Files, slider, 25 percent/, moved: /26 percent/ },
         }[screenReader.name];
         const mounted = await mount({
           template: splitter({ isBetween: true }),
-          // From 0 to 100: VoiceOver reads how far the value is between its
-          // bounds, not the value (#478).
-          props: {
-            panels: [{ key: 'files', defaultSize: 25 }, { key: 'editor' }],
-          },
+          // With bounds, so VoiceOver would read how far the size is between
+          // them if it had no text (#478).
+          props: { panels: BOUNDED },
         });
         await screenReader.startFrom(
           mounted.container.querySelector<HTMLElement>('#before')!,
         );
         await screenReader.press('Tab');
-        expect.soft(await screenReader.spoken()).toMatch(heard);
-        // NVDA keeps the arrows for itself on a separator in browse mode, and
-        // a run can start in either of its modes (#480).
-        if (screenReader.name === 'nvda') return;
+        expect.soft(await screenReader.spoken()).toMatch(heard.landed);
+        // NVDA passes a slider the arrows without being asked (#480).
         await screenReader.press('ArrowRight');
-        expect.soft(await screenReader.spoken()).toMatch(/26%/);
+        expect.soft(await screenReader.spoken()).toMatch(heard.moved);
+        expect(values(handle(mounted, 'files'))[0]).toBe('26');
       },
-      { ...PHASE, needs: ['screenReader'] },
+      { ...PHASE_39, needs: ['screenReader'] },
     );
   });
 });
