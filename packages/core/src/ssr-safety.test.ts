@@ -55,6 +55,7 @@ const entries = {
   '@uniaria/core/agent': () => import('./agent/index'),
   '@uniaria/core/history': () => import('./history/index'),
   '@uniaria/core/async-options': () => import('./async-options/index'),
+  '@uniaria/core/dates': () => import('./dates/index'),
   '@uniaria/core/gesture': () => import('./gesture/index'),
   '@uniaria/core/motion': () => import('./motion/index'),
   '@uniaria/core/preferences': () => import('./preferences/index'),

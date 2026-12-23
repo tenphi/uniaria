@@ -293,6 +293,21 @@ const preferences = [
   },
 ];
 
+/**
+ * The date math, for presets and an app's own code (DatePicker spec).
+ * @type {Check[]}
+ */
+const dates = [
+  {
+    name: '@uniaria/core/dates',
+    path: 'packages/core/dist/dates/index.js',
+    import: {
+      'packages/core/dist/dates/index.js':
+        '{ addDays, addMonths, endOfMonth, isISODate, startOfMonth, startOfWeek }',
+    },
+  },
+];
+
 /** The conditions a production build resolves, as Vite's are. */
 const CONDITIONS = process.env.SIZE_DEVELOPMENT
   ? ['import', 'module', 'browser', 'default']
@@ -331,6 +346,7 @@ const checks = [
   ...gesture,
   ...motion,
   ...preferences,
+  ...dates,
 ]
   .map(limited)
   .map(production);

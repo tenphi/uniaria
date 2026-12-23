@@ -8,6 +8,7 @@ import {
   daysIn,
   freeStretch,
   monthsBetween,
+  endOfMonth,
   isISODate,
   isISOMonth,
   isUnavailable,
@@ -15,6 +16,7 @@ import {
   monthDates,
   monthOf,
   shiftMonth,
+  startOfMonth,
   startOfWeek,
   todayIn,
   weekdayOf,
@@ -292,5 +294,16 @@ describe('the clock and the language', () => {
         if (held[name]) Object.defineProperty(prototype, name, held[name]);
       }
     }
+  });
+});
+
+describe("a month's ends", () => {
+  it('are its first and last day, from any day in it', () => {
+    for (const date of ['2024-02-01', '2024-02-15', '2024-02-29']) {
+      expect(startOfMonth(date), date).toBe('2024-02-01');
+      expect(endOfMonth(date), date).toBe('2024-02-29');
+    }
+    expect(endOfMonth('2026-02-10')).toBe('2026-02-28');
+    expect(endOfMonth('9999-12-01')).toBe('9999-12-31');
   });
 });
