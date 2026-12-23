@@ -16,7 +16,11 @@ const pagerStyles: Styles = {
     '@own(disabled)': '#clear',
     '@uni-forced-colors': 'ButtonFace',
   },
-  border: '1bw #clear',
+  border: {
+    '': '1bw #clear',
+    '@uni-forced-colors': '1bw ButtonText',
+    '(@uni-forced-colors & @own(disabled))': '1bw GrayText',
+  },
 };
 
 /** A day no one can pick now: outside the limits, or unavailable. */

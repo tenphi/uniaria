@@ -19,7 +19,7 @@
 
 [data-uni="calendar"] [data-element="Previous"]:where(:not([data-uni="calendar"] [data-uni]:not([data-uni="calendar"]) *)):where(:not([data-focus-visible])) { outline: 0 solid transparent; outline-offset: var(--uni-border-width); }
 
-[data-uni="calendar"] [data-element="Previous"]:where(:not([data-uni="calendar"] [data-uni]:not([data-uni="calendar"]) *)) { display: inline-flex; gap: calc(0.5 * var(--uni-gap)); align-items: center; justify-content: center; box-sizing: border-box; block-size: auto; min-block-size: max(24px, var(--uni-control-height)); max-block-size: initial; inline-size: auto; min-inline-size: max(24px, var(--uni-control-height)); max-inline-size: initial; margin: 0px; padding: 0px; border-radius: var(--uni-radius); font-size: var(--uni-font-size); line-height: var(--uni-line-height); font-weight: 500; font-family: inherit; text-align: center; text-decoration: none; overflow-wrap: anywhere; border: var(--uni-border-width) solid transparent; }
+[data-uni="calendar"] [data-element="Previous"]:where(:not([data-uni="calendar"] [data-uni]:not([data-uni="calendar"]) *)) { display: inline-flex; gap: calc(0.5 * var(--uni-gap)); align-items: center; justify-content: center; box-sizing: border-box; block-size: auto; min-block-size: max(24px, var(--uni-control-height)); max-block-size: initial; inline-size: auto; min-inline-size: max(24px, var(--uni-control-height)); max-inline-size: initial; margin: 0px; padding: 0px; border-radius: var(--uni-radius); font-size: var(--uni-font-size); line-height: var(--uni-line-height); font-weight: 500; font-family: inherit; text-align: center; text-decoration: none; overflow-wrap: anywhere; }
 
 [data-uni="calendar"] [data-element="Previous"]:where(:not([data-uni="calendar"] [data-uni]:not([data-uni="calendar"]) *)):where(:not(:disabled, [data-disabled])) { cursor: pointer; }
 
@@ -32,12 +32,16 @@
 }
 
 @media (not (forced-colors: active)) {
+  [data-uni="calendar"] [data-element="Previous"]:where(:not([data-uni="calendar"] [data-uni]:not([data-uni="calendar"]) *)) { border: var(--uni-border-width) solid transparent; }
+}
+
+@media (not (forced-colors: active)) {
   [data-uni="calendar"] [data-element="Previous"]:where(:not([data-uni="calendar"] [data-uni]:not([data-uni="calendar"]) *)):where(:not([data-variant="danger"]):not([data-variant="primary"]):not([data-variant="quiet"]):not(:disabled, [data-disabled])) { color: var(--uni-text-color); --current-color: var(--uni-text-color); }
 }
 
 [data-uni="calendar"] [data-element="Next"]:where(:not([data-uni="calendar"] [data-uni]:not([data-uni="calendar"]) *)):where(:not([data-focus-visible])) { outline: 0 solid transparent; outline-offset: var(--uni-border-width); }
 
-[data-uni="calendar"] [data-element="Next"]:where(:not([data-uni="calendar"] [data-uni]:not([data-uni="calendar"]) *)) { display: inline-flex; gap: calc(0.5 * var(--uni-gap)); align-items: center; justify-content: center; box-sizing: border-box; block-size: auto; min-block-size: max(24px, var(--uni-control-height)); max-block-size: initial; inline-size: auto; min-inline-size: max(24px, var(--uni-control-height)); max-inline-size: initial; margin: 0px; padding: 0px; border-radius: var(--uni-radius); font-size: var(--uni-font-size); line-height: var(--uni-line-height); font-weight: 500; font-family: inherit; text-align: center; text-decoration: none; overflow-wrap: anywhere; border: var(--uni-border-width) solid transparent; }
+[data-uni="calendar"] [data-element="Next"]:where(:not([data-uni="calendar"] [data-uni]:not([data-uni="calendar"]) *)) { display: inline-flex; gap: calc(0.5 * var(--uni-gap)); align-items: center; justify-content: center; box-sizing: border-box; block-size: auto; min-block-size: max(24px, var(--uni-control-height)); max-block-size: initial; inline-size: auto; min-inline-size: max(24px, var(--uni-control-height)); max-inline-size: initial; margin: 0px; padding: 0px; border-radius: var(--uni-radius); font-size: var(--uni-font-size); line-height: var(--uni-line-height); font-weight: 500; font-family: inherit; text-align: center; text-decoration: none; overflow-wrap: anywhere; }
 
 [data-uni="calendar"] [data-element="Next"]:where(:not([data-uni="calendar"] [data-uni]:not([data-uni="calendar"]) *)):where(:not(:disabled, [data-disabled])) { cursor: pointer; }
 
@@ -47,6 +51,10 @@
 
 @media (not (forced-colors: active)) {
   [data-uni="calendar"] [data-element="Next"]:where(:not([data-uni="calendar"] [data-uni]:not([data-uni="calendar"]) *)):where([data-disabled]), [data-uni="calendar"] [data-element="Next"]:where(:not([data-uni="calendar"] [data-uni]:not([data-uni="calendar"]) *)):where(:not([data-disabled]):not([data-hovered]):not([data-pressed])) { background-color: transparent; }
+}
+
+@media (not (forced-colors: active)) {
+  [data-uni="calendar"] [data-element="Next"]:where(:not([data-uni="calendar"] [data-uni]:not([data-uni="calendar"]) *)) { border: var(--uni-border-width) solid transparent; }
 }
 
 @media (not (forced-colors: active)) {
@@ -121,6 +129,10 @@
   [data-uni="calendar"] [data-element="Previous"]:where(:not([data-uni="calendar"] [data-uni]:not([data-uni="calendar"]) *)):where(:not([data-disabled]):not([data-pressed])[data-hovered]) { background-color: var(--uni-surface-hover-color); }
 }
 
+@media (forced-colors: active) {
+  [data-uni="calendar"] [data-element="Previous"]:where(:not([data-uni="calendar"] [data-uni]:not([data-uni="calendar"]) *)):where(:not([data-disabled])) { border: var(--uni-border-width) solid buttontext; }
+}
+
 @media (not (forced-colors: active)) {
   [data-uni="calendar"] [data-element="Previous"]:where(:not([data-uni="calendar"] [data-uni]:not([data-uni="calendar"]) *)):where(:not(:disabled, [data-disabled])[data-variant="quiet"]) { color: currentcolor; }
 }
@@ -133,6 +145,10 @@
 
 @media (not (forced-colors: active)) {
   [data-uni="calendar"] [data-element="Next"]:where(:not([data-uni="calendar"] [data-uni]:not([data-uni="calendar"]) *)):where(:not([data-disabled]):not([data-pressed])[data-hovered]) { background-color: var(--uni-surface-hover-color); }
+}
+
+@media (forced-colors: active) {
+  [data-uni="calendar"] [data-element="Next"]:where(:not([data-uni="calendar"] [data-uni]:not([data-uni="calendar"]) *)):where(:not([data-disabled])) { border: var(--uni-border-width) solid buttontext; }
 }
 
 @media (not (forced-colors: active)) {
@@ -183,6 +199,10 @@
   [data-uni="calendar"] [data-element="Previous"]:where(:not([data-uni="calendar"] [data-uni]:not([data-uni="calendar"]) *)):where(:not([data-disabled])[data-pressed]) { background-color: var(--uni-surface-pressed-color); }
 }
 
+@media (forced-colors: active) {
+  [data-uni="calendar"] [data-element="Previous"]:where(:not([data-uni="calendar"] [data-uni]:not([data-uni="calendar"]) *)):where([data-disabled]) { border: var(--uni-border-width) solid graytext; }
+}
+
 @media (not (forced-colors: active)) {
   [data-uni="calendar"] [data-element="Previous"]:where(:not([data-uni="calendar"] [data-uni]:not([data-uni="calendar"]) *)):where(:not(:disabled, [data-disabled])[data-variant="primary"]) { color: var(--uni-accent-fill-text-color); --current-color: var(--uni-accent-fill-text-color); }
 }
@@ -193,6 +213,10 @@
 
 @media (not (forced-colors: active)) {
   [data-uni="calendar"] [data-element="Next"]:where(:not([data-uni="calendar"] [data-uni]:not([data-uni="calendar"]) *)):where(:not([data-disabled])[data-pressed]) { background-color: var(--uni-surface-pressed-color); }
+}
+
+@media (forced-colors: active) {
+  [data-uni="calendar"] [data-element="Next"]:where(:not([data-uni="calendar"] [data-uni]:not([data-uni="calendar"]) *)):where([data-disabled]) { border: var(--uni-border-width) solid graytext; }
 }
 
 @media (not (forced-colors: active)) {
