@@ -1,11 +1,14 @@
 /**
  * Calendar's props and public state, as the approved specs
  * (`packages/core/src/components/calendar/spec.md` and `../dates.md`) define
- * them for step 1: one date or several, one month, limits and unavailable
- * dates.
+ * them: one date, several or a range, one month or more, limits and
+ * unavailable dates.
  */
 
-/** One date, a sorted list of them, or `null` for none: `YYYY-MM-DD`. */
+/**
+ * One date, a sorted list of them, or a range's two ends, start first;
+ * `null` for none: `YYYY-MM-DD`.
+ */
 export type CalendarValue = string | readonly string[] | null;
 
 export type CalendarDateMatcher =
@@ -14,7 +17,7 @@ export type CalendarDateMatcher =
   | { readonly weekdays: readonly number[] };
 
 export interface CalendarProps {
-  selectionMode: 'single' | 'multiple';
+  selectionMode: 'single' | 'multiple' | 'range';
   value: CalendarValue | undefined;
   defaultValue: CalendarValue;
   /** The month shown, `YYYY-MM`. */
@@ -24,6 +27,12 @@ export interface CalendarProps {
   maxValue: string | undefined;
   unavailableDates:
     readonly CalendarDateMatcher[] | ((date: string) => boolean) | undefined;
+  visibleMonths: number;
+  shouldPageByMonth: boolean;
+  /** A range's length, both ends counted. */
+  minDays: number | undefined;
+  maxDays: number | undefined;
+  allowsUnavailableInRange: boolean;
   allowsEmpty: boolean;
   /** 0 is Sunday. */
   weekStartsOn: number | undefined;
@@ -35,6 +44,9 @@ export interface CalendarProps {
   locale: string | undefined;
   previousLabel: string;
   nextLabel: string;
+  monthLabel: string;
+  yearLabel: string;
+  rangeEndPrompt: string;
   isDisabled: boolean;
   isReadOnly: boolean;
   isRequired: boolean;
@@ -50,8 +62,10 @@ export interface CalendarState {
   month: string;
   /** The heading's text. */
   heading: string;
-  /** The date in each of the 42 places, `null` for an empty one. */
+  /** The date in each place, 42 for a month, `null` for an empty one. */
   dates: readonly (string | null)[];
+  /** The range as it would be if the hovered or focused day were picked. */
+  preview: readonly [string, string] | null;
   canGoPrevious: boolean;
   canGoNext: boolean;
   isDisabled: boolean;
