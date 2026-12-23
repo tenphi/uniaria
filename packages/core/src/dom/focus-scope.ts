@@ -62,6 +62,12 @@ export interface FocusScopeOptions {
   shouldContain?(): boolean;
   /** When the scope ends with focus inside, focus returns to the element it came from. */
   shouldRestoreFocus?(): boolean;
+  /**
+   * Where Tab out of a scope that doesn't contain goes on from, instead of
+   * the element focus came from: a popover opened with focus in a field
+   * before its trigger still sits right after the trigger.
+   */
+  tabOrigin?(): HTMLElement | null;
   /** Focus the first tabbable element when the scope starts, unless focus is already inside. */
   shouldAutoFocus?(): boolean;
 }
@@ -341,7 +347,8 @@ function activate(element: HTMLElement, options: FocusScopeOptions) {
     walker.currentNode = focused!;
     let next = step(walker);
     if (next && isInChildScope(registry, next, scope)) return;
-    const origin = scope.nodeToRestore;
+    const place = options.tabOrigin?.();
+    const origin = place?.isConnected ? place : scope.nodeToRestore;
     // Shift+Tab goes back to the element itself, as the Popover API's
     // `source` orders it (Popover spec, Keyboard).
     if (event.shiftKey && isTabbable(origin)) {
