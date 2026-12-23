@@ -234,6 +234,6 @@
     "@uniaria/conformance": "workspace:*",
     "@uniaria/elements": "workspace:*",
     "@uniaria/testing": "workspace:*",
-    "vue": "^3.5.46"
+    "vue": "^3.5.47"
   }
 }

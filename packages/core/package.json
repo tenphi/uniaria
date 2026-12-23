@@ -274,10 +274,10 @@
     "node": ">=22"
   },
   "dependencies": {
-    "@internationalized/number": "^3.6.9"
+    "@internationalized/number": "^3.6.10"
   },
   "devDependencies": {
-    "@tanstack/virtual-core": "3.19.13",
+    "@tanstack/virtual-core": "3.19.18",
     "@ui-sdk/core": "0.1.0-beta.24"
   }
 }

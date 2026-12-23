@@ -16,15 +16,15 @@
     "validate": "pnpm typecheck && cookbook doctor && pnpm build && cookbook check-build"
   },
   "dependencies": {
-    "@tenphi/cookbook": "^0.34.1",
-    "astro": "^7.4.13"
+    "@tenphi/cookbook": "^0.34.2",
+    "astro": "^7.4.14"
   },
   "devDependencies": {
     "@uniaria/core": "workspace:*",
     "@uniaria/elements": "workspace:*",
     "@uniaria/styles": "workspace:*",
     "typescript": "^6.0.3",
-    "vite": "^8.3.8"
+    "vite": "^8.4.2"
   },
   "engines": {
     "node": ">=22.19"
