@@ -318,7 +318,9 @@ failure. Then:
 5. **The bridge waits and checks.** Two frames, or up to about a second
    while a controlled value comes back through props. A value still the old
    one fails with "didn't take"; one the consumer refused fails with
-   "changed nothing" (`agent.ts:3123-3351`).
+   "changed nothing" (`agent.ts:3123-3351`). A list the component holds
+   already in its own order, like a range sent end first, is "already" so
+   (#509).
 
 `press [text]` clicks the button with that text inside the component, or
 its own trigger, with `element.click()`. UniAria's press already takes that

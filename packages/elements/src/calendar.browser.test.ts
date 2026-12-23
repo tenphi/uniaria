@@ -4,6 +4,7 @@
  * language, and focus on a day whose month goes away.
  */
 
+import { createAgent } from '@uniaria/core/agent';
 import { keyboard, pointer, releaseInput } from '@uniaria/testing/browser';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -483,5 +484,46 @@ describe('the page', () => {
     expect(document.activeElement?.getAttribute('aria-label')).toBe(
       'Sunday, February 14, 2027',
     );
+  });
+});
+
+describe('an agent', () => {
+  const set = (dates: readonly string[]) =>
+    createAgent().act({
+      steps: [{ ref: 'Departure', action: 'setValue', args: [dates] }],
+    });
+  const HELD =
+    /^Departure \(c\d+\) is already \["2026-12-08","2026-12-11"\], so nothing changed\.$/;
+
+  it.each(['range', 'multiple'])(
+    'may send the dates of a %s that are there already in another order (#509)',
+    async (mode) => {
+      const { host } = render(
+        `today="2026-12-23" locale="en-US" selection-mode="${mode}" default-value='["2026-12-08","2026-12-11"]'`,
+      );
+      const changes = record(host);
+      const same = await set(['2026-12-08', '2026-12-11']);
+      expect(same.steps[0]!.result).toMatch(HELD);
+      const reversed = await set(['2026-12-11', '2026-12-08']);
+      expect(reversed.error).toBeUndefined();
+      expect(reversed.steps[0]!.result).toMatch(HELD);
+      expect(changes).toEqual([]);
+    },
+  );
+
+  it('hears that dates the app refuses did not take, in either order', async () => {
+    const { host } = render('locale="en-US" selection-mode="range"');
+    // Controlled, and the app never takes a change.
+    (host as unknown as { value: unknown }).value = [
+      '2026-12-08',
+      '2026-12-11',
+    ];
+    await settle();
+    for (const dates of [
+      ['2026-12-08', '2026-12-12'],
+      ['2026-12-12', '2026-12-08'],
+    ]) {
+      expect((await set(dates)).error?.message).toMatch(/didn't take/);
+    }
   });
 });

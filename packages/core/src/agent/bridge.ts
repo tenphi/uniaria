@@ -46,6 +46,7 @@ import {
   isPlain,
   messageOf,
   quoted,
+  sameEntries,
   sameValue,
   wordsOf,
 } from './text';
@@ -1475,19 +1476,22 @@ export function createAgent(options: AgentOptions = {}): Agent {
     const isExact = callerGuard !== undefined;
     const isAt = (value: unknown) =>
       isExact ? !differs(value, goal!.value) : sameValue(value, goal!.value);
-    // A set already at its goal, like a clear of an empty field, did as asked.
-    if (goal && goal.key in before && isAt(was) && !isSecret) {
+    /** The answer to a set of what is there already. */
+    const already = () => {
+      const { key } = goal!;
       const held =
-        goal.key === 'open'
+        key === 'open'
           ? was
             ? 'open'
             : 'closed'
-          : `${goal.key === 'value' || goal.key === 'checked' ? '' : `${goal.key} `}${JSON.stringify(redact(entry, was, goal.key) ?? null)}`;
+          : `${key === 'value' || key === 'checked' ? '' : `${key} `}${JSON.stringify(redact(entry, was, key) ?? null)}`;
       return {
         ref: entry.ref,
         result: `${nameIn(entry)} is already ${held}, so nothing changed.`,
       };
-    }
+    };
+    // A set already at its goal, like a clear of an empty field, did as asked.
+    if (goal && goal.key in before && isAt(was) && !isSecret) return already();
     let result: unknown;
     try {
       result = asAgent(entry.instance, run);
@@ -1511,6 +1515,18 @@ export function createAgent(options: AgentOptions = {}): Agent {
       };
     }
     const reported = () => (current(entry) ?? entry).reported;
+    // Dates sent in another order, which the component says it holds, are
+    // there already. An order that counts, like a list of tags', would have
+    // changed the value, or the component would have answered false (#509).
+    if (
+      goal &&
+      !isSecret &&
+      result === true &&
+      !differs(was, reported()[goal.key]) &&
+      sameEntries(was, goal.value)
+    ) {
+      return already();
+    }
     // A parent can take a controlled value after work of its own, so one
     // that stays gets about a second before it didn't take.
     const stays = () => {
