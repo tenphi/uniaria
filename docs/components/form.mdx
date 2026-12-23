@@ -408,7 +408,8 @@ off. NumberField commits its number and Combobox settles its text first.
   error, "invalid" and "required". A field that can't take focus (in a
   closed `<details>` or a hidden tab) is skipped.
 - **Announcements.** An error shown when focus leaves a field is announced
-  with the field's label, since focus is on the next field already. Errors a
+  with the field's label, since focus is on the next field already. It waits
+  until the screen reader has read that one. Errors a
   submit shows aren't announced one by one: focus reads the first. When focus
   can't move (Enter in the field that is wrong), the form announces the
   first error with its label. A changing error isn't announced again while
