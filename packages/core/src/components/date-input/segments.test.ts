@@ -103,21 +103,27 @@ describe('a day and its month', () => {
   });
 });
 
-it('reads the digits of every script', () => {
-  const digits = (text: string) => [...text].map(digitOf);
-  const all = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
-  for (const text of [
-    '0123456789',
-    '٠١٢٣٤٥٦٧٨٩',
-    '۰۱۲۳۴۵۶۷۸۹',
-    '०१२३४५६७८९',
-    '০১২৩৪৫৬৭৮৯',
-    '၀၁၂၃၄၅၆၇၈၉',
-    '０１２３４５６７８９',
-  ]) {
-    expect(digits(text), text).toEqual(all);
-  }
-  expect(digits('a/²')).toEqual([null, null, null]);
+describe('digits', () => {
+  it('are read in every number system there is', () => {
+    const systems = Intl.supportedValuesOf('numberingSystem');
+    expect(systems.length).toBeGreaterThan(50);
+    for (const numberingSystem of systems) {
+      const text = new Intl.NumberFormat('en', {
+        numberingSystem,
+        useGrouping: false,
+      }).format(9876543210);
+      // Chinese decimals are words, not digits.
+      const expected =
+        numberingSystem === 'hanidec'
+          ? Array(10).fill(null)
+          : [9, 8, 7, 6, 5, 4, 3, 2, 1, 0];
+      expect([...text].map(digitOf), numberingSystem).toEqual(expected);
+    }
+  });
+
+  it('are nothing else', () => {
+    expect([...'a/²'].map(digitOf)).toEqual([null, null, null]);
+  });
 });
 
 describe('a pasted text', () => {
@@ -141,6 +147,9 @@ describe('a pasted text', () => {
     // With its direction marks.
     expect(read('٥\u200f/٤\u200f/٢٠٢٦', 'ar-EG')).toBe('2026-04-05');
     expect(read('2026.4.5')).toBe('2026-04-05');
+    // Full-width, slashes too, and mathematical digits.
+    expect(read('４／５／２０２６')).toBe('2026-04-05');
+    expect(read('𝟒/𝟓/𝟐𝟎𝟐𝟔')).toBe('2026-04-05');
   });
 
   it('is nothing else', () => {

@@ -156,13 +156,15 @@ const isDigit = (char: string) => /^\p{Nd}$/u.test(char);
 
 /**
  * The number a digit of any script stands for, `null` for another
- * character. Every script's ten digits start at a code ending in 0 or 6.
+ * character. Unicode has the ten digits of a set one after the other from
+ * zero, and sets that touch are whole, so the place in the run says it.
  */
 export function digitOf(char: string): number | null {
   if (!isDigit(char)) return null;
   const code = char.codePointAt(0)!;
-  const start = code & ~15;
-  return code - (isDigit(String.fromCodePoint(start)) ? start : start + 6);
+  let start = code;
+  while (isDigit(String.fromCodePoint(start - 1))) start--;
+  return (code - start) % 10;
 }
 
 const DIRECTION_MARKS = /[\u200e\u200f\u061c\u2066-\u2069]/g;
@@ -185,7 +187,8 @@ export function parseDate(
   today: ISODate,
 ): ISODate | null {
   let plain = '';
-  for (const char of withoutMarks(text)) plain += digitOf(char) ?? char;
+  for (const char of withoutMarks(text.normalize('NFKC')))
+    plain += digitOf(char) ?? char;
   plain = plain.trim();
   const iso = /^(\d{4}-\d\d-\d\d)([T ]\d\d:\d\d\S*)?$/.exec(plain)?.[1];
   if (iso !== undefined) return isISODate(iso) ? iso : null;

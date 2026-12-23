@@ -111,24 +111,32 @@ it('takes digits typed before the page hydrates', async () => {
   expect(texts()).toEqual(['11', '05', '2026']);
 });
 
-it('keeps text, focus and the next digits while its owner stores each date late', async () => {
+/** A field whose owner stores each date 300 ms after it was asked for. */
+function renderLate(start: string | null = '2026-04-05') {
+  const asked: (string | null)[] = [];
   const stored: (string | null)[] = [];
   function Late() {
-    const [value, setValue] = useState<string | null>('2026-04-05');
+    const [value, setValue] = useState(start);
     return (
       <Due
         locale="en-US"
         value={value}
-        onValueChange={(next) =>
-          void setTimeout(() => {
+        onValueChange={(next) => {
+          asked.push(next);
+          setTimeout(() => {
             stored.push(next);
             setValue(next);
-          }, 300)
-        }
+          }, 300);
+        }}
       />
     );
   }
   render(<Late />);
+  return { asked, stored };
+}
+
+it('keeps text, focus and the next digits while its owner stores each date late', async () => {
+  const { stored } = renderLate();
   inputs()[0]!.focus();
   const seen = new Set<string>();
   const timer = setInterval(() => seen.add(texts().join('/')));
@@ -144,6 +152,33 @@ it('keeps text, focus and the next digits while its owner stores each date late'
   const after = [...seen].slice([...seen].indexOf('12/25/2') + 1);
   expect(after.filter((text) => !text.startsWith('12/25/'))).toEqual([]);
   expect(texts()).toEqual(['12', '25', '2027']);
+});
+
+it('keeps a change back to the date it started from, though its owner still stores the one before', async () => {
+  const { asked, stored } = renderLate('2026-12-23');
+  inputs()[0]!.focus();
+  await keyboard.press('ArrowDown');
+  await keyboard.press('ArrowUp');
+  expect(texts()).toEqual(['12', '23', '2026']);
+  expect(asked).toEqual(['2026-11-23']);
+  const seen = new Set<string>();
+  const timer = setInterval(() => seen.add(texts().join('/')));
+  // The answer to November comes: December is asked for then.
+  await expect.poll(() => stored).toEqual(['2026-11-23', '2026-12-23']);
+  await new Promise((resolve) => setTimeout(resolve, 1200));
+  clearInterval(timer);
+  expect([...seen]).toEqual(['12/23/2026']);
+  expect(asked).toEqual(['2026-11-23', '2026-12-23']);
+  expect(document.activeElement).toBe(inputs()[0]);
+});
+
+it('keeps a segment emptied again, though its owner still stores the whole date', async () => {
+  const { stored } = renderLate(null);
+  inputs()[0]!.focus();
+  for (const digit of '12232026') await keyboard.press(digit);
+  await keyboard.press('Delete');
+  await expect.poll(() => stored).toEqual(['2026-12-23', null]);
+  expect(texts()).toEqual(['12', '23', '']);
 });
 
 it("has no spinbutton on an iPhone, whose VoiceOver can't focus one, and says the label there", async () => {

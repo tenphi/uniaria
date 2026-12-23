@@ -279,11 +279,17 @@ export const dateInput = defineBehavior({
     let timer: ReturnType<typeof setTimeout> | undefined;
     /** A change went unanswered while a segment was being typed in. */
     let isOverdue = false;
+    /**
+     * A change back to the value while the consumer still answers the one
+     * before. Asked for once it has: now, it would be no change at all.
+     */
+    let owed: ChangeOptions | null = null;
     /** The last value this draft knows of: another is somebody else's. */
     let known: ISODate | null = null;
     const stopAsking = () => {
       asked = [];
       isOverdue = false;
+      owed = null;
       clearTimeout(timer);
     };
     /** Shows the value again. */
@@ -294,7 +300,16 @@ export const dateInput = defineBehavior({
     const giveUp = () => {
       // Never under the person's hands: once the segment is finished.
       if (draft.get()?.typing) isOverdue = true;
-      else goBack();
+      else if (!askOwed()) goBack();
+    };
+    /** Asks for the change that waited, unless the value is it already. */
+    const askOwed = (): boolean => {
+      const change = owed;
+      if (!change || draft.get()?.typing) return false;
+      stopAsking();
+      if (dateOf(fields()) === committed()) return false;
+      ask(change);
+      return true;
     };
     /** Drops a draft that shows what the value does. */
     const settleDraft = () => {
@@ -310,14 +325,14 @@ export const dateInput = defineBehavior({
     ctx.watch(committed, (value) => {
       if (value === known) return;
       known = value;
-      const answered = asked.lastIndexOf(value);
+      const answered = asked.indexOf(value);
       if (answered < 0) {
         stopAsking();
         draft.set(null);
         return;
       }
       asked.splice(0, answered + 1);
-      if (asked.length === 0) stopAsking();
+      if (asked.length === 0 && !askOwed()) stopAsking();
       settleDraft();
     });
 
@@ -329,6 +344,11 @@ export const dateInput = defineBehavior({
       if (date === null && isWhole(current)) return;
       const latest = asked.length > 0 ? asked.at(-1)! : committed();
       if (date === latest) return isOverdue ? goBack() : settleDraft();
+      if (date === committed()) {
+        owed = change;
+        return;
+      }
+      owed = null;
       let isCanceled = false;
       asked.push(date);
       const isTaken = props.value.set(date, {
