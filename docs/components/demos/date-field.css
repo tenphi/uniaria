@@ -1,0 +1,26 @@
+/* The page's layout. The date fields' look is @uniaria/styles' default. */
+:root {
+  font:
+    1rem/1.5 system-ui,
+    sans-serif;
+}
+body {
+  display: grid;
+  gap: 1rem;
+  margin: 1.5rem;
+  background: var(--uni-surface-color);
+  color: var(--uni-text-color);
+}
+form {
+  display: grid;
+  gap: 1rem;
+  justify-items: start;
+}
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+}
+.row > uni-date-field {
+  inline-size: 12rem;
+}

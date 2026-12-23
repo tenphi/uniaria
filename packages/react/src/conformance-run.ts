@@ -26,7 +26,11 @@ export const REACHED = 42;
  * adds its component here. Raise `REACHED` and drop the entries once no
  * scenario below them is waiting.
  */
-const AHEAD: ReadonlyMap<string, number> = new Map();
+const AHEAD: ReadonlyMap<string, number> = new Map([['date-field', 44]]);
+
+/** The phase a component has reached, by its name. */
+export const phaseOf = (component: string): number =>
+  AHEAD.get(component) ?? REACHED;
 
 /**
  * Runs every suite of a definition's component, in roadmap order. `nested`
@@ -40,7 +44,7 @@ export function runComponent(
 ): void {
   registerDefinitions([definition, ...nested]);
   const component = definition.name;
-  const phase = AHEAD.get(component) ?? REACHED;
+  const phase = phaseOf(component);
   const own = suites.filter((suite) => suite.component === component);
   if (own.length === 0) throw new Error(`No suite names "${component}".`);
   // A run per suite, so each registers its scenarios on its own.

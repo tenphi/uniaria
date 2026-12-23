@@ -180,6 +180,16 @@
       "types": "./dist/calendar.d.ts",
       "default": "./dist/calendar.js"
     },
+    "./date-input": {
+      "uniaria-source": "./src/date-input.ts",
+      "types": "./dist/date-input.d.ts",
+      "default": "./dist/date-input.js"
+    },
+    "./date-field": {
+      "uniaria-source": "./src/date-field.ts",
+      "types": "./dist/date-field.d.ts",
+      "default": "./dist/date-field.js"
+    },
     "./tag-field": {
       "uniaria-source": "./src/tag-field.ts",
       "types": "./dist/tag-field.d.ts",

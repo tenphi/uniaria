@@ -26,14 +26,14 @@ One component per task, small commits, in this order:
 2. **Conformance scenarios.** Written from the approved spec in
    `conformance/src/<name>/`, in commits of their own, including
    spoken-output checks with the virtual screen reader. TextInput and
-   NumberInput have no suite of their own: TextField's and NumberField's
-   cover them, and browser tests cover the rest (composition spec).
+   NumberInput have no suite of their own, nor has DateInput: TextField's,
+   NumberField's and DateField's cover them, and browser tests cover the rest (composition spec).
 3. **Definition.** `packages/core/src/components/<name>/`, iterated until the
    scenarios pass in every adapter. Register the subpath in three places:
    `tsdown.config.ts` entry, `package.json` `exports`, and
    `src/ssr-safety.test.ts`.
-4. **Adapters and docs.** Element registering entry (TextInput and
-   NumberInput have none),
+4. **Adapters and docs.** Element registering entry (TextInput,
+   NumberInput and DateInput have none),
    a named-hook entry in React and in Vue (`@uniaria/react/<name>`,
    `@uniaria/vue/<name>`), registered as their `AGENTS.md` says, a size
    limit (`pnpm build && pnpm size:limits`), and the
@@ -99,10 +99,13 @@ disabled `<fieldset>` around it, built in two steps. ToastRegion joined on
 built in the spec's three steps (toasts, swiping, stacks). Calendar joined
 on 2026-12-23 (owner, the Dates and Calendar specs), a control with its
 element `<uni-calendar>`: one date or several, in the first of its spec's two
-steps (dates, then ranges with several months).
+steps (dates, then ranges with several months). DateField joined on
+2026-12-23 (owner, the Dates and DateField specs), a field with its element
+`<uni-date-field>`, and DateInput, the control it is built on: dates, in the
+first of its spec's two steps (dates, then times).
 
 Button also covers navigation (link mode with `href`); there is no separate
 Link component. Field plus a text control is `<Name>Field` (TextField,
 NumberField), and a text control without labelling is `<Name>Input`
-(TextInput, NumberInput; owner, 2026-10-24, the composition spec); TextField covers
+(TextInput, NumberInput, DateInput; owner, 2026-10-24, the composition spec); TextField covers
 `<textarea>` too, so there is no separate TextArea.

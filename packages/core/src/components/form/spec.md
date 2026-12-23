@@ -413,6 +413,7 @@ then the form's, then the browser:
 | `valueMissing`                                                                                   | a detached `required` control of the field's kind: a text input, a checkbox, a `<select>`, or a radio in a detached `<form>` (a lone radio has no group and reports nothing) |
 | `badInput`, `patternMismatch`, `typeMismatch`, `rangeUnderflow`, `rangeOverflow`, `stepMismatch` | the detached control                                                                                                                                                         |
 | `tooShort`, `tooLong`                                                                            | none: the browser gives none for a script-set value, so Form's default is "Use at least {min} characters" and "Use at most {max} characters", in English                     |
+| `unavailable`                                                                                    | none: DateField's "This date isn't available" (DateField spec, Value)                                                                                                        |
 
 Browser messages are in the browser's language, not the page's, and differ
 between engines; a checkbox's ("Please check this box if you want to

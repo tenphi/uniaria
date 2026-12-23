@@ -6,7 +6,7 @@
  * defaults.
  */
 
-/** A built-in check, named as `ValidityState` names it. */
+/** A built-in check, named as `ValidityState` names it, where it does. */
 export type MessageKey =
   | 'valueMissing'
   | 'badInput'
@@ -16,7 +16,9 @@ export type MessageKey =
   | 'rangeOverflow'
   | 'stepMismatch'
   | 'tooShort'
-  | 'tooLong';
+  | 'tooLong'
+  /** A date that can't be picked: a date field's `unavailableDates`. */
+  | 'unavailable';
 
 /** What a message function gets. */
 export interface MessageContext {

@@ -11,6 +11,7 @@ import { calendar } from '@uniaria/core/calendar';
 import { checkbox } from '@uniaria/core/checkbox';
 import { checkboxGroup } from '@uniaria/core/checkbox-group';
 import { combobox } from '@uniaria/core/combobox';
+import { dateField } from '@uniaria/core/date-field';
 import { dialog } from '@uniaria/core/dialog';
 import { disclosure } from '@uniaria/core/disclosure';
 import { disclosureGroup } from '@uniaria/core/disclosure-group';
@@ -40,7 +41,7 @@ import { tree } from '@uniaria/core/tree';
 import { runConformance } from '@uniaria/testing/browser';
 
 import { reactAdapter, registerDefinitions } from './conformance-adapter';
-import { REACHED } from './conformance-run';
+import { phaseOf } from './conformance-run';
 
 registerDefinitions([
   autocomplete,
@@ -49,6 +50,7 @@ registerDefinitions([
   checkbox,
   checkboxGroup,
   combobox,
+  dateField,
   dialog,
   disclosure,
   disclosureGroup,
@@ -76,8 +78,10 @@ registerDefinitions([
   tooltip,
   tree,
 ]);
-runConformance(reactAdapter, suites, {
-  phase: REACHED,
-  screenReader: true,
-  exports: { createToastQueue },
-});
+for (const suite of suites) {
+  runConformance(reactAdapter, [suite], {
+    phase: phaseOf(suite.component),
+    screenReader: true,
+    exports: { createToastQueue },
+  });
+}

@@ -287,6 +287,7 @@ const stop = observe(
 | Tabs          | `tabs`                              | `value`, the tab shown                                        | `setValue`, with its tabs as items                                                              |
 | Slider        | `slider`                            | `value` (a number per thumb), `min`, `max`, `step`            | `setValue`                                                                                      |
 | Calendar      | `calendar`                          | `value`, `month` (`2026-12`), `mode` (`single` or `multiple`) | `setValue`, `setMonth`, `previous`, `next`                                                      |
+| DateField     | `date-input`                        | `value`                                                       | `setValue`, `clear`                                                                             |
 | Splitter      | `resizable`                         | `layout`, `collapsed`                                         | `setLayout`, `collapse`, `expand`, with its panels as items                                     |
 | Toolbar       | `toolbar`                           | `buttons`                                                     | `press`                                                                                         |
 | Disclosure    | `collapsible`                       | `open`                                                        | `setOpen`                                                                                       |

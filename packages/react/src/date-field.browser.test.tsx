@@ -1,0 +1,164 @@
+/**
+ * DateField in React: hydrated over what the server wrote, with a value its
+ * owner stores late, and on an iPhone.
+ */
+
+import { keyboard, releaseInput } from '@uniaria/testing/browser';
+import { StrictMode, useState } from 'react';
+import { flushSync } from 'react-dom';
+import { createRoot, hydrateRoot } from 'react-dom/client';
+import type { Root } from 'react-dom/client';
+import { renderToString } from 'react-dom/server';
+import { afterEach, expect, it, vi } from 'vitest';
+
+import { useDateField } from './date-field';
+
+const PLACES = ['0', '1', '2'];
+
+let root: Root | undefined;
+
+interface DueProps {
+  readonly locale?: string;
+  readonly value?: string | null;
+  onValueChange?(value: string | null): void;
+}
+
+function Due(props: DueProps) {
+  const field = useDateField(
+    'value' in props ? props : { ...props, defaultValue: '2026-04-05' },
+  );
+  const { parts, getItemProps } = field;
+  return (
+    <div {...parts.root}>
+      <span {...parts.label}>Due date</span>
+      <div {...parts.wrapper}>
+        {PLACES.map((key) => (
+          <span key={key}>
+            <input {...getItemProps('segment', key)} />
+            <span {...getItemProps('separator', key)} />
+          </span>
+        ))}
+      </div>
+      <input {...parts.hiddenInput} />
+    </div>
+  );
+}
+
+const inputs = () =>
+  Array.from(document.querySelectorAll<HTMLInputElement>('input[type="text"]'));
+const texts = () => inputs().map((input) => input.value);
+
+function server(app: React.ReactElement) {
+  const container = document.createElement('div');
+  container.innerHTML = renderToString(app);
+  document.body.append(container);
+  return container;
+}
+
+function render(app: React.ReactElement) {
+  const container = document.createElement('div');
+  document.body.append(container);
+  root = createRoot(container);
+  flushSync(() => root!.render(app));
+}
+
+afterEach(async () => {
+  await releaseInput();
+  root?.unmount();
+  root = undefined;
+  document.body.replaceChildren();
+  document.documentElement.removeAttribute('lang');
+  vi.restoreAllMocks();
+});
+
+it('hydrates over the date the server wrote, without a warning', async () => {
+  const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+  const app = (
+    <StrictMode>
+      <Due locale="de" />
+    </StrictMode>
+  );
+  const container = server(app);
+  expect(texts()).toEqual(['05', '04', '2026']);
+  root = hydrateRoot(container, app);
+  await expect
+    .poll(
+      () => container.querySelector('[data-element="Separator"]')!.textContent,
+    )
+    .toBe('.');
+  expect(texts()).toEqual(['05', '04', '2026']);
+  expect(error).not.toHaveBeenCalled();
+});
+
+it("ends up in the page's language over a page the server wrote in English", async () => {
+  vi.spyOn(console, 'error').mockImplementation(() => undefined);
+  document.documentElement.lang = 'de';
+  const container = server(<Due />);
+  expect(texts()).toEqual(['04', '05', '2026']);
+  root = hydrateRoot(container, <Due />);
+  await expect.poll(texts).toEqual(['05', '04', '2026']);
+  expect(inputs()[0]!.getAttribute('aria-label')).toBe('Tag');
+});
+
+it('takes digits typed before the page hydrates', async () => {
+  const onValueChange = vi.fn();
+  const app = <Due locale="en-US" onValueChange={onValueChange} />;
+  const container = server(app);
+  inputs()[0]!.value = '11';
+  root = hydrateRoot(container, app);
+  await expect.poll(() => onValueChange.mock.calls).toHaveLength(1);
+  expect(onValueChange.mock.calls[0]![0]).toBe('2026-11-05');
+  expect(texts()).toEqual(['11', '05', '2026']);
+});
+
+it('keeps text, focus and the next digits while its owner stores each date late', async () => {
+  const stored: (string | null)[] = [];
+  function Late() {
+    const [value, setValue] = useState<string | null>('2026-04-05');
+    return (
+      <Due
+        locale="en-US"
+        value={value}
+        onValueChange={(next) =>
+          void setTimeout(() => {
+            stored.push(next);
+            setValue(next);
+          }, 300)
+        }
+      />
+    );
+  }
+  render(<Late />);
+  inputs()[0]!.focus();
+  const seen = new Set<string>();
+  const timer = setInterval(() => seen.add(texts().join('/')));
+  for (const digit of '1225') await keyboard.press(digit);
+  await keyboard.press('2');
+  await expect.poll(() => stored).toEqual(['2026-12-05', '2026-12-25']);
+  await expect.poll(texts).toEqual(['12', '25', '2']);
+  expect(document.activeElement).toBe(inputs()[2]);
+  for (const digit of '027') await keyboard.press(digit);
+  await expect.poll(() => stored.at(-1)).toBe('2027-12-25');
+  clearInterval(timer);
+  // Never the text from before, even for a moment.
+  const after = [...seen].slice([...seen].indexOf('12/25/2') + 1);
+  expect(after.filter((text) => !text.startsWith('12/25/'))).toEqual([]);
+  expect(texts()).toEqual(['12', '25', '2027']);
+});
+
+it("has no spinbutton on an iPhone, whose VoiceOver can't focus one, and says the label there", async () => {
+  vi.spyOn(navigator, 'platform', 'get').mockReturnValue('iPhone');
+  render(<Due locale="en-US" />);
+  await expect.poll(() => inputs()[0]!.hasAttribute('role')).toBe(false);
+  const [month] = inputs();
+  for (const name of ['aria-valuenow', 'aria-valuetext', 'aria-valuemax']) {
+    expect(month!.hasAttribute(name), name).toBe(false);
+  }
+  const names = month!
+    .getAttribute('aria-labelledby')!
+    .split(' ')
+    .map((id) => document.getElementById(id));
+  expect(names[0]).toBe(month);
+  expect(names[1]!.textContent).toBe('Due date');
+  expect(month!.getAttribute('aria-label')).toBe('month');
+});

@@ -40,5 +40,7 @@
   "@uniaria/react/text-input": 16.5,
   "@uniaria/react/number-input": 31.5,
   "@uniaria/react/toast-region": 31,
-  "@uniaria/react/calendar": 35.5
+  "@uniaria/react/calendar": 35.5,
+  "@uniaria/react/date-field": 27.5,
+  "@uniaria/react/date-input": 21
 }

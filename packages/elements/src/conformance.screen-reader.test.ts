@@ -14,6 +14,7 @@ import './calendar';
 import './checkbox';
 import './checkbox-group';
 import './combobox';
+import './date-field';
 import './dialog';
 import './disclosure';
 import './disclosure-group';
@@ -41,10 +42,12 @@ import './toolbar';
 import './tooltip';
 import './tree';
 import { elementsAdapter } from './conformance-adapter';
-import { REACHED } from './conformance-run';
+import { phaseOf } from './conformance-run';
 
-runConformance(elementsAdapter, suites, {
-  phase: REACHED,
-  screenReader: true,
-  exports: { createToastQueue },
-});
+for (const suite of suites) {
+  runConformance(elementsAdapter, [suite], {
+    phase: phaseOf(suite.component),
+    screenReader: true,
+    exports: { createToastQueue },
+  });
+}

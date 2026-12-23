@@ -48,7 +48,7 @@ paths:
 - Adapters are generic over definitions. `@uniaria/react`, `@uniaria/vue` and
   `@uniaria/elements` contain no component-specific behavior, only optional thin sugar
   (`@uniaria/elements` also has one registering entry per component that has
-  an element: every one but TextInput and NumberInput).
+  an element: every one but TextInput, NumberInput and DateInput).
 - Composite components compose definitions with `ctx.use(def, props)`. Select
   is Listbox + Popover + trigger and Combobox is Autocomplete + Popover, where
   Autocomplete is Field + TextInput + Listbox (composition spec), so there is
@@ -84,15 +84,16 @@ paths:
   and a panel) and DisclosureGroup (owner, 2026-12-07, #234), MenuList and
   Menu (owner, 2026-12-07, the Menu spec), Tree (owner, 2026-12-07, the
   Tree spec), TagGroup (owner, 2026-12-07, the TagGroup spec, #318),
-  Calendar (owner, 2026-12-23, the Calendar spec).
+  Calendar (owner, 2026-12-23, the Calendar spec), DateInput (owner,
+  2026-12-23, the Dates spec).
   Fields are Field around a control, with a form value: TextField (Field
-  and TextInput), NumberField (Field and NumberInput), Select, Combobox,
+  and TextInput), NumberField (Field and NumberInput), DateField (Field and DateInput), Select, Combobox,
   TagField (Autocomplete, Popover and TagGroup; owner, 2026-12-08, #362),
   Slider (Field around its track and
   thumbs; owner, 2026-12-06, #123), and the checkbox, switch and radio
-  components. One Field per control: TextInput and NumberInput have no
-  labelling (NumberInput's `labelledBy` points at a label its consumer
-  renders), Listbox, Autocomplete, TagGroup and Calendar keep Field's parts
+  components. One Field per control: TextInput, NumberInput and DateInput have no
+  labelling (NumberInput's and DateInput's `labelledBy` points at a label its
+  consumer renders), Listbox, Autocomplete, TagGroup and Calendar keep Field's parts
   as optional parts, and a composite maps its control's Field instead of
   adding a second (Select leaves Listbox's out, Autocomplete labels its
   input and list with its own, Combobox and TagField map Autocomplete's,

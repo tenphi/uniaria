@@ -61,6 +61,7 @@ const COMPONENTS = {
   'tag-group': 'tagGroup',
   'toast-region': 'toastRegion',
   calendar: 'calendar',
+  'date-field': 'dateField',
   'tag-field': 'tagField',
   tree: 'tree',
 };
@@ -73,6 +74,7 @@ const DEFINITIONS = {
   ...COMPONENTS,
   'text-input': 'textInput',
   'number-input': 'numberInput',
+  'date-input': 'dateInput',
 };
 
 const ADAPTERS = {

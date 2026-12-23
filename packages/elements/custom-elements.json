@@ -7529,6 +7529,347 @@
     },
     {
       "kind": "javascript-module",
+      "path": "dist/date-field.js",
+      "declarations": [
+        {
+          "kind": "class",
+          "name": "UniDateField",
+          "description": "A date typed in segments, in the order of the page's language, with limits, unavailable dates and form support.",
+          "customElement": true,
+          "tagName": "uni-date-field",
+          "superclass": { "name": "HTMLElement" },
+          "attributes": [
+            {
+              "name": "default-value",
+              "description": "The date, `YYYY-MM-DD`. Changes come from `valueChange`.",
+              "type": { "text": "string | null" },
+              "default": "null",
+              "fieldName": "defaultValue"
+            },
+            {
+              "name": "min-value",
+              "description": "The first and the last date that is valid. An empty segment stepped with an arrow starts in them.",
+              "type": { "text": "string" },
+              "fieldName": "minValue"
+            },
+            {
+              "name": "max-value",
+              "description": "The first and the last date that is valid. An empty segment stepped with an arrow starts in them.",
+              "type": { "text": "string" },
+              "fieldName": "maxValue"
+            },
+            {
+              "name": "unavailable-dates",
+              "description": "Dates that aren't valid.",
+              "type": {
+                "text": "readonly DateMatcher[] | ((date: string) => boolean)"
+              },
+              "fieldName": "unavailableDates"
+            },
+            {
+              "name": "locale",
+              "description": "A BCP 47 tag, such as `de-DE`.",
+              "type": { "text": "string" },
+              "fieldName": "locale"
+            },
+            {
+              "name": "empty-label",
+              "description": "What an empty segment is read as.",
+              "type": { "text": "string" },
+              "default": "\"Empty\"",
+              "fieldName": "emptyLabel"
+            },
+            {
+              "name": "disabled",
+              "description": "No focus and no changes, and nothing submits.",
+              "type": { "text": "boolean" },
+              "default": "false",
+              "fieldName": "isDisabled"
+            },
+            {
+              "name": "readonly",
+              "description": "Takes focus and copies, and nothing changes.",
+              "type": { "text": "boolean" },
+              "default": "false",
+              "fieldName": "isReadOnly"
+            },
+            {
+              "name": "required",
+              "description": "A date must be typed.",
+              "type": { "text": "boolean" },
+              "default": "false",
+              "fieldName": "isRequired"
+            },
+            {
+              "name": "invalid",
+              "description": "Unset, a date outside the limits or unavailable is invalid. In a Form, the form's errors decide.",
+              "type": { "text": "boolean" },
+              "fieldName": "isInvalid"
+            },
+            {
+              "name": "labelled-by",
+              "description": "More ids that name the group, after the label's.",
+              "type": { "text": "string" },
+              "fieldName": "labelledBy"
+            },
+            {
+              "name": "described-by",
+              "description": "More ids for `aria-describedby`, after the description and the error.",
+              "type": { "text": "string" },
+              "fieldName": "describedBy"
+            },
+            {
+              "name": "name",
+              "description": "Sets `name`.",
+              "type": { "text": "string" },
+              "fieldName": "name"
+            },
+            {
+              "name": "validation-trigger",
+              "description": "Sets `validationTrigger`.",
+              "type": { "text": "string" },
+              "fieldName": "validationTrigger"
+            },
+            {
+              "name": "validation-delay",
+              "description": "Sets `validationDelay`.",
+              "type": { "text": "number" },
+              "fieldName": "validationDelay"
+            },
+            {
+              "name": "depends-on",
+              "description": "Sets `dependsOn`.",
+              "type": { "text": "unknown[]" },
+              "default": "[]",
+              "fieldName": "dependsOn"
+            },
+            {
+              "name": "preserve",
+              "description": "Sets `shouldPreserve`.",
+              "type": { "text": "boolean" },
+              "default": "true",
+              "fieldName": "shouldPreserve"
+            },
+            {
+              "name": "form",
+              "description": "The id of the element its `form` link names; an empty value means none.",
+              "type": { "text": "string" }
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "value",
+              "type": { "text": "string | null" },
+              "description": "The date, `YYYY-MM-DD`. Changes come from `valueChange`. Reads the current value; setting it controls the value, and `undefined` lets it go."
+            },
+            {
+              "kind": "field",
+              "name": "defaultValue",
+              "type": { "text": "string | null" },
+              "description": "The date, `YYYY-MM-DD`. Changes come from `valueChange`.",
+              "default": "null",
+              "attribute": "default-value"
+            },
+            {
+              "kind": "field",
+              "name": "minValue",
+              "type": { "text": "string" },
+              "description": "The first and the last date that is valid. An empty segment stepped with an arrow starts in them.",
+              "attribute": "min-value"
+            },
+            {
+              "kind": "field",
+              "name": "maxValue",
+              "type": { "text": "string" },
+              "description": "The first and the last date that is valid. An empty segment stepped with an arrow starts in them.",
+              "attribute": "max-value"
+            },
+            {
+              "kind": "field",
+              "name": "unavailableDates",
+              "type": {
+                "text": "readonly DateMatcher[] | ((date: string) => boolean)"
+              },
+              "description": "Dates that aren't valid.",
+              "attribute": "unavailable-dates"
+            },
+            {
+              "kind": "field",
+              "name": "locale",
+              "type": { "text": "string" },
+              "description": "A BCP 47 tag, such as `de-DE`.",
+              "attribute": "locale"
+            },
+            {
+              "kind": "field",
+              "name": "segmentLabels",
+              "type": {
+                "text": "{ year?: string; month?: string; day?: string }"
+              },
+              "description": "The segments' names."
+            },
+            {
+              "kind": "field",
+              "name": "segmentPlaceholders",
+              "type": {
+                "text": "{ year?: string; month?: string; day?: string }"
+              },
+              "description": "What an empty segment shows."
+            },
+            {
+              "kind": "field",
+              "name": "emptyLabel",
+              "type": { "text": "string" },
+              "description": "What an empty segment is read as.",
+              "default": "\"Empty\"",
+              "attribute": "empty-label"
+            },
+            {
+              "kind": "field",
+              "name": "isDisabled",
+              "type": { "text": "boolean" },
+              "description": "No focus and no changes, and nothing submits.",
+              "default": "false",
+              "attribute": "disabled"
+            },
+            {
+              "kind": "field",
+              "name": "isReadOnly",
+              "type": { "text": "boolean" },
+              "description": "Takes focus and copies, and nothing changes.",
+              "default": "false",
+              "attribute": "readonly"
+            },
+            {
+              "kind": "field",
+              "name": "isRequired",
+              "type": { "text": "boolean" },
+              "description": "A date must be typed.",
+              "default": "false",
+              "attribute": "required"
+            },
+            {
+              "kind": "field",
+              "name": "isInvalid",
+              "type": { "text": "boolean" },
+              "description": "Unset, a date outside the limits or unavailable is invalid. In a Form, the form's errors decide.",
+              "attribute": "invalid"
+            },
+            {
+              "kind": "field",
+              "name": "labelElementType",
+              "type": { "text": "string" },
+              "description": "The label's tag.",
+              "default": "\"span\""
+            },
+            {
+              "kind": "field",
+              "name": "labelledBy",
+              "type": { "text": "string" },
+              "description": "More ids that name the group, after the label's.",
+              "attribute": "labelled-by"
+            },
+            {
+              "kind": "field",
+              "name": "describedBy",
+              "type": { "text": "string" },
+              "description": "More ids for `aria-describedby`, after the description and the error.",
+              "attribute": "described-by"
+            },
+            {
+              "kind": "field",
+              "name": "name",
+              "type": { "text": "string" },
+              "description": "The `name` prop.",
+              "attribute": "name"
+            },
+            {
+              "kind": "field",
+              "name": "validate",
+              "type": { "text": "string" },
+              "description": "The `validate` prop."
+            },
+            {
+              "kind": "field",
+              "name": "validationTrigger",
+              "type": { "text": "string" },
+              "description": "The `validationTrigger` prop.",
+              "attribute": "validation-trigger"
+            },
+            {
+              "kind": "field",
+              "name": "validationDelay",
+              "type": { "text": "number" },
+              "description": "The `validationDelay` prop.",
+              "attribute": "validation-delay"
+            },
+            {
+              "kind": "field",
+              "name": "validationMessages",
+              "type": { "text": "string" },
+              "description": "The `validationMessages` prop."
+            },
+            {
+              "kind": "field",
+              "name": "dependsOn",
+              "type": { "text": "unknown[]" },
+              "description": "The `dependsOn` prop.",
+              "default": "[]",
+              "attribute": "depends-on"
+            },
+            {
+              "kind": "field",
+              "name": "isEqual",
+              "type": { "text": "string" },
+              "description": "The `isEqual` prop."
+            },
+            {
+              "kind": "field",
+              "name": "shouldPreserve",
+              "type": { "text": "boolean" },
+              "description": "The `shouldPreserve` prop.",
+              "default": "true",
+              "attribute": "preserve"
+            },
+            {
+              "kind": "field",
+              "name": "instance",
+              "type": { "text": "Instance" },
+              "readonly": true,
+              "description": "The behavior instance the element drives."
+            }
+          ],
+          "events": [
+            {
+              "name": "valuechange",
+              "type": { "text": "CustomEvent<string | null>" },
+              "description": "A finished segment makes another date, or a whole date loses a segment (`null`). `detail` is the new `value`, and `reason`, `source` and `event` say why. Cancelable: `preventDefault()` keeps the value."
+            }
+          ]
+        }
+      ],
+      "exports": [
+        {
+          "kind": "js",
+          "name": "UniDateField",
+          "declaration": {
+            "name": "UniDateField",
+            "module": "dist/date-field.js"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "uni-date-field",
+          "declaration": {
+            "name": "UniDateField",
+            "module": "dist/date-field.js"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "javascript-module",
       "path": "dist/tag-field.js",
       "declarations": [
         {

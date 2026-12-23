@@ -57,9 +57,9 @@ Import from these paths, never from files inside a package.
 ### Components
 
 Every component has a subpath of `@uniaria/core` that exports its definition,
-and every one but TextInput and NumberInput a registering entry of the same
+and every one but TextInput, NumberInput and DateInput a registering entry of the same
 name in `@uniaria/elements`. TextInput is the native input inside the text
-fields, and NumberInput the number input inside NumberField, for definitions
+fields, NumberInput the number input inside NumberField, and DateInput the segments inside DateField, for definitions
 and field layouts that compose them.
 
 | Subpath            | Definition        | Element                  | Page                                                                                 |
@@ -79,6 +79,8 @@ and field layouts that compose them.
 | `radio`            | `radio`           | `<uni-radio>`            | [RadioGroup](../components/radio-group.mdx)                                          |
 | `slider`           | `slider`          | `<uni-slider>`           | [Slider](../components/slider.mdx)                                                   |
 | `calendar`         | `calendar`        | `<uni-calendar>`         | [Calendar](../components/calendar.mdx)                                               |
+| `date-input`       | `dateInput`       | None                     | [Custom components](../guide/custom-components.md#build-on-the-controls)             |
+| `date-field`       | `dateField`       | `<uni-date-field>`       | [DateField](../components/date-field.mdx)                                            |
 | `splitter`         | `splitter`        | `<uni-splitter>`         | [Splitter](../components/splitter.mdx)                                               |
 | `toolbar`          | `toolbar`         | `<uni-toolbar>`          | [Toolbar](../components/toolbar.mdx)                                                 |
 | `disclosure`       | `disclosure`      | `<uni-disclosure>`       | [Disclosure](../components/disclosure.mdx)                                           |

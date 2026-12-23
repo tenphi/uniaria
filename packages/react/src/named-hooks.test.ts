@@ -40,6 +40,8 @@ const ENTRIES = {
   'tag-group': () => import('./tag-group'),
   'toast-region': () => import('./toast-region'),
   calendar: () => import('./calendar'),
+  'date-input': () => import('./date-input'),
+  'date-field': () => import('./date-field'),
   'tag-field': () => import('./tag-field'),
   tree: () => import('./tree'),
 };

@@ -31,7 +31,8 @@ There are two levels, as with NumberField:
 Everything below is about both dates and times unless it says otherwise.
 
 Built in two steps: dates (Dates spec, step 3), then times and dates with a
-time (step 4).
+time (step 4). Dates are built. "Settled while building" marks
+the details added on 2026-12-23, with the implementation.
 
 Not part of DateField:
 
@@ -64,7 +65,7 @@ Not part of DateField:
 | ----------------------------- | --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
 | root                          | any; usually `div`    | state attributes                                                                                                                                                                                                                                                             | The outermost element.                                                                                     |
 | label                         | `span` by default     | as Field's                                                                                                                                                                                                                                                                   | A press focuses the first empty segment, else the first.                                                   |
-| wrapper                       | any; usually `div`    | `role="group"`, `aria-labelledby`, `aria-describedby`; state attributes                                                                                                                                                                                                      | The box around the segments, and Field's control. A press on it outside a segment focuses the nearest one. |
+| wrapper                       | any; usually `div`    | `role="group"`, `aria-labelledby`, `aria-describedby`, `dir` in some languages (Right to left); state attributes                                                                                                                                                             | The box around the segments, and Field's control. A press on it outside a segment focuses the nearest one. |
 | **segment** (item)            | `input`               | `type="text"`, `role="spinbutton"`, `inputmode`, `aria-label`, `aria-valuenow`, `aria-valuemin`, `aria-valuemax`, `aria-valuetext`, `aria-invalid`, `placeholder`, `autocomplete="off"`, `required`, `disabled`, `readonly`; the `value` property; `data-type`, `data-empty` | Key: its place, `"0"` first. `data-type` says which part of the date it holds now.                         |
 | **separator** (item)          | any; usually `span`   | `aria-hidden="true"`; **element-owned**: what the language puts after the segment with that key: "/", ".", ":", or nothing                                                                                                                                                   | Optional.                                                                                                  |
 | hiddenInput                   | `input type="hidden"` | `name`, `disabled`, `form`; the `value` property                                                                                                                                                                                                                             | Optional. What a native form submits: `2026-12-23`.                                                        |
@@ -123,8 +124,28 @@ How many segments to render:
   becomes the month's last day.
 - **A two-digit year** becomes the nearest one when focus leaves the segment:
   `26` is 2026 and `84` is 1984.
+  Two that are as far (50 years): the earlier one. `00` is 2000, and three
+  digits stay as they are (0202). "Today" is the device's clock.
 - **The time's part of a date** can be left alone: DatePicker fills it when a
   day is picked (its spec).
+
+Settled while building:
+
+- **February 31 over a whole date.** From January 31, stepping the month shows
+  02/31 while the value stays January 31. Nothing is reported until the date
+  exists, or focus leaves the field, Enter is pressed or the form submits.
+- **A value the consumer controls** may come late, or never. What is typed
+  stays for up to a second after the last change that was asked for, then the
+  segments show the value again, once no segment has unfinished digits. Answers
+  to changes that were asked for never touch the digits being typed. Any other
+  value from outside replaces them. A cancelled change goes back at once.
+- **Invalid.** `problem` always says what is wrong. Outside a form, a date
+  outside the limits or an unavailable one is invalid at once, and half a date
+  isn't. In a form, the form says when errors show.
+- **Why a change happened:** `input` for digits, separators, Backspace, Delete,
+  paste and cut; `step` for the arrow and page keys, Home and End; `commit` for
+  what was half typed when focus leaves, on Enter or on a submit; `reset`,
+  `action`, and `clear` for an agent's.
 
 In a Form (Form spec) the field reports its own problems under the names the
 form's `validationMessages` already has, as NumberField does:
@@ -153,10 +174,50 @@ form's `validationMessages` already has, as NumberField does:
 | Enter                 | Submits the form, as in any input.                                                                                                    |
 
 - **Paste** fills the whole field from an ISO date or from one in the page's
-  format. Text that is neither changes nothing.
-- **Copy** with a whole value copies it all, as shown: "12/23/2026".
+  format. Text that is neither changes nothing. A time after an ISO date is
+  dropped. The page's format is three numbers in the language's order with any
+  separators, or year first when it has four digits. A date that doesn't exist
+  changes nothing. A drop does the same as a paste.
+- **Copy** with a whole value copies it all, as shown: "12/23/2026". Cut copies
+  the same and empties the segment. Half a date, or a part of a segment's text,
+  is left to the browser.
 - Digits of other scripts (Arabic, Persian, Devanagari) are read, and shown
   where the language uses them.
+
+Settled while building:
+
+- **Digits.** `0` then `4` is April, and `0` alone is nothing once focus leaves.
+  The day takes up to 31 while it is typed, whatever the month, so `3` waits. A
+  digit that doesn't fit starts the segment over: `1`, `5` is May.
+- **A separator** typed right after focus moved on by itself is skipped, so
+  "12/25/2026" can be typed as it is written.
+- **The day's highest value** for the arrows and `aria-valuemax` is its month's
+  last day: 29 in February without a year, 31 without a month.
+- **An empty segment** stepped with an arrow or a page key starts at today's
+  date, moved into the limits when it is outside them.
+- **Enter without a submit button.** A browser then submits only a form with one
+  text field. The segments count as one field, as `<input type="date">` does, so
+  UniAria submits the form itself. A second text field, or a second DateField,
+  stops it as the browser would. So does a submit button that is disabled.
+- **What reaches a segment without a key press** counts the same: a phone's
+  keyboard (`beforeinput`, `input`), an input method's text once its composition
+  ends, autofill, and digits typed before the page's script ran. Undo does
+  nothing, since the browser wrote none of the text.
+
+## Right to left
+
+Hebrew, Persian and Urdu write a date's numbers left to right: 05.04.2026. A page
+in them lays inputs out right to left, so the date would read 2026.04.05.
+
+- **The group that holds the segments gets `dir="ltr"`** there. It is found by
+  what `Intl` gives, not by a list: Arabic's separators have direction marks,
+  which turn the order around on purpose, and these languages' have none.
+- **It is DateInput's part,** so in DatePicker the buttons stay on the page's
+  side.
+- **A `dir` the consumer set wins.**
+- **The segments still sit at the page's start.** The look does that
+  (`@uniaria/styles`).
+- **Arrow Left and Right** go by what is on screen.
 
 ## ARIA and state attributes per state
 
@@ -177,6 +238,12 @@ form's `validationMessages` already has, as NumberField does:
 - A form that finds the field invalid focuses the first empty segment, else the
   first.
 
+## On the server
+
+With `locale`, the server writes the whole date. Without it, `en-US` until the
+page runs, as Calendar. The separators, the wrapper's `dir` and what differs on
+iOS come once the page runs.
+
 ## Announcements
 
 - **A segment that changes** while it has focus is announced assertively, as
@@ -184,6 +251,13 @@ form's `validationMessages` already has, as NumberField does:
   that changed, and NVDA the number without the month's name.
 - NVDA reads a new number by itself, so outside Apple devices only a segment
   that has a name (the month, AM/PM) is announced.
+- **Half a number is announced as it stands**, on Apple's devices only (settled
+  while building): "1", then "20", "202". VoiceOver reads the digit that went
+  away instead: "2" for a 1 typed over 12. It is never announced as a month,
+  since "January" for the 1 of 12 would be wrong. NVDA reads each digit itself,
+  so it gets nothing more. Each announcement replaces the one before it.
+- **Not tried on iOS:** VoiceOver there may read the typed key itself, and so
+  say it twice.
 
 ## Pointer and touch
 
@@ -213,18 +287,33 @@ Tried on 2026-12-23 with plain HTML in Chromium, while drafting this spec
 | Arrow Down                        | "**selection replaced 1**"                              | "11"                                                            |
 | Arrow Down, with the announcement | "11 – November", sometimes after "selection replaced 1" | "11. 11 – November"                                             |
 
+Tried again on 2026-12-23 with the real component
+([run 3](https://github.com/tenphi/uniaria/actions/runs/51369434287),
+[run 4](https://github.com/tenphi/uniaria/actions/runs/51378095622)):
+
+| What happens                          | VoiceOver                                              | NVDA                                          |
+| ------------------------------------- | ------------------------------------------------------ | --------------------------------------------- |
+| `1` typed over 12, without a message  | "**2**"                                                | "1. unselected"                               |
+| the same, with the announcement       | "2. 1"                                                 | the same: nothing is announced                |
+| the second digit, next segment filled | "23 day stepper", or only "11"                         | "1. day, spin button, editable, selected 23"  |
+| the second digit, next segment empty  | "2. 12". The next segment's name in about one of three | "2. day, spin button, editable, ––, blank"    |
+| Delete                                | "Empty"                                                | "blank. Empty. selection removed" (the month) |
+
+The missing name of the next segment is a gap: moving focus before the full
+segment's text is written didn't change it.
+
 Both read the field's label once, on the way in, so the segments don't repeat
 it (except on iOS, which reads no groups).
 
 ## Expected spoken output
 
-From the virtual screen reader, to be confirmed by the conformance scenarios:
+From the virtual screen reader:
 
 | State            | Spoken phrase                                                               |
 | ---------------- | --------------------------------------------------------------------------- |
 | the wrapper      | `group, Due date`                                                           |
-| a filled segment | `spinbutton, month, current value 12 – December, max value 12, min value 1` |
-| an empty one     | `spinbutton, day, current value Empty, max value 31, min value 1`           |
+| a filled segment | `spinbutton, month, max value 12, min value 1, current value 12 – December` |
+| an empty one     | `spinbutton, day, max value 31, min value 1, current value Empty`           |
 | Arrow Down       | `assertive: 11 – November`                                                  |
 
 ## Agent bridge
