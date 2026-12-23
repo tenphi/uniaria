@@ -249,12 +249,21 @@ Tried on 2026-12-23 with plain HTML in Chromium, while drafting this spec
 So the cell takes focus and each week has a short name. The other way, React
 Aria's, is a button in each cell inside `role="application"`, which takes
 NVDA's reading keys away in the whole calendar. Leaving out
-`aria-selected="false"` should also drop NVDA's "not selected"; the first
-scenarios check it.
+`aria-selected="false"` also drops NVDA's "not selected".
+
+Confirmed with the built component on 2026-12-23, in React and the elements
+([run 3](https://github.com/tenphi/uniaria/actions/runs/51332984755)):
+
+| What happens                         | VoiceOver                                                                                                  | NVDA                                                                                                     |
+| ------------------------------------ | ---------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| Tab into the grid                    | "Wednesday, December 23, 2026 23 current date column 4, row 20 – 26 December 2026 table 7 columns, 6 rows" | "Departure, grouping. December 2026, table. Wednesday, December 23, 2026, row 5, column 4, current date" |
+| Arrow Right                          | "Thursday, December 24, 2026 24 column 5, row 20 – 26"                                                     | "Thursday, December 24, 2026, column 5"                                                                  |
+| a page key, the day in the same cell | "Saturday, March 14, 2026"                                                                                 | the same                                                                                                 |
+| Next                                 | "January 2027"                                                                                             | the same                                                                                                 |
 
 ## Expected spoken output
 
-From the virtual screen reader, to be confirmed by the conformance scenarios:
+From the virtual screen reader:
 
 | State            | Spoken phrase                                      |
 | ---------------- | -------------------------------------------------- |
