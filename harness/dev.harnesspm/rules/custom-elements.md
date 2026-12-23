@@ -31,9 +31,11 @@ paths: ['/packages/elements/**']
   (its text), its hidden `<select>` (its `<option>`s; TagField's too,
   owner, 2026-12-08, #362), Tooltip's `text`
   (the text it shows), Field's `errorText` (the first error a form
-  found) and Slider's `output` (the value text) are the five (Select spec,
-  Resolved questions 10 and 11; the items spec, Resolved questions 5; the
-  Form spec, Resolved questions 5; the Slider spec, Anatomy).
+  found), Slider's `output` (the value text) and Calendar's `heading`,
+  `weekday` and `dayNumber` (the names and numbers of a month) are the eight
+  (Select spec, Resolved questions 10 and 11; the items spec, Resolved
+  questions 5; the Form spec, Resolved questions 5; the Slider spec, Anatomy;
+  the Dates spec, Fixed places).
 - Parts are found by a query that stops at nested UniAria elements of any
   kind (a nested element can still be a part itself), plus a
   `MutationObserver` for parts added later. Listeners are delegated from the

@@ -1,0 +1,570 @@
+---
+title: Calendar
+description: A month as a grid of days to pick one date or several from, with limits, unavailable dates and full keyboard navigation.
+---
+
+import { Preview, Tab, Tabs } from '@tenphi/cookbook/components';
+
+import css from './demos/calendar.css?raw';
+import html from './demos/calendar.html?raw';
+import javascript from './demos/calendar.js?raw';
+
+A calendar shows a month as a grid of days and lets the user pick one date, or
+several in multiple mode. It stays open on the page. There is no native element
+for it. UniAria gets the names of months and days from the browser, moves focus
+between the days, goes on into other months, and handles limits and dates that
+can't be picked.
+
+You render the grid once: 6 weeks of 7 days, whatever the month. UniAria writes
+the dates into it. So **going to another month renders nothing**, and a page of
+plain HTML needs no script to build the days.
+
+It follows the WAI-ARIA [Grid pattern](https://www.w3.org/WAI/ARIA/apg/patterns/grid/),
+as the APG's [date picker dialog](https://www.w3.org/WAI/ARIA/apg/patterns/dialog-modal/examples/datepicker-dialog/)
+uses it.
+
+<Preview
+  title="Calendars"
+  scripts={['/demo/calendar.js']}
+  html={html}
+  css={css}
+  javascript={javascript}
+/>
+
+## Usage
+
+<Tabs label="Usage">
+<Tab label="React">
+
+```tsx
+import { useCalendar } from '@uniaria/react/calendar';
+
+const WEEKS = [0, 1, 2, 3, 4, 5];
+const DAYS = [0, 1, 2, 3, 4, 5, 6];
+
+export function Departure(props: { onChange(date: string | null): void }) {
+  const calendar = useCalendar({
+    minValue: '2026-12-01',
+    onValueChange: (date) => props.onChange(date as string | null),
+  });
+  const { parts, getItemProps } = calendar;
+  return (
+    <div {...parts.root}>
+      <span {...parts.label}>Departure</span>
+      <button {...parts.previous}>‹</button>
+      <h2 {...parts.heading} />
+      <button {...parts.next}>›</button>
+      <table {...getItemProps('grid', '0')}>
+        <thead>
+          <tr>
+            {DAYS.map((day) => (
+              <th key={day} {...getItemProps('weekday', String(day))} />
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {WEEKS.map((week) => (
+            <tr key={week} {...getItemProps('week', String(week))}>
+              {DAYS.map((day) => {
+                const place = String(week * 7 + day);
+                return (
+                  <td key={place} {...getItemProps('day', place)}>
+                    <span {...getItemProps('dayNumber', place)} />
+                  </td>
+                );
+              })}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+```
+
+Leave the heading, the weekdays and the day numbers empty: UniAria writes
+their text.
+
+</Tab>
+<Tab label="Vue">
+
+```vue
+<script setup lang="ts">
+import { useCalendar } from '@uniaria/vue/calendar';
+
+const emit = defineEmits<{ change: [date: string | null] }>();
+
+const { parts, getItemProps } = useCalendar({
+  minValue: '2026-12-01',
+  onValueChange: (date) => emit('change', date as string | null),
+});
+</script>
+
+<template>
+  <div v-bind="parts.root">
+    <span v-bind="parts.label">Departure</span>
+    <button v-bind="parts.previous">‹</button>
+    <h2 v-bind="parts.heading" />
+    <button v-bind="parts.next">›</button>
+    <table v-bind="getItemProps('grid', '0')">
+      <thead>
+        <tr>
+          <th
+            v-for="day in 7"
+            :key="day"
+            v-bind="getItemProps('weekday', String(day - 1))"
+          />
+        </tr>
+      </thead>
+      <tbody>
+        <tr
+          v-for="week in 6"
+          :key="week"
+          v-bind="getItemProps('week', String(week - 1))"
+        >
+          <td
+            v-for="day in 7"
+            :key="day"
+            v-bind="getItemProps('day', String((week - 1) * 7 + day - 1))"
+          >
+            <span
+              v-bind="
+                getItemProps('dayNumber', String((week - 1) * 7 + day - 1))
+              "
+            />
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</template>
+```
+
+Leave the heading, the weekdays and the day numbers empty: UniAria writes
+their text.
+
+</Tab>
+<Tab label="HTML">
+
+```html
+<uni-calendar id="departure" min-value="2026-12-01">
+  <div data-uni="calendar">
+    <span data-element="Label">Departure</span>
+    <button data-element="Previous">‹</button>
+    <h2 data-element="Heading"></h2>
+    <button data-element="Next">›</button>
+    <table data-element="Grid" data-key="0">
+      <thead>
+        <tr>
+          <th data-element="Weekday" data-key="0"></th>
+          <!-- … to 6 -->
+        </tr>
+      </thead>
+      <tbody>
+        <tr data-element="Week" data-key="0">
+          <td data-element="Day" data-key="0">
+            <span data-element="DayNumber" data-key="0"></span>
+          </td>
+          <!-- … to 6 -->
+        </tr>
+        <!-- … 6 rows, days 0 to 41 -->
+      </tbody>
+    </table>
+  </div>
+</uni-calendar>
+
+<script type="module">
+  import '@uniaria/elements/calendar';
+
+  const departure = document.querySelector('#departure');
+  departure.addEventListener('valuechange', (event) => {
+    console.log('Picked', event.detail);
+  });
+</script>
+```
+
+The demo's HTML tab has the whole table. Leave the heading, the weekdays and
+the day numbers empty: UniAria writes their text.
+
+</Tab>
+</Tabs>
+
+### Dates are strings
+
+A date is an ISO 8601 string, as in `<input type="date">`: `'2026-12-23'`. A
+month is `'2026-12'`. Nothing is converted on the way to a form, an attribute
+or JSON, and dates compare with `<` and `===`.
+
+There is no time zone in a value: it is the day the calendar on the wall says.
+`timeZone` decides only which day is today. A value that isn't a date, such as
+`'2026-02-31'`, counts as none, and development builds say so once.
+
+### Fixed places
+
+Every month has the same 42 places, and a part's key is its place: `"0"` to
+`"41"` for days, `"0"` to `"5"` for weeks and `"0"` to `"6"` for weekdays. The
+grid's key is `"0"`. A place the month doesn't use is empty, and a week without
+any day is hidden.
+
+For content of your own in a day, such as a price, read `dates` from the state:
+the date in each place, `null` for an empty one. The component then renders once
+for each month.
+
+<Tabs label="Content in a day">
+<Tab label="React">
+
+```tsx
+const dates = useCalendarState(calendar, (state) => state.dates);
+
+<td {...getItemProps('day', String(place))}>
+  <span {...getItemProps('dayNumber', String(place))} />
+  <small>{prices[dates[place] ?? '']}</small>
+</td>;
+```
+
+</Tab>
+<Tab label="Vue">
+
+```vue
+<script setup lang="ts">
+const dates = useCalendarState(calendar, (state) => state.dates);
+</script>
+
+<template>
+  <td v-bind="getItemProps('day', String(place))">
+    <span v-bind="getItemProps('dayNumber', String(place))" />
+    <small>{{ prices[dates[place] ?? ''] }}</small>
+  </td>
+</template>
+```
+
+</Tab>
+<Tab label="HTML">
+
+```js
+const showPrices = () => {
+  const { dates } = departure.instance.getState();
+  departure.querySelectorAll('td small').forEach((price, place) => {
+    price.textContent = prices[dates[place]] ?? '';
+  });
+};
+departure.addEventListener('monthchange', () => queueMicrotask(showPrices));
+showPrices();
+```
+
+</Tab>
+</Tabs>
+
+A day's name is its date alone, so say the price elsewhere too if it matters.
+
+### Several dates
+
+With `selectionMode: 'multiple'` (`selection-mode="multiple"`), a press adds a
+date or takes it away. The value is a sorted list, `[]` for none. In an
+attribute, the list is JSON: `default-value='["2026-12-03", "2026-12-17"]'`.
+
+In single mode, a press on the picked day keeps it. `allowsEmpty` lets it clear
+the value.
+
+### Dates that can't be picked
+
+- **`minValue`, `maxValue`:** days outside can't be picked or focused, the keys
+  stop at them, and Previous and Next stop at their months.
+- **`unavailableDates`:** days inside that can't be picked, because they are
+  booked or a holiday. They can be focused, so a screen reader user learns why a
+  day is skipped.
+
+`unavailableDates` takes data, which can come from a server and sit in an
+attribute as JSON, or a function:
+
+```ts
+const booked = [
+  '2026-12-25',
+  { start: '2026-12-29', end: '2027-01-02' }, // both ends included
+  { weekdays: [0, 6] }, // Sunday and Saturday
+];
+const isBooked = (date: string) => bookings.has(date);
+```
+
+A value you set yourself isn't checked against them.
+
+### The month shown
+
+The calendar opens on the value's month, else on today's, kept within the
+limits. `defaultMonth` opens another one, and `month` controls it.
+
+Without them, a value that loads late still shows its month. After the first
+page or pick, a value you set doesn't move the month, so the grid never jumps
+under the user. For a preset button, such as "Today", call `showDate(date)`. It
+shows the date's month and makes the date the day Tab lands on:
+
+```tsx
+<button onClick={() => calendar.actions.showDate(today)}>Today</button>
+```
+
+On the element, it is a method: `departure.showDate(today)`.
+
+### Controlled value
+
+<Tabs label="Controlled value">
+<Tab label="React">
+
+```tsx
+const [date, setDate] = useState<CalendarValue>(null);
+const calendar = useCalendar({ value: date, onValueChange: setDate });
+```
+
+</Tab>
+<Tab label="Vue">
+
+```vue
+<script setup lang="ts">
+const date = ref<CalendarValue>(null);
+const calendar = useCalendar(() => ({
+  value: date.value,
+  onValueChange: (next) => (date.value = next),
+}));
+</script>
+```
+
+</Tab>
+<Tab label="HTML">
+
+```js
+departure.value = null;
+departure.addEventListener('valuechange', (event) => {
+  // Accept the change, or set something else.
+  departure.value = event.detail;
+});
+```
+
+</Tab>
+</Tabs>
+
+`CalendarValue` comes from `@uniaria/core/calendar`. `null` is a value, "no
+date", and controls the calendar too. A controlled `month` works the same with
+`onMonthChange`: focus follows a key into the next month once you show it.
+
+### Language
+
+Names, the numerals and the first day of the week follow the page's language:
+the nearest `lang`, else the browser's. `locale` sets another one, and
+`weekStartsOn` another first day. The calendar is always the Gregorian one.
+
+The names of the two buttons are yours to translate: `previousLabel` and
+`nextLabel`.
+
+### On the server
+
+The server can't see `lang`, or the user's clock. Pass `locale` and `today`, so
+the browser renders what the server did. The text in the cells comes once the
+page runs, and the days have their names from the start.
+
+A page built ahead of time can't know the visitor's day, so leave `today` out
+there. The calendar shows the day of the build until the page runs, then the
+right month, today and tab stop. In development, React warns that the page
+differs, and so does UniAria.
+
+### In a form
+
+In a [Form](./form.mdx), the form holds the date, or the list, under the
+calendar's `name`, and resets it. A native form gets nothing from a calendar.
+
+## Anatomy
+
+Parts with a key take it in `getItemProps(part, key)`, or as `data-key`.
+
+| Part               | Element             | Notes                                                                                                                                                   |
+| ------------------ | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `root`             | any; usually `div`  | The outermost element. Gets `role="group"`, `id` (unless it has one), `aria-labelledby` and `aria-describedby`.                                         |
+| `label`            | any; usually `span` | Optional. Names the calendar. Without it, give the root an `aria-label`.                                                                                |
+| `heading`          | any; usually `h2`   | UniAria writes the month: "December 2026". Leave it empty. Names the grid; without a heading, the grid gets the month as its `aria-label`.              |
+| `previous`, `next` | `button`            | Show the month before and after. Get `aria-label`, and `aria-disabled` at a limit, where they keep focus. Held down, they repeat.                       |
+| `grid` (key)       | `table`             | Gets `role="grid"`, its name, `aria-multiselectable`, `aria-readonly` and `aria-disabled`. Key `"0"`.                                                   |
+| `weekday` (key)    | `th`                | UniAria writes "Mon". Hidden from screen readers, since each day's name has its weekday.                                                                |
+| `week` (key)       | `tr`                | Gets `role="row"`, its days as a short name ("20 – 26"), and `hidden` while it has none.                                                                |
+| `day` (key)        | `td`                | Takes focus and presses, so put no button in it. Gets `role="gridcell"`, `tabindex`, the full date as `aria-label`, `aria-selected` and `aria-current`. |
+| `dayNumber` (key)  | any; usually `span` | Inside the day. UniAria writes "23".                                                                                                                    |
+| `description`      | any                 | As [Field](./field.mdx)'s description.                                                                                                                  |
+| `error`            | any                 | As Field's error: hidden until `isInvalid`.                                                                                                             |
+| `errorText`        | any, inside `error` | Optional. In a [Form](./form.mdx), UniAria writes the first error's text here.                                                                          |
+
+## Props
+
+| Prop                     | Attribute                                                 | Type                                                    | Default                   | Description                                                                                        |
+| ------------------------ | --------------------------------------------------------- | ------------------------------------------------------- | ------------------------- | -------------------------------------------------------------------------------------------------- |
+| `selectionMode`          | `selection-mode`                                          | `'single' \| 'multiple'`                                | `'single'`                | One date, or several.                                                                              |
+| `value` / `defaultValue` | `default-value`; the `value` property makes it controlled | `string \| readonly string[] \| null`                   | `null`                    | One date, or a list in multiple mode (JSON in the attribute). Changes come from `valueChange`.     |
+| `month` / `defaultMonth` | `default-month`; the `month` property makes it controlled | `string`                                                | the value's, else today's | The month shown, `YYYY-MM`. Changes come from `monthChange`.                                       |
+| `minValue`, `maxValue`   | `min-value`, `max-value`                                  | `string`                                                | —                         | The first and the last date that can be picked.                                                    |
+| `unavailableDates`       | `unavailable-dates` (JSON)                                | `readonly DateMatcher[] \| ((date: string) => boolean)` | —                         | Dates that can be focused and not picked.                                                          |
+| `allowsEmpty`            | `allows-empty`                                            | `boolean`                                               | `false`                   | Picking the picked date again clears it. Multiple mode always can.                                 |
+| `weekStartsOn`           | `week-starts-on`                                          | `number`                                                | the language's            | The first day of the week, 0 (Sunday) to 6.                                                        |
+| `weekdayFormat`          | `weekday-format`                                          | `'narrow' \| 'short' \| 'long'`                         | `'short'`                 | "M", "Mon" or "Monday".                                                                            |
+| `hasAdjacentDays`        | `has-adjacent-days`                                       | `boolean`                                               | `false`                   | Fills the first and last weeks with the days of the months around. A press on one shows its month. |
+| `hasFixedWeeks`          | `has-fixed-weeks`                                         | `boolean`                                               | `false`                   | Always shows 6 weeks, so the height never changes.                                                 |
+| `today`                  | `today`                                                   | `string`                                                | the current date          | For a server render, or a test.                                                                    |
+| `timeZone`               | `time-zone`                                               | `string`                                                | the browser's             | Decides which day is today, such as `'Asia/Tokyo'`.                                                |
+| `locale`                 | `locale`                                                  | `string`                                                | the root's language       | A BCP 47 tag, such as `de-DE`.                                                                     |
+| `previousLabel`          | `previous-label`                                          | `string`                                                | `'Previous'`              | The Previous button's name.                                                                        |
+| `nextLabel`              | `next-label`                                              | `string`                                                | `'Next'`                  | The Next button's name.                                                                            |
+| `isDisabled`             | `disabled`                                                | `boolean`                                               | `false`                   | No focus, no picks and no other months.                                                            |
+| `isReadOnly`             | `readonly`                                                | `boolean`                                               | `false`                   | Nothing can be picked; the days take focus and the months change.                                  |
+| `isRequired`             | `required`                                                | `boolean`                                               | `false`                   | A date must be picked, which a [Form](./form.mdx) checks.                                          |
+| `isInvalid`              | `invalid`                                                 | `boolean`                                               | —                         | Shows, links and announces the error. Unset in a Form, the form's errors decide it.                |
+| `labelElementType`       | — (read from the label's tag)                             | `string`                                                | `'span'`                  | The label's tag.                                                                                   |
+| `labelledBy`             | `labelled-by`                                             | `string`                                                | —                         | More ids that name the calendar, after the label's.                                                |
+| `describedBy`            | `described-by`                                            | `string`                                                | —                         | More ids for `aria-describedby`, after the description and the error.                              |
+
+In a [Form](./form.mdx), Calendar also takes `name`, `form`, `validate`,
+`validationTrigger`, `validationDelay`, `validationMessages`, `dependsOn`,
+`isEqual` and `shouldPreserve`: see [Field props for the
+form](./form.mdx#field-props-for-the-form).
+
+## Actions
+
+In React and Vue, call them on `calendar.actions`; on the element, they are
+methods.
+
+| Action           | What it does                                                                                                 |
+| ---------------- | ------------------------------------------------------------------------------------------------------------ |
+| `previous()`     | What the Previous button does, and announces the month.                                                      |
+| `next()`         | What the Next button does.                                                                                   |
+| `showDate(date)` | Shows the date's month and makes it the day Tab lands on. A date outside the limits goes to the nearest one. |
+
+## Events
+
+| Event         | Callback prop   | Detail                                | When                                                                                                       |
+| ------------- | --------------- | ------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `valuechange` | `onValueChange` | `string \| readonly string[] \| null` | A date is picked or taken back. Never for a value you set.                                                 |
+| `monthchange` | `onMonthChange` | `string`                              | Another month is asked for: Previous, Next, a key past the month's end, a day of another month, an action. |
+
+Both callbacks get `(value, details)`. The value's reason is `option` (a pick),
+`reset` (a form's), `action`, or `clear` when an [agent](../guide/agents.md)
+clears it. The month's is `step` (Previous and Next), `navigation` (a key),
+`option` (a day of another month) or `action`. See [Why a value
+changed](../guide/state.md#why-a-value-changed).
+
+The custom element dispatches each event on itself, bubbling, with the value in
+`detail` and the same `reason` and `source` as properties. Both are cancelable:
+`event.preventDefault()` cancels the change.
+
+## State
+
+| Field           | Type                                  | Meaning                                                           |
+| --------------- | ------------------------------------- | ----------------------------------------------------------------- |
+| `value`         | `string \| readonly string[] \| null` | One date or `null`, or a sorted list in multiple mode.            |
+| `month`         | `string`                              | The month shown, `YYYY-MM`.                                       |
+| `heading`       | `string`                              | The heading's text.                                               |
+| `dates`         | `readonly (string \| null)[]`         | The date in each of the 42 places, `null` for an empty one.       |
+| `canGoPrevious` | `boolean`                             | The month before isn't wholly outside the limits.                 |
+| `canGoNext`     | `boolean`                             | The month after isn't.                                            |
+| `isDisabled`    | `boolean`                             | The `isDisabled` prop, the form's, or a disabled fieldset around. |
+| `isReadOnly`    | `boolean`                             | The `isReadOnly` prop, or the form's.                             |
+| `isInvalid`     | `boolean`                             | The `isInvalid` prop, else in a form whether it holds errors.     |
+
+Picking, hovering, moving focus and going to another month never render your
+component. To render something from state in React or Vue, select it (in Vue, it
+is a ref), and the component renders again only when that value changes:
+
+```tsx
+const month = useCalendarState(calendar, (state) => state.heading);
+```
+
+On the custom element, read `element.instance.getState()`. See
+[State](../guide/state.md).
+
+## Styling
+
+| Attribute                                          | On                                    | When                                                              |
+| -------------------------------------------------- | ------------------------------------- | ----------------------------------------------------------------- |
+| `data-uni="calendar"`                              | root                                  | Always.                                                           |
+| `data-element`                                     | every other part                      | Always.                                                           |
+| `data-selected`                                    | day, dayNumber                        | The date is picked.                                               |
+| `data-today`                                       | day, dayNumber                        | It is today.                                                      |
+| `data-unavailable`                                 | day, dayNumber                        | `unavailableDates` has it.                                        |
+| `data-adjacent`                                    | day, dayNumber                        | It is a day of the month before or after.                         |
+| `data-empty`                                       | day, dayNumber                        | The place has no date.                                            |
+| `data-hovered`, `data-pressed`                     | day, dayNumber                        | A mouse or a pen is over a day that can be picked; it is pressed. |
+| `data-focused`, `data-focus-visible`               | day, dayNumber                        | It has focus, and from the keyboard.                              |
+| `data-disabled`                                    | day, dayNumber                        | It is outside the limits, or the calendar is disabled.            |
+| `data-disabled`, `data-readonly`                   | root, grid, label, description, error | The calendar is.                                                  |
+| `data-invalid`, `data-required`                    | root, grid, label, description, error | As on every field.                                                |
+| `data-disabled`, `data-hovered`, `data-pressed`, … | previous, next                        | As on every [Button](./button.mdx).                               |
+
+State attributes are present or absent, never `"false"`. A day is two elements,
+so a cell can hold a background of its own behind the number's.
+
+The table keeps its size from month to month only with `hasFixedWeeks`: a month
+has 4 to 6 weeks. UniAria sets no styles of its own but
+`touch-action` on what can be pressed.
+
+### Default styles
+
+The optional [`@uniaria/styles`](../guide/default-styles.md) package styles
+every part, as in the demo above, whose CSS tab holds only the page's layout.
+The styles key on the root, so wrap the parts in one (`data-uni="calendar"`
+inside `<uni-calendar>`). Previous, the month and Next share a row over the
+grid. A day is a 32-pixel square, lighter under the pointer. A picked day takes
+the accent fill, today is bold in the accent's color, an unavailable day is
+struck through, and the days of the months around are soft.
+
+## Keyboard
+
+Keys act on the focused day.
+
+| Key                      | Behavior                                                                                 |
+| ------------------------ | ---------------------------------------------------------------------------------------- |
+| Tab                      | Enters the grid at one day, and leaves it. Previous and Next are tab stops of their own. |
+| ArrowRight, ArrowLeft    | The day after or before, swapped right to left. Goes on into the next month.             |
+| ArrowDown, ArrowUp       | The same weekday, a week after or before.                                                |
+| Home, End                | The first or the last day of the week, in the month before or after too.                 |
+| Page Up, Page Down       | The same day a month before or after, or that month's last day.                          |
+| Shift with Page Up, Down | A year before or after.                                                                  |
+| Enter, Space             | Picks the day.                                                                           |
+
+A key that would go past `minValue` or `maxValue` stops at it. Moving focus
+never picks. Escape is left alone, so a dialog around the calendar closes.
+
+Tab lands on the day focused last while its month is shown, else on the picked
+day, else on today, else on the month's first day that can be focused.
+
+When the month changes while a day has focus, by an action or by your own
+`month`, focus goes to that same day. Focus elsewhere stays where it is.
+
+## Accessibility
+
+- **A name.** Render a `label` part, or give the root an `aria-label`.
+- **Each day is named by its full date**, "Wednesday, December 23, 2026", so
+  one stop says it all, wherever focus lands. The weekday row is hidden from
+  screen readers for that reason.
+- **The cell takes focus**, not a button in it. With a button, NVDA keeps the
+  arrow keys for reading.
+- **Each week has a short name**, "20 – 26". Without one, VoiceOver reads every
+  date of the week when focus enters it.
+- **The picked day has `aria-selected="true"`, and the others have none**, so
+  NVDA doesn't say "not selected" on every day.
+- **Previous and Next announce the month**, politely: "January 2027". A button
+  held down announces the month it stops at. They keep focus at a limit.
+- **Spoken output.** The grid reads "grid, December 2026", a week "row, 20 –
+  26", and a picked day "gridcell, Thursday, December 24, 2026, selected".
+- **Agents.** The [agent bridge](../guide/agents.md#components) lists Calendar
+  as `calendar`, with `value`, `month` and `mode`, and takes `setValue`,
+  `setMonth`, `previous` and `next`. A date a person can't pick is refused.
+
+## Compared with other libraries
+
+- **Going to another month renders nothing.** React Aria and UI SDK render the
+  grid again.
+- **Dates are strings**, as in UI SDK. React Aria's are objects of
+  `@internationalized/date`, which also covers other calendar systems, such as
+  the Persian one. Here the calendar is Gregorian.
+- **The cell takes focus**, as in the APG and UI SDK. React Aria puts a button
+  in each cell and the calendar in `role="application"`, which takes a screen
+  reader's reading keys away inside it.
+- **Previous and Next keep focus at a limit**, as in UI SDK. React Aria moves
+  it into the grid.
+- **Home and End** go to the ends of the week, as in the APG and UI SDK. In
+  React Aria they go to the ends of the month.
+- **`unavailableDates` takes data or a function**, as in UI SDK. React Aria's
+  `isDateUnavailable` is a function.

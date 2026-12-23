@@ -8,6 +8,7 @@
 
 import type { AnyDefinition } from '@uniaria/core';
 import { button } from '@uniaria/core/button';
+import { calendar } from '@uniaria/core/calendar';
 import { combobox } from '@uniaria/core/combobox';
 import { disclosure } from '@uniaria/core/disclosure';
 import { select } from '@uniaria/core/select';
@@ -66,6 +67,9 @@ const showFocus = press('F2');
  */
 const toastQueues = Array.from({ length: COUNT }, () => createToastQueue());
 const toastQueue = toastQueues[COUNT / 2]!;
+
+/** December 10, 2026. */
+const DAY = '[aria-label="Thursday, December 10, 2026"]';
 
 const CASES: Record<string, Case> = {
   button: {
@@ -133,6 +137,37 @@ const CASES: Record<string, Case> = {
     steps: [
       ['expand', click('button'), 2],
       ['collapse', press('Enter'), 2],
+    ],
+  },
+  calendar: {
+    definition: calendar,
+    props: { today: '2026-12-23', locale: 'en-US' },
+    render: (parts, item) =>
+      h('div', { ...parts.root, 'aria-label': 'Departure' }, [
+        h('button', parts.next, '›'),
+        h('table', item('grid', '0'), [
+          h(
+            'tbody',
+            Array.from({ length: 6 }, (_, week) =>
+              h(
+                'tr',
+                item('week', String(week)),
+                Array.from({ length: 7 }, (_, at) =>
+                  h('td', item('day', String(week * 7 + at)), [
+                    h('span', item('dayNumber', String(week * 7 + at))),
+                  ]),
+                ),
+              ),
+            ),
+          ),
+        ]),
+      ]),
+    steps: [
+      ['hover a day', (root) => pointer.move(root.querySelector(DAY)!), 0],
+      ['pick it', click(DAY), 1],
+      ['ArrowRight', press('ArrowRight'), 0],
+      ['another month', press('PageDown'), 1],
+      ['Next', click('button'), 1],
     ],
   },
   'toast-region': {

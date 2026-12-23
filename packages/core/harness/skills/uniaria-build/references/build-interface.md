@@ -13,6 +13,7 @@
 | An on/off setting                             | Switch          | `switch`           | `<uni-switch>`                               |
 | One choice of a few, all visible              | RadioGroup      | `radio-group`      | `<uni-radio-group>`, `<uni-radio>`           |
 | Numbers dragged on a track: one, two or more  | Slider          | `slider`           | `<uni-slider>`                               |
+| A date, or several, picked from a month       | Calendar        | `calendar`         | `<uni-calendar>`                             |
 | A list to pick from, always shown             | Listbox         | `listbox`          | `<uni-listbox>`                              |
 | One choice from a list behind a button        | Select          | `select`           | `<uni-select>`                               |
 | A choice from a list you type to filter       | Combobox        | `combobox`         | `<uni-combobox>`                             |

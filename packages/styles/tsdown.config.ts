@@ -35,6 +35,7 @@ export default defineConfig({
     menu: 'src/components/menu.ts',
     'tag-group': 'src/components/tag-group.ts',
     'toast-region': 'src/components/toast-region.ts',
+    calendar: 'src/components/calendar.ts',
     'tag-field': 'src/components/tag-field.ts',
     tree: 'src/components/tree.ts',
     build: 'src/build.ts',

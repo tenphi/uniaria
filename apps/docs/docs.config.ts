@@ -89,6 +89,7 @@ export default defineDocsConfig({
               '/components/switch',
               '/components/radio-group',
               '/components/slider',
+              '/components/calendar',
             ],
           },
           {

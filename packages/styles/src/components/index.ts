@@ -8,6 +8,7 @@ import type { Styles } from '@tenphi/tasty';
 
 import { autocompleteStyles } from './autocomplete';
 import { buttonExtrasStyles, buttonFrameStyles, buttonStyles } from './button';
+import { calendarStyles } from './calendar';
 import { checkboxStyles } from './checkbox';
 import { checkboxGroupStyles } from './checkbox-group';
 import { comboboxStyles } from './combobox';
@@ -134,6 +135,7 @@ export const COMPONENTS = {
   'tag-field': { styles: tagFieldStyles },
   tree: { styles: treeStyles },
   'toast-region': { styles: toastRegionStyles },
+  calendar: { styles: calendarStyles },
 } as const satisfies Record<string, ComponentStyles>;
 
 export type ComponentName = keyof typeof COMPONENTS;

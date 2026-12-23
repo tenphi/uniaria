@@ -7040,6 +7040,495 @@
     },
     {
       "kind": "javascript-module",
+      "path": "dist/calendar.js",
+      "declarations": [
+        {
+          "kind": "class",
+          "name": "UniCalendar",
+          "description": "A month as a grid of days to pick one date or several from, with limits, unavailable dates and full keyboard navigation.",
+          "customElement": true,
+          "tagName": "uni-calendar",
+          "superclass": { "name": "HTMLElement" },
+          "attributes": [
+            {
+              "name": "selection-mode",
+              "description": "One date, or several.",
+              "type": { "text": "'single' | 'multiple'" },
+              "default": "\"single\"",
+              "fieldName": "selectionMode"
+            },
+            {
+              "name": "default-value",
+              "description": "One date, or a list in multiple mode (JSON in the attribute). Changes come from `valueChange`.",
+              "type": { "text": "string | readonly string[] | null" },
+              "default": "null",
+              "fieldName": "defaultValue"
+            },
+            {
+              "name": "default-month",
+              "description": "The month shown, `YYYY-MM`. Changes come from `monthChange`.",
+              "type": { "text": "string" },
+              "fieldName": "defaultMonth"
+            },
+            {
+              "name": "min-value",
+              "description": "The first and the last date that can be picked.",
+              "type": { "text": "string" },
+              "fieldName": "minValue"
+            },
+            {
+              "name": "max-value",
+              "description": "The first and the last date that can be picked.",
+              "type": { "text": "string" },
+              "fieldName": "maxValue"
+            },
+            {
+              "name": "unavailable-dates",
+              "description": "Dates that can be focused and not picked.",
+              "type": {
+                "text": "readonly DateMatcher[] | ((date: string) => boolean)"
+              },
+              "fieldName": "unavailableDates"
+            },
+            {
+              "name": "allows-empty",
+              "description": "Picking the picked date again clears it. Multiple mode always can.",
+              "type": { "text": "boolean" },
+              "default": "false",
+              "fieldName": "allowsEmpty"
+            },
+            {
+              "name": "week-starts-on",
+              "description": "The first day of the week, 0 (Sunday) to 6.",
+              "type": { "text": "number" },
+              "fieldName": "weekStartsOn"
+            },
+            {
+              "name": "weekday-format",
+              "description": "\"M\", \"Mon\" or \"Monday\".",
+              "type": { "text": "'narrow' | 'short' | 'long'" },
+              "default": "\"short\"",
+              "fieldName": "weekdayFormat"
+            },
+            {
+              "name": "has-adjacent-days",
+              "description": "Fills the first and last weeks with the days of the months around. A press on one shows its month.",
+              "type": { "text": "boolean" },
+              "default": "false",
+              "fieldName": "hasAdjacentDays"
+            },
+            {
+              "name": "has-fixed-weeks",
+              "description": "Always shows 6 weeks, so the height never changes.",
+              "type": { "text": "boolean" },
+              "default": "false",
+              "fieldName": "hasFixedWeeks"
+            },
+            {
+              "name": "today",
+              "description": "For a server render, or a test.",
+              "type": { "text": "string" },
+              "fieldName": "today"
+            },
+            {
+              "name": "time-zone",
+              "description": "Decides which day is today, such as `'Asia/Tokyo'`.",
+              "type": { "text": "string" },
+              "fieldName": "timeZone"
+            },
+            {
+              "name": "locale",
+              "description": "A BCP 47 tag, such as `de-DE`.",
+              "type": { "text": "string" },
+              "fieldName": "locale"
+            },
+            {
+              "name": "previous-label",
+              "description": "The Previous button's name.",
+              "type": { "text": "string" },
+              "default": "\"Previous\"",
+              "fieldName": "previousLabel"
+            },
+            {
+              "name": "next-label",
+              "description": "The Next button's name.",
+              "type": { "text": "string" },
+              "default": "\"Next\"",
+              "fieldName": "nextLabel"
+            },
+            {
+              "name": "disabled",
+              "description": "No focus, no picks and no other months.",
+              "type": { "text": "boolean" },
+              "default": "false",
+              "fieldName": "isDisabled"
+            },
+            {
+              "name": "readonly",
+              "description": "Nothing can be picked; the days take focus and the months change.",
+              "type": { "text": "boolean" },
+              "default": "false",
+              "fieldName": "isReadOnly"
+            },
+            {
+              "name": "required",
+              "description": "A date must be picked, which a Form checks.",
+              "type": { "text": "boolean" },
+              "default": "false",
+              "fieldName": "isRequired"
+            },
+            {
+              "name": "invalid",
+              "description": "Shows, links and announces the error. Unset in a Form, the form's errors decide it.",
+              "type": { "text": "boolean" },
+              "fieldName": "isInvalid"
+            },
+            {
+              "name": "labelled-by",
+              "description": "More ids that name the calendar, after the label's.",
+              "type": { "text": "string" },
+              "fieldName": "labelledBy"
+            },
+            {
+              "name": "described-by",
+              "description": "More ids for `aria-describedby`, after the description and the error.",
+              "type": { "text": "string" },
+              "fieldName": "describedBy"
+            },
+            {
+              "name": "name",
+              "description": "Sets `name`.",
+              "type": { "text": "string" },
+              "fieldName": "name"
+            },
+            {
+              "name": "validation-trigger",
+              "description": "Sets `validationTrigger`.",
+              "type": { "text": "string" },
+              "fieldName": "validationTrigger"
+            },
+            {
+              "name": "validation-delay",
+              "description": "Sets `validationDelay`.",
+              "type": { "text": "number" },
+              "fieldName": "validationDelay"
+            },
+            {
+              "name": "depends-on",
+              "description": "Sets `dependsOn`.",
+              "type": { "text": "unknown[]" },
+              "default": "[]",
+              "fieldName": "dependsOn"
+            },
+            {
+              "name": "preserve",
+              "description": "Sets `shouldPreserve`.",
+              "type": { "text": "boolean" },
+              "default": "true",
+              "fieldName": "shouldPreserve"
+            },
+            {
+              "name": "form",
+              "description": "The id of the element its `form` link names; an empty value means none.",
+              "type": { "text": "string" }
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "selectionMode",
+              "type": { "text": "'single' | 'multiple'" },
+              "description": "One date, or several.",
+              "default": "\"single\"",
+              "attribute": "selection-mode"
+            },
+            {
+              "kind": "field",
+              "name": "value",
+              "type": { "text": "string | readonly string[] | null" },
+              "description": "One date, or a list in multiple mode (JSON in the attribute). Changes come from `valueChange`. Reads the current value; setting it controls the value, and `undefined` lets it go."
+            },
+            {
+              "kind": "field",
+              "name": "defaultValue",
+              "type": { "text": "string | readonly string[] | null" },
+              "description": "One date, or a list in multiple mode (JSON in the attribute). Changes come from `valueChange`.",
+              "default": "null",
+              "attribute": "default-value"
+            },
+            {
+              "kind": "field",
+              "name": "month",
+              "type": { "text": "string" },
+              "description": "The month shown, `YYYY-MM`. Changes come from `monthChange`. Reads the current value; setting it controls the value, and `undefined` lets it go."
+            },
+            {
+              "kind": "field",
+              "name": "defaultMonth",
+              "type": { "text": "string" },
+              "description": "The month shown, `YYYY-MM`. Changes come from `monthChange`.",
+              "attribute": "default-month"
+            },
+            {
+              "kind": "field",
+              "name": "minValue",
+              "type": { "text": "string" },
+              "description": "The first and the last date that can be picked.",
+              "attribute": "min-value"
+            },
+            {
+              "kind": "field",
+              "name": "maxValue",
+              "type": { "text": "string" },
+              "description": "The first and the last date that can be picked.",
+              "attribute": "max-value"
+            },
+            {
+              "kind": "field",
+              "name": "unavailableDates",
+              "type": {
+                "text": "readonly DateMatcher[] | ((date: string) => boolean)"
+              },
+              "description": "Dates that can be focused and not picked.",
+              "attribute": "unavailable-dates"
+            },
+            {
+              "kind": "field",
+              "name": "allowsEmpty",
+              "type": { "text": "boolean" },
+              "description": "Picking the picked date again clears it. Multiple mode always can.",
+              "default": "false",
+              "attribute": "allows-empty"
+            },
+            {
+              "kind": "field",
+              "name": "weekStartsOn",
+              "type": { "text": "number" },
+              "description": "The first day of the week, 0 (Sunday) to 6.",
+              "attribute": "week-starts-on"
+            },
+            {
+              "kind": "field",
+              "name": "weekdayFormat",
+              "type": { "text": "'narrow' | 'short' | 'long'" },
+              "description": "\"M\", \"Mon\" or \"Monday\".",
+              "default": "\"short\"",
+              "attribute": "weekday-format"
+            },
+            {
+              "kind": "field",
+              "name": "hasAdjacentDays",
+              "type": { "text": "boolean" },
+              "description": "Fills the first and last weeks with the days of the months around. A press on one shows its month.",
+              "default": "false",
+              "attribute": "has-adjacent-days"
+            },
+            {
+              "kind": "field",
+              "name": "hasFixedWeeks",
+              "type": { "text": "boolean" },
+              "description": "Always shows 6 weeks, so the height never changes.",
+              "default": "false",
+              "attribute": "has-fixed-weeks"
+            },
+            {
+              "kind": "field",
+              "name": "today",
+              "type": { "text": "string" },
+              "description": "For a server render, or a test.",
+              "attribute": "today"
+            },
+            {
+              "kind": "field",
+              "name": "timeZone",
+              "type": { "text": "string" },
+              "description": "Decides which day is today, such as `'Asia/Tokyo'`.",
+              "attribute": "time-zone"
+            },
+            {
+              "kind": "field",
+              "name": "locale",
+              "type": { "text": "string" },
+              "description": "A BCP 47 tag, such as `de-DE`.",
+              "attribute": "locale"
+            },
+            {
+              "kind": "field",
+              "name": "previousLabel",
+              "type": { "text": "string" },
+              "description": "The Previous button's name.",
+              "default": "\"Previous\"",
+              "attribute": "previous-label"
+            },
+            {
+              "kind": "field",
+              "name": "nextLabel",
+              "type": { "text": "string" },
+              "description": "The Next button's name.",
+              "default": "\"Next\"",
+              "attribute": "next-label"
+            },
+            {
+              "kind": "field",
+              "name": "isDisabled",
+              "type": { "text": "boolean" },
+              "description": "No focus, no picks and no other months.",
+              "default": "false",
+              "attribute": "disabled"
+            },
+            {
+              "kind": "field",
+              "name": "isReadOnly",
+              "type": { "text": "boolean" },
+              "description": "Nothing can be picked; the days take focus and the months change.",
+              "default": "false",
+              "attribute": "readonly"
+            },
+            {
+              "kind": "field",
+              "name": "isRequired",
+              "type": { "text": "boolean" },
+              "description": "A date must be picked, which a Form checks.",
+              "default": "false",
+              "attribute": "required"
+            },
+            {
+              "kind": "field",
+              "name": "isInvalid",
+              "type": { "text": "boolean" },
+              "description": "Shows, links and announces the error. Unset in a Form, the form's errors decide it.",
+              "attribute": "invalid"
+            },
+            {
+              "kind": "field",
+              "name": "labelElementType",
+              "type": { "text": "string" },
+              "description": "The label's tag.",
+              "default": "\"span\""
+            },
+            {
+              "kind": "field",
+              "name": "labelledBy",
+              "type": { "text": "string" },
+              "description": "More ids that name the calendar, after the label's.",
+              "attribute": "labelled-by"
+            },
+            {
+              "kind": "field",
+              "name": "describedBy",
+              "type": { "text": "string" },
+              "description": "More ids for `aria-describedby`, after the description and the error.",
+              "attribute": "described-by"
+            },
+            {
+              "kind": "field",
+              "name": "name",
+              "type": { "text": "string" },
+              "description": "The `name` prop.",
+              "attribute": "name"
+            },
+            {
+              "kind": "field",
+              "name": "validate",
+              "type": { "text": "string" },
+              "description": "The `validate` prop."
+            },
+            {
+              "kind": "field",
+              "name": "validationTrigger",
+              "type": { "text": "string" },
+              "description": "The `validationTrigger` prop.",
+              "attribute": "validation-trigger"
+            },
+            {
+              "kind": "field",
+              "name": "validationDelay",
+              "type": { "text": "number" },
+              "description": "The `validationDelay` prop.",
+              "attribute": "validation-delay"
+            },
+            {
+              "kind": "field",
+              "name": "validationMessages",
+              "type": { "text": "string" },
+              "description": "The `validationMessages` prop."
+            },
+            {
+              "kind": "field",
+              "name": "dependsOn",
+              "type": { "text": "unknown[]" },
+              "description": "The `dependsOn` prop.",
+              "default": "[]",
+              "attribute": "depends-on"
+            },
+            {
+              "kind": "field",
+              "name": "isEqual",
+              "type": { "text": "string" },
+              "description": "The `isEqual` prop."
+            },
+            {
+              "kind": "field",
+              "name": "shouldPreserve",
+              "type": { "text": "boolean" },
+              "description": "The `shouldPreserve` prop.",
+              "default": "true",
+              "attribute": "preserve"
+            },
+            {
+              "kind": "field",
+              "name": "instance",
+              "type": { "text": "Instance" },
+              "readonly": true,
+              "description": "The behavior instance the element drives."
+            },
+            {
+              "kind": "method",
+              "name": "previous",
+              "description": "The `previous` action, as `instance.actions.previous()`."
+            },
+            {
+              "kind": "method",
+              "name": "next",
+              "description": "The `next` action, as `instance.actions.next()`."
+            },
+            {
+              "kind": "method",
+              "name": "showDate",
+              "description": "The `showDate` action, as `instance.actions.showDate()`."
+            }
+          ],
+          "events": [
+            {
+              "name": "valuechange",
+              "type": {
+                "text": "CustomEvent<string | readonly string[] | null>"
+              },
+              "description": "A date is picked or taken back. Never for a value you set. `detail` is the new `value`, and `reason`, `source` and `event` say why. Cancelable: `preventDefault()` keeps the value."
+            },
+            {
+              "name": "monthchange",
+              "type": { "text": "CustomEvent<string>" },
+              "description": "Another month is asked for: Previous, Next, a key past the month's end, a day of another month, an action. `detail` is the new `month`, and `reason`, `source` and `event` say why. Cancelable: `preventDefault()` keeps the value."
+            }
+          ]
+        }
+      ],
+      "exports": [
+        {
+          "kind": "js",
+          "name": "UniCalendar",
+          "declaration": { "name": "UniCalendar", "module": "dist/calendar.js" }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "uni-calendar",
+          "declaration": { "name": "UniCalendar", "module": "dist/calendar.js" }
+        }
+      ]
+    },
+    {
+      "kind": "javascript-module",
       "path": "dist/tag-field.js",
       "declarations": [
         {

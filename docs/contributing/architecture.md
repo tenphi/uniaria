@@ -106,7 +106,7 @@ Few components have `actions`, and each spec's Actions section documents
 them: `open` and `close` on the overlays (Dialog, Popover, Tooltip, Select,
 Combobox, Menu, TagField), and Dialog's `openForResult`, whose promise
 settles when it closes; `expand` and `collapse` on Tree, Splitter and
-Disclosure; Form's `submit`, `reset`, `validate`, `setValue` and the rest.
+Disclosure; `previous`, `next` and `showDate` on Calendar; Form's `submit`, `reset`, `validate`, `setValue` and the rest.
 An action is public API.
 
 The `agent` field comes after `connect()`: TypeScript types its callbacks

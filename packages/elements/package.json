@@ -62,6 +62,8 @@
     "./dist/tag-group.js",
     "./src/toast-region.ts",
     "./dist/toast-region.js",
+    "./src/calendar.ts",
+    "./dist/calendar.js",
     "./src/tag-field.ts",
     "./dist/tag-field.js",
     "./src/tree.ts",
@@ -202,6 +204,11 @@
       "uniaria-source": "./src/toast-region.ts",
       "types": "./dist/toast-region.d.ts",
       "default": "./dist/toast-region.js"
+    },
+    "./calendar": {
+      "uniaria-source": "./src/calendar.ts",
+      "types": "./dist/calendar.d.ts",
+      "default": "./dist/calendar.js"
     },
     "./tag-field": {
       "uniaria-source": "./src/tag-field.ts",

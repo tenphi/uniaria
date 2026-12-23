@@ -10,6 +10,7 @@
 
 import '@uniaria/elements/autocomplete';
 import '@uniaria/elements/button';
+import '@uniaria/elements/calendar';
 import '@uniaria/elements/checkbox';
 import '@uniaria/elements/checkbox-group';
 import '@uniaria/elements/combobox';
@@ -832,6 +833,36 @@ const splitter = (props: { isVertical?: boolean; isDisabled?: boolean }) => `
     </div>
   </uni-splitter>`;
 
+// December 2026, with the clock set, so every day looks the same any day.
+const places = (length: number, cell: (place: number) => string) =>
+  Array.from({ length }, (_, place) => cell(place)).join('');
+const calendar = (attributes: string, hasMessages = false) => `
+  <uni-calendar locale="en-US" today="2026-12-23" ${attributes}>
+    <div data-uni="calendar">
+      <span data-element="Label">Departure</span>
+      <button data-element="Previous">‹</button>
+      <h2 data-element="Heading"></h2>
+      <button data-element="Next">›</button>
+      <table data-element="Grid" data-key="0">
+        <thead><tr>${places(7, (key) => `<th data-element="Weekday" data-key="${key}"></th>`)}</tr></thead>
+        <tbody>${places(
+          6,
+          (week) =>
+            `<tr data-element="Week" data-key="${week}">${places(7, (index) => {
+              const key = week * 7 + index;
+              return `<td data-element="Day" data-key="${key}"><span data-element="DayNumber" data-key="${key}"></span></td>`;
+            })}</tr>`,
+        )}</tbody>
+      </table>${
+        hasMessages
+          ? `
+      <p data-element="Description">Flights leave on weekdays.</p>
+      <p data-element="Error">Pick a date to see its flights</p>`
+          : ''
+      }
+    </div>
+  </uni-calendar>`;
+
 // Toggle buttons and a quiet button, with a separator across the toolbar
 // and, horizontal, a toolbar inside it, a group of it. The separators are
 // the consumer's markup, with no look of their own here.
@@ -1283,6 +1314,25 @@ const GALLERIES: readonly Gallery[] = [
     ].join(''),
     columns: 2,
     isFocused: true,
+  },
+  {
+    name: 'calendar',
+    html: [
+      calendar('default-value="2026-12-10"'),
+      calendar(
+        `selection-mode="multiple" default-value='["2026-12-03","2026-12-23","2026-12-25"]' has-adjacent-days min-value="2026-12-03" unavailable-dates='["2026-12-25",{"weekdays":[0]}]'`,
+      ),
+    ].join(''),
+    columns: 2,
+    isFocused: true,
+  },
+  {
+    name: 'calendar-states',
+    html: [
+      calendar('default-value="2026-12-10" invalid', true),
+      calendar('default-value="2026-12-10" disabled'),
+    ].join(''),
+    columns: 2,
   },
   {
     name: 'splitter',

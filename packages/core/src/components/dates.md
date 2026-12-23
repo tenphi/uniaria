@@ -153,6 +153,7 @@ Each step works on its own and is two pull requests: scenarios, then
 implementation with the docs, the styles and the three adapters.
 
 1. **Calendar:** one date or several, one month, limits, unavailable dates.
+   Built.
 2. **Calendar ranges:** picking a range, several months side by side, month and
    year selects.
 3. **DateField.**

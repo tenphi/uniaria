@@ -7,6 +7,7 @@
 import { suites } from '@uniaria/conformance';
 import { autocomplete } from '@uniaria/core/autocomplete';
 import { button } from '@uniaria/core/button';
+import { calendar } from '@uniaria/core/calendar';
 import { checkbox } from '@uniaria/core/checkbox';
 import { checkboxGroup } from '@uniaria/core/checkbox-group';
 import { combobox } from '@uniaria/core/combobox';
@@ -44,6 +45,7 @@ import { REACHED } from './conformance-run';
 registerDefinitions([
   autocomplete,
   button,
+  calendar,
   checkbox,
   checkboxGroup,
   combobox,

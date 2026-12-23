@@ -23,7 +23,7 @@ Documentation: [uniaria.tenphi.me](https://uniaria.tenphi.me).
 The components are Button, ToggleButton, Field, Fieldset, TextField (inputs
 and textareas), Checkbox, CheckboxGroup, Switch, RadioGroup, Dialog, Popover,
 Tooltip, ToastRegion, NumberField, Listbox, Select, Autocomplete, Combobox,
-MenuList, Menu, Form, Tabs, Tree, TagGroup, TagField, Slider, Splitter,
+MenuList, Menu, Form, Tabs, Tree, TagGroup, TagField, Slider, Calendar, Splitter,
 Toolbar, Disclosure and DisclosureGroup, at React Aria-level accessibility.
 
 The agent bridge, `@uniaria/core/agent`, lets an AI agent read and operate

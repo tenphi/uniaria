@@ -1,5 +1,6 @@
 /** Form's conformance suites against the custom-elements adapter. */
 
+import '../calendar';
 import '../checkbox';
 import '../checkbox-group';
 import '../field';

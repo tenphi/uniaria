@@ -38,6 +38,7 @@ const entries = {
   '@uniaria/vue/menu-list': () => import('./menu-list'),
   '@uniaria/vue/tag-group': () => import('./tag-group'),
   '@uniaria/vue/toast-region': () => import('./toast-region'),
+  '@uniaria/vue/calendar': () => import('./calendar'),
   '@uniaria/vue/tag-field': () => import('./tag-field'),
   '@uniaria/vue/menu': () => import('./menu'),
   '@uniaria/vue/tree': () => import('./tree'),

@@ -15,8 +15,8 @@ it.
 - **WAI-ARIA pattern:** [Grid](https://www.w3.org/WAI/ARIA/apg/patterns/grid/),
   as the [date picker dialog example](https://www.w3.org/WAI/ARIA/apg/patterns/dialog-modal/examples/datepicker-dialog/)
   uses it.
-- **Builds on:** `gridMove` and `createRovingFocus` for focus; `createItemPress`
-  and `createItemHover` for the days; Button twice (`ctx.use`), with
+- **Builds on:** `createRovingFocus` for focus, moved by date math (Keyboard),
+  since keys go on into other months; `createItemPress` and `createItemHover` for the days; Button twice (`ctx.use`), with
   `createRepeatPress`, for Previous and Next; Field (`ctx.use`), its parts
   optional, as in Listbox; the live announcer.
 - **Owner:** none.
@@ -40,42 +40,44 @@ Not part of Calendar:
 
 ```html
 <uni-calendar>
-  <button data-element="Previous">‹</button>
-  <h2 data-element="Heading"></h2>
-  <button data-element="Next">›</button>
-  <table data-element="Grid" data-key="0">
-    <thead>
-      <tr>
-        <th data-element="Weekday" data-key="0"></th>
-        <!-- … to 6 -->
-      </tr>
-    </thead>
-    <tbody>
-      <tr data-element="Week" data-key="0">
-        <td data-element="Day" data-key="0">
-          <span data-element="DayNumber" data-key="0"></span>
-        </td>
-        <!-- … to 6 -->
-      </tr>
-      <!-- … 6 rows, days 0 to 41 -->
-    </tbody>
-  </table>
+  <div data-uni="calendar">
+    <button data-element="Previous">‹</button>
+    <h2 data-element="Heading"></h2>
+    <button data-element="Next">›</button>
+    <table data-element="Grid" data-key="0">
+      <thead>
+        <tr>
+          <th data-element="Weekday" data-key="0"></th>
+          <!-- … to 6 -->
+        </tr>
+      </thead>
+      <tbody>
+        <tr data-element="Week" data-key="0">
+          <td data-element="Day" data-key="0">
+            <span data-element="DayNumber" data-key="0"></span>
+          </td>
+          <!-- … to 6 -->
+        </tr>
+        <!-- … 6 rows, days 0 to 41 -->
+      </tbody>
+    </table>
+  </div>
 </uni-calendar>
 ```
 
-| Part                          | Element             | Attributes UniAria owns                                                                                            | Notes                                                                                                   |
-| ----------------------------- | ------------------- | ------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------- |
-| root                          | any; usually `div`  | `role="group"`, `aria-labelledby`, `aria-describedby`; state attributes                                            |                                                                                                         |
-| label, description, error     | any                 | as Field's                                                                                                         | Optional. Without a label, name the root with `aria-label`.                                             |
-| heading                       | any; usually `h2`   | `id` (unless it has one); **element-owned**: the shown month, "December 2026"                                      | With several months, the first and the last: "December 2026 – January 2027".                            |
-| previous, next                | `button`            | Button's; `aria-label`; `aria-disabled` at a limit                                                                 | They keep focus at a limit, as NumberField's buttons do. Held down, they repeat.                        |
-| monthSelect, yearSelect       | `select`, empty     | `aria-label`; `value`; **element-owned**: the options                                                              | Step 2. Optional native selects. Years run from `minValue` to `maxValue`, else 10 around the shown one. |
-| **grid** (item: month)        | `table`             | `role="grid"`, `aria-labelledby`, `aria-multiselectable`, `aria-readonly`, `aria-disabled`                         | Key: the month's place, `"0"`.                                                                          |
-| **gridHeading** (item: month) | any                 | `id`; **element-owned**: that month, "January 2027"                                                                | Step 2. Optional, for several months.                                                                   |
-| **weekday** (item)            | `th`                | `aria-hidden="true"`; **element-owned**: "Mon"                                                                     | Hidden, since each day's name has its weekday. Keys `"0"` to `"6"`.                                     |
-| **week** (item)               | `tr`                | `role="row"`, `aria-label` (its days: "13 – 19"); `hidden` when the month has no such week, unless `hasFixedWeeks` | Keys `"0"` to `"5"`. The short name is for VoiceOver (What screen readers say).                         |
-| **day** (item)                | `td`                | `role="gridcell"`, `tabindex`, `aria-label`, `aria-selected`, `aria-current`, `aria-disabled`; state attributes    | Keys `"0"` to `"41"`. Takes focus and presses.                                                          |
-| **dayNumber** (item)          | any; usually `span` | **element-owned**: "23"                                                                                            | Inside the day. Two elements, since a range's band fills the cell and a circle marks its ends.          |
+| Part                          | Element             | Attributes UniAria owns                                                                                            | Notes                                                                                                                                   |
+| ----------------------------- | ------------------- | ------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------- |
+| root                          | any; usually `div`  | `role="group"`, `aria-labelledby`, `aria-describedby`; state attributes                                            | No `aria-invalid` or `aria-required`, which a group doesn't take; the error describes it.                                               |
+| label, description, error     | any                 | as Field's                                                                                                         | Optional. Without a label, name the root with `aria-label`.                                                                             |
+| heading                       | any; usually `h2`   | `id` (unless it has one); **element-owned**: the shown month, "December 2026"                                      | With several months, the first and the last: "December 2026 – January 2027".                                                            |
+| previous, next                | `button`            | Button's; `aria-label`; `aria-disabled` at a limit                                                                 | They keep focus at a limit, as NumberField's buttons do. Held down, they repeat.                                                        |
+| monthSelect, yearSelect       | `select`, empty     | `aria-label`; `value`; **element-owned**: the options                                                              | Step 2. Optional native selects. Years run from `minValue` to `maxValue`, else 10 around the shown one.                                 |
+| **grid** (item: month)        | `table`             | `role="grid"`, `aria-labelledby`, `aria-multiselectable`, `aria-readonly`, `aria-disabled`                         | Key: the month's place, `"0"`. Without a heading part, `aria-label` holds the month.                                                    |
+| **gridHeading** (item: month) | any                 | `id`; **element-owned**: that month, "January 2027"                                                                | Step 2. Optional, for several months.                                                                                                   |
+| **weekday** (item)            | `th`                | `aria-hidden="true"`; **element-owned**: "Mon"                                                                     | Hidden, since each day's name has its weekday. Keys `"0"` to `"6"`.                                                                     |
+| **week** (item)               | `tr`                | `role="row"`, `aria-label` (its days: "13 – 19"); `hidden` when the month has no such week, unless `hasFixedWeeks` | Keys `"0"` to `"5"`. The short name is for VoiceOver (What screen readers say). It covers the days shown: "1 – 5", or "31" for one day. |
+| **day** (item)                | `td`                | `role="gridcell"`, `tabindex`, `aria-label`, `aria-selected`, `aria-current`, `aria-disabled`; state attributes    | Keys `"0"` to `"41"`. Takes focus and presses.                                                                                          |
+| **dayNumber** (item)          | any; usually `span` | **element-owned**: "23"                                                                                            | Inside the day. Two elements, since a range's band fills the cell and a circle marks its ends.                                          |
 
 With several months, keys go on: the second month's grid is `"1"`, its weekdays
 start at `"7"`, its weeks at `"6"` and its days at `"42"`.
@@ -107,6 +109,19 @@ start at `"7"`, its weeks at `"6"` and its days at `"42"`.
 | isDisabled, isReadOnly   | `boolean`                               | `false`                   | no       | —             | Read-only days keep focus and paging.                                                                |
 | Field's                  |                                         |                           |          |               | `name`, `isRequired`, `isInvalid`, `labelledBy`, `describedBy`, …                                    |
 
+**The month shown while `month` is unset** is the value's, else today's, kept
+within the limits. It follows the value until the first page or pick, so a
+value that loads late still shows its month. After that, a value set from
+outside doesn't move it, and clearing the last date doesn't either. A preset
+button calls `showDate()`.
+
+**Reasons** (change details spec): `value` changes by `option`, `reset`,
+`action`, or `clear` when an agent clears it; `month` by `step` (Previous and
+Next), `navigation` (keys), `option` (a day of another month) and `action`.
+
+**A form's native reset** does nothing, since Calendar submits nothing
+natively. UniAria's Form resets it.
+
 ## Actions
 
 | Action           | Effect                                                              |
@@ -117,16 +132,16 @@ start at `"7"`, its weeks at `"6"` and its days at `"42"`.
 
 ## Public state
 
-| Field                             | Type                          | Meaning                                                                     |
-| --------------------------------- | ----------------------------- | --------------------------------------------------------------------------- |
-| value                             | as the prop                   | The current value.                                                          |
-| month                             | `string`                      | The first month shown.                                                      |
-| heading                           | `string`                      | The heading's text.                                                         |
-| dates                             | `readonly (string \| null)[]` | The date in each place; `null` for an empty one.                            |
-| preview                           | pair or `null`                | Step 2. The range as it would be if the hovered or focused day were picked. |
-| canGoPrevious                     | `boolean`                     | There is a month before with a date that can be picked.                     |
-| canGoNext                         | `boolean`                     | The same after.                                                             |
-| isDisabled, isReadOnly, isInvalid | `boolean`                     |                                                                             |
+| Field                             | Type                          | Meaning                                                                                                    |
+| --------------------------------- | ----------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| value                             | as the prop                   | The current value.                                                                                         |
+| month                             | `string`                      | The first month shown.                                                                                     |
+| heading                           | `string`                      | The heading's text.                                                                                        |
+| dates                             | `readonly (string \| null)[]` | The date in each place; `null` for an empty one.                                                           |
+| preview                           | pair or `null`                | Step 2. The range as it would be if the hovered or focused day were picked.                                |
+| canGoPrevious                     | `boolean`                     | The month before isn't wholly outside the limits. One whose days are all unavailable can still be reached. |
+| canGoNext                         | `boolean`                     | The same after.                                                                                            |
+| isDisabled, isReadOnly, isInvalid | `boolean`                     |                                                                                                            |
 
 ## Picking a range
 
@@ -158,7 +173,8 @@ Step 2.
 | Escape             | a day | Drops a range's first end. With none, the key is left alone, so a dialog closes. |
 | Tab                | a day | Leaves the grid: it is one tab stop.                                             |
 
-A key that would go past `minValue` or `maxValue` stops at the limit.
+Home and End go on into the month before or after, as the arrows do. A key that
+would go past `minValue` or `maxValue` stops at the limit.
 Unavailable days take focus and can't be picked.
 
 ## ARIA and state attributes per state
@@ -180,9 +196,15 @@ Unavailable days take focus and can't be picked.
 
 ## Focus
 
-- **Tab lands on** the selected date, if its month is shown; else today; else
-  the first day of the month that can take focus.
+- **Tab lands on** the day focused last, or the one `showDate()` named, while
+  its month is shown and it can take focus, as in Listbox. Else on the selected
+  date, if its month is shown; else today; else the first day of the month that
+  can take focus. A value set from outside makes it the selected date again.
 - **Previous and Next** keep focus, at a limit too.
+- **When the month changes under a day with focus,** other than by a key
+  (`next()`, `showDate()`, an agent, a controlled `month`), focus goes to the
+  day Tab lands on, so never to an empty cell. Focus elsewhere stays there, also
+  when it left while a controlled `month` was on its way.
 - **Paging with keys** moves focus to a day of the new month, often in another
   place. When it is in the same one, the cell that has focus only gets a new
   name, and both screen readers read it.
@@ -190,6 +212,8 @@ Unavailable days take focus and can't be picked.
 ## Announcements
 
 - **Previous, Next and the selects:** the new month, politely: "January 2027".
+  A held button announces once, on release, and nothing if the month didn't
+  change.
 - **Keys:** nothing of UniAria's own. The reader reads the day that has focus,
   and its name has the month.
 - **A pick:** nothing where the reader reads `aria-selected` as it changes.
@@ -229,12 +253,21 @@ Tried on 2026-12-23 with plain HTML in Chromium, while drafting this spec
 So the cell takes focus and each week has a short name. The other way, React
 Aria's, is a button in each cell inside `role="application"`, which takes
 NVDA's reading keys away in the whole calendar. Leaving out
-`aria-selected="false"` should also drop NVDA's "not selected"; the first
-scenarios check it.
+`aria-selected="false"` also drops NVDA's "not selected".
+
+Confirmed with the built component on 2026-12-23, in React and the elements
+([run 3](https://github.com/tenphi/uniaria/actions/runs/51332984755)):
+
+| What happens                         | VoiceOver                                                                                                  | NVDA                                                                                                     |
+| ------------------------------------ | ---------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| Tab into the grid                    | "Wednesday, December 23, 2026 23 current date column 4, row 20 – 26 December 2026 table 7 columns, 6 rows" | "Departure, grouping. December 2026, table. Wednesday, December 23, 2026, row 5, column 4, current date" |
+| Arrow Right                          | "Thursday, December 24, 2026 24 column 5, row 20 – 26"                                                     | "Thursday, December 24, 2026, column 5"                                                                  |
+| a page key, the day in the same cell | "Saturday, March 14, 2026"                                                                                 | the same                                                                                                 |
+| Next                                 | "January 2027"                                                                                             | the same                                                                                                 |
 
 ## Expected spoken output
 
-From the virtual screen reader, to be confirmed by the conformance scenarios:
+From the virtual screen reader:
 
 | State            | Spoken phrase                                      |
 | ---------------- | -------------------------------------------------- |
