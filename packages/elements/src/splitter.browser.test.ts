@@ -2,10 +2,11 @@ import {
   createCookieStorage,
   createSessionStorage,
 } from '@uniaria/core/preferences';
-import { keyboard, releaseInput } from '@uniaria/testing/browser';
+import { keyboard, pointer, releaseInput } from '@uniaria/testing/browser';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import type { UniChangeEvent } from './define-element';
+import './button';
 import './splitter';
 import type { UniSplitterElement } from './splitter';
 
@@ -43,6 +44,35 @@ const panel = (host: Element, key: string) =>
   host.querySelector<HTMLElement>(`[data-element="Panel"][data-key="${key}"]`)!;
 
 describe('<uni-splitter>', () => {
+  it('drags from beside a handle over a uni-button without pressing it', async () => {
+    const host = render(MARKUP);
+    const editor = panel(host, 'editor');
+    // The first 6 pixels of Editor: its middle is 3 from the handle.
+    editor.innerHTML =
+      '<uni-button><button data-uni="button" style="display: block; box-sizing: border-box; width: 6px; height: 50px; padding: 0; border: 0"></button></uni-button>';
+    await settle();
+    const button = editor.querySelector('button')!;
+    const seen: string[] = [];
+    for (const type of ['press', 'click']) {
+      button.addEventListener(type, () => seen.push(type));
+      editor.firstElementChild!.addEventListener(type, () => seen.push(type));
+    }
+    for (const target of [button, editor]) {
+      await pointer.down(button);
+      await pointer.move(target);
+      await pointer.up();
+      expect(button.hasAttribute('data-pressed')).toBe(false);
+    }
+    // Longer than a release waits for its click.
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    expect(seen).toEqual([]);
+    expect(document.activeElement).toBe(handle(host, 'files'));
+    expect(host.instance.getState().layout).not.toEqual({
+      files: 25,
+      editor: 75,
+    });
+  });
+
   it('reads its panels from the markup, sizes in pixels measured once it connects', () => {
     const host = render(MARKUP);
     expect(host.instance.getState().layout).toEqual({

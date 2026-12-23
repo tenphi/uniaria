@@ -64,7 +64,6 @@ import {
   isRtl,
   localeOf,
   mergeHandlers,
-  modalityTrackerFor,
   partEffect,
   partElement,
   warn,
@@ -73,6 +72,8 @@ import {
 import type { DomHandlers, DomPartProps, DragDetail } from '../../dom';
 import { focusedElementIn } from '../../dom/focusable';
 import { createPendingCommit } from '../../dom/pending-commit';
+import { bindResizeHandle } from '../../dom/resize-handle';
+import type { ResizeHandleRegistration } from '../../dom/resize-handle';
 import type { ValueStorage } from '../../preferences';
 import type { AgentItem, ChangeOptions, PartProps } from '../../runtime';
 import { bindable, defineBehavior, event, itemId, prop } from '../../runtime';
@@ -129,6 +130,8 @@ const NO_LOCKS: readonly boolean[] = [];
 const POINTER_THRESHOLD = 0.5;
 /** How keys collapse: one step past the minimum. */
 const KEY_THRESHOLD = 1;
+/** How far from its limit, in percent, a handle still counts as at it. */
+const LIMIT_TOLERANCE = 0.05;
 
 /** A size as a flex basis before the space is known: `240px`, `16rem`. */
 const basisOf = (size: SplitterSize | undefined): string | undefined =>
@@ -560,8 +563,12 @@ export const splitter = defineBehavior({
 
     // Pointer drags (Pointer and touch).
     let session: Session | null = null;
-    /** The handle a press landed on, for `createDrag`. */
+    /** The handle a press landed on or beside, for `createDrag`. */
     let pressedKey: string | null = null;
+    /** Whether it takes focus: of two that cross, the nearer does. */
+    let isPressNearest = true;
+    /** The handles as the page's presses and hovers find them. */
+    const registrations = new Map<string, ResizeHandleRegistration>();
     const handleElement = (key: string) =>
       ctx.itemElement('handle', key) as HTMLElement | null;
     /** The drag's offset along the axis, toward the end. */
@@ -578,6 +585,7 @@ export const splitter = defineBehavior({
       // disabling the splitter does (Disabled handles).
       isDisabled: () => isIdle() || isHandleLocked(session?.key ?? pressedKey),
       shouldCancelOnEscape: () => true,
+      shouldFocus: () => isPressNearest,
       allowsKeyboard: () => false,
       onDragStart() {
         const key = pressedKey;
@@ -621,6 +629,7 @@ export const splitter = defineBehavior({
         session = null;
         if (draggingKey.get() === drag?.key) draggingKey.set(null);
         if (!drag) return;
+        registrations.get(drag.key)?.release();
         const isMoved = !isSameLayout(sizes(), drag.start);
         // Escape and the window losing focus put the layout back. The
         // browser's `pointercancel`, disabling the splitter (Props) and a
@@ -996,7 +1005,7 @@ export const splitter = defineBehavior({
     });
 
     if (isDevelopmentMode) {
-      // A separator without a name reads as "separator, 25" (Anatomy).
+      // A handle without a name reads as "slider, 25%" (Anatomy).
       let hasWarned = false;
       ctx.itemEffect('handle', (key, element) => {
         const handle = element as HTMLElement;
@@ -1010,31 +1019,100 @@ export const splitter = defineBehavior({
         hasWarned = true;
         warn(
           `splitter: the handle "${key}" has no name, so it reads as ` +
-            '"separator". Give it an aria-label or aria-labelledby, usually ' +
+            '"slider". Give it an aria-label or aria-labelledby, usually ' +
             'the name of the panel before it.',
         );
       });
     }
+
+    /** Whether a person can move this handle now. */
+    const isMovable = (key: string): boolean => {
+      const index = indexOf(key);
+      return (
+        index !== -1 &&
+        index < keys().length - 1 &&
+        !isIdle() &&
+        !isHandleLocked(key)
+      );
+    };
+    const onDoubleClick = (key: string, mouseEvent: MouseEvent) => {
+      if (!isMovable(key)) return;
+      endKeys();
+      toggle(indexOf(key), mouseEvent, true);
+    };
+
+    /**
+     * The handle's cursor: at a limit, the way it can still go (The page's
+     * cursor). One that can't go either way shows the ordinary one.
+     */
+    const cursorOf = (key: string): string => {
+      const index = indexOf(key);
+      const isVertical = props.orientation() === 'vertical';
+      const size = sizes()[index]!;
+      const { min, max } = handleBounds(
+        sizes(),
+        bounds(),
+        index,
+        lockedHandles(),
+      );
+      const isSmallest = size - min < LIMIT_TOLERANCE;
+      const isLargest = max - size < LIMIT_TOLERANCE;
+      if (isSmallest === isLargest) {
+        return isVertical ? 'row-resize' : 'col-resize';
+      }
+      if (isVertical) return isSmallest ? 's-resize' : 'n-resize';
+      return isSmallest !== isRtl(handleElement(key)) ? 'e-resize' : 'w-resize';
+    };
+    // Presses and hovers find a handle through the document: its hit area
+    // is wider than it is, and may cross another splitter's (Hit area).
+    ctx.itemEffect('handle', (key, element) => {
+      const registration = bindResizeHandle({
+        element: element as HTMLElement,
+        container: () => partElement(ctx, 'root'),
+        axis: () =>
+          !isMovable(key)
+            ? null
+            : props.orientation() === 'vertical'
+              ? 'y'
+              : 'x',
+        cursor: () => cursorOf(key),
+        onPress(pointerEvent, isNearest) {
+          pressedKey = key;
+          isPressNearest = isNearest;
+          drag.handlers.pointerdown?.(pointerEvent as never);
+        },
+        onDoubleClick: (mouseEvent) => onDoubleClick(key, mouseEvent),
+        onHoverChange(isHovered) {
+          if (isHovered) hoveredKey.set(key);
+          else if (hoveredKey.get() === key) hoveredKey.set(null);
+        },
+      });
+      registrations.set(key, registration);
+      return () => {
+        registrations.delete(key);
+        registration.remove();
+      };
+    });
+    ctx.watch(
+      () => {
+        const key = draggingKey.get() ?? hoveredKey.get();
+        return key !== null && isMovable(key) ? cursorOf(key) : null;
+      },
+      () => {
+        for (const registration of registrations.values()) {
+          registration.refresh();
+        }
+      },
+    );
 
     const handlerCache = new Map<string, DomHandlers>();
     const handleHandlers = (key: string): DomHandlers => {
       let handlers = handlerCache.get(key);
       if (handlers) return handlers;
       handlers = mergeHandlers({
-        pointerdown(pointerEvent) {
-          if (isHandleLocked(key)) return;
-          pressedKey = key;
-          drag.handlers.pointerdown?.(pointerEvent as never);
-        },
         keydown: (keyEvent) => onHandleKeyDown(key, keyEvent),
         keyup: (keyEvent) => onHandleKeyUp(key, keyEvent),
-        dblclick(mouseEvent) {
-          const index = indexOf(key);
-          if (isIdle() || isHandleLocked(key)) return;
-          if (index === -1 || index >= keys().length - 1) return;
-          endKeys();
-          toggle(index, mouseEvent, true);
-        },
+        dblclick: (mouseEvent) => onDoubleClick(key, mouseEvent),
         focusin(focusEvent) {
           if (focusEvent.target === handleElement(key)) focusedKey.set(key);
         },
@@ -1042,22 +1120,6 @@ export const splitter = defineBehavior({
           if (focusEvent.target !== handleElement(key)) return;
           if (focusedKey.get() === key) focusedKey.set(null);
           if (pressing?.key === key) endKeys(focusEvent);
-        },
-        pointerenter(pointerEvent) {
-          if (pointerEvent.pointerType === 'touch' || isIdle()) return;
-          if (isHandleLocked(key)) return;
-          const element = handleElement(key);
-          if (
-            pointerEvent.pointerType === 'mouse' &&
-            element &&
-            modalityTrackerFor(element)?.isEmulatingMouse()
-          ) {
-            return;
-          }
-          hoveredKey.set(key);
-        },
-        pointerleave() {
-          if (hoveredKey.get() === key) hoveredKey.set(null);
         },
       });
       handlerCache.set(key, handlers);

@@ -709,6 +709,7 @@ dragged to a new place. After React Aria's `useMove`.
 | `allowsKeyboard?()`       | The arrow keys move one step each; `true`.                                                                                         |
 | `pointerTypes?`           | The pointers that drag: `mouse`, `touch` and `pen` by default. Without touch, the part gets no `touch-action`, so a touch scrolls. |
 | `shouldStart?(event)`     | Whether a press may start a drag. A press it refuses is left alone: its default, and focus.                                        |
+| `shouldFocus?()`          | Whether the press focuses the part, when it can take focus; `true`.                                                                |
 | `onDragStart?(detail)`    | The drag starts. Returning `false` lets the press go, for a drag that can't start.                                                 |
 | `onDrag?(detail)`         | The part moved.                                                                                                                    |
 | `onDragEnd?(detail)`      | The drag ended; `detail.isCanceled` when it didn't finish, and `detail.cause` says what ended it.                                  |
