@@ -35,6 +35,8 @@ import type { CommandPaletteProps, CommandPaletteState } from './types';
 type MountedPalette = Mounted<CommandPaletteProps, CommandPaletteState>;
 
 const PHASE = { phase: 49 } as const;
+/** The list becomes a menu a moment after the palette shows (#536). */
+const LATE_MENU = { phase: 58 } as const;
 const READER = { ...PHASE, needs: ['screenReader'] } as const;
 
 const EVENTS = ['openChange', 'dismiss', 'inputChange', 'action'];
@@ -135,7 +137,9 @@ export const commandPaletteConformance = defineConformance<
             name,
           ).toBe('Commands');
         }
-        expect(mounted.part('list').getAttribute('role')).toBe('menu');
+        await expect
+          .poll(() => mounted.part('list').getAttribute('role'))
+          .toBe('menu');
         expect(input(mounted).hasAttribute('role')).toBe(false);
         expect(mounted.part('trigger').hasAttribute('aria-keyshortcuts')).toBe(
           false,
@@ -923,6 +927,82 @@ export const commandPaletteConformance = defineConformance<
     );
   });
 
+  group('the menu role', () => {
+    // A hidden menu that shows is reported as a menu that opened, and NVDA
+    // then often leaves out the search field (#536).
+    scenario(
+      'the list becomes a menu a moment after the palette shows, each time, and is none while it is closed',
+      async ({ mount }) => {
+        const mounted = await mount({
+          template: palette(),
+          props: { items: COMMANDS },
+        });
+        const list = mounted.part('list');
+        expect(list.hasAttribute('role')).toBe(false);
+        for (let time = 1; time <= 2; time++) {
+          let shownAt: number | undefined;
+          let menuAt: number | undefined;
+          let isToldFirst: boolean | undefined;
+          const watcher = new MutationObserver(() => {
+            if (root(mounted).open) shownAt ??= performance.now();
+            if (list.getAttribute('role') === 'menu') {
+              menuAt ??= performance.now();
+              isToldFirst ??= input(mounted).hasAttribute(
+                'aria-activedescendant',
+              );
+            }
+          });
+          watcher.observe(mounted.container, {
+            subtree: true,
+            attributeFilter: ['open', 'role'],
+          });
+          await mounted.call('open');
+          await expect
+            .poll(() => menuAt, { message: `opening ${time}` })
+            .toBeDefined();
+          watcher.disconnect();
+          expect(menuAt! - shownAt!).toBeGreaterThanOrEqual(90);
+          // Before a screen reader is told of a command, a second later.
+          expect(isToldFirst).toBe(false);
+          await mounted.call('close');
+          await closed(mounted);
+          await expect.poll(() => list.hasAttribute('role')).toBe(false);
+        }
+      },
+      LATE_MENU,
+    );
+
+    scenario(
+      'an arrow key right after opening makes it a menu at once, and it stays one',
+      async ({ mount, keyboard }) => {
+        const mounted = await mount({
+          template: palette(),
+          props: { items: COMMANDS },
+        });
+        const list = mounted.part('list');
+        const roles: (string | null)[] = [];
+        const watcher = new MutationObserver(() => {
+          if (input(mounted).hasAttribute('aria-activedescendant')) {
+            roles.push(list.getAttribute('role'));
+          }
+        });
+        watcher.observe(mounted.container, {
+          subtree: true,
+          attributeFilter: ['aria-activedescendant', 'role'],
+        });
+        await mounted.call('open');
+        await keyboard.press('ArrowDown');
+        await expect.poll(() => roles.length).toBeGreaterThan(0);
+        await keyboard.press('b');
+        await expect.poll(() => shownKeys(mounted)).not.toContain('new-file');
+        watcher.disconnect();
+        expect(new Set(roles)).toEqual(new Set(['menu']));
+        expect(list.getAttribute('role')).toBe('menu');
+      },
+      PHASE,
+    );
+  });
+
   group('spoken output', () => {
     scenario(
       'reads the dialog, the search field and the commands in it',
@@ -932,6 +1012,9 @@ export const commandPaletteConformance = defineConformance<
           props: { items: COMMANDS, defaultOpen: true },
         });
         await expect.poll(() => root(mounted).open).toBe(true);
+        await expect
+          .poll(() => mounted.part('list').getAttribute('role'))
+          .toBe('menu');
         const phrases = await spoken();
         for (const start of [
           'dialog, Commands',
