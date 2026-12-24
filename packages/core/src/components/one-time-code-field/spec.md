@@ -163,19 +163,30 @@ does. It comes after `valueComplete`.
 
 ## Hiding the text
 
-The input lies over the slots and its text must not show. These styles are inline,
-and an inline value of yours wins:
+The input lies over the slots, and nothing it draws may show. This works without the
+default styles. All of it was measured in Chromium, with a field the browser really
+filled.
 
-- **transparent text and caret,** no background, border or outline;
-- **`forced-color-adjust: none`,** so the text stays hidden in forced colors. The
-  slots are plain text and take the system's colors. This works without the default
-  styles (probed in Chromium);
-- **`font-size: 16px`,** since iOS zooms into a smaller field;
-- **not `opacity: 0`:** `input-otp`'s source says that iOS then offers no paste menu.
+| What the browser draws           | What hides it                                                                                      | Where            |
+| -------------------------------- | -------------------------------------------------------------------------------------------------- | ---------------- |
+| The text and the caret           | Transparent `color`, `-webkit-text-fill-color` and `caret-color`; no background, border or outline | inline           |
+| The text in forced colors        | `forced-color-adjust: none`                                                                        | inline           |
+| The color of an autofilled field | A transition of the background that never ends; and the filled code is written again               | inline, a script |
+| The selection                    | A transparent `::selection`                                                                        | the stylesheet   |
+| The selection in forced colors   | `opacity: 0`, in that mode only: the browser draws selected text in a solid color there            | the stylesheet   |
 
-The browser draws a selection and the color of an autofilled field over the slots.
-Only a stylesheet reaches those, so one is added to the page in an anonymous
-`@layer`, while a code field has text or focus.
+- **Inline styles** yield to an inline value of yours.
+- **The stylesheet** goes in an anonymous `@layer`, while a code field has text or
+  focus.
+- **Autofill needs both halves.** The browser's own color is `!important`, so no rule
+  beats it. The transition holds it back, but a page that switches all transitions off
+  loses that. Writing the code again ends the autofilled state, and the color with it.
+- **`font-size: 16px`,** since iOS zooms into a smaller field.
+- **No `opacity: 0` otherwise:** iOS then offers no paste menu.
+
+**Not measured:** Safari's and Firefox's autofill colors, and the preview Chromium shows
+while a person chooses what to fill in. The two iOS lines come from the source code of
+`input-otp` and UI SDK.
 
 ## Public state
 

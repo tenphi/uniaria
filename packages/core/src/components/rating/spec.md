@@ -98,8 +98,15 @@ the docs show it.
 
 - **A press on a star or its half,** Space and the arrow keys select, as in
   RadioGroup.
-- **A value no radio has,** such as 4.2, shows its stars and selects no radio.
 - **The form gets** `3.5`, and nothing when not rated.
+- **A value between two radios,** such as 4.2, counts as the nearest one, 4, as
+  Slider's value does between two steps. So one star is always selected when there is a
+  value: the stars show 4, Tab goes to the fourth, Arrow Right to the fifth, the browser
+  submits `4`, and a required rating is filled. It isn't reported as a change. Only a
+  [read-only](#read-only) rating shows 4.2.
+- **Halfway** goes up: 3.5 with whole stars is 4. A value above `maxValue` is
+  `maxValue`. A positive one below the first radio is the first, and 0 or less is not
+  rated.
 
 ### Taking it back
 
