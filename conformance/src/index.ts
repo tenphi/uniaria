@@ -74,6 +74,7 @@ import { menuSubmenuConformance } from './menu/submenu.conformance';
 import { menuListConformance } from './menu-list/menu-list.conformance';
 import { menuListPendingConformance } from './menu-list/pending.conformance';
 import { numberFieldConformance } from './number-field/number-field.conformance';
+import { oneTimeCodeFieldConformance } from './one-time-code-field/one-time-code-field.conformance';
 import { popoverConformance } from './popover/popover.conformance';
 import { popoverInlineConformance } from './popover/inline.conformance';
 import { popoverNativeConformance } from './popover/native.conformance';
@@ -439,4 +440,6 @@ export const suites = [
   meterConformance,
   // The TagField spec, step 3: clearing and creating (phase 57).
   tagFieldClearingConformance,
+  // The OneTimeCodeField spec (phase 58).
+  oneTimeCodeFieldConformance,
 ];
