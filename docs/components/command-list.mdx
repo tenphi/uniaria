@@ -362,6 +362,10 @@ Put the list in a [Dialog](./dialog.mdx) or a [Popover](./popover.mdx), and
 close it in `onAction`. Escape does one step at a time: it clears the text,
 goes back a page, then closes what is around the list.
 
+For commands in a dialog, prefer [CommandPalette](./command-palette.mdx). When a
+CommandList shows with a dialog of your own, NVDA in Chrome may leave out the
+search field and read the menu instead. The palette prevents that.
+
 ## Anatomy
 
 | Part              | Element               | Notes                                                                                                     |

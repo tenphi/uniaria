@@ -31,6 +31,7 @@ const AHEAD: ReadonlyMap<string, number> = new Map([
   ['progress', 57],
   ['splitter', 55],
   ['tag-field', 57],
+  ['command-palette', 58],
 ]);
 
 /** The phase a component has reached, by its name. */

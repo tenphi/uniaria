@@ -13,6 +13,9 @@
  *   closing, nothing runs, so a double click runs a command once.
  * - It starts over once it is closed and its exit is over (Opening and
  *   closing), so nobody sees the list change while it fades.
+ * - The list is a menu only from a moment after it shows until it is hidden
+ *   (Read as commands): Chromium reports a hidden menu that shows as a menu
+ *   that opened, and NVDA then often leaves out the search field (#536).
  */
 
 import {
@@ -24,12 +27,21 @@ import {
 import type { ActionDetails, ChangeDetails } from '../../runtime';
 import { bindable, defineBehavior, event, prop } from '../../runtime';
 import { collectionItems, toKeys } from '../agent';
+import { createDescendantHold } from '../autocomplete/search';
 import { commandList, commandProps } from '../command-list/command-list';
 import { dialog } from '../dialog/dialog';
 import type { DialogDismissEvent } from '../dialog/dialog';
 import { renderedKeysChange } from '../listbox/virtual-list';
 import type { RenderedKeys } from '../listbox/virtual-list';
 import { passProps } from '../pass-props';
+
+/**
+ * How long after the palette shows its list becomes a menu. A browser sends
+ * accessibility changes in batches, and in one batch with the list showing
+ * the role would count as a menu that opened: two frames were too few on a
+ * slow page, 100 ms never were.
+ */
+const MENU_DELAY = 100;
 
 const flag = (isOn: boolean): string | undefined => (isOn ? '' : undefined);
 
@@ -181,6 +193,22 @@ export const commandPalette = defineBehavior({
     );
     list.api.pauseWhile(() => layer.api.isShown() && !isOpen.get());
 
+    // Told of a command sooner, by an arrow key, it is a menu at once.
+    const role = createDescendantHold(ctx, true);
+    const follow = (isShown: boolean) =>
+      role.hold(isShown ? MENU_DELAY : undefined);
+    ctx.effect(() => {
+      follow(layer.api.isShown());
+      return () => role.hold();
+    });
+    ctx.watch(layer.api.isShown, follow);
+    ctx.watch(
+      () => list.api.toldKey() !== null,
+      (isTold) => {
+        if (isTold) role.release();
+      },
+    );
+
     // Closed and opened again, a wait from before closes nothing.
     let session = 0;
     ctx.watch(
@@ -276,6 +304,7 @@ export const commandPalette = defineBehavior({
       layer,
       list,
       keyshortcuts,
+      isMenu: () => !role.isHeld(),
       open: () => layer.api.open(),
       close: () => layer.api.close(),
       openPage: list.api.openPage,
@@ -324,7 +353,10 @@ export const commandPalette = defineBehavior({
       // Dialog gives it focus on opening (Opening and closing).
       input: { ...input, attrs: { ...input.attrs, 'data-autofocus': '' } },
       scroller,
-      list,
+      list: {
+        ...list,
+        attrs: { ...list.attrs, role: api.isMenu() ? 'menu' : undefined },
+      },
       empty,
     };
   },
