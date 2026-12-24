@@ -42,6 +42,12 @@ import {
   datePickerFullConformance,
   datePickerFullFormConformance,
 } from './date-picker/date-picker-full.conformance';
+import { commandListConformance } from './command-list/command-list.conformance';
+import { commandListHighlightConformance } from './command-list/highlight.conformance';
+import {
+  commandListDialogConformance,
+  commandListPopoverConformance,
+} from './command-list/overlay.conformance';
 import { dialogConformance } from './dialog/dialog.conformance';
 import { dialogItemsConformance } from './dialog/items.conformance';
 import { disclosureConformance } from './disclosure/disclosure.conformance';
@@ -109,6 +115,10 @@ export {
   calendarRangeFormConformance,
   checkboxConformance,
   checkboxGroupConformance,
+  commandListConformance,
+  commandListDialogConformance,
+  commandListHighlightConformance,
+  commandListPopoverConformance,
   dialogConformance,
   dialogItemsConformance,
   disclosureConformance,
@@ -175,6 +185,11 @@ export type {
   CheckboxGroupProps,
   CheckboxGroupState,
 } from './checkbox-group/types';
+export type {
+  CommandItem,
+  CommandListProps,
+  CommandListState,
+} from './command-list/types';
 export type {
   DialogDismissEvent,
   DialogProps,
@@ -387,4 +402,10 @@ export const suites = [
   // Ranges, times, the clear button and presets (phase 47), and in a Form.
   datePickerFullConformance,
   datePickerFullFormConformance,
+  // The CommandPalette spec, step 1: CommandList (phase 48), and in a
+  // Dialog and a Popover.
+  commandListConformance,
+  commandListHighlightConformance,
+  commandListDialogConformance,
+  commandListPopoverConformance,
 ];
