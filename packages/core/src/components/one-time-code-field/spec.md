@@ -122,7 +122,8 @@ The caret stays the browser's, and the slots show where it is.
 
 - **A press on a slot** puts it before that character, or after the last one.
 - **Arrows, Home, End, Backspace and Delete** work as in any text field.
-- **Tab into the field** selects the whole code, as the browser does. Typing
+- **Tab into the field** selects the whole code, as the browser does. Where the browser
+  puts a caret back instead, as WebKit can, the field selects it. Typing
   replaces it.
 
 `input-otp` and UI SDK select the character under the caret instead. NVDA then adds

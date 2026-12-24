@@ -8,15 +8,17 @@
  *   its own text, so nothing moves once the page is interactive, and a code
  *   typed before that can be seen.
  * - **Once live** comes `COVER`, which hides the text, the caret and the
- *   outline: the slots show them. Autofill's color is the browser's and
- *   `!important`, so no rule beats it: a background transition that never ends
- *   holds it back.
+ *   outline: the slots show them.
+ * - **Once the cover is drawn** comes `HOLD`. Autofill's color is the browser's
+ *   and `!important`, so no rule beats it: a background transition that never
+ *   ends holds it back. Any earlier, it would hold the color the input had
+ *   before UniAria ran, white over the slots.
  * - **In a stylesheet** go what no inline style reaches: the selection, and
  *   `opacity` in forced colors, where Chromium draws selected text in a solid
  *   color whatever `::selection` says. It sits in an anonymous `@layer`, so any
  *   rule of the consumer's wins.
  *
- * The first two are part props that yield to the consumer's inline styles
+ * The first three are part props that yield to the consumer's inline styles
  * (`../../dom/inline-styles.ts`). Not `opacity: 0` everywhere: iOS then offers
  * no paste menu, says `input-otp`'s source.
  */
@@ -44,6 +46,9 @@ export const COVER: Readonly<Record<string, string>> = {
   'caret-color': 'transparent',
   outline: 'none',
   'forced-color-adjust': 'none',
+};
+
+export const HOLD: Readonly<Record<string, string>> = {
   transition: 'background-color 100000s step-end',
 };
 

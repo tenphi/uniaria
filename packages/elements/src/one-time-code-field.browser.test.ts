@@ -120,6 +120,36 @@ describe('a refused character', () => {
   });
 });
 
+describe('Tab into a field where the browser puts a caret back', () => {
+  const release = (input: HTMLInputElement) =>
+    input.dispatchEvent(
+      new KeyboardEvent('keyup', { key: 'Tab', bubbles: true }),
+    );
+  const selected = (host: HTMLElement) =>
+    host.querySelectorAll('[data-element="Slot"][data-selected]').length;
+
+  it('selects the whole code all the same', () => {
+    const { host, input } = show(field('default-value="482915"'));
+    input.setSelectionRange(2, 2);
+    input.focus();
+    input.setSelectionRange(2, 2);
+    release(input);
+    expect([input.selectionStart, input.selectionEnd]).toEqual([0, 6]);
+    expect(selected(host)).toBe(6);
+  });
+
+  it('but not once a key was pressed there', () => {
+    const { input } = show(field('default-value="482915"'));
+    input.focus();
+    input.setSelectionRange(2, 2);
+    input.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }),
+    );
+    release(input);
+    expect([input.selectionStart, input.selectionEnd]).toEqual([2, 2]);
+  });
+});
+
 describe('a code from the browser', () => {
   it('is one change and complete, from a plain event', () => {
     const { input, events, slots } = show(field('default-value="11"'));

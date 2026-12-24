@@ -39,7 +39,7 @@ import { passProps } from '../pass-props';
 import { textInput } from '../text-input/text-input';
 import type { CodeCharacters } from './code';
 import { codeOf, editCode } from './code';
-import { COVER, LAYOUT, adoptRules, endAutofill } from './overlay';
+import { COVER, HOLD, LAYOUT, adoptRules, endAutofill } from './overlay';
 
 const flag = (isOn: boolean): string | undefined => (isOn ? '' : undefined);
 
@@ -137,6 +137,8 @@ export const oneTimeCodeField = defineBehavior({
       if (held !== input.value) input.value = held;
     });
 
+    // Whether it got focus and nobody typed or pressed since.
+    let isEntered = false;
     // What the edit being handled did, for `valueComplete` once it is done.
     let isWhole = false;
     let filled: { value: string; details: ChangeDetails } | undefined;
@@ -168,8 +170,10 @@ export const oneTimeCodeField = defineBehavior({
         get isReadOnly() {
           return labelling.api.isReadOnly();
         },
-        onFocusChange: (isFocused: boolean) =>
-          ctx.emit('focusChange', isFocused),
+        onFocusChange: (isFocused: boolean) => {
+          isEntered = isFocused;
+          ctx.emit('focusChange', isFocused);
+        },
       }),
       { parts: { root: 'input' } },
     );
@@ -231,6 +235,26 @@ export const oneTimeCodeField = defineBehavior({
     // stays so: what a stopped field left on an element is still UniAria's.
     const isLive = ctx.state(false);
     ctx.effect(() => isLive.set(true));
+    /** Whether this input has been drawn with its cover. */
+    const isDrawn = ctx.state(false);
+    let drawn: HTMLElement | undefined;
+    partEffect(
+      ctx,
+      'input',
+      (input) => {
+        if (input === drawn) return;
+        drawn = input;
+        isDrawn.set(false);
+        ctx.afterFlush(() => {
+          // Reading it makes the browser take the new background as it is, so
+          // the transition that comes next has nothing to hold back.
+          void input.ownerDocument.defaultView?.getComputedStyle(input)
+            .backgroundColor;
+          ctx.batch(() => isDrawn.set(true));
+        });
+      },
+      isLive.get,
+    );
 
     // In a form, the form holds the value (Form spec, Field binds), and a
     // code that isn't full is too short.
@@ -295,6 +319,7 @@ export const oneTimeCodeField = defineBehavior({
       if (maySend && props.shouldSubmitOnComplete()) send(done.value);
     };
     const onKeyDown = (keyEvent: KeyboardEvent) => {
+      isEntered = false;
       if (keyEvent.key !== 'Enter' || keyEvent.defaultPrevented) return;
       if (isComposingKey(keyEvent)) return;
       const input = inputOf();
@@ -308,6 +333,17 @@ export const oneTimeCodeField = defineBehavior({
         sending = undefined;
         sent = { code: shown(), at: now };
       }
+    };
+
+    // Tab selects the whole code, as in any text field, and WebKit doesn't
+    // always: it may put a caret back that a script or an earlier visit left.
+    // The Tab that came here is released here.
+    const onKeyUp = (keyEvent: KeyboardEvent) => {
+      const input = inputOf();
+      if (keyEvent.key !== 'Tab' || !isEntered || !input) return;
+      isEntered = false;
+      if (input.selectionStart === input.selectionEnd) input.select();
+      readSelection();
     };
 
     // Each edit, cleaned in the element before TextInput reads it.
@@ -369,6 +405,7 @@ export const oneTimeCodeField = defineBehavior({
     let pointerType = '';
     const slotHandlers = {
       pointerdown: (press: PointerEvent) => {
+        isEntered = false;
         pointerType = press.pointerType;
       },
       mousedown: (press: MouseEvent) => {
@@ -446,7 +483,11 @@ export const oneTimeCodeField = defineBehavior({
           inputmode: characters() === 'digits' ? 'numeric' : 'text',
         }),
       inputStyle: () =>
-        ownInput.style(isLive.get() ? { ...LAYOUT, ...COVER } : LAYOUT),
+        ownInput.style({
+          ...LAYOUT,
+          ...(isLive.get() && COVER),
+          ...(isDrawn.get() && HOLD),
+        }),
       // The code goes left to right in every page.
       direction: () => ownWrapper.attrs({ dir: 'ltr' }),
       /** Sets the code as typing does; the form isn't sent by itself. */
@@ -457,7 +498,7 @@ export const oneTimeCodeField = defineBehavior({
         return isTaken;
       },
       inputHandlers: mergeHandlers(
-        { keydown: onKeyDown, input: beforeInput },
+        { keydown: onKeyDown, keyup: onKeyUp, input: beforeInput },
         text.api.handlers,
         { input: afterInput, compositionend: onCompositionEnd },
         slotHandlers,
