@@ -3,10 +3,12 @@
  * components started (#583): Chromium restores its form controls between
  * `load` and `pageshow`, with no event. The page here says that it is still
  * loading, the test writes the controls as Chromium does, and `pageshow`
- * follows. The last test starts a field in a page that really loads.
+ * follows. The last tests start fields in a page that really loads, and in one
+ * that a person comes back to.
  */
 
 import { afterEach, expect, it, vi } from 'vitest';
+import { server } from 'vitest/browser';
 
 import './checkbox';
 import './checkbox-group';
@@ -330,4 +332,71 @@ it('a page that really loads: the text is there once it is shown', async () => {
   await settle();
   const host = input.closest('uni-text-field') as Host | null;
   expect(host?.value).toBe('hello');
+});
+
+/**
+ * A real Back. Each engine has its own time for it (measured, #585):
+ * Chromium puts the values back by `pageshow`, Firefox before the page's
+ * first script, and WebKit, at least in an iframe, not at all.
+ */
+it('after a real Back, fields hold and send what their controls show', async () => {
+  const holder = window as { startFields?: (page: Document) => void };
+  holder.startFields = (page) => {
+    const template = document.createElement('template');
+    template.innerHTML = text() + checkbox('', 'name="tick"');
+    page
+      .querySelector('form')!
+      .append(document.importNode(template.content, true));
+  };
+  const address = (html: string) =>
+    URL.createObjectURL(new Blob([html], { type: 'text/html' }));
+  const frame = document.createElement('iframe');
+  const loaded = () =>
+    new Promise((resolve) =>
+      frame.addEventListener('load', resolve, { once: true }),
+    );
+  const fields = () => {
+    const page = frame.contentDocument!;
+    const input = page.querySelector<HTMLInputElement>('uni-text-field input')!;
+    const tick = page.querySelector<HTMLInputElement>('uni-checkbox input')!;
+    const data = new FormData(page.querySelector('form')!);
+    return {
+      input,
+      tick,
+      shown: [input.value, tick.checked],
+      held: [
+        page.querySelector<Host>('uni-text-field')!.value,
+        page.querySelector<Host>('uni-checkbox')!.isSelected,
+      ],
+      sent: [data.get('field'), data.has('tick')],
+    };
+  };
+  let load = loaded();
+  frame.src = address(
+    '<!doctype html><form></form><script>parent.startFields(document)</script>',
+  );
+  document.body.append(frame);
+  await load;
+  await settle();
+  const { input, tick } = fields();
+  input.value = 'hello';
+  input.dispatchEvent(new InputEvent('input', { bubbles: true }));
+  tick.click();
+  expect(fields().held).toEqual(['hello', true]);
+
+  load = loaded();
+  frame.contentWindow!.location.href = address('<!doctype html><p>Next</p>');
+  await load;
+  await settle();
+  load = loaded();
+  frame.contentWindow!.history.back();
+  await load;
+  await settle();
+  delete holder.startFields;
+  const after = fields();
+  if (server.browser !== 'webkit') {
+    expect(after.shown).toEqual(['hello', true]);
+  }
+  expect(after.held).toEqual(after.shown);
+  expect(after.sent).toEqual(after.shown);
 });
