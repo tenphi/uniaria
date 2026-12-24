@@ -11,7 +11,7 @@
  */
 
 import { createAgent } from '@uniaria/core/agent';
-import { defineConformance } from '@uniaria/testing';
+import { VIRTUALIZER, defineConformance, h, rows } from '@uniaria/testing';
 import { expect } from 'vitest';
 
 import {
@@ -54,6 +54,20 @@ const paged = (
     ...options,
     rows: pageRows(items, { isFlat: options.isFlat }),
   });
+
+/** Forty commands, of which four fit at once; the 30th opens forty more. */
+const LONG: readonly CommandItem[] = Array.from({ length: 40 }, (_, index) => ({
+  key: `item-${index}`,
+  textValue: `Item ${index}`,
+  ...(index === 29
+    ? {
+        pageItems: Array.from({ length: 40 }, (_each, at) => ({
+          key: `sub-${at}`,
+          textValue: `Sub ${at}`,
+        })),
+      }
+    : {}),
+}));
 
 const back = (mounted: MountedList) => mounted.part('back');
 const text = (mounted: MountedList) => input(mounted).value;
@@ -314,6 +328,72 @@ export const commandListPagesConformance = defineConformance<
       },
       PHASE,
     );
+
+    for (const isVirtual of [false, true]) {
+      scenario(
+        `the highlight is in view on a long page, and again on the way back${isVirtual ? ', virtualized' : ''}`,
+        async ({ mount, keyboard, pointer }) => {
+          const mounted = await mount({
+            template: isVirtual
+              ? list({
+                  hasBack: true,
+                  hasScroller: true,
+                  rows: [
+                    rows(({ keys }) =>
+                      keys.map((key) =>
+                        h(
+                          'div',
+                          { part: 'item', 'data-key': key, class: 'mc-item' },
+                          key,
+                        ),
+                      ),
+                    ),
+                  ],
+                })
+              : paged(LONG, { hasScroller: true }),
+            props: {
+              items: LONG,
+              ...(isVirtual ? { virtualizer: VIRTUALIZER, itemSize: 24 } : {}),
+            },
+          });
+          await pointer.moveOutside(mounted.part('root'));
+          const view = mounted.part('scroller');
+          /** The highlight, once it is on `key` and in view. */
+          const isInView = (key: string) =>
+            expect
+              .poll(
+                () => {
+                  if (mounted.state().focusedKey !== key) return 'elsewhere';
+                  const element = mounted
+                    .parts('item')
+                    .find((each) => each.dataset.key === key);
+                  if (!element) return 'not rendered';
+                  const box = element.getBoundingClientRect();
+                  const { top, bottom } = view.getBoundingClientRect();
+                  return box.top >= top - 0.5 && box.bottom <= bottom + 0.5
+                    ? 'in view'
+                    : 'out of view';
+                },
+                { message: key },
+              )
+              .toBe('in view');
+          input(mounted).focus();
+          for (let step = 0; step < 11; step++) {
+            await keyboard.press('ArrowUp');
+          }
+          await isInView('item-29');
+          expect(view.scrollTop).toBeGreaterThan(300);
+          await keyboard.press('Enter');
+          await isInView('sub-0');
+          expect(view.scrollTop).toBeLessThan(24);
+          await keyboard.press('ArrowUp');
+          await isInView('sub-39');
+          await keyboard.press('Backspace');
+          await isInView('item-29');
+        },
+        PHASE,
+      );
+    }
 
     scenario(
       'opened again, a page starts empty',
@@ -648,10 +728,16 @@ export const commandListPagesConformance = defineConformance<
           ['Backspace', 'theme', heard.back],
         ] as const) {
           await screenReader.press(key);
+          // The count comes half a second before the command, and what is
+          // told may be said later still: collected until both were.
+          let phrases = '';
           await expect
-            .poll(() => told(mounted), { timeout: 5000 })
-            .toBe(target);
-          expect.soft(await screenReader.spoken()).toMatch(pattern);
+            .poll(async () => (phrases += await screenReader.spoken()), {
+              timeout: 10_000,
+              message: key,
+            })
+            .toMatch(pattern);
+          expect(told(mounted)).toBe(target);
         }
       },
       READER,
