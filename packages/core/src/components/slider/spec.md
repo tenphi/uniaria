@@ -260,6 +260,10 @@ the slider and the window:
   `['20', '50', '80']` for three thumbs (React Aria; Resolved questions 10).
   Without a `name`, nothing is submitted.
 - In a Form, Field binds the value by `name`: a number, or an array.
+  Without a default, the form holds the minimum, which is what the slider
+  shows, so a required slider nobody moved isn't empty. A value it was given
+  stays as given, though the slider shows it on the step and between the
+  bounds: submitting a record changes nothing in it that nobody touched.
 - A form reset puts back `defaultValue`, or without one the value it mounted
   with, as every field (root AGENTS.md → Controlled and uncontrolled values).
   It reports `valueChange` with `reset`, and no `valueCommit`.

@@ -5,6 +5,7 @@ import { createHostBinder, destroyAnnouncer } from '../../dom';
 import { createInstance } from '../../runtime';
 import type { AnyDefinition, Instance } from '../../runtime';
 import { field } from '../field/field';
+import { slider } from '../slider/slider';
 import { textField } from '../text-field/text-field';
 import { form } from './form';
 import { formLink } from './link';
@@ -329,4 +330,83 @@ it('writes a controlled value to a multiple select outside a form', async () => 
   await expect.poll(() => selectedOf(select)).toEqual(['blue']);
   setProps({ value: ['red', 'green'] });
   await expect.poll(() => selectedOf(select)).toEqual(['red', 'green']);
+});
+
+/** A slider named "volume" in a form. */
+function volumeForm(
+  sliderProps: Record<string, unknown> = {},
+  formProps: Record<string, unknown> = {},
+) {
+  document.body.innerHTML = `
+    <form data-uni="form" novalidate>
+      <div data-uni="slider">
+        <span data-element="Label">Volume</span>
+        <div data-element="Track">
+          <div data-element="Thumb"><input data-element="Input" /></div>
+        </div>
+      </div>
+    </form>`;
+  const handleSubmit = vi.fn();
+  const owner = bind(
+    form,
+    document.body,
+    { handleSubmit, ...formProps },
+    () => false,
+  );
+  const volume = bind(slider, document.body, {
+    name: 'volume',
+    ...sliderProps,
+  });
+  volume.instance.link(owner.instance, formLink);
+  start(owner, volume);
+  const element = document.querySelector('form')!;
+  return {
+    volume: volume.instance,
+    element,
+    input: element.querySelector('input')!,
+    values: () => owner.instance.getState().values,
+    submitted: async () => {
+      element.requestSubmit();
+      await expect.poll(() => handleSubmit.mock.calls.length).toBe(1);
+      return handleSubmit.mock.calls[0]![0];
+    },
+  };
+}
+
+it('submits the minimum of a required slider that nobody moved', async () => {
+  const { input, values, submitted } = volumeForm({
+    minValue: 10,
+    isRequired: true,
+  });
+  expect(input.value).toBe('10');
+  expect(values()).toEqual({ volume: 10 });
+  expect(await submitted()).toEqual({ volume: 10 });
+});
+
+it('puts a slider without a default back to its minimum on a reset', async () => {
+  const { element, input, values } = volumeForm({ minValue: 10 });
+  input.focus();
+  await userEvent.keyboard('{ArrowRight}');
+  expect(values()).toEqual({ volume: 11 });
+  element.reset();
+  await expect.poll(values).toEqual({ volume: 10 });
+  expect(input.value).toBe('10');
+});
+
+it('follows the minimum of a slider that nobody moved', async () => {
+  const { volume, input, values } = volumeForm();
+  expect(values()).toEqual({ volume: 0 });
+  volume.setProps({ name: 'volume', minValue: 20 } as never);
+  volume.sync();
+  await expect.poll(values).toEqual({ volume: 20 });
+  expect(input.value).toBe('20');
+});
+
+it.each([
+  ['its own default', { defaultValue: 42 }, {}, 42],
+  ['the form’s', {}, { defaultValues: { volume: 42 } }, 42],
+  ['the form’s null', {}, { defaultValues: { volume: null } }, null],
+])('keeps %s for a slider, as given', (_name, own, forms, value) => {
+  const { values } = volumeForm({ step: 10, ...own }, forms);
+  expect(values()).toEqual({ volume: value });
 });

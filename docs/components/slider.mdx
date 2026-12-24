@@ -331,8 +331,17 @@ submits.
 On the form's `reset`, an uncontrolled slider goes back to `defaultValue`,
 even one set after it rendered, or the value it started with, and
 `valueChange` reports it with the reason `reset`. A controlled slider reports
-the same value. In a [Form](./form.mdx), the form holds the number, or the
-array, under the slider's `name`. See [Forms](../guide/forms.md).
+the same value.
+
+In a [Form](./form.mdx), the form holds the number, or the array, under the
+slider's `name`:
+
+- **Without a default,** it holds the minimum, which is what the slider shows.
+- **A value you gave it** stays as it is until somebody moves the slider. With
+  `step: 10`, a 42 is shown as 40, and `handleSubmit` gets 42. Without
+  `handleSubmit`, the browser sends 40.
+
+See [Forms](../guide/forms.md).
 
 ## Anatomy
 
