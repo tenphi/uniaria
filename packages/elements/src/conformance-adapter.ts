@@ -131,6 +131,45 @@ function callbackDetails(domEvent: Event) {
   };
 }
 
+/** A component's events by the name of their callback: `onAction`, `action`. */
+function eventsByCallback(host: Element): ReadonlyMap<string, string> {
+  const { schema } = (host as UniElement<AnyDefinition>).instance.definition;
+  return new Map(schema.events.map((event) => [callbackName(event), event]));
+}
+
+/**
+ * Calls the scenario's own handlers of the events of `host` (`onAction`),
+ * which a consumer of elements writes as listeners. They get what React and
+ * Vue pass: `cancel()` prevents a change event's default, and a Promise the
+ * handler returns goes to an action event's `waitUntil()` (change details
+ * spec, Action events). Events bubble, and a component nested in this one
+ * has handlers of its own.
+ */
+function callHandlers(
+  host: Element,
+  handlers: ReadonlyMap<string, unknown>,
+): void {
+  for (const [key, event] of eventsByCallback(host)) {
+    host.addEventListener(domEventName(event), (domEvent) => {
+      if (domEvent.target !== host) return;
+      const handler = handlers.get(key);
+      if (typeof handler !== 'function') return;
+      const details = callbackDetails(domEvent);
+      const returned: unknown = handler(
+        (domEvent as CustomEvent).detail,
+        details,
+      );
+      if (
+        details.waitUntil &&
+        typeof (returned as PromiseLike<unknown> | undefined)?.then ===
+          'function'
+      ) {
+        details.waitUntil(returned as PromiseLike<unknown>);
+      }
+    });
+  }
+}
+
 /** Props with `VIRTUALIZER` replaced by the virtualizer it stands for. */
 function resolveProps(
   props: Readonly<Record<string, unknown>>,
@@ -150,14 +189,18 @@ export const elementsAdapter: ConformanceAdapter = {
   async mount({ component, props, template, events, record, container }) {
     const name = `uni-${component}`;
     assertRegistered(component);
-    // Nested components get their own hosts, props set as properties.
+    // Nested components get their own hosts, props set as properties and
+    // handlers as listeners.
     const nestedHosts = new Map<Element, Readonly<Record<string, unknown>>>();
     const nestedHost = (node: TemplateComponent) => {
       assertRegistered(node.component);
       const element = document.createElement(`uni-${node.component}`);
+      const ownEvents = eventsByCallback(element);
       for (const [key, value] of Object.entries(node.props)) {
+        if (ownEvents.has(key)) continue;
         (element as unknown as Record<string, unknown>)[key] = value;
       }
+      callHandlers(element, new Map(Object.entries(node.props)));
       nestedHosts.set(element, node.props);
       return element;
     };
@@ -247,15 +290,8 @@ export const elementsAdapter: ConformanceAdapter = {
       }
     }
     // The scenario's own handlers of the component's events (`onPress`,
-    // `onValueChange`), which a consumer of elements writes as listeners:
-    // see below.
-    const { schema } = (host as UniElement<AnyDefinition>).instance.definition;
-    const ownEvents = new Map(
-      schema.events.map((event): [string, string] => [
-        callbackName(event),
-        event,
-      ]),
-    );
+    // `onValueChange`) are listeners: see `callHandlers()`.
+    const ownEvents = eventsByCallback(host);
     const handlers = new Map<string, unknown>();
     const apply = (next: Readonly<Record<string, unknown>>) => {
       for (const [key, value] of Object.entries(resolveProps(next))) {
@@ -281,29 +317,8 @@ export const elementsAdapter: ConformanceAdapter = {
         record(event, (domEvent as CustomEvent).detail);
       });
     }
-    // After recording, as React and Vue call them, with the details they
-    // get: `cancel()` prevents a change event's default, and a Promise the
-    // handler returns goes to an action event's `waitUntil()` (change
-    // details spec, Action events).
-    for (const [key, event] of ownEvents) {
-      host.addEventListener(domEventName(event), (domEvent) => {
-        if (domEvent.target !== host) return;
-        const handler = handlers.get(key);
-        if (typeof handler !== 'function') return;
-        const details = callbackDetails(domEvent);
-        const returned: unknown = handler(
-          (domEvent as CustomEvent).detail,
-          details,
-        );
-        if (
-          details.waitUntil &&
-          typeof (returned as PromiseLike<unknown> | undefined)?.then ===
-            'function'
-        ) {
-          details.waitUntil(returned as PromiseLike<unknown>);
-        }
-      });
-    }
+    // After recording, as React and Vue call them.
+    callHandlers(host, handlers);
     wrap(parts, host);
 
     return {
