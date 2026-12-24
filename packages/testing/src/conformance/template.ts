@@ -94,7 +94,8 @@ export function h(
 
 /**
  * Nests another component: `nested('checkbox', { value: 'email' }, …)`.
- * Its children's `part`s are its own parts.
+ * Its children's `part`s are its own parts, and an `on<Event>` prop is the
+ * scenario's handler of one of its events, as in `MountRequest.props`.
  */
 export function nested(
   component: string,
