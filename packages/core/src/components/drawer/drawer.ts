@@ -14,17 +14,18 @@
 import {
   changeOf,
   createFocus,
+  isDevelopmentMode,
   localeOf,
   mergeHandlers,
   partEffect,
   partElement,
+  warn,
   watchLanguage,
 } from '../../dom';
 import type { DomPartProps } from '../../dom';
 import type { SpringOptions } from '../../motion';
 import type { ChangeDetails, PartProps } from '../../runtime';
 import { bindable, defineBehavior, event, prop } from '../../runtime';
-import { isDevelopmentMode, warn } from '../../dom';
 import { dialog } from '../dialog/dialog';
 import type { DialogDismissReason } from '../dialog/dialog';
 import { passProps } from '../pass-props';
@@ -150,17 +151,24 @@ export const drawer = defineBehavior({
         return all.length > 0 ? all : ['full'];
       },
     );
+    /** Nobody chose one since it opened. */
+    const isAtStart = ctx.state(true);
+    /** The one asked for, by its owner or in the drawer; `null` for none. */
+    const chosen = () =>
+      isAtStart.get() &&
+      !props.snapPoint.isControlled() &&
+      props.snapPoint.getDefault() === undefined
+        ? null
+        : props.snapPoint.get();
     /** The one it rests at; the first for `null` and one not in the list. */
     const snapPoint = (): SnapPoint => {
       const all = snapPoints();
-      const point = props.snapPoint.get();
+      const point = chosen();
       return point !== null && all.includes(point) ? point : all[0]!;
     };
     if (isDevelopmentMode) {
       const check = () => {
-        const point = props.snapPoint.isControlled()
-          ? props.snapPoint.get()
-          : props.snapPoint.getDefault();
+        const point = chosen();
         if (point && !snapPoints().includes(point)) {
           warn(
             `drawer: snapPoint "${point}" isn't in snapPoints ` +
@@ -169,7 +177,7 @@ export const drawer = defineBehavior({
         }
       };
       ctx.effect(check);
-      ctx.watch(() => props.snapPoint.get(), check);
+      ctx.watch(() => `${chosen()} ${snapPoints().join(' ')}`, check);
     }
     /** Asks for `point`; `false` when the change was cancelled. */
     const snapTo = (
@@ -184,7 +192,11 @@ export const drawer = defineBehavior({
           isCanceled = true;
         },
       };
-      ctx.batch(() => props.snapPoint.set(point, change));
+      ctx.batch(() => {
+        if (props.snapPoint.set(point, change)) {
+          isAtStart.set(reason === 'reset');
+        }
+      });
       return !isCanceled;
     };
     // Closed and out of sight, it starts over.

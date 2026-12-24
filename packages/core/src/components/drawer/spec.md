@@ -265,7 +265,7 @@ A snap point is how far the drawer reaches from the screen's edge, along its axi
 - **Two that come out equal** are one for a drag and the handle. The current value stays if
   it is one of them. Else the first in the list is reported.
 - **A value that isn't in the list** counts as the first, with a warning in development. When the
-  current one leaves the list, `snapPointChange` isn't sent (owner, 2026-12-24, #547).
+  current one leaves the list, `snapPointChange` isn't sent (#547).
 - **When the content or the screen changes size,** the drawer keeps its snap point and is
   measured again, and moves there at once. During a drag it stays under the finger, and the
   new sizes count from the release.
@@ -289,6 +289,8 @@ So:
 
 - **Focus that lands past the edge grows the drawer,** to the smallest snap point that
   shows it, else to the largest. Reason `focus`.
+  Focus from a press waits until it is let go. Otherwise what is pressed moves away from
+  the pointer and gets no click (probed on a button that the edge cuts).
 - **`--drawer-hidden-size`** is how much is past the edge, in px, without the gap between the two.
   It changes when the drawer settles, not on every frame. For a drawer at the bottom, an `::after`
   of that height on the content that scrolls brings the last rows into view. The default styles do

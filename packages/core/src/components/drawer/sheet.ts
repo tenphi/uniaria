@@ -21,10 +21,12 @@
 
 import {
   createDrag,
+  isDevelopmentMode,
   isFocusable,
   isRtl,
   partEffect,
   partElement,
+  warn,
 } from '../../dom';
 import { prefersReducedMotion } from '../../dom/motion';
 import { isOnText } from '../../dom/on-text';
@@ -36,7 +38,6 @@ import {
 } from '../../gesture/gesture';
 import { createSpring } from '../../motion';
 import type { ElementSpring, SpringOptions } from '../../motion';
-import { isDevelopmentMode, warn } from '../../dom';
 
 /** The edge a sheet comes from; `none` for no edge: it isn't a sheet then. */
 export type SheetSide = 'bottom' | 'top' | 'start' | 'end' | 'none';
@@ -309,24 +310,25 @@ export function createSheet(
   const stops = () => layout.get()?.stops ?? [];
   /** What `point` comes out at, in px; never larger than the sheet. */
   const sizeOf = (point: string, screen: number, element: Element): number => {
-    const amount = Number.parseFloat(point);
-    if (point === 'full' || !(amount >= 0)) {
+    const [, amount, unitName] = /^(\d*\.?\d+)(%|px|rem)$/.exec(point) ?? [];
+    if (amount === undefined) {
       if (isDevelopmentMode && point !== 'full') {
         warn(
-          `drawer: "${point}" is no snap point. Use 'full', or a size such as ` +
-            "'50%', '320px' or '20rem'.",
+          `drawer: "${point}" is no snap point, so it counts as 'full'. Use ` +
+            "'full', or a size such as '50%', '320px' or '20rem'.",
         );
       }
       return reach;
     }
-    const unit = point.endsWith('%')
-      ? screen / 100
-      : point.endsWith('rem')
-        ? Number.parseFloat(
-            getComputedStyle(element.ownerDocument.documentElement).fontSize,
-          )
-        : 1;
-    return Math.min(reach, amount * unit);
+    const unit =
+      unitName === '%'
+        ? screen / 100
+        : unitName === 'rem'
+          ? Number.parseFloat(
+              getComputedStyle(element.ownerDocument.documentElement).fontSize,
+            )
+          : 1;
+    return Math.min(reach, Number(amount) * unit);
   };
   /** The stop of the snap point it rests at. */
   const current = (): Stop => {
@@ -864,7 +866,31 @@ export function createSheet(
       // With its padding: a content box doesn't change with it.
       observer.observe(element, { box: 'border-box' });
       view.addEventListener('resize', onResize);
+      let isPressed = false;
+      /** What a press focused, until it is let go. */
+      let pressed: FocusEvent | null = null;
+      let growing: ReturnType<typeof setTimeout> | undefined;
       const onFocusIn = (event: FocusEvent) => {
+        // It would move away from the pointer, and there would be no click.
+        if (isPressed) pressed = event;
+        else growFor(event);
+      };
+      const onPress = () => {
+        isPressed = true;
+      };
+      const onRelease = () => {
+        isPressed = false;
+        const event = pressed;
+        pressed = null;
+        if (!event) return;
+        // The click comes right after the release.
+        growing = setTimeout(() => {
+          if (element.ownerDocument.activeElement === event.target) {
+            growFor(event);
+          }
+        });
+      };
+      const growFor = (event: FocusEvent) => {
         const target = event.target as Element;
         if (stops().length < 2 || !options.isOpen() || target === element) {
           return;
@@ -878,10 +904,17 @@ export function createSheet(
         ctx.batch(() => ask(stop, 'focus', event));
       };
       element.addEventListener('focusin', onFocusIn);
+      element.addEventListener('pointerdown', onPress, true);
+      view.addEventListener('pointerup', onRelease, true);
+      view.addEventListener('pointercancel', onRelease, true);
       return () => {
         observer.disconnect();
         view.removeEventListener('resize', onResize);
         element.removeEventListener('focusin', onFocusIn);
+        element.removeEventListener('pointerdown', onPress, true);
+        view.removeEventListener('pointerup', onRelease, true);
+        view.removeEventListener('pointercancel', onRelease, true);
+        clearTimeout(growing);
       };
     },
     () => options.isShown() && isSheet(),

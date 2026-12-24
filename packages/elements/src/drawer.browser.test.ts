@@ -7,7 +7,7 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { commands, userEvent } from 'vitest/browser';
-import type {} from '@uniaria/testing/browser';
+import { pointer, releaseInput } from '@uniaria/testing/browser';
 
 import './drawer';
 import type { UniDrawerElement } from './drawer';
@@ -105,7 +105,8 @@ async function drag(ys: readonly number[]): Promise<void> {
 }
 
 beforeEach(() => mount());
-afterEach(() => {
+afterEach(async () => {
+  await releaseInput();
   vi.restoreAllMocks();
   document.body.replaceChildren();
 });
@@ -629,6 +630,24 @@ describe('snap points', () => {
       ]);
   });
 
+  it('grows for a pressed button the edge cuts only once it is let go', async () => {
+    await openAt(
+      100,
+      'snap-points="100px full"',
+      '<button id="cut" style="position: absolute; top: 75px; height: 40px">Apply</button>',
+    );
+    const cut = root.querySelector<HTMLElement>('#cut')!;
+    let clicks = 0;
+    cut.addEventListener('click', () => clicks++);
+    await pointer.down(cut);
+    await wait(150);
+    expect(seen()).toBeCloseTo(100, 0);
+    await pointer.up();
+    expect(clicks).toBe(1);
+    // Safari focuses no button that is pressed.
+    if (document.activeElement === cut) await restsAt(300);
+  });
+
   it('reports the first of two that come out equal', async () => {
     await openAt(100, 'snap-points="100px 400px full"');
     handle().click();
@@ -747,6 +766,40 @@ describe('snap points', () => {
     root.scrollTop = 10_000;
     const last = root.querySelector('#last')!.getBoundingClientRect();
     expect(last.bottom).toBeLessThanOrEqual(window.innerHeight + 1);
+  });
+
+  it('opens at the first of a list that changed while it was closed', async () => {
+    await openAt(100, 'snap-points="100px 200px"');
+    handle().click();
+    await restsAt(200);
+    host.close();
+    await expect.poll(() => root.open, { timeout: 5000 }).toBe(false);
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    host.setAttribute('snap-points', '200px 100px');
+    host.open();
+    await restsAt(200);
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it('counts a unit it does not know as full, and says so', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    await openAt(300, 'snap-points="50vh 100px"');
+    expect(warn.mock.calls.flat().join(' ')).toContain(
+      '"50vh" is no snap point',
+    );
+  });
+
+  it('warns when the current one leaves the list, and asks for nothing', async () => {
+    await openAt(100, 'snap-points="100px 200px full"');
+    handle().click();
+    await restsAt(200);
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    host.setAttribute('snap-points', '100px full');
+    await restsAt(100);
+    expect(warn.mock.calls.flat().join(' ')).toContain(
+      `snapPoint "200px" isn't in snapPoints`,
+    );
+    expect(changes).toEqual([['200px', 'press']]);
   });
 
   it('warns about one that is not in the list', () => {
