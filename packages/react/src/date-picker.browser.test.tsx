@@ -178,6 +178,9 @@ it('gives focus back once a value React holds is on the button', async () => {
 });
 
 it('takes a value its owner stores 300 ms later, and types on meanwhile', async () => {
+  // Noted by the owner right before it stores the value: a slow runner may
+  // take longer than its 300 ms to answer a key press.
+  const before: unknown[] = [];
   function App() {
     const [date, setDate] = useState<DatePickerValue>('2026-12-15');
     return (
@@ -185,7 +188,16 @@ it('takes a value its owner stores 300 ms later, and types on meanwhile', async 
         locale="en-US"
         value={date}
         shouldOpenOnPress
-        onValueChange={(next) => void setTimeout(() => setDate(next), 300)}
+        onValueChange={(next) =>
+          void setTimeout(() => {
+            before.push([
+              part('Heading').textContent,
+              texts(),
+              document.activeElement,
+            ]);
+            setDate(next);
+          }, 300)
+        }
       />
     );
   }
@@ -197,11 +209,13 @@ it('takes a value its owner stores 300 ms later, and types on meanwhile', async 
   await expect.poll(() => dayNamed('Tuesday, December 15')).toBeTruthy();
   await keyboard.press('1');
   await keyboard.press('1');
-  expect(texts()).toEqual(['11', '15', '2026']);
-  expect(document.activeElement).toBe(segments[1]);
-  // The calendar shows the value, which is still December's.
-  expect(part('Heading').textContent).toBe('December 2026');
   await expect.poll(() => part('Heading').textContent).toBe('November 2026');
   expect(texts()).toEqual(['11', '15', '2026']);
   expect(document.activeElement).toBe(segments[1]);
+  // The calendar showed the value, which was still December's.
+  expect(before.at(-1)).toEqual([
+    'December 2026',
+    ['11', '15', '2026'],
+    segments[1],
+  ]);
 });
