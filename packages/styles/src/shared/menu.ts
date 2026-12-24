@@ -85,7 +85,9 @@ export const menuItemStyles = {
  * extras and the shortcut after them in small soft text, a group's label
  * as an option group's, and the empty state in an item's place. An `<hr>`
  * between items, the consumer's separator, is a hairline half a gap from
- * the items around it.
+ * the items around it. Under forced colors the soft text takes its row's
+ * color: a highlighted row stops following the system's colors, so nothing
+ * else keeps it readable on the highlight (#519).
  */
 export const menuItemPartStyles = {
   Item: {
@@ -101,7 +103,7 @@ export const menuItemPartStyles = {
     ...itemDescriptionStyles,
     color: {
       '': '#uni-text-soft',
-      '@own(:is([data-disabled] > *))': 'inherit',
+      '@own(:is([data-disabled] > *)) | @uni-forced-colors': 'inherit',
     },
   },
   ItemExtras: {
@@ -119,7 +121,7 @@ export const menuItemPartStyles = {
     lineHeight: '$uni-line-height-small',
     color: {
       '': '#uni-text-soft',
-      '@own(:is([data-disabled] > *))': 'inherit',
+      '@own(:is([data-disabled] > *)) | @uni-forced-colors': 'inherit',
     },
   },
   GroupLabel: {
