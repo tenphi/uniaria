@@ -44,16 +44,26 @@ jobs:
   screen-reader:
     needs: changes
     if: needs.changes.outputs.changed == 'true'
-    name: ${{ matrix.screen-reader }}
+    name: ${{ matrix.name }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
+        # VoiceOver needs over 20 minutes per adapter, so it has two jobs
+        # (owner, 2026-12-24). The second one runs whatever isn't React's, so
+        # a new file runs in one of them.
         include:
-          - os: macos-latest
+          - name: voiceover (react)
+            os: macos-latest
             screen-reader: voiceover
-          - os: windows-latest
+            tests: packages/react/
+          - name: voiceover (elements)
+            os: macos-latest
+            screen-reader: voiceover
+            tests: --exclude 'packages/react/**'
+          - name: nvda
+            os: windows-latest
             screen-reader: nvda
 
     steps:
@@ -100,6 +110,6 @@ jobs:
         run: pnpm dlx @guidepup/setup@0.29.3 install ${{ matrix.screen-reader }}
 
       - name: Test
-        run: pnpm test:screen-readers
+        run: pnpm test:screen-readers ${{ matrix.tests }}
         env:
           UNIARIA_SCREEN_READERS: ${{ inputs.discover && 'discover' || '1' }}

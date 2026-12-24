@@ -313,6 +313,8 @@ only they run there. React and the elements each have a
 - **When.** Nightly at 03:00 UTC, and on demand from the Actions tab or with
   `gh workflow run screen-readers.yml`. A night with no new commit on `main`
   in the last day skips the run, since macOS and Windows runners cost more.
+- **Jobs.** VoiceOver has two, since one no longer fits in 45 minutes: React's
+  tests, and all the others. NVDA is faster and has one.
 - **How.** Each job prepares the runner with `@guidepup/setup` (permissions
   and settings on macOS, NVDA's configuration on Windows), installs the
   screen reader, then runs `pnpm test:screen-readers` with
