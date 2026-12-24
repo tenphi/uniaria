@@ -415,6 +415,9 @@ What a screen reader is told:
   two frames were too few: Chromium still reported a menu that opened in 18 of 60
   openings, and in none with 100 ms
   ([run](https://github.com/tenphi/uniaria/actions/runs/51659579631)).
+  The real component said the field in 8 of 8 openings with NVDA and with VoiceOver,
+  in React and the elements, and NVDA no longer named the menu
+  ([run](https://github.com/tenphi/uniaria/actions/runs/51666770029)).
   **100 ms is measured, not guaranteed.** Chromium sends accessibility changes in
   batches, and a menu that shows and gets its role in one batch still counts as one
   that opened. Moving focus sends a batch at once, but not while another one is on
