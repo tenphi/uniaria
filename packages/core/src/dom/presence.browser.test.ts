@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { createInstance, defineBehavior, prop } from '../runtime';
 import { createBinder } from './binder';
@@ -51,6 +51,7 @@ const rendered = async () => {
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 afterEach(() => {
+  vi.restoreAllMocks();
   for (const instance of running.splice(0)) instance.stop();
   document.body.replaceChildren();
 });
@@ -192,6 +193,63 @@ describe('createPresence exiting', () => {
     expect(state().isExiting).toBe(true);
     await vi.waitFor(() => expect(state().isShown).toBe(false), {
       timeout: 2000,
+    });
+  });
+
+  describe('on a page that gets no frames', () => {
+    // A tab in the background, or WebKit on a loaded machine.
+    beforeEach(() => {
+      vi.spyOn(window, 'requestAnimationFrame').mockReturnValue(0);
+    });
+
+    it('hides when nothing animates', async () => {
+      render(`<div id="root"></div>`);
+      const { set, state } = mount('root', true);
+      set(false);
+      expect(state().isExiting).toBe(true);
+      await vi.waitFor(() => expect(state().isShown).toBe(false));
+      expect(state().isExiting).toBe(false);
+    });
+
+    it('still waits for a transition the exiting styles start', async () => {
+      render(
+        `<div id="root"></div>`,
+        `#root { transition: opacity 600ms linear }
+         #root[data-exiting] { opacity: 0 }`,
+      );
+      const { set, state } = mount('root', true);
+      expect(getComputedStyle(byId('root')).opacity).toBe('1');
+      set(false);
+      byId('root').toggleAttribute('data-exiting', true);
+      await wait(250);
+      expect(state().isShown).toBe(true);
+      await vi.waitFor(() => expect(state().isShown).toBe(false), {
+        timeout: 2000,
+      });
+    });
+
+    it('waits for no transition when the page is hidden', async () => {
+      vi.spyOn(document, 'hidden', 'get').mockReturnValue(true);
+      render(
+        `<div id="root"></div>`,
+        `#root { transition: opacity 60s linear }
+         #root[data-exiting] { opacity: 0 }`,
+      );
+      const { set, state } = mount('root', true);
+      expect(getComputedStyle(byId('root')).opacity).toBe('1');
+      set(false);
+      byId('root').toggleAttribute('data-exiting', true);
+      await vi.waitFor(() => expect(state().isShown).toBe(false));
+    });
+
+    it('stays shown when reopened before it hid', async () => {
+      render(`<div id="root"></div>`);
+      const { set, state } = mount('root', true);
+      set(false);
+      set(true);
+      await wait(250);
+      expect(state().isShown).toBe(true);
+      expect(state().isExiting).toBe(false);
     });
   });
 

@@ -114,6 +114,28 @@ describe('the live regions', () => {
   });
 });
 
+it('a toast that closes in a tab nobody looks at leaves', async () => {
+  // Such a tab gets no frames, and its animations don't finish (#543).
+  const queue = createToastQueue();
+  const host = region({ queue });
+  const id = queue.add({ title: 'Saved', duration: null });
+  await settle();
+  const style = document.createElement('style');
+  style.textContent = `[data-element="Toast"] { transition: opacity 60s }
+    [data-exiting] { opacity: 0 }`;
+  document.body.append(style);
+  const frames = vi.spyOn(window, 'requestAnimationFrame').mockReturnValue(0);
+  const isHidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(true);
+  try {
+    expect(titles(host)).toEqual(['Saved']);
+    queue.close(id);
+    await vi.waitFor(() => expect(titles(host)).toEqual([]));
+  } finally {
+    frames.mockRestore();
+    isHidden.mockRestore();
+  }
+});
+
 describe('swiping', () => {
   it('takes its directions as JSON', async () => {
     const queue = createToastQueue();
