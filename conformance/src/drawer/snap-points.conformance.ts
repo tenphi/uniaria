@@ -13,6 +13,10 @@
  * vertical, and Arrow Up and Down go by its value, so VoiceOver's "more" makes
  * the drawer larger there too.
  *
+ * Phase 56 (owner, 2026-12-24, #530): the same at the left edge of a
+ * right-to-left page. "More" is Arrow Left on a device in a right-to-left
+ * language, which would make that drawer smaller.
+ *
  * Not here, but in the implementation's own tests: a flick that passes a snap
  * point, a second finger, sizes that change under a finger, the reasons of
  * `snapPointChange`, and the element's `snap-points` attribute.
@@ -49,6 +53,8 @@ import type { DrawerProps, DrawerState, SnapPoint } from './types';
 const PHASE = { phase: 53 } as const;
 /** VoiceOver's "more" at the right edge (#530). */
 const PHASE_55 = { phase: 55 } as const;
+/** And at the left edge of a right-to-left page (#530). */
+const PHASE_56 = { phase: 56 } as const;
 const TOUCH = { ...PHASE, needs: ['touch'] } as const;
 const READER = { ...PHASE, needs: ['screenReader'] } as const;
 
@@ -457,6 +463,7 @@ export const drawerSnapPointsConformance = defineConformance<
       const edge =
         x === 0 ? (y > 0 ? 'bottom' : 'top') : x < 0 ? 'left' : 'right';
       const [larger, smaller] = KEYS[edge];
+      const isLeftInRtl = edge === 'left' && dir === 'rtl';
       scenario(
         `side ${side}, ${dir}: ${larger} makes it larger, ${smaller} smaller, and never closes it`,
         async ({ mount, pointer, keyboard }) => {
@@ -471,12 +478,12 @@ export const drawerSnapPointsConformance = defineConformance<
           await restsAt(drawer, x * 200, y * 200);
           const handle = handleOf(mounted);
           expect(handle.getAttribute('aria-orientation')).toBe(
-            // None at the top, and vertical at the right, for VoiceOver's
-            // "more" (#530).
+            // None at the top, and vertical at the right and in a
+            // right-to-left page, for VoiceOver's "more" (#530).
             {
               bottom: 'vertical',
               top: null,
-              left: 'horizontal',
+              left: isLeftInRtl ? 'vertical' : 'horizontal',
               right: 'vertical',
             }[edge],
           );
@@ -493,7 +500,7 @@ export const drawerSnapPointsConformance = defineConformance<
           expect(drawer.open).toBe(true);
           expect(document.activeElement).toBe(handle);
         },
-        edge === 'right' ? PHASE_55 : PHASE,
+        edge === 'right' ? PHASE_55 : isLeftInRtl ? PHASE_56 : PHASE,
       );
     }
 
@@ -524,12 +531,13 @@ export const drawerSnapPointsConformance = defineConformance<
       );
     }
 
-    for (const [side, dir] of [
-      ['end', 'ltr'],
-      ['start', 'rtl'],
+    for (const [side, dir, x] of [
+      ['end', 'ltr', 200],
+      ['start', 'rtl', 200],
+      ['end', 'rtl', -200],
     ] as const) {
       scenario(
-        `at the right, side ${side}, ${dir}: ArrowUp makes it larger too, and ArrowDown smaller`,
+        `at the ${x > 0 ? 'right' : 'left'}, side ${side}, ${dir}: ArrowUp makes it larger too, and ArrowDown smaller`,
         async ({ mount, pointer, keyboard }) => {
           const mounted = await mount({
             template: page({ side, dir, handleName: 'Size' }),
@@ -539,19 +547,19 @@ export const drawerSnapPointsConformance = defineConformance<
           await pointer.click(mounted.part('trigger'));
           const drawer = root(mounted);
           await expect.poll(() => drawer.open).toBe(true);
-          await restsAt(drawer, 200, 0);
+          await restsAt(drawer, x, 0);
           handleOf(mounted).focus();
           await keyboard.press('ArrowUp');
           await restsAt(drawer, 0, 0);
           await keyboard.press('ArrowDown');
-          await restsAt(drawer, 200, 0);
+          await restsAt(drawer, x, 0);
           await keyboard.press('ArrowDown');
           await pause(50);
-          await restsAt(drawer, 200, 0);
+          await restsAt(drawer, x, 0);
           expect(changes(mounted)).toEqual(['full', '100px']);
           expect(drawer.open).toBe(true);
         },
-        PHASE_55,
+        x > 0 ? PHASE_55 : PHASE_56,
       );
     }
 
