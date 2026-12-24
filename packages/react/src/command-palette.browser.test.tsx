@@ -13,6 +13,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 
 import { useCommandPalette } from './command-palette';
 import type { CommandPaletteHandle } from './command-palette';
+import { useDialog } from './dialog';
 
 const ITEMS = [
   { key: 'new', textValue: 'New file' },
@@ -123,6 +124,59 @@ it('forgets a shortcut its owner refused, once focus moved on', async () => {
   await expect.poll(() => document.activeElement).toBe(field());
   await keyboard.press('Escape');
   await expect.poll(() => document.activeElement).toBe(trigger());
+});
+
+/** A dialog that fades for a minute as it closes, unless a test ends it. */
+function Fading() {
+  const other = useDialog();
+  return (
+    <>
+      <style>{`@keyframes fade { to { opacity: 0 } }
+        #fading[data-exiting] { animation: fade 60s forwards }`}</style>
+      <button {...other.parts.trigger} id="open">
+        Rename
+      </button>
+      <dialog {...other.parts.root} id="fading" aria-label="Rename">
+        <input aria-label="Name" id="name" data-autofocus="" />
+      </dialog>
+    </>
+  );
+}
+
+it('opens while another dialog still fades, and keeps focus as that one goes', async () => {
+  render(
+    <>
+      <Fading />
+      <Palette />
+    </>,
+  );
+  const fading = byId('fading') as HTMLDialogElement;
+  const palette = () =>
+    document.querySelector<HTMLDialogElement>('[data-uni="command-palette"]')!;
+  const search = () => palette().querySelector('input')!;
+  byId('open').focus();
+  await keyboard.press('Enter');
+  await expect.poll(() => document.activeElement).toBe(byId('name'));
+  await toggle();
+  expect(palette().open).toBe(false);
+
+  await keyboard.press('Escape');
+  await toggle();
+  await expect.poll(() => document.activeElement).toBe(search());
+  expect(fading.open).toBe(true);
+  await expect.poll(() => fading.getAnimations().length).toBe(1);
+  fading.getAnimations()[0]!.finish();
+  await expect.poll(() => fading.open).toBe(false);
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  expect(document.activeElement).toBe(search());
+  await keyboard.press('b');
+  expect(search().value).toBe('b');
+
+  // Where it came from has closed, so focus goes where that one returns it.
+  await keyboard.press('Escape');
+  await keyboard.press('Escape');
+  await expect.poll(() => palette().open).toBe(false);
+  await expect.poll(() => document.activeElement).toBe(byId('open'));
 });
 
 it('starts over with a text and an open state whose owners answer 300 ms late', async () => {

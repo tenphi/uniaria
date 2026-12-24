@@ -15,6 +15,14 @@ const isModalDialog = (target: EventTarget): target is HTMLDialogElement =>
   (target as Element).localName === 'dialog' &&
   (target as Element).matches(':modal');
 
+/**
+ * One that UniAria has closed and that still plays its exit animation, by
+ * what it writes on the root: closed for the person, though the page under
+ * it stays inert until the animation ends.
+ */
+const isClosing = (dialog: Element) =>
+  dialog.matches('[data-uni][data-exiting]');
+
 /** The element focus is on, inside shadow roots too. */
 export function deepActiveElement(doc: Document): Element | null {
   let active = doc.activeElement;
@@ -45,21 +53,25 @@ export function dialogsAround(element: Element): Element[] {
  * event's path: a dialog the key was pressed in is the topmost one.
  *
  * A dialog in a shadow root is found when UniAria opened it, or when focus
- * or the key is in it.
+ * or the key is in it. `shouldSkipClosing` leaves out the ones that only
+ * play their exit animation.
  */
 export function topModalDialog(
   doc: Document,
   path: readonly EventTarget[] | null = null,
+  shouldSkipClosing = false,
 ): HTMLDialogElement | null {
-  const onPath = path?.find(isModalDialog);
+  const isTop = (target: EventTarget): target is HTMLDialogElement =>
+    isModalDialog(target) && !(shouldSkipClosing && isClosing(target));
+  const onPath = path?.find(isTop);
   if (onPath) return onPath;
   const active = deepActiveElement(doc);
-  const focused = active && dialogsAround(active).find(isModalDialog);
+  const focused = active && dialogsAround(active).find(isTop);
   if (focused) return focused as HTMLDialogElement;
-  const layered = layerElements(doc.defaultView).filter(isModalDialog);
+  const layered = layerElements(doc.defaultView).filter(isTop);
   return (
     layered[layered.length - 1] ??
-    [...doc.querySelectorAll('dialog[open]')].filter(isModalDialog).pop() ??
+    [...doc.querySelectorAll('dialog[open]')].filter(isTop).pop() ??
     null
   );
 }

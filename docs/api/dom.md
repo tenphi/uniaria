@@ -3652,8 +3652,9 @@ setShortcutScope('editor', true);
   builds warn when the same keys are registered twice in one place.
 - **Layers.** Escape closes an open popover or dialog before it reaches a
   shortcut. A modal dialog pauses every shortcut except those `within` an
-  element inside it, so give a dialog's shortcuts its element. A modal
-  dialog in a closed shadow root pauses them when it is a UniAria
+  element inside it, so give a dialog's shortcuts its element. A UniAria
+  dialog pauses nothing once it closes, while its exit animation still
+  plays. A modal dialog in a closed shadow root pauses them when it is a UniAria
   Dialog, which the page can see.
 - **Release.** With `event: 'keyup'`, the press's default is prevented, and
   the handler runs when the key or one of its modifiers is released, with

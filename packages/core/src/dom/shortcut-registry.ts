@@ -30,7 +30,9 @@
  *   pressed inside it, where focus is (react-hotkeys-hook's `ref`).
  *   `isEnabled()` is read on every press. A modal dialog pauses every
  *   shortcut but those within an element inside it (UI SDK), one in a
- *   closed shadow root too when it is a UniAria layer.
+ *   closed shadow root too when it is a UniAria layer. One that UniAria
+ *   is closing pauses nothing while its exit animation plays: it is closed
+ *   for the person, who may press the next shortcut at once.
  * - **Left alone:** keys a listener already handled (their default
  *   prevented), an IME's keys, and keys typed in a text field unless they
  *   hold Command, Control or Alt (`allowsInTextField`, UI SDK's default).
@@ -332,7 +334,7 @@ function onKeyDown(registry: Registry, doc: Document, event: KeyboardEvent) {
       continue;
     }
     // Read only once some keys match, so typing that matches nothing is cheap.
-    if (modal === undefined) modal = topModalDialog(doc, path);
+    if (modal === undefined) modal = topModalDialog(doc, path, true);
     const place = placeOf(registry, entry, path, modal);
     if (place === null) {
       registry.progress.delete(entry);
@@ -477,7 +479,7 @@ export function listShortcuts(
     options.document ?? (typeof document === 'undefined' ? null : document);
   const view = doc?.defaultView;
   if (!registry || !doc || !view) return [];
-  const modal = topModalDialog(doc);
+  const modal = topModalDialog(doc, null, true);
   const platform = { isApple: options.isApple ?? isApple(view) };
   return registry.entries.map((entry) => ({
     keys: entry.keys,
