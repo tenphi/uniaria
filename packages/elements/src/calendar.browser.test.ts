@@ -428,29 +428,37 @@ describe('the page', () => {
   });
 
   describe('a controlled month shown late, as after a fetch', () => {
-    /** A calendar whose owner takes a while to show the month asked for. */
+    const focusedDay = () => document.activeElement?.getAttribute('aria-label');
+    /**
+     * A calendar whose owner takes a while to show the month asked for. It
+     * notes the day with focus right before (`before`): by the time a key's
+     * command answers here, a loaded runner may show the month already.
+     */
     const slow = () => {
       const calendar = render(
         'today="2026-12-23" locale="en-US" has-adjacent-days',
       );
+      const before: (string | null | undefined)[] = [];
       calendar.host.month = '2026-12';
       calendar.host.addEventListener('monthchange', (event) => {
         const { detail } = event as UniChangeEvent;
-        setTimeout(() => (calendar.host.month = detail as string), 300);
+        setTimeout(() => {
+          before.push(focusedDay());
+          calendar.host.month = detail as string;
+        }, 300);
       });
       const input = document.createElement('input');
       document.body.append(input);
       const shown = () => expect.poll(calendar.heading).toBe('January 2027');
-      return { ...calendar, input, shown };
+      return { ...calendar, input, shown, before };
     };
-    const focusedDay = () => document.activeElement?.getAttribute('aria-label');
 
     it('takes focus along when it stayed on the day', async () => {
-      const { day, shown } = slow();
+      const { day, shown, before } = slow();
       day('Thursday, December 31, 2026').focus();
       await keyboard.press('ArrowRight');
-      expect(focusedDay()).toBe('Thursday, December 31, 2026');
       await shown();
+      expect(before).toEqual(['Thursday, December 31, 2026']);
       expect(focusedDay()).toBe('Friday, January 1, 2027');
     });
 
