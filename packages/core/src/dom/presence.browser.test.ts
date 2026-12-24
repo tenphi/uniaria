@@ -339,6 +339,27 @@ describe('createPresence exiting', () => {
     await vi.waitFor(() => expect(state().isShown).toBe(false));
   });
 
+  it('waits for an animation inside that the close reverses', async () => {
+    // One keyframe name for both ways keeps one `CSSAnimation`, so closing
+    // while the content still comes in turns it around.
+    render(
+      `<div id="root"><p id="child">Child</p></div>`,
+      `@keyframes fade { from { opacity: 0 } }
+       #child { animation: fade 400ms linear both }
+       #root[data-exiting] #child { animation-direction: reverse }`,
+    );
+    const { set, state } = mount('root', true);
+    await rendered();
+    const [entering] = byId('child').getAnimations();
+    set(false);
+    byId('root').toggleAttribute('data-exiting', true);
+    await wait(100);
+    expect(byId('child').getAnimations()).toEqual([entering]);
+    expect(state().isShown).toBe(true);
+    await vi.waitFor(() => expect(state().isShown).toBe(false));
+    expect(entering!.playState).toBe('finished');
+  });
+
   it('does not wait for a paused animation', async () => {
     render(
       `<div id="root"></div>`,

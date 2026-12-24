@@ -5,9 +5,10 @@
  * marked as exiting, until the finite animations running on the part and
  * its subtree (pseudo-elements such as `::backdrop` included) finish, read
  * through `getAnimations()` as React Aria does; then it hides. Inside the
- * part, only animations the close started count: one already running
- * there (a progress bar in an "Uploading" dialog) is no exit animation, and
- * waiting for it would keep a closed dialog modal for seconds. Durations
+ * part, only animations the close started or turned around count: one that
+ * just goes on there (a progress bar in an "Uploading" dialog) is no exit
+ * animation, and waiting for it would keep a closed dialog modal for seconds.
+ * Durations
  * are the stylesheet's: nothing waits for a fixed time, and a part with no
  * running animation hides in the next frame, or without one on a page that
  * gets none. On a hidden page no exit animation counts.
@@ -62,20 +63,36 @@ export function finiteAnimations(element: Element): Animation[] {
   });
 }
 
+/** Which way an animation runs: an exit can turn an entering one around. */
+const directionOf = (animation: Animation): string =>
+  `${animation.effect?.getTiming().direction} ${animation.playbackRate}`;
+
+/** What runs on `element` as it closes, for `exitAnimations()`. */
+export const animationsBefore = (
+  element: Element | null,
+): ReadonlyMap<Animation, string> =>
+  new Map(
+    (element ? finiteAnimations(element) : []).map((animation) => [
+      animation,
+      directionOf(animation),
+    ]),
+  );
+
 /**
  * The animations an exit started on `element`: those not running `before`
- * it. What the element itself was playing counts too, since an exit that
- * reverses an entering animation keeps its object; so does its backdrop's,
+ * it, or running the other way then, since an exit that reverses an entering
+ * animation keeps its object. What the element itself was playing counts
+ * whichever way it runs; so does its backdrop's,
  * but no other pseudo-element's (a toast's progress bar). None on a hidden
  * page: nobody sees them, and without frames they never finish.
  */
 export function exitAnimations(
   element: Element,
-  before: ReadonlySet<Animation>,
+  before: ReadonlyMap<Animation, string>,
 ): Animation[] {
   if (element.ownerDocument.hidden) return [];
   return finiteAnimations(element).filter((animation) => {
-    if (!before.has(animation)) return true;
+    if (before.get(animation) !== directionOf(animation)) return true;
     const effect = animation.effect as KeyframeEffect | null;
     const pseudo = effect?.pseudoElement;
     return effect?.target === element && (!pseudo || pseudo === '::backdrop');
@@ -131,10 +148,8 @@ export function createPresence(
     generation++;
     const current = generation;
     // Read before the exiting attribute is written: what runs inside now
-    // isn't an exit animation. The part's own always count, since an exit
-    // that reverses an entering animation keeps its object.
-    const atClose = partElement(ctx, options.part);
-    const before = new Set(atClose ? finiteAnimations(atClose) : []);
+    // isn't an exit animation, unless the close turns it around.
+    const before = animationsBefore(partElement(ctx, options.part));
     ctx.batch(() => {
       entering.set(false);
       exiting.set(true);
