@@ -1327,9 +1327,14 @@ export const commandListConformance = defineConformance<
         await expect
           .poll(() => told(mounted), { timeout: 5000 })
           .toBe('new-file');
-        const phrases = await screenReader.spoken();
-        expect.soft(phrases).toMatch(heard.field);
-        expect.soft(phrases).toMatch(heard.first);
+        // What is told may be said later still: collected until it was.
+        let phrases = '';
+        await expect
+          .poll(async () => (phrases += await screenReader.spoken()), {
+            timeout: 10_000,
+          })
+          .toMatch(heard.first);
+        expect(phrases).toMatch(heard.field);
       },
       READER,
     );

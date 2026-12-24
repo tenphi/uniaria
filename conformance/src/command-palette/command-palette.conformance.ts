@@ -1012,10 +1012,16 @@ export const commandPaletteConformance = defineConformance<
               timeout: 5000,
             })
             .toBe(item(mounted, 'new-file').id);
-          const phrases = await screenReader.spoken();
+          // What is told may be said later still: collected until it was.
+          let phrases = '';
+          await expect
+            .poll(async () => (phrases += await screenReader.spoken()), {
+              timeout: 10_000,
+              message: `opening ${time}`,
+            })
+            .toMatch(heard.first);
           expect.soft(phrases, `opening ${time}`).toMatch(/Commands/);
           expect.soft(phrases, `opening ${time}`).toMatch(heard.field);
-          expect.soft(phrases, `opening ${time}`).toMatch(heard.first);
           await mounted.call('close');
           await closed(mounted);
         }
