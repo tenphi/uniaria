@@ -577,7 +577,7 @@ export const commandListPagesConformance = defineConformance<
     );
 
     scenario(
-      'a screen reader is told of the highlight half a second after a page opens or closes',
+      'a screen reader is told of the highlight one second after a page opens or closes',
       async ({ mount, keyboard }) => {
         const mounted = await mount({
           template: paged(),
@@ -607,7 +607,7 @@ export const commandListPagesConformance = defineConformance<
             .poll(() => toldAt, { timeout: 3000, message: key })
             .toBeDefined();
           watcher.disconnect();
-          expect(toldAt! - shownAt!, key).toBeGreaterThanOrEqual(490);
+          expect(toldAt! - shownAt!, key).toBeGreaterThanOrEqual(990);
         }
       },
       PHASE,
@@ -728,7 +728,7 @@ export const commandListPagesConformance = defineConformance<
           ['Backspace', 'theme', heard.back],
         ] as const) {
           await screenReader.press(key);
-          // The count comes half a second before the command, and what is
+          // The count comes one second before the command, and what is
           // told may be said later still: collected until both were.
           let phrases = '';
           await expect
