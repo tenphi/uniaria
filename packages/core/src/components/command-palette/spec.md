@@ -1,6 +1,6 @@
 # CommandPalette spec
 
-Status: draft
+Status: approved by @tenphi on 2026-12-24
 
 The spec of two components:
 
@@ -324,7 +324,7 @@ it, as Menu's.
   that leave it, disabled options the arrows reach, and the wait after focus.
 - **Dialog, internal only:** the part that gets focus on opening.
 - **`checkPattern('menu')`** accepts a menu driven from a search field.
-- **`composition.md`** says a command palette waits for Menu: it points here.
+- **`composition.md`** said a command palette waits for Menu: it points here now.
 
 ## Compared
 
@@ -341,34 +341,34 @@ it, as Menu's.
 | The dialog                               | CommandPalette           | composed by the app           | composed by the app   | composed by the app           |
 | Command shortcuts                        | shown; the app runs them | run while the list is mounted | no                    | run while the list is mounted |
 
-## Open questions
+## Resolved questions
 
-The recommended answer comes first.
+Decided by @tenphi on 2026-12-24, all as recommended (✅):
 
 1. **Two components, and their names?**
-   - (a) CommandList and CommandPalette, as MenuList and Menu.
+   - ✅ (a) CommandList and CommandPalette, as MenuList and Menu.
    - (b) CommandList only, and a docs page that puts it in a Dialog, as UI SDK.
    - Why (a): closing, starting over and the shortcut are the parts people get
      wrong. And a static page, such as a Cookbook one, gets a palette of links
      from `<uni-command-palette>` without a script of its own.
    - Why not just "Command": HTML has a `command` attribute of its own.
 2. **How is the list read?**
-   - (a) As a menu ([Read as commands](#read-as-commands)).
+   - ✅ (a) As a menu ([Read as commands](#read-as-commands)).
    - (b) As a combo box with options, as UI SDK, with a rule per platform for
      "selected".
 3. **Is a command highlighted before typing?**
-   - (a) Yes, the first one, so Enter always runs what is highlighted.
+   - ✅ (a) Yes, the first one, so Enter always runs what is highlighted.
    - (b) No, only after typing or an arrow key, as UI Kit and React Aria.
 4. **Which filter by default?**
-   - (a) `'contains'`, as Autocomplete: your list renders once. `'fuzzy'` is one
+   - ✅ (a) `'contains'`, as Autocomplete: your list renders once. `'fuzzy'` is one
      prop away.
    - (b) `'fuzzy'`, as UI SDK: "nf" finds "New file". It sorts the matches, so the
      list has to render again on every letter.
 5. **What does Escape do?**
-   - (a) One step at a time: clears the text, goes back, closes.
+   - ✅ (a) One step at a time: clears the text, goes back, closes.
    - (b) Closes at once, as in VS Code.
 6. **How is a page written?**
-   - (a) Inside the command that opens it (`pageItems`), with one key for the open
+   - ✅ (a) Inside the command that opens it (`pageItems`), with one key for the open
      page.
    - (b) Apart from it, by name, with a stack of open pages, as UI SDK. Two
      commands could open the same page.
