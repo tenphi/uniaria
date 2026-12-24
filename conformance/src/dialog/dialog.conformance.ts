@@ -3,7 +3,8 @@
  * (`packages/core/src/components/dialog/spec.md`): a native `<dialog>` opened
  * with `showModal()` by its trigger, its anatomy and ARIA, initial focus,
  * Escape, backdrop presses and the close part, a controlled dialog refusing
- * to close, Tab wrapping, focus restore, scroll lock, inertness, the closing
+ * to close, Tab wrapping, focus restore, also after a menu or another dialog
+ * that opened it and closed, scroll lock, inertness, the closing
  * phase for exit animations, `<form method="dialog">`, closes the browser
  * makes itself, nested dialogs, public state, render counts and spoken
  * output. Phase 4.
@@ -15,7 +16,12 @@
  */
 
 import { defineConformance, h, nested, partName } from '@uniaria/testing';
-import type { Mounted, TemplateElement, TemplateNode } from '@uniaria/testing';
+import type {
+  KeyboardInput,
+  Mounted,
+  TemplateElement,
+  TemplateNode,
+} from '@uniaria/testing';
 import { expect } from 'vitest';
 
 import type { DialogDismissEvent, DialogProps, DialogState } from './types';
@@ -88,6 +94,47 @@ const FORM: TemplateElement = h(
   h('input', { id: 'reason', 'aria-label': 'Reason' }),
   h('button', { id: 'delete', value: 'delete' }, 'Delete'),
 );
+
+/**
+ * A menu "File" beside the dialog, with an item and a submenu "Share" of
+ * one. Every action calls `onAction`, as a consumer's handler does.
+ */
+function fileMenu(onAction: () => void): TemplateNode {
+  const file = [
+    { key: 'rename', textValue: 'Rename' },
+    { key: 'share', textValue: 'Share' },
+  ];
+  const share = [{ key: 'email', textValue: 'Email' }];
+  const item = (key: string, ...children: TemplateNode[]) =>
+    h('div', { part: 'item', 'data-key': key }, ...children);
+  return nested(
+    'menu',
+    { items: file, onAction },
+    h('button', { part: 'trigger', id: 'file' }, 'File'),
+    h(
+      'div',
+      { part: 'root' },
+      h(
+        'div',
+        { part: 'list' },
+        item('rename', 'Rename'),
+        item(
+          'share',
+          h('span', { part: 'itemLabel', 'data-key': 'share' }, 'Share'),
+          nested(
+            'menu',
+            { items: share, triggerKey: 'share', onAction },
+            h(
+              'div',
+              { part: 'root' },
+              h('div', { part: 'list' }, item('email', 'Email')),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+}
 
 /** A stylesheet that animates `selector` for `duration` as the dialog exits. */
 function exitAnimation(selector: string, duration = EXIT): TemplateElement {
@@ -787,6 +834,98 @@ export const dialogConformance = defineConformance<DialogProps, DialogState>(
           await keyboard.press('Escape');
           await closed(dialog);
           await expect.poll(() => activeElement(mounted)).toBe(after);
+        },
+        PHASE,
+      );
+
+      /** Opens "File" with Enter and moves to the item named `name`. */
+      const openFile = async (
+        mounted: MountedDialog,
+        keyboard: KeyboardInput,
+        name: string,
+      ): Promise<void> => {
+        const focused = () => activeElement(mounted)?.textContent;
+        byId(mounted, 'file').focus();
+        await keyboard.press('Enter');
+        await expect.poll(focused).toBe('Rename');
+        if (name === 'Rename') return;
+        await keyboard.press('ArrowDown');
+        await keyboard.press('ArrowRight');
+        await expect.poll(focused).toBe(name);
+      };
+
+      for (const [opener, name, open] of [
+        ['a menu item', 'Rename', (run: () => void) => run()],
+        [
+          'a menu item, once the menu has closed',
+          'Rename',
+          (run: () => void) => queueMicrotask(run),
+        ],
+        ["a submenu's item", 'Email', (run: () => void) => run()],
+      ] as const) {
+        scenario(
+          `opened by ${opener}, it returns focus to the menu's trigger`,
+          async ({ mount, keyboard }) => {
+            // The item that had focus is hidden by then (#523).
+            const onAction = () => open(() => void mounted.call('open'));
+            const mounted = await mount({
+              template: confirm({
+                hasTrigger: false,
+                head: [fileMenu(onAction)],
+              }),
+              events: EVENTS,
+            });
+            await openFile(mounted, keyboard, name);
+            await keyboard.press('Enter');
+            await expect.poll(() => isModal(root(mounted))).toBe(true);
+            // Past the task in which a menu returns focus.
+            await pause(100);
+            expect(mounted.container.querySelector(':popover-open')).toBe(null);
+            expect(root(mounted).contains(activeElement(mounted))).toBe(true);
+            await keyboard.press('Escape');
+            await closed(root(mounted));
+            await expect
+              .poll(() => activeElement(mounted))
+              .toBe(byId(mounted, 'file'));
+          },
+          PHASE,
+        );
+      }
+
+      scenario(
+        "opened as another dialog closes, it returns focus to that one's trigger",
+        async ({ mount, keyboard, pointer }) => {
+          const first = nested(
+            'dialog',
+            {
+              onOpenChange: (isOpen: unknown) => {
+                if (isOpen === false) void mounted.call('open');
+              },
+            },
+            h('button', { part: 'trigger', id: 'start' }, 'Start'),
+            h(
+              'dialog',
+              { part: 'root', 'aria-label': 'Step 1' },
+              h('button', { part: 'close', id: 'next' }, 'Next'),
+            ),
+          );
+          const mounted = await mount({
+            template: confirm({ hasTrigger: false, head: [first] }),
+            events: EVENTS,
+          });
+          const [step1, dialog] = mounted.parts('root') as HTMLDialogElement[];
+          await pointer.click(byId(mounted, 'start'));
+          await expect.poll(() => isModal(step1!)).toBe(true);
+          await pointer.click(byId(mounted, 'next'));
+          await expect.poll(() => isModal(dialog!)).toBe(true);
+          await closed(step1!);
+          await pause(100);
+          expect(dialog!.contains(activeElement(mounted))).toBe(true);
+          await keyboard.press('Escape');
+          await closed(dialog!);
+          await expect
+            .poll(() => activeElement(mounted))
+            .toBe(byId(mounted, 'start'));
         },
         PHASE,
       );

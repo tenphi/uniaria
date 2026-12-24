@@ -806,6 +806,34 @@ export const menuSubmenuConformance = defineConformance<MenuProps, MenuState>(
       );
 
       scenario(
+        "an action's own handler in a submenu moves focus to a field: it stays there and every level closes",
+        async ({ mount, keyboard }) => {
+          // Both levels are still open while the handler runs (#524).
+          const ran: unknown[] = [];
+          const mounted = await mountTree(mount, {
+            submenus: {
+              share: {
+                onAction: (key: unknown) => {
+                  ran.push(key);
+                  byId(mounted, 'after').focus();
+                },
+              },
+            },
+          });
+          await openShare(mounted, keyboard);
+          await keyboard.press('Enter');
+          await allClosed(mounted);
+          // Past the task in which a menu returns focus.
+          await pause(100);
+          expect(ran).toEqual(['email']);
+          expect(activeElement(mounted)).toBe(byId(mounted, 'after'));
+          expect(opens(mounted)).toEqual([true, false]);
+          expect(actions(mounted)).toEqual([]);
+        },
+        PHASE,
+      );
+
+      scenario(
         "a submenu's checkable items are its own: Space checks one and keeps both open, and a pressed radio closes every level",
         async ({ mount, keyboard, pointer }) => {
           const mounted = await mountTree(mount);
