@@ -45,6 +45,10 @@
  * vertical, which moves the handle up and makes the panel before smaller,
  * and Right for any other.
  *
+ * Phase 55 (owner, 2026-12-24, #530): in a right-to-left page a horizontal
+ * handle says that it is vertical, since Right makes the panel before smaller
+ * there, and Up and Down move it too, by its value.
+ *
  * Every scenario passes `panels`, which React needs and the element then
  * takes as set; reading panels from markup is the element's own test.
  *
@@ -86,6 +90,8 @@ const PHASE_41 = { phase: 41 } as const;
 const TOUCH_41 = { phase: 41, needs: ['touch'] } as const;
 /** VoiceOver's "more" on a vertical handle (owner, #530). */
 const PHASE_52 = { phase: 52 } as const;
+/** VoiceOver's "more" in a right-to-left page (#530). */
+const PHASE_55 = { phase: 55 } as const;
 
 const EVENTS = ['layoutChange', 'layoutCommit'];
 
@@ -619,6 +625,29 @@ export const splitterConformance = defineConformance<
     );
 
     scenario(
+      'right to left: the handle says it is vertical, and follows a page that changes its direction',
+      async ({ mount }) => {
+        const mounted = await mount({
+          template: splitter(),
+          props: { panels: BOUNDED },
+        });
+        const resizer = handle(mounted, 'files');
+        for (const [dir, orientation] of [
+          // For VoiceOver's "more", which is Up then (#530).
+          ['rtl', 'vertical'],
+          ['ltr', 'horizontal'],
+        ] as const) {
+          mounted.container.dir = dir;
+          await expect
+            .poll(() => resizer.getAttribute('aria-orientation'))
+            .toBe(orientation);
+          expect(resizer.getAttribute('data-orientation')).toBe('horizontal');
+        }
+      },
+      PHASE_55,
+    );
+
+    scenario(
       'keeps the inline values the consumer sets, and writes the rest',
       async ({ mount }) => {
         const mounted = await mount({
@@ -946,6 +975,31 @@ export const splitterConformance = defineConformance<
         expectLayout(mounted.state().layout, { files: 49, editor: 51 });
       },
       PHASE,
+    );
+
+    scenario(
+      'right to left: Up and Down move the handle too, by its value',
+      async ({ mount, keyboard }) => {
+        const mounted = await mount({
+          template: splitter({ root: { dir: 'rtl' } }),
+          props: { panels: TWO },
+        });
+        handle(mounted, 'files').focus();
+        const keys = watchKeys(mounted);
+        try {
+          await keyboard.press('ArrowUp');
+          expectLayout(mounted.state().layout, { files: 51, editor: 49 });
+          await keyboard.press('ArrowDown');
+          await keyboard.press('ArrowDown');
+          expectLayout(mounted.state().layout, { files: 49, editor: 51 });
+          expect(keys.prevented).toEqual({ ArrowUp: true, ArrowDown: true });
+        } finally {
+          keys.stop();
+        }
+        await shifted(keyboard, 'ArrowUp');
+        expectLayout(mounted.state().layout, { files: 59, editor: 41 });
+      },
+      PHASE_55,
     );
 
     scenario(
