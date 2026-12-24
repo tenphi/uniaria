@@ -116,8 +116,8 @@ describe('each surface declares the protocol the spec lists', () => {
     // `value` only while a group is selectable.
     [menuList, 'menu', [], ['activate']],
     [menu, 'menu', ['open'], ['setOpen', 'activate']],
-    [commandList, 'command-list', [], ['activate']],
-    [commandPalette, 'command-list', ['open'], ['setOpen', 'activate']],
+    [commandList, 'command-list', ['page'], ['activate']],
+    [commandPalette, 'command-list', ['open', 'page'], ['setOpen', 'activate']],
     // `value` and `multiple` only while tags are selectable, and each
     // action only while it applies (`isShown`).
     [tagGroup, 'tag-group', [], ['setValue', 'clear', 'remove']],

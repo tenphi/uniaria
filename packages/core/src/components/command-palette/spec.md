@@ -191,8 +191,10 @@ is saying (measured, [run 2](https://github.com/tenphi/uniaria/actions/runs/5147
 - **On opening, or when focus comes in: one second.** Told at once, neither
   VoiceOver nor NVDA says that there is a search field. With half a second,
   VoiceOver still skips it.
-- **After typing, and when a page opens or closes: half a second.** Typing is
-  Autocomplete's rule already. Told at once, VoiceOver skips the page's name.
+- **When a page opens or closes: one second.** The page's name is announced at
+  once. With half a second, VoiceOver often skips it
+  ([measured](#settled-while-building)).
+- **After typing: half a second,** Autocomplete's rule already.
 - **An arrow key ends the wait.**
 
 ## Running a command
@@ -383,6 +385,30 @@ What a screen reader is told:
   it.
 - **A mouse move** changes the highlight and doesn't end the wait.
 - **After new results,** half a second, so the count comes first.
+- **After a page change,** one second instead of the half second first approved.
+  Out of 48 page changes each, VoiceOver got the announcement and then the command
+  ([measured](https://github.com/tenphi/uniaria/actions/runs/51620506528)):
+
+  | Announced after | Command told after | Both, in order |
+  | --------------- | ------------------ | -------------- |
+  | 0 ms            | 1000 ms            | 47 or 48       |
+  | 300 ms          | 1000 ms            | 44 or 46       |
+  | 400 ms          | 900 ms             | 27 or 33       |
+  | 300 ms          | 800 ms             | 11 or 13       |
+
+  The two numbers are two ways to record it. With 0 and 500 ms, the first
+  design, the announcement was recorded for 11 of 48
+  ([run](https://github.com/tenphi/uniaria/actions/runs/51615086467)). NVDA said
+  the announcement and the command every time in all four rows. This shows what VoiceOver
+  gets and in which order, not that a person hears each phrase to its end.
+  The reader scenarios for a page change pass with VoiceOver and NVDA, in React and
+  in the elements
+  ([run](https://github.com/tenphi/uniaria/actions/runs/51627824405)).
+
+- **A known gap on opening a palette**
+  ([#536](https://github.com/tenphi/uniaria/issues/536)): NVDA sometimes leaves out
+  the search field's line. The dialog, the list and the highlighted command are
+  always said. A longer wait doesn't help: the line is lost within 200 ms of focus.
 
 The rest:
 
@@ -412,6 +438,25 @@ CommandPalette:
 - **An action from an earlier opening** that ends late doesn't close the palette.
 - **The field takes focus** on opening, whatever comes before it. The consumer's own
   `data-autofocus` wins.
+
+Pages, in both:
+
+- **The page changes first, then the text.** `page` is only asked for, and the text
+  follows once the open page really changed. An owner that refuses keeps both.
+- **Opening a page empties the text,** also the second time. Only the texts of the
+  pages the person came from are kept, for the way back.
+- **A page is open while its command exists.** Else the first page shows and `page` is
+  `null` in the state. It is back with the command.
+- **Keys are unique over all pages.** The first command with a key has it, and
+  development warns.
+- **A command with both a page and an address** opens the page.
+- **The announcement** is the page's name and what `optionCountAnnouncement` says,
+  unless `pageAnnouncement` is given, so one translation does for both.
+- **The list's name** has the page's command text, whether its element is rendered or
+  not.
+- **Back is a Button,** which is most of what pages add to CommandList's bundle.
+- **In the markup,** pages may sit side by side or inside each other, but not in a
+  group.
 
 ## Resolved questions
 

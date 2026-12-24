@@ -249,7 +249,8 @@ const isSameSet = (a: readonly unknown[], b: readonly unknown[]) =>
 /**
  * The collection an `items` adoption reads (`ItemsAdoption`): items and
  * sections in document order, each item inside the section around it, and,
- * with a `level`, inside the shallower item before it.
+ * with a `level`, inside the shallower item before it. The items in a `page`
+ * are a field of the item with its key.
  */
 function readItems(
   found: ReadonlyMap<string, ReadonlyMap<string, HTMLElement>>,
@@ -272,13 +273,30 @@ function readItems(
   );
   const result: AdoptedItem[] = [];
   const sections: { element: HTMLElement; items: AdoptedItem[] }[] = [];
+  const pages = adoption.page
+    ? [...(found.get(adoption.page.part) ?? [])].map(([key, element]) => ({
+        key,
+        element,
+        items: [] as AdoptedItem[],
+      }))
+    : [];
+  /** The list of the innermost page around an element, else the first. */
+  const listAround = (element: HTMLElement) => {
+    let inner: (typeof pages)[number] | undefined;
+    for (const page of pages) {
+      if (!page.element.contains(element)) continue;
+      if (!inner || inner.element.contains(page.element)) inner = page;
+    }
+    return inner?.items ?? result;
+  };
+  const byKey = new Map<string, Record<string, unknown>>();
   /** The items open for children, by the list they started in. */
   const open = new Map<AdoptedItem[], { level: number; item: AdoptedItem }[]>();
   for (const { key, element, isSection } of entries) {
     if (isSection) {
       const items: AdoptedItem[] = [];
       sections.push({ element, items });
-      result.push({ key, items });
+      listAround(element).push({ key, items });
       continue;
     }
     const item: Record<string, unknown> = { key };
@@ -305,7 +323,8 @@ function readItems(
       if (value !== null) item[field] = value;
     }
     const section = sections.find((each) => each.element.contains(element));
-    const list = section?.items ?? result;
+    const list = section?.items ?? listAround(element);
+    if (!byKey.has(key)) byKey.set(key, item);
     if (!adoption.level) {
       list.push(item as AdoptedItem);
       continue;
@@ -323,6 +342,10 @@ function readItems(
       ((parent.items ??= []) as AdoptedItem[]).push(item as AdoptedItem);
     } else list.push(item as AdoptedItem);
     stack.push({ level, item: item as AdoptedItem });
+  }
+  for (const { key, items } of pages) {
+    const opener = byKey.get(key);
+    if (opener) opener[adoption.page!.field] = items;
   }
   return result;
 }

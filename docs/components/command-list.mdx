@@ -166,9 +166,9 @@ out. Typing renders nothing again.
 ### Commands
 
 `items` is an array in display order. Without accessors, a command is read as
-`{ key, textValue, isDisabled?, href?, shortcut?, items? }`. For other data,
-pass `getKey`, `getTextValue`, `isItemDisabled`, `getHref`, `getShortcut` and
-`getChildren`.
+`{ key, textValue, isDisabled?, href?, shortcut?, items?, pageItems? }`. For
+other data, pass `getKey`, `getTextValue`, `isItemDisabled`, `getHref`,
+`getShortcut`, `getChildren` and `getPageItems`.
 
 - **Groups.** An item with `items` is a group, rendered as a `group` with its
   `groupLabel`. It is hidden while none of its commands match.
@@ -198,8 +198,8 @@ what you see.
   that one is gone, the first enabled command has it.
 
 A screen reader is told a little later than it shows, so it can finish what it
-is saying: a second after focus comes in, and half a second after typing. An
-arrow key ends the wait.
+is saying: a second after focus comes in or a page opens or closes, and half a
+second after typing. An arrow key ends the wait.
 
 ### Filtering
 
@@ -271,53 +271,143 @@ highlight stay, so the next command can run.
   It reports no `action`.
 - **Enter never submits a form** around the list, even when nothing matches.
 
+### Pages
+
+A command with `pageItems` opens a page: its commands take the place of the list.
+A page can have pages of its own.
+
+```ts
+const commands = [
+  { key: 'new-file', textValue: 'New file' },
+  {
+    key: 'theme',
+    textValue: 'Change theme',
+    pageItems: [
+      { key: 'light', textValue: 'Light' },
+      { key: 'dark', textValue: 'Dark' },
+    ],
+  },
+];
+```
+
+Render the commands of every page. UniAria hides the ones that aren't on the open
+page. A `page` part around the commands of one page is optional:
+
+<Tabs label="Pages">
+<Tab label="React">
+
+```tsx
+<button {...list.parts.back}>Back</button>
+<input {...list.parts.input} type="search" />
+<div {...list.parts.list}>
+  {commands.map(renderCommand)}
+  <div {...list.getItemProps('page', 'theme')}>
+    {themes.map(renderCommand)}
+  </div>
+</div>
+```
+
+</Tab>
+<Tab label="Vue">
+
+```vue
+<template>
+  <button v-bind="list.parts.back">Back</button>
+  <input v-bind="list.parts.input" type="search" />
+  <div v-bind="list.parts.list">
+    <Command v-for="command in commands" :key="command.key" :command />
+    <div v-bind="list.getItemProps('page', 'theme')">
+      <Command v-for="theme in themes" :key="theme.key" :command="theme" />
+    </div>
+  </div>
+</template>
+```
+
+</Tab>
+<Tab label="HTML">
+
+```html
+<button data-element="Back">Back</button>
+<input data-element="Input" type="search" />
+<div data-element="List">
+  <div data-element="Item" data-key="new-file">New file</div>
+  <div data-element="Item" data-key="theme">Change theme</div>
+  <div data-element="Page" data-key="theme">
+    <div data-element="Item" data-key="light">Light</div>
+    <div data-element="Item" data-key="dark">Dark</div>
+  </div>
+</div>
+```
+
+The `Page` part's `data-key` is its command's. Here it makes the page, so it isn't
+optional.
+
+</Tab>
+</Tabs>
+
+- **Opening a page** empties the text and highlights its first command. It reports
+  `pageChange`, not `action`. Typing filters the open page only.
+- **Going back** brings the text back, and highlights the command that opened the
+  page. Backspace in an empty field, Escape and the `back` button go back.
+- **`page`** is the key of the open page's command, or `null`. The way back follows
+  from `items`. If the command goes away, the first page shows.
+- **Keys are unique over all pages.** If two commands share one, the first has it.
+- **A page that loads:** give it `pageItems: []`, set `isLoading`, and pass its
+  commands when they are there.
+- A screen reader hears the page's name and how many commands it has.
+
 ### In a dialog or a popover
 
 Put the list in a [Dialog](./dialog.mdx) or a [Popover](./popover.mdx), and
-close it in `onAction`. Escape does one step at a time: it clears the text
-first, then closes what is around the list.
+close it in `onAction`. Escape does one step at a time: it clears the text,
+goes back a page, then closes what is around the list.
 
 ## Anatomy
 
-| Part              | Element               | Notes                                                                                            |
-| ----------------- | --------------------- | ------------------------------------------------------------------------------------------------ |
-| `root`            | any, usually `div`    | Optional. Around the others. The default styles need it.                                         |
-| `label`           | `label`               | Optional. Names the field and the list.                                                          |
-| `wrapper`         | any, usually `div`    | Optional. A box around the field. A press on it focuses the field.                               |
-| `input`           | `input`               | The search field. Use `type="search"`.                                                           |
-| `scroller`        | any, usually `div`    | Optional. The box that scrolls, around the list. A virtualized list needs it.                    |
-| `list`            | any, usually `div`    | `role="menu"`, named like the field. Never takes focus.                                          |
-| `empty`           | any                   | Optional. Shown while no command matches, and describes the list then.                           |
-| `item`            | any; `a` for a link   | One per command: `role="menuitem"`.                                                              |
-| `itemLabel`       | any, inside the item  | Optional. Names the command.                                                                     |
-| `itemText`        | any, inside the item  | Optional. The text you mark the matches in. `data-matched` while it matched.                     |
-| `itemDescription` | any, inside the item  | Optional. Describes the command.                                                                 |
-| `itemShortcut`    | any, inside the item  | Optional. The shortcut as shown, hidden from screen readers, which hear its spoken form instead. |
-| `itemExtras`      | any, inside the item  | Optional. Badges, icons, a count. Describes the command unless it is `aria-hidden`.              |
-| `group`           | any, usually `div`    | One per item with children: `role="group"`, named by its label.                                  |
-| `groupLabel`      | any, first in a group | Names the group.                                                                                 |
+| Part              | Element               | Notes                                                                                                     |
+| ----------------- | --------------------- | --------------------------------------------------------------------------------------------------------- |
+| `root`            | any, usually `div`    | Optional. Around the others. The default styles need it.                                                  |
+| `label`           | `label`               | Optional. Names the field and the list.                                                                   |
+| `wrapper`         | any, usually `div`    | Optional. A box around the field. A press on it focuses the field.                                        |
+| `back`            | `button`              | Optional, for a mouse or a finger. Goes back a page; `hidden` on the first one. Its name is yours.        |
+| `input`           | `input`               | The search field. Use `type="search"`.                                                                    |
+| `scroller`        | any, usually `div`    | Optional. The box that scrolls, around the list. A virtualized list needs it.                             |
+| `list`            | any, usually `div`    | `role="menu"`, named like the field. Never takes focus.                                                   |
+| `empty`           | any                   | Optional. Shown while no command matches, and describes the list then.                                    |
+| `item`            | any; `a` for a link   | One per command: `role="menuitem"`.                                                                       |
+| `itemLabel`       | any, inside the item  | Optional. Names the command.                                                                              |
+| `itemText`        | any, inside the item  | Optional. The text you mark the matches in. `data-matched` while it matched.                              |
+| `itemDescription` | any, inside the item  | Optional. Describes the command.                                                                          |
+| `itemShortcut`    | any, inside the item  | Optional. The shortcut as shown, hidden from screen readers, which hear its spoken form instead.          |
+| `itemExtras`      | any, inside the item  | Optional. Badges, icons, a count. Describes the command unless it is `aria-hidden`.                       |
+| `group`           | any, usually `div`    | One per item with children: `role="group"`, named by its label.                                           |
+| `groupLabel`      | any, first in a group | Names the group.                                                                                          |
+| `page`            | any, usually `div`    | Optional. Around the commands of one page, with the key of the command that opens it. Not inside a group. |
 
 Every item part carries a `data-key` in markup.
 
 ## Props
 
-| Prop                                                                                | Attribute                 | Type                                                               | Default               | Description                                                                                 |
-| ----------------------------------------------------------------------------------- | ------------------------- | ------------------------------------------------------------------ | --------------------- | ------------------------------------------------------------------------------------------- |
-| `items`                                                                             | — (a property, or markup) | `readonly Item[]`                                                  | `[]`                  | The commands and groups, in order.                                                          |
-| `getKey`, `getTextValue`, `isItemDisabled`, `getChildren`, `getHref`, `getShortcut` | — (properties)            | `(item: Item) => …`                                                | fields                | How to read an item.                                                                        |
-| `disabledKeys`                                                                      | `disabled-keys` (JSON)    | `readonly string[]`                                                | `[]`                  | Disabled commands, by key.                                                                  |
-| `inputValue` / `defaultInputValue`                                                  | — (properties)            | `string`                                                           | `''`                  | The typed text. The element takes its default from the input.                               |
-| `filter`                                                                            | `filter`                  | `'contains' \| 'startsWith' \| 'fuzzy' \| false \| (…) => boolean` | `'contains'`          | How the text filters.                                                                       |
-| `getKeywords`                                                                       | — (a property)            | `(item: Item) => readonly string[]`                                | —                     | More words a built-in filter matches.                                                       |
-| `locale`                                                                            | `locale`                  | `string`                                                           | the field's           | The language it filters in.                                                                 |
-| `isLoading`                                                                         | `loading`                 | `boolean`                                                          | `false`               | New commands are on their way.                                                              |
-| `loadingDelay`                                                                      | `loading-delay`           | `number`                                                           | `1000`                | Milliseconds a load runs before `data-loading` shows.                                       |
-| `shouldFocusWrap`                                                                   | `focus-wrap`              | `boolean`                                                          | `true`                | The arrows go from the last command to the first and back. `focus-wrap="false"` stops them. |
-| `isDisabled`                                                                        | `disabled`                | `boolean`                                                          | `false`               | Disables the field and every command.                                                       |
-| `labelledBy`                                                                        | `labelled-by`             | `string`                                                           | —                     | Ids of elements that name the field and the list, besides the label.                        |
-| `inputId`, `listId`                                                                 | — (properties)            | `string`                                                           | generated             | The ids of the field and the list, where the elements have none.                            |
-| `optionCountAnnouncement`                                                           | — (a property)            | `(count: number) => string`                                        | "2 options available" | What screen readers hear as the number of matches changes.                                  |
-| `pendingAnnouncement`                                                               | `pending-announcement`    | `string`                                                           | `'Loading'`           | What they hear once a command has been pending for a second. `''` says nothing.             |
+| Prop                                                                                | Attribute                 | Type                                                               | Default                             | Description                                                                                  |
+| ----------------------------------------------------------------------------------- | ------------------------- | ------------------------------------------------------------------ | ----------------------------------- | -------------------------------------------------------------------------------------------- |
+| `items`                                                                             | — (a property, or markup) | `readonly Item[]`                                                  | `[]`                                | The commands and groups, in order.                                                           |
+| `getKey`, `getTextValue`, `isItemDisabled`, `getChildren`, `getHref`, `getShortcut` | — (properties)            | `(item: Item) => …`                                                | fields                              | How to read an item.                                                                         |
+| `disabledKeys`                                                                      | `disabled-keys` (JSON)    | `readonly string[]`                                                | `[]`                                | Disabled commands, by key.                                                                   |
+| `inputValue` / `defaultInputValue`                                                  | — (properties)            | `string`                                                           | `''`                                | The typed text. The element takes its default from the input.                                |
+| `filter`                                                                            | `filter`                  | `'contains' \| 'startsWith' \| 'fuzzy' \| false \| (…) => boolean` | `'contains'`                        | How the text filters.                                                                        |
+| `getKeywords`                                                                       | — (a property)            | `(item: Item) => readonly string[]`                                | —                                   | More words a built-in filter matches.                                                        |
+| `locale`                                                                            | `locale`                  | `string`                                                           | the field's                         | The language it filters in.                                                                  |
+| `getPageItems`                                                                      | — (a property)            | `(item: Item) => readonly Item[] \| undefined`                     | `item.pageItems`                    | The commands of the page a command opens. `[]` is an empty page.                             |
+| `page` / `defaultPage`                                                              | — / `default-page`        | `string \| null`                                                   | `null`                              | The key of the command whose page shows. `null` is the first page.                           |
+| `pageAnnouncement`                                                                  | — (a property)            | `(name: string, count: number) => string`                          | "Change theme, 2 options available" | What screen readers hear as a page opens. By default its name and `optionCountAnnouncement`. |
+| `isLoading`                                                                         | `loading`                 | `boolean`                                                          | `false`                             | New commands are on their way.                                                               |
+| `loadingDelay`                                                                      | `loading-delay`           | `number`                                                           | `1000`                              | Milliseconds a load runs before `data-loading` shows.                                        |
+| `shouldFocusWrap`                                                                   | `focus-wrap`              | `boolean`                                                          | `true`                              | The arrows go from the last command to the first and back. `focus-wrap="false"` stops them.  |
+| `isDisabled`                                                                        | `disabled`                | `boolean`                                                          | `false`                             | Disables the field and every command.                                                        |
+| `labelledBy`                                                                        | `labelled-by`             | `string`                                                           | —                                   | Ids of elements that name the field and the list, besides the label.                         |
+| `inputId`, `listId`                                                                 | — (properties)            | `string`                                                           | generated                           | The ids of the field and the list, where the elements have none.                             |
+| `optionCountAnnouncement`                                                           | — (a property)            | `(count: number) => string`                                        | "2 options available"               | What screen readers hear as the number of matches changes.                                   |
+| `pendingAnnouncement`                                                               | `pending-announcement`    | `string`                                                           | `'Loading'`                         | What they hear once a command has been pending for a second. `''` says nothing.              |
 
 The virtualization props (`virtualizer`, `itemSize`, `shouldMeasureItems`,
 `overscan`, `initialItemCount`) are
@@ -325,30 +415,39 @@ The virtualization props (`virtualizer`, `itemSize`, `shouldMeasureItems`,
 
 ## Events
 
-| Event                | Callback prop          | Detail               | When                                                                                            |
-| -------------------- | ---------------------- | -------------------- | ----------------------------------------------------------------------------------------------- |
-| `action`             | `onAction`             | `string` (the key)   | A command ran. Not for a link, nor a disabled or pending command. Can make the command pending. |
-| `inputchange`        | `onInputChange`        | `string`             | The person typed, or Escape cleared the text. Never for a text you set.                         |
-| `focuschange`        | `onFocusChange`        | `boolean`            | Focus came into the list or left it, the field and the list taken as one.                       |
-| `renderedkeyschange` | `onRenderedKeysChange` | `{ keys, sections }` | The commands to render changed: typing filtered them, or a virtualized list scrolled.           |
+| Event                | Callback prop          | Detail               | When                                                                                                      |
+| -------------------- | ---------------------- | -------------------- | --------------------------------------------------------------------------------------------------------- |
+| `action`             | `onAction`             | `string` (the key)   | A command ran. Not for a link or a page, nor a disabled or pending command. Can make the command pending. |
+| `inputchange`        | `onInputChange`        | `string`             | The person typed, or Escape cleared the text. Never for a text you set. Also as a page opens or closes.   |
+| `focuschange`        | `onFocusChange`        | `boolean`            | Focus came into the list or left it, the field and the list taken as one.                                 |
+| `pagechange`         | `onPageChange`         | `string \| null`     | A page opened, or the person went back.                                                                   |
+| `renderedkeyschange` | `onRenderedKeysChange` | `{ keys, sections }` | The commands to render changed: typing filtered them, or a virtualized list scrolled.                     |
 
 `onAction(key, details)` gets the action's `source`, `event` and `waitUntil()`
 (see [Actions that wait](../guide/state.md#actions-that-wait)).
 
+## Actions
+
+| Action          | What it does                                     |
+| --------------- | ------------------------------------------------ |
+| `openPage(key)` | Opens the page of the command with this key.     |
+| `back()`        | Goes back a page. Does nothing on the first one. |
+
 ## State
 
-| Field                              | Type                | Meaning                                                             |
-| ---------------------------------- | ------------------- | ------------------------------------------------------------------- |
-| `inputValue`                       | `string`            | The typed text.                                                     |
-| `query`                            | `string`            | The trimmed text that filters now; `''` while every command shows.  |
-| `isFiltered`                       | `boolean`           | The text filters the commands.                                      |
-| `focusedKey`                       | `string \| null`    | The highlighted command; `null` while focus is elsewhere.           |
-| `isEmpty`                          | `boolean`           | No command matches.                                                 |
-| `isDisabled`                       | `boolean`           | The list is disabled, by the prop or a disabled fieldset around it. |
-| `isFocusWithin`, `isFocusVisible`  | `boolean`           | Focus is in the list, and whether it came from the keyboard.        |
-| `isVirtualized`                    | `boolean`           | Only some commands are rendered.                                    |
-| `renderedKeys`, `renderedSections` | `readonly string[]` | The commands and groups to render, in order.                        |
-| `pendingKeys`                      | `readonly string[]` | The commands whose action is pending, in the order they ran.        |
+| Field                              | Type                | Meaning                                                                     |
+| ---------------------------------- | ------------------- | --------------------------------------------------------------------------- |
+| `inputValue`                       | `string`            | The typed text.                                                             |
+| `query`                            | `string`            | The trimmed text that filters now; `''` while every command shows.          |
+| `isFiltered`                       | `boolean`           | The text filters the commands.                                              |
+| `focusedKey`                       | `string \| null`    | The highlighted command; `null` while focus is elsewhere.                   |
+| `isEmpty`                          | `boolean`           | No command matches.                                                         |
+| `isDisabled`                       | `boolean`           | The list is disabled, by the prop or a disabled fieldset around it.         |
+| `isFocusWithin`, `isFocusVisible`  | `boolean`           | Focus is in the list, and whether it came from the keyboard.                |
+| `isVirtualized`                    | `boolean`           | Only some commands are rendered.                                            |
+| `renderedKeys`, `renderedSections` | `readonly string[]` | The commands and groups to render, in order.                                |
+| `pendingKeys`                      | `readonly string[]` | The commands whose action is pending, in the order they ran.                |
+| `page`, `pageName`                 | `string \| null`    | The open page's command, by its key and its text; `null` on the first page. |
 
 Read what you need with `useCommandListState`. A component that reads nothing
 renders once. See [State](../guide/state.md).
@@ -366,6 +465,7 @@ renders once. See [State](../guide/state.md).
 | `data-focus-visible`                      | item               | A key moved the highlight here.                      |
 | `data-hovered`, `data-pressed`            | item               | The mouse is over it; it is being pressed.           |
 | `data-link`                               | item               | It is a link.                                        |
+| `data-page`                               | root, list, item   | A page is open; on a command, it opens one.          |
 | `data-pending`                            | item               | Its action is pending.                               |
 | `data-disabled`                           | every part         | The command is disabled, or the whole list.          |
 | `data-matched`                            | itemText           | The text matched, not only a keyword.                |
@@ -391,15 +491,16 @@ demo above. The height is yours: give the list a maximum, and it scrolls.
 
 Focus stays in the field.
 
-| Key                              | Behavior                                                                                 |
-| -------------------------------- | ---------------------------------------------------------------------------------------- |
-| ArrowDown, ArrowUp               | Move the highlight, and wrap around.                                                     |
-| PageDown, PageUp                 | Move it by a page of the list.                                                           |
-| Enter                            | Runs the highlighted command.                                                            |
-| ⌘, Ctrl or Shift with Enter      | On a link, opens it as a click with that key would. Otherwise left to your app.          |
-| Escape                           | Clears the text. On an empty field it is left to the page, so a dialog around it closes. |
-| Home, End, arrows left and right | Move the caret.                                                                          |
-| Tab                              | Moves on. The list is no tab stop.                                                       |
+| Key                              | Behavior                                                                                                            |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| ArrowDown, ArrowUp               | Move the highlight, and wrap around.                                                                                |
+| PageDown, PageUp                 | Move it by a page of the list.                                                                                      |
+| Enter                            | Runs the highlighted command.                                                                                       |
+| ⌘, Ctrl or Shift with Enter      | On a link, opens it as a click with that key would. Otherwise left to your app.                                     |
+| Escape                           | Clears the text, then goes back a page. On the first page it is left to the document, so a dialog around it closes. |
+| Backspace                        | In an empty field, goes back a page. Not while held.                                                                |
+| Home, End, arrows left and right | Move the caret.                                                                                                     |
+| Tab                              | Moves on. The list is no tab stop.                                                                                  |
 
 Keys that belong to an input method (IME) are left alone.
 

@@ -54,7 +54,9 @@ paths: ['/packages/elements/**']
   and changes come out as `openchange` with the value in `detail`.
 - A prop the consumer leaves unset is adopted from the markup (`adopt`): a
   part's tag, attribute or live property, or a collection from the item
-  parts (Collections). A bindable adopts into its `default<Key>`; one that
+  parts (Collections). A `page` part around items makes them a field of the item
+  with its key (CommandList's pages; owner, 2026-12-24, the CommandPalette
+  spec), wherever in the list it sits. A bindable adopts into its `default<Key>`; one that
   adopts items takes their `data-key`s as its default (owner, 2026-12-08,
   #362: TagField's `defaultValue` from its tags), read again as they change
   while the value is still the default it adopted, never an empty list. A

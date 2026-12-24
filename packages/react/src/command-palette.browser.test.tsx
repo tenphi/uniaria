@@ -179,6 +179,67 @@ it('opens while another dialog still fades, and keeps focus as that one goes', a
   await expect.poll(() => document.activeElement).toBe(byId('open'));
 });
 
+const PAGED = [
+  {
+    key: 'theme',
+    textValue: 'Theme',
+    pageItems: [{ key: 'dark', textValue: 'Dark' }],
+  },
+  { key: 'dark', textValue: 'Dark' },
+];
+
+it('changes the text only when the page does, with owners of both that answer 300 ms late', async () => {
+  const asked: unknown[] = [];
+  function Late() {
+    const [text, setText] = useState('');
+    const [page, setPage] = useState<string | null>(null);
+    return (
+      <Palette
+        items={PAGED.slice(0, 1)}
+        defaultOpen
+        inputValue={text}
+        onInputChange={(next) => {
+          asked.push(next);
+          setTimeout(() => setText(next), 300);
+        }}
+        page={page}
+        onPageChange={(next) => {
+          asked.push(next);
+          setTimeout(() => setPage(next), 300);
+        }}
+      />
+    );
+  }
+  render(<Late />);
+  const isOnPage = () => dialog().hasAttribute('data-page');
+  await expect.poll(() => document.activeElement).toBe(input());
+  await keyboard.press('t');
+  await keyboard.press('Enter');
+  expect([isOnPage(), input().value]).toEqual([false, 't']);
+  await expect.poll(isOnPage).toBe(true);
+  expect(input().value).toBe('');
+  await keyboard.press('d');
+  // Late answers for texts from before change nothing the person typed.
+  await new Promise((resolve) => setTimeout(resolve, 700));
+  expect([isOnPage(), input().value]).toEqual([true, 'd']);
+  await keyboard.press('Escape');
+  await expect.poll(() => input().value).toBe('');
+  await keyboard.press('Backspace');
+  await expect.poll(isOnPage).toBe(false);
+  expect(input().value).toBe('t');
+  await new Promise((resolve) => setTimeout(resolve, 700));
+  expect(input().value).toBe('t');
+  expect(asked).toEqual(['t', 'theme', '', 'd', '', null, 't']);
+});
+
+it('warns once of a key that two pages share', async () => {
+  const warned = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+  render(<Palette items={PAGED} defaultOpen />);
+  await expect.poll(() => document.activeElement).toBe(input());
+  expect(warned).toHaveBeenCalledTimes(1);
+  expect(warned.mock.calls[0]![0]).toContain('"dark"');
+});
+
 it('starts over with a text and an open state whose owners answer 300 ms late', async () => {
   const asked: unknown[] = [];
   function Late() {

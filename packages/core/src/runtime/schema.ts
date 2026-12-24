@@ -68,6 +68,12 @@ export interface ItemsAdoption {
    * this way (`data-min-size` → `minSize`).
    */
   readonly fields?: Readonly<Record<string, ItemField>>;
+  /**
+   * The part around the items another item opens, by that item's key: they
+   * are its `field`, not items beside it (a command's page, CommandPalette
+   * spec, Pages). Pages may nest, in the markup too.
+   */
+  readonly page?: { readonly part: string; readonly field: string };
   /** `false` leaves out `textValue`, for items with no text (panels). */
   readonly hasText?: boolean;
   /**

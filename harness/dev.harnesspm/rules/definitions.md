@@ -127,7 +127,7 @@ paths:
 - `actions` lists the members of `api` consumers may call, each run in a
   batch: `instance.actions`, the React and Vue handles' `actions`, and one method per
   action on the custom element (`element.open()`). Only the overlays,
-  Autocomplete, Form, Field, Splitter, Toolbar, Disclosure, Tree,
+  Autocomplete, CommandList, Form, Field, Splitter, Toolbar, Disclosure, Tree,
   TagField, Calendar and DatePicker have any:
   `open` and `close` on Dialog, Popover, Tooltip, Select and Combobox
   (owner, 2026-10-19), on Menu (owner, 2026-12-07, the Menu spec) and on
@@ -147,7 +147,8 @@ paths:
   DatePicker's `open` and `close`, with Calendar's (owner, 2026-12-23, the
   DatePicker spec);
   Calendar's `previous()`, `next()` and `showDate(date)` (owner, 2026-12-23,
-  the Calendar spec).
+  the Calendar spec); `openPage(key)` and `back()` on CommandList and
+  CommandPalette (owner, 2026-12-24, the CommandPalette spec).
   Dialog also has
   `openForResult()`, which opens it and returns a promise that settles with
   why it closed and its return value, which `close(returnValue)` gives

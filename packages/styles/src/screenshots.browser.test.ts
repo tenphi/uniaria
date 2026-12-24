@@ -528,6 +528,30 @@ const commandList = (
     </div>
   </uni-command-list>`;
 
+// Its field in the box with the back button, on a page and before one.
+const pagedCommandList = (page = '') => `
+  <uni-command-list${page && ` default-page="${page}"`} disabled-keys='["move"]'>
+    <div data-uni="command-list" style="inline-size: 200px">
+      <label data-element="Label">Commands</label>
+      <div data-element="Wrapper">
+        <button data-element="Back" aria-label="Back">←</button>
+        <input data-element="Input" type="search" placeholder="Search" />
+      </div>
+      <div data-element="List">
+        <div data-element="Item" data-key="new">New file</div>
+        <div data-element="Item" data-key="theme">Change theme</div>
+        <div data-element="Item" data-key="move">Move to</div>
+        <div data-element="Page" data-key="theme">
+          <div data-element="Item" data-key="light">Light</div>
+          <div data-element="Item" data-key="dark">Dark</div>
+        </div>
+        <div data-element="Page" data-key="move">
+          <div data-element="Item" data-key="inbox">Inbox</div>
+        </div>
+      </div>
+    </div>
+  </uni-command-list>`;
+
 const submenu = (id: string, labels: readonly string[]) => `
   <uni-menu id="${id}">
     <div data-uni="menu">
@@ -1335,6 +1359,12 @@ const GALLERIES: readonly Gallery[] = [
       commandList({ isDisabled: true }),
     ].join(''),
     columns: 4,
+    isFocused: true,
+  },
+  {
+    name: 'command-list-pages',
+    html: [pagedCommandList(), pagedCommandList('theme')].join(''),
+    columns: 2,
     isFocused: true,
   },
   {

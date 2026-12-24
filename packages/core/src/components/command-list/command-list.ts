@@ -19,9 +19,15 @@
  *   the first enabled one. With `filter: false`, commands that answer an
  *   older text are never highlighted by themselves.
  * - A screen reader hears it later than it shows (The highlight): the
- *   active descendant waits a second after focus came in, and half a second
- *   after typing or after results arrived. An arrow key ends the wait. The
- *   state, `data-focused` and Enter never wait.
+ *   active descendant waits a second after focus came in or a page opened or
+ *   closed, and half a second after typing or after results arrived. An
+ *   arrow key ends the wait. The state, `data-focused` and Enter never wait.
+ *
+ * - A command with `pageItems` opens a page in place of the list (Pages,
+ *   `./pages.ts`). `page` is asked for, and the text follows only once the
+ *   open page really changes, so an owner may refuse or answer late: going
+ *   down a page keeps the text for the way back and empties the field, and
+ *   going up brings it back, with the command that opened the page.
  *
  * Item props are cached per key, so every change a command shows is
  * reported with `ctx.invalidateItems()`.
@@ -34,6 +40,7 @@ import {
   createFocusWithin,
   createItemHover,
   createPending,
+  createTextDescriptions,
   followItems,
   holdsFocusable,
   isComposing,
@@ -50,10 +57,16 @@ import type {
   DomItemHandlers,
   DomItemPartProps,
   DomPartProps,
+  PressEvent,
 } from '../../dom';
 import { isAnchorLink } from '../../dom/link';
 import { createPlainItemPress } from '../../dom/press';
-import type { ChangeDetails, ItemPartProps, PartProps } from '../../runtime';
+import type {
+  ChangeDetails,
+  ChangeOptions,
+  ItemPartProps,
+  PartProps,
+} from '../../runtime';
 import { bindable, defineBehavior, event, itemId, prop } from '../../runtime';
 import { collectionItems, toKeys } from '../agent';
 import { checkRankedOrder, createItemFilter } from '../autocomplete/filter';
@@ -74,6 +87,7 @@ import {
   createTextReset,
   defaultOptionCount,
 } from '../autocomplete/search';
+import { button } from '../button/button';
 import { field } from '../field/field';
 import { nativelyDisabled } from '../field/labelling';
 import { pageByElements } from '../listbox/page';
@@ -85,9 +99,14 @@ import {
 import { createItemNames } from '../menu-list/items';
 import { passProps } from '../pass-props';
 import { textInput } from '../text-input/text-input';
+import { createPages } from './pages';
 
-/** How long a screen reader needs to say the field focus came into. */
-const FOCUS_DELAY = 1000;
+/**
+ * How long a screen reader needs to say where the person is now: the field
+ * focus came into, or the name of the page that opened. Told of a command
+ * within half a second, VoiceOver often drops the page's name.
+ */
+const PLACE_DELAY = 1000;
 
 /** A command may be a link or a button: focus stays in the field. */
 const COMMAND_CONTROLS = `:is(${CONTROLS}):not([role=menuitem])`;
@@ -98,12 +117,16 @@ const flag = (isOn: boolean): string | undefined => (isOn ? '' : undefined);
 interface DefaultCommand extends DefaultItem {
   readonly href?: string;
   readonly shortcut?: string;
+  readonly pageItems?: readonly unknown[];
 }
 
 const defaultGetHref = (item: never): string | undefined =>
   (item as DefaultCommand).href;
 const defaultGetShortcut = (item: never): string | undefined =>
   (item as DefaultCommand).shortcut;
+
+const defaultGetPageItems = (item: never): readonly unknown[] | undefined =>
+  (item as DefaultCommand).pageItems;
 
 /** The command a person moved to, and the text it was among the matches of. */
 interface Move {
@@ -141,6 +164,7 @@ export const commandProps = {
           'data-href': { field: 'href', type: 'text' },
           'data-shortcut': { field: 'shortcut', type: 'text' },
         },
+        page: { part: 'page', field: 'pageItems' },
       },
     },
   }),
@@ -163,6 +187,17 @@ export const commandProps = {
   getShortcut: prop<(item: never) => string | undefined>(defaultGetShortcut, {
     attribute: false,
   }),
+  getPageItems: prop<(item: never) => readonly unknown[] | undefined>(
+    defaultGetPageItems,
+    { attribute: false },
+  ),
+  // The key of the command whose page shows; `null` is the first page.
+  page: bindable<string | null>(null, { type: 'string' }),
+  // Unset, it is the page's name and what `optionCountAnnouncement` says.
+  pageAnnouncement: prop<((name: string, count: number) => string) | undefined>(
+    undefined,
+    { attribute: false },
+  ),
   // The element reads the input's text, as TextField's does.
   inputValue: bindable('', {
     attribute: false,
@@ -202,7 +237,16 @@ export const commandProps = {
 
 export const commandList = defineBehavior({
   name: 'command-list',
-  parts: ['root', 'label', 'wrapper', 'input', 'scroller', 'list', 'empty'],
+  parts: [
+    'root',
+    'label',
+    'wrapper',
+    'back',
+    'input',
+    'scroller',
+    'list',
+    'empty',
+  ],
   itemParts: [
     'item',
     'itemLabel',
@@ -212,8 +256,11 @@ export const commandList = defineBehavior({
     'itemExtras',
     'group',
     'groupLabel',
+    'page',
   ],
   props: commandProps,
+  // The only members of setup()'s result consumers may call (Actions).
+  actions: ['openPage', 'back'],
   events: {
     action: event<string>({ isAction: true }),
     focusChange: event<boolean>(),
@@ -221,7 +268,7 @@ export const commandList = defineBehavior({
   },
   setup(ctx) {
     const { props } = ctx;
-    const { inputValue } = props;
+    const { inputValue, page } = props;
 
     // The label names the field and the list. A disabled fieldset disables
     // it as `isDisabled` does.
@@ -260,37 +307,57 @@ export const commandList = defineBehavior({
     /** The text on screen; a controlled `null` is the empty text. */
     const text = (): string => editing.api.text() ?? '';
 
+    const pages = createPages(ctx, props, page.get);
+    // Typing filters the open page.
     const filter = createItemFilter(
       ctx,
       'command-list',
-      props,
+      Object.create(props, { items: { value: pages.items } }) as typeof props,
       text,
       () => true,
     );
     // Each command shows whether it is filtered out.
     ctx.watch(filter.visible, () => ctx.invalidateItems());
 
-    /** Every command, matching or not. */
-    const { collection } = filter;
+    const collectionOf = (
+      items: readonly unknown[],
+      disabledKeys: readonly string[],
+      getChildren: (item: unknown) => readonly unknown[] | undefined,
+    ): ListCollection<unknown> =>
+      createListCollection<unknown>(
+        items,
+        {
+          getKey: (props.getKey() ?? defaultAccessors.getKey) as (
+            item: unknown,
+          ) => string,
+          getTextValue: (props.getTextValue() ??
+            defaultAccessors.getTextValue) as (item: unknown) => string,
+          isDisabled: (props.isItemDisabled() ??
+            defaultAccessors.isDisabled) as (item: unknown) => boolean,
+          getChildren,
+        },
+        disabledKeys,
+      );
     /** The commands that match, in the order they show. */
     const shown = ctx.memo(
       () => [filter.shownItems(), props.disabledKeys()] as const,
-      (items, disabledKeys): ListCollection<unknown> =>
-        createListCollection<unknown>(
+      (items, disabledKeys) =>
+        collectionOf(items, disabledKeys, filter.shownChildren),
+    );
+    const everywhere = ctx.memo(
+      () => [pages.allItems(), props.disabledKeys()] as const,
+      (items, disabledKeys) =>
+        collectionOf(
           items,
-          {
-            getKey: (props.getKey() ?? defaultAccessors.getKey) as (
-              item: unknown,
-            ) => string,
-            getTextValue: (props.getTextValue() ??
-              defaultAccessors.getTextValue) as (item: unknown) => string,
-            isDisabled: (props.isItemDisabled() ??
-              defaultAccessors.isDisabled) as (item: unknown) => boolean,
-            getChildren: filter.shownChildren,
-          },
           disabledKeys,
+          (props.getChildren() ?? defaultAccessors.getChildren) as (
+            item: unknown,
+          ) => readonly unknown[] | undefined,
         ),
     );
+    /** Every command, matching or not, on every page. */
+    const collection = () =>
+      pages.allItems() === props.items() ? filter.collection() : everywhere();
 
     // The links and the shortcuts, read once per items.
     const targets = ctx.memo(
@@ -301,7 +368,8 @@ export const commandList = defineBehavior({
         for (const { key, item } of list.options) {
           const href = getHref(item as never);
           const shortcut = getShortcut(item as never);
-          if (href !== undefined) hrefs.set(key, href);
+          // One with a page opens that.
+          if (href !== undefined && !pages.has(key)) hrefs.set(key, href);
           if (shortcut) shortcuts.set(key, shortcut);
         }
         return { hrefs, shortcuts };
@@ -403,7 +471,7 @@ export const commandList = defineBehavior({
     // Focus on the field, not only in the component: that is when a screen
     // reader says the field.
     ctx.watch(editing.api.isFocused, (isFocused) => {
-      if (isFocused) descendant.hold(FOCUS_DELAY);
+      if (isFocused) descendant.hold(PLACE_DELAY);
       else descendant.hold();
     });
 
@@ -443,14 +511,61 @@ export const commandList = defineBehavior({
       );
     };
 
+    // Pages. The text of each page on the way back, and the page and text to
+    // start over with, for an owner that answers late.
+    const texts = new Map<string | null, string>();
+    let start: { readonly page: string | null; readonly text: string } | null =
+      null;
+    const goTo = (key: string | null, change: ChangeOptions) => {
+      start = null;
+      page.set(key, change);
+    };
+    /** Goes back a page; `false` on the first one. */
+    const goBack = (change: ChangeOptions): boolean => {
+      const above = pages.parent(pages.open());
+      if (above === undefined) return false;
+      goTo(above, change);
+      return true;
+    };
+    ctx.watch(pages.open, (now, before) => {
+      const path = pages.path(now);
+      if (path.includes(before)) texts.set(before, text());
+      // A page below this one, unless its command left with it.
+      const from = pages.path(before);
+      const opener = from[from.indexOf(now) + 1];
+      const next =
+        start && start.page === now ? start.text : (texts.get(now) ?? '');
+      // Only the pages above are on the way back.
+      for (const key of [...texts.keys()]) {
+        if (key === now || !path.includes(key)) texts.delete(key);
+      }
+      const isStart = start !== null;
+      start = null;
+      if (next !== text()) {
+        editing.api.typeText(next, changeOf('navigation'));
+      }
+      moved.set(null);
+      if (!isStart && typeof opener === 'string' && from.includes(now)) {
+        moveTo(opener, false);
+        reveal(opener);
+      }
+      descendant.hold(PLACE_DELAY);
+      ctx.invalidateItems();
+    });
+
     /**
      * Runs a command (Running a command) and keeps the highlight on it. A
      * link reports no `action`: a press followed it already, and Enter opens
-     * it here with the keys held. Says whether it ran.
+     * it here with the keys held. A command with a page opens that, and
+     * reports no `action` either. Says whether it ran.
      */
     const run = (key: string, runEvent?: unknown): boolean => {
       if (!canRun(key)) return false;
       moveTo(key, move()?.key === key && move()!.isKeyboard);
+      if (pages.has(key)) {
+        goTo(key, changeOf('option', runEvent, itemElement(key)));
+        return true;
+      }
       const settled = targets().hrefs.has(key)
         ? undefined
         : pending.track(
@@ -497,6 +612,14 @@ export const commandList = defineBehavior({
       }
       const current = highlighted();
       switch (keyEvent.key) {
+        case 'Backspace':
+          // Held, it only ever clears the text.
+          if (text() !== '' || keyEvent.repeat) return;
+          // Prevented, or it would delete from the text that comes back.
+          if (goBack(changeOf('navigation', keyEvent))) {
+            keyEvent.preventDefault();
+          }
+          return;
         case 'ArrowDown':
         case 'ArrowUp': {
           keyEvent.preventDefault();
@@ -536,9 +659,12 @@ export const commandList = defineBehavior({
             keyEvent.preventDefault();
             return;
           }
-          // The text clears, then Escape is the page's, so a dialog around
-          // it closes.
-          if (text() === '') return;
+          // The text clears, then it goes back a page, and then Escape is
+          // the document's, so a dialog around it closes.
+          if (text() === '') {
+            if (goBack(changeOf('escape', keyEvent))) keyEvent.preventDefault();
+            return;
+          }
           keyEvent.preventDefault();
           editing.api.revert();
           inputValue.set('', changeOf('clear', keyEvent));
@@ -577,6 +703,27 @@ export const commandList = defineBehavior({
       },
     } satisfies DomItemHandlers);
 
+    // For a mouse or a finger: Backspace and Escape are the keyboard's.
+    const backButton = ctx.use(
+      button,
+      () => ({
+        isDisabled: isDisabled(),
+        shouldExcludeFromTabOrder: true,
+        shouldPreventFocusOnPress: true,
+        onPress: (pressEvent: PressEvent) =>
+          goBack(changeOf('press', pressEvent)),
+      }),
+      {
+        parts: {
+          root: 'back',
+          label: null,
+          description: null,
+          frame: null,
+          extras: null,
+        },
+      },
+    );
+
     const keeper = createFocusKeeper(
       ctx,
       isDisabled,
@@ -593,15 +740,39 @@ export const commandList = defineBehavior({
     });
     ctx.watch(isDisabled, () => ctx.invalidateItems());
 
-    createCountAnnouncement(
+    /** The name of the open page: its command's text. */
+    const pageName = () => {
+      const key = pages.open();
+      return key === null ? null : (collection().get(key)?.textValue ?? '');
+    };
+    // It names the list too, whether its command is rendered or not.
+    const pageNames = createTextDescriptions(ctx, {
+      part: 'list',
+      texts: () => [pageName() ?? ''],
+    });
+    let isPageNew = false;
+    const count = createCountAnnouncement(
       ctx,
       () => {
         if (props.isLoading()) return LOADING_COUNT;
         return focusWithin.isFocusWithin() ? shown().keys.length : NO_COUNT;
       },
-      props.optionCountAnnouncement,
+      () => (matching) => {
+        const say = props.optionCountAnnouncement();
+        const name = isPageNew ? pageName() : null;
+        isPageNew = false;
+        if (name === null) return say(matching);
+        const sayPage = props.pageAnnouncement();
+        return sayPage
+          ? sayPage(name, matching)
+          : [name, say(matching)].filter(Boolean).join(', ');
+      },
       () => false,
     );
+    ctx.watch(pages.open, () => {
+      isPageNew = focusWithin.isFocusWithin();
+      if (isPageNew) count.sayAgain();
+    });
     const isLoadingShown = createLoadingDelay(ctx, props);
     createTextReset(ctx, inputValue);
 
@@ -662,6 +833,10 @@ export const commandList = defineBehavior({
       filter,
       collection,
       shown,
+      pages,
+      pageName,
+      pageNameId: () => pageNames.id(pageName() ?? ''),
+      backButton,
       targets,
       names,
       virtual,
@@ -694,8 +869,25 @@ export const commandList = defineBehavior({
       pauseWhile(read: () => boolean) {
         isPaused = read;
       },
-      /** Highlights the first command again (CommandPalette starting over). */
-      forgetMove: () => moved.set(null),
+      /**
+       * Forgets where the person was (CommandPalette starting over): the
+       * first command is highlighted again, and once `page` is the open one,
+       * its text is `text`.
+       */
+      forget(toPage: string | null, toText: string) {
+        moved.set(null);
+        texts.clear();
+        start = { page: toPage, text: toText };
+      },
+      openPage(key: string) {
+        if (pages.has(key)) goTo(key, changeOf('action'));
+        else if (isDevelopmentMode) {
+          warn(`command-list: openPage("${key}"): no command has that page.`);
+        }
+      },
+      back() {
+        goBack(changeOf('action'));
+      },
       /**
        * Runs a command as a press does: the agent bridge's path (Agent
        * bridge). A link opens through its element's `click()`. Refused for a
@@ -724,6 +916,8 @@ export const commandList = defineBehavior({
       renderedKeys: api.virtual.renderedKeys(),
       renderedSections: api.virtual.renderedSections(),
       pendingKeys: api.pendingKeys(),
+      page: api.pages.open(),
+      pageName: api.pageName(),
     };
   },
   connect({ props, ids, api }) {
@@ -734,6 +928,8 @@ export const commandList = defineBehavior({
     const isVirtualized = api.virtual.isOn();
     const told = api.toldKey();
     const labelledBy = control.attrs['aria-labelledby'];
+    const isOnPage = api.pages.open() !== null;
+    const back = api.backButton.connect().root as DomPartProps;
     const state = {
       'data-disabled': flag(isDisabled),
       'data-empty': flag(isEmpty),
@@ -769,11 +965,18 @@ export const commandList = defineBehavior({
       on: mergeHandlers(editing.on ?? {}, api.inputHandlers),
     };
     return {
-      root: withState(root),
+      root: {
+        ...root,
+        attrs: { ...root.attrs, ...state, 'data-page': flag(isOnPage) },
+      } as DomPartProps,
       label: withState(label),
       wrapper: {
         attrs: state,
         on: { mousedown: api.onWrapperMouseDown },
+      } satisfies DomPartProps,
+      back: {
+        ...back,
+        attrs: { ...back.attrs, hidden: flag(!isOnPage) },
       } satisfies DomPartProps,
       input: nativelyDisabled(input, api.field.api.isNativelyDisabled()),
       // No tab stop: a scrolling element with no focusable child is one in
@@ -790,12 +993,16 @@ export const commandList = defineBehavior({
         attrs: {
           id: api.listId(),
           role: 'menu',
-          'aria-labelledby': labelledBy,
+          // Named like the field, and by the open page.
+          'aria-labelledby':
+            [labelledBy, api.pageNameId()].filter(Boolean).join(' ') ||
+            undefined,
           'aria-describedby': isEmpty && api.hasEmpty() ? ids.empty : undefined,
           'aria-busy': props.isLoading() ? 'true' : undefined,
           'aria-disabled': isDisabled ? 'true' : undefined,
           tabindex: '-1',
           'data-virtualized': flag(isVirtualized),
+          'data-page': flag(isOnPage),
           ...state,
         },
         on: api.pressHandlers,
@@ -811,15 +1018,23 @@ export const commandList = defineBehavior({
     if (part === 'itemText') {
       return { attrs: { 'data-matched': flag(api.filter.isTextMatch(key)) } };
     }
+    const { pages } = api;
+    if (part === 'page') {
+      // One around an open page stays, in markup that nests them.
+      const isOpen = pages.path(pages.open()).includes(key);
+      return { attrs: { hidden: flag(!isOpen) } };
+    }
     const base = api.listId();
     const attrs = api.names.partAttrs(base, part, key, api.isDisabled());
     if (part === 'group') {
-      const isHidden = !(
-        api
-          .collection()
-          .section(key)
-          ?.keys.some((each) => api.filter.isMatch(each)) ?? true
-      );
+      const isHidden =
+        pages.isElsewhere(key) ||
+        !(
+          api
+            .collection()
+            .section(key)
+            ?.keys.some((each) => api.filter.isMatch(each)) ?? true
+        );
       return {
         attrs: { ...attrs, hidden: flag(isHidden) },
         style: api.virtual.groupStyle(key),
@@ -846,7 +1061,8 @@ export const commandList = defineBehavior({
         ...(href === undefined
           ? {}
           : { href: isDisabled ? undefined : href, tabindex: '-1' }),
-        hidden: flag(!api.filter.isMatch(key)),
+        hidden: flag(pages.isElsewhere(key) || !api.filter.isMatch(key)),
+        'data-page': flag(pages.has(key)),
         'data-link': flag(href !== undefined),
         'data-focused': flag(isFocused),
         'data-focus-visible': flag(isFocused && api.isHighlightVisible()),
@@ -864,6 +1080,7 @@ export const commandList = defineBehavior({
   // item, matching what is typed or not.
   agent: {
     kind: 'command-list',
+    state: { page: (state) => state.page },
     actions: {
       activate: {
         args: ['item'],

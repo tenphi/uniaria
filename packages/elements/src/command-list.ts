@@ -6,7 +6,8 @@
  * link's address in `data-href` (UniAria writes the command's `href`) and a
  * shortcut in `data-shortcut`. Typing filters by a command's `ItemLabel`,
  * else by its text without the description, the shortcut and the extras, or
- * by its `data-text-value`.
+ * by its `data-text-value`. A `Page` part with a command's key holds the
+ * commands of the page that command opens.
  *
  * ```html
  * <uni-command-list>

@@ -1,7 +1,10 @@
 <uni-command-list id="commands" disabled-keys='["print"]'>
   <div data-uni="command-list">
     <label data-element="Label">Search commands</label>
-    <input data-element="Input" type="search" placeholder="Try “set”" />
+    <div data-element="Wrapper">
+      <button data-element="Back" aria-label="Back">←</button>
+      <input data-element="Input" type="search" placeholder="Try “set”" />
+    </div>
     <div data-element="List">
       <div data-element="Group" data-key="file">
         <span data-element="GroupLabel" data-key="file">File</span>
@@ -28,9 +31,16 @@
         <div data-element="Item" data-key="settings">
           <span data-element="ItemLabel" data-key="settings">Settings</span>
         </div>
+        <div data-element="Item" data-key="theme">
+          <span data-element="ItemLabel" data-key="theme">Change theme</span>
+        </div>
         <a data-element="Item" data-key="help" data-href="#help">
           <span data-element="ItemLabel" data-key="help">Help</span>
         </a>
+      </div>
+      <div data-element="Page" data-key="theme">
+        <div data-element="Item" data-key="light">Light</div>
+        <div data-element="Item" data-key="dark">Dark</div>
       </div>
     </div>
     <p data-element="Empty">No commands match.</p>

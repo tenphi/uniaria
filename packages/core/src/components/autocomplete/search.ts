@@ -85,17 +85,28 @@ export function createDescendantHold(
 ) {
   const isHeld = ctx.state(isHeldFirst);
   let timer: ReturnType<typeof setTimeout> | undefined;
-  const release = () => {
+  // Bumped by every call, so one that a later call overtook starts nothing.
+  let turn = 0;
+  const stop = () => {
     clearTimeout(timer);
+    return ++turn;
+  };
+  const release = () => {
+    stop();
     isHeld.set(false);
   };
   return {
     isHeld: isHeld.get,
     release,
     hold(delay?: number) {
-      clearTimeout(timer);
+      const current = stop();
       isHeld.set(true);
-      if (delay !== undefined) timer = setTimeout(release, delay);
+      if (delay === undefined) return;
+      // From when the change shows: writing a long list to a slow page
+      // takes time, which a screen reader would lose.
+      ctx.afterFlush(() => {
+        if (current === turn) timer = setTimeout(release, delay);
+      });
     },
   };
 }
@@ -103,14 +114,15 @@ export function createDescendantHold(
 /**
  * Says how many options match, politely (Live announcements). `count` is
  * their number, `NO_COUNT` or `LOADING_COUNT`; `isFirstSaid` says whether a
- * count is said when there was `NO_COUNT` before it.
+ * count is said when there was `NO_COUNT` before it. `sayAgain()` says it
+ * though it is the same, for another list.
  */
 export function createCountAnnouncement(
   ctx: InteractionContext,
   count: () => number,
   announcement: () => (count: number) => string,
   isFirstSaid: () => boolean,
-): void {
+): { sayAgain(): void } {
   // While loading it waits (`LOADING_COUNT`), and once the load ends it is
   // said even unchanged, since it answers what was typed (#126). It is
   // said a task later, and a newer value, loading included, replaces it:
@@ -119,7 +131,7 @@ export function createCountAnnouncement(
   // count would be the old items'.
   let countTimer: ReturnType<typeof setTimeout> | undefined;
   ctx.effect(() => () => clearTimeout(countTimer));
-  ctx.watch(count, (count, previous) => {
+  const say = (count: number, previous: number) => {
     clearTimeout(countTimer);
     const document = partElement(ctx, 'input')?.ownerDocument;
     if (count < 0 || !document) return;
@@ -131,7 +143,9 @@ export function createCountAnnouncement(
         document,
       });
     });
-  });
+  };
+  ctx.watch(count, say);
+  return { sayAgain: () => say(count(), 0) };
 }
 
 /**
