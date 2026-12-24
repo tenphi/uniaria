@@ -128,6 +128,8 @@ interface DialogOptions {
   readonly rootClass?: string;
   /** What comes before the page, as a stylesheet. */
   readonly head?: readonly TemplateNode[];
+  /** Hears the dialog ask to open or close. */
+  readonly onOpenChange?: (isOpen: unknown) => void;
 }
 
 /**
@@ -136,14 +138,19 @@ interface DialogOptions {
  */
 function withDialog(
   queue: ToastQueue,
-  { hasRegion = true, rootClass = '', head = [] }: DialogOptions = {},
+  {
+    hasRegion = true,
+    rootClass = '',
+    head = [],
+    onOpenChange = () => undefined,
+  }: DialogOptions = {},
 ): TemplateNode[] {
   return [
     ...head,
     ...page({ rootClass }),
     nested(
       'dialog',
-      {},
+      { onOpenChange },
       h('button', { part: 'trigger' }, 'Settings'),
       h(
         'dialog',
@@ -1733,14 +1740,18 @@ export const toastRegionConformance = defineConformance<
       'reads a toast sent as a dialog fades out, each time (#266)',
       async (context) => {
         const { screenReader } = context;
+        let send = (): void => undefined;
         const { mounted, queue, dialog, trigger } = await setUpDialog(context, {
           head: [h('style', null, FADE)],
+          onOpenChange: (isOpen) => {
+            if (!isOpen) send();
+          },
         });
         const close = dialog.querySelector<HTMLElement>(
           partSelector('dialog', 'close'),
         )!;
         let title = '';
-        close.addEventListener('click', () => queue.add({ title }));
+        send = () => queue.add({ title });
         await screenReader.startFrom(byId(mounted, 'field'));
         for (const number of [1, 2, 3]) {
           title = `Saved ${number}`;
