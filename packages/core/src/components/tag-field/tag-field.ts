@@ -1325,7 +1325,12 @@ export const tagField = defineBehavior({
       const next = current.filter(isLocked);
       const labels = current.filter((key) => !isLocked(key)).map(labelOf);
       const hadText = text() !== '';
-      if (hadText) setText('', change);
+      if (hadText) {
+        setText('', change);
+        // Emptying the text takes the highlight away (composition spec, The
+        // highlight while typing), or Enter would add what nobody chose.
+        search.api.highlight(null, false);
+      }
       if (next.length === current.length) return hadText;
       const isTaken = setValue(next, change);
       if (isAnnounced) {
@@ -2007,6 +2012,7 @@ export const tagField = defineBehavior({
     const popoverRoot = layerParts.root as DomPartProps;
     const popup = parts.popup as DomPartProps;
     const clear = api.clearButton.connect().root as DomPartProps;
+    const create = api.create.connect(api.createLabel);
     return {
       root: withState(parts.root),
       label: withState(parts.label),
@@ -2090,7 +2096,8 @@ export const tagField = defineBehavior({
       scroller: parts.scroller,
       list: withState(parts.list),
       empty: withState(parts.empty),
-      create: withState(api.create.connect(api.createLabel)),
+      // Its own states win: the field's `data-focus-visible` is no ring here.
+      create: { ...create, attrs: { ...attrs, ...create.attrs } },
       description: withState(parts.description),
       error: withState(parts.error),
       errorText: withState(parts.errorText),

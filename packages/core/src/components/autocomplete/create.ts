@@ -22,8 +22,12 @@ import type { DomPartProps, ItemInteractionContext } from '../../dom';
 import { createPlainPress } from '../../dom/press';
 import { preparePressable } from '../../dom/press-engine';
 import type { ListCollection } from '../../collections';
+import type { PartProps } from '../../runtime';
 
 const PART = 'create';
+
+/** Keys that move the caret, with any modifier: the highlight goes. */
+const CARET_KEYS = ['Home', 'End', 'ArrowLeft', 'ArrowRight'];
 
 const flag = (isOn: boolean): string | undefined => (isOn ? '' : undefined);
 
@@ -39,6 +43,8 @@ export interface AutocompleteRow {
   release(): void;
   /** Its element's id. */
   id(): string;
+  /** The list's own style, with room for the row while it is virtualized. */
+  listStyle(style: PartProps['style']): PartProps['style'];
   /** A key while the list shows; returns whether the row took it. */
   onKeyDown(keyEvent: KeyboardEvent): boolean;
 }
@@ -54,7 +60,11 @@ interface CreateSearch {
       highlight(key: string | null, isKeyboard: boolean): void;
       isHighlightVisible(): boolean;
       pageFrom(key: string, step: 1 | -1): string | null;
-      readonly virtual: { isOn(): boolean; setSize(): number | undefined };
+      readonly virtual: {
+        isOn(): boolean;
+        setSize(): number | undefined;
+        listStyle(): PartProps['style'];
+      };
     };
   };
 }
@@ -106,27 +116,48 @@ export function createCreateOption(
     },
   );
 
+  const reveal = () =>
+    partElement(ctx, PART)?.scrollIntoView({
+      block: 'nearest',
+      inline: 'nearest',
+    });
+  /** The height of the virtualized rows, in px; 0 without a virtualizer. */
+  const rowsSize = () =>
+    parseFloat(list.virtual.listStyle()?.['block-size'] ?? '0');
+
   const highlight = (isKeyboard: boolean) => {
     search.highlight(null, false);
     // Listbox holds whether the keys moved the highlight, so a pointer
     // over an option doesn't take it from here either.
     list.highlight(null, isKeyboard);
     isOn.set(true);
-    if (!isKeyboard) return;
-    ctx.afterFlush(() =>
-      partElement(ctx, PART)?.scrollIntoView({
-        block: 'nearest',
-        inline: 'nearest',
-      }),
-    );
+    if (isKeyboard) ctx.afterFlush(reveal);
   };
+
+  // Virtualized with measured rows, the list grows as rows near the row are
+  // measured, and pushes it out of view. It is shown again if the growth
+  // alone hid it, never where the user scrolled it away.
+  ctx.watch(rowsSize, (size, previous) => {
+    if (!isHighlighted() || !list.isHighlightVisible()) return;
+    ctx.afterFlush(() => {
+      const row = partElement(ctx, PART)?.getBoundingClientRect();
+      const view = partElement(ctx, 'scroller')?.getBoundingClientRect();
+      if (!row || !view) return;
+      if (row.bottom - (size - previous) <= view.bottom + 1) reveal();
+    });
+  });
 
   const onKeyDown = (keyEvent: KeyboardEvent): boolean => {
     const { key } = keyEvent;
-    if (!isOffered() || keyEvent.altKey) return false;
+    if (!isOffered()) return false;
+    const isCurrent = isHighlighted();
+    if (isCurrent && CARET_KEYS.includes(key)) {
+      search.highlight(null, false);
+      return false;
+    }
+    if (keyEvent.altKey) return false;
     const collection = list.collection();
     const current = list.focusedKey();
-    const isCurrent = isHighlighted();
     const wrap = options.shouldFocusWrap();
     // Every option key leaves the row for `target`, or comes to it.
     const go = (target: string | null) => {
@@ -145,13 +176,7 @@ export function createCreateOption(
       else if (key === 'PageDown') go(null);
       else if (key === 'PageUp') {
         go(last === null ? null : (list.pageFrom(last, -1) ?? last));
-      } else {
-        // The caret moves, and the highlight goes, as from an option.
-        if (['Home', 'End', 'ArrowLeft', 'ArrowRight'].includes(key)) {
-          search.highlight(null, false);
-        }
-        return false;
-      }
+      } else return false;
     } else if (
       // From the last option, or with none to go to first.
       (key === 'ArrowDown' && current === collection.last()) ||
@@ -176,6 +201,17 @@ export function createCreateOption(
     highlight,
     release: () => isOn.set(false),
     id: () => ctx.ids[PART]!,
+    // Virtualized rows leave the flow. While the row is offered their height
+    // is padding, so the row follows them in the flow and the list is as
+    // high as both.
+    listStyle: (style) =>
+      list.virtual.isOn() && isOffered()
+        ? {
+            ...style,
+            'block-size': 'auto',
+            'padding-block-start': style?.['block-size'],
+          }
+        : style,
     onKeyDown,
   });
 
@@ -210,8 +246,7 @@ export function createCreateOption(
     connect(label: () => string): DomPartProps {
       const isShown = isOffered();
       const isFocused = isHighlighted();
-      const { virtual } = list;
-      const size = virtual.setSize();
+      const size = list.virtual.setSize();
       const position = size === undefined ? undefined : String(size + 1);
       return {
         attrs: {
@@ -228,14 +263,6 @@ export function createCreateOption(
           'data-pressed': flag(press.isPressed()),
         },
         on: handlers,
-        // Virtualized rows leave the flow, so it goes after them itself.
-        style: virtual.isOn()
-          ? {
-              position: 'absolute',
-              'inset-block-start': '100%',
-              'inset-inline': '0',
-            }
-          : undefined,
       };
     },
   };

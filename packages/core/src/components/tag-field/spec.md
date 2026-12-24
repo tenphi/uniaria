@@ -481,7 +481,8 @@ builds them so Combobox can take them unchanged. Combobox has neither yet.
 - **The clear button** (the `clear` part, named as TextField's, Select's
   and Combobox's are: owner, 2026-12-08, #362) clears the text and every
   value that isn't locked, in one `valueChange` with reason `clear` (and an
-  `inputChange` when there was text), and closes nothing. Its removals
+  `inputChange` when there was text), and closes nothing. Emptying the text
+  takes the highlight away. Its removals
   are announced ("Removed Ana, Bo"). It shows while there is text or a
   value that isn't locked, and is hidden while disabled or read-only. It
   is out of the Tab order, as the suggestions button is (UI Kit, React
@@ -493,7 +494,10 @@ builds them so Combobox can take them unchanged. Combobox has neither yet.
   hides. TextField's `clear` part shares the presses
   (`components/clear-press.ts`), but a touch focuses its input, so a phone's
   keyboard stays open: text is cleared to type other text, while taking out
-  every tag is often all the user wanted.
+  every tag is often all the user wanted. Select's and Combobox's
+  clear buttons in #362 take its name and attributes, and their own specs
+  decide where a tap leaves focus (decided by the coordinating session,
+  delegated by @tenphi on 2026-12-24).
 - **The create option** (`create`, with suggestions and
   `allowsCustomValue`) is a row after the options offering the typed text
   as a new value, as UI SDK's `ComboboxCreate` and UI Kit's typed-text row.
@@ -509,14 +513,16 @@ builds them so Combobox can take them unchanged. Combobox has neither yet.
   `focusedKey` is `null` while it is highlighted, `isEmpty` and the `empty`
   part still speak of the options alone, and `shouldHighlightFirstMatch`
   never picks it: Enter then adds the text anyway. With no `empty` part, it
-  keeps the list open when nothing matches. Virtualized, it goes after the
-  last row, and `aria-setsize` counts it.
+  keeps the list open when nothing matches, and the arrows open the list on
+  it when no option can be highlighted. Virtualized, it follows the rows in
+  the flow, whose height is then the list's padding, and `aria-setsize`
+  counts it.
 - **Combobox's switch** (decided by the coordinating session, delegated by
   @tenphi on 2026-12-24). The row's code is `autocomplete/create.ts`, which
   a composer of Autocomplete calls and gives a `create` part. Autocomplete
   itself has no such part: it reports an option by its key and has no value
   to add to, so a part of its own could never show. Its `api.addRow()`
-  is all it carries, about 125 bytes; the rest is in TagField's bundle
+  is all it carries, about 150 bytes; the rest is in TagField's bundle
   only.
 
 ## Tag placement

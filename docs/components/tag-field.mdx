@@ -683,9 +683,9 @@ when `items` or a `list` part come without `hasSuggestions`.
 | Event                | Callback prop          | Detail                   | When                                                                                                                                        |
 | -------------------- | ---------------------- | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------- |
 | `valuechange`        | `onValueChange`        | `readonly string[]`      | Values were added or removed, an option picked or unpicked, `clear()` ran, or a form reset asks for the default. Never for a value you set. |
-| `inputchange`        | `onInputChange`        | `string`                 | The text changed: typing, pasting, Escape, or an addition taking the text out.                                                              |
+| `inputchange`        | `onInputChange`        | `string`                 | The text changed: typing, pasting, Escape, the clear button, `clear()`, or an addition taking the text out.                                 |
 | `openchange`         | `onOpenChange`         | `boolean`                | With suggestions: the list opened or closed.                                                                                                |
-| `focuschange`        | `onFocusChange`        | `boolean`                | Focus entered or left the field. The input, the tags and their remove buttons, the button and the popover count as one.                     |
+| `focuschange`        | `onFocusChange`        | `boolean`                | Focus entered or left the field. The input, the tags and their remove buttons, the button, the clear button and the popover count as one.   |
 | `tagschange`         | `onTagsChange`         | `readonly TagFieldTag[]` | A tag came, went or changed its text, its lock or its error. For custom elements, which render their tags from it.                          |
 | `renderedkeyschange` | `onRenderedKeysChange` | Listbox's                | Listbox's, while the options are virtualized.                                                                                               |
 
@@ -812,18 +812,17 @@ empty.
 On the input. Keys with Ctrl or Meta, keys while an input method is
 composing, and keys your own handler already prevented are left alone.
 
-| Key                                            | Behavior                                                                                                                                                                   |
-| ---------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Enter                                          | Adds the text. With suggestions and an option highlighted, picks or unpicks it instead (see [Suggestions](#suggestions)). Never submits a form, even with the input empty. |
-| A delimiter                                    | Adds the text before the caret. The delimiter isn't typed.                                                                                                                 |
-| Backspace, empty input                         | Focuses the last tag that can be removed, without removing it, and closes the list. A held key stops here.                                                                 |
-| Escape                                         | With the list open, closes it and keeps the text. Otherwise clears the text and any refusal. With neither, it isn't handled, so a dialog around the field closes.          |
-| ArrowLeft                                      | With the tags inside the box and the caret at the start: the last tag. Otherwise the caret moves. ArrowRight, right to left.                                               |
-| ArrowDown, ArrowUp, Alt+arrows                 | With suggestions, [Combobox](./combobox.mdx#keyboard)'s: they open and close the list and move the highlight. Without, they move the caret.                                |
-| ArrowDown, ArrowUp, on the last option or none | With a create option showing, they reach it after the last option.                                                                                                         |
-| PageDown, PageUp                               | With suggestions and an option highlighted, move the highlight by the list's visible height.                                                                               |
-| Tab, Shift+Tab                                 | Move focus normally, and close the list. Moving to a tag adds the text, and so does leaving the field.                                                                     |
-| Typing, Delete, pasting                        | Edit the text and clear a refusal; a paste may add values. With suggestions, the filter follows the text and the list opens, as Combobox's does.                           |
+| Key                            | Behavior                                                                                                                                                                               |
+| ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Enter                          | Adds the text. With suggestions and an option highlighted, picks or unpicks it instead (see [Suggestions](#suggestions)). Never submits a form, even with the input empty.             |
+| A delimiter                    | Adds the text before the caret. The delimiter isn't typed.                                                                                                                             |
+| Backspace, empty input         | Focuses the last tag that can be removed, without removing it, and closes the list. A held key stops here.                                                                             |
+| Escape                         | With the list open, closes it and keeps the text. Otherwise clears the text and any refusal. With neither, it isn't handled, so a dialog around the field closes.                      |
+| ArrowLeft                      | With the tags inside the box and the caret at the start: the last tag. Otherwise the caret moves. ArrowRight, right to left.                                                           |
+| ArrowDown, ArrowUp, Alt+arrows | With suggestions, [Combobox](./combobox.mdx#keyboard)'s: they open and close the list and move the highlight. A create option counts as the last option. Without, they move the caret. |
+| PageDown, PageUp               | With suggestions and an option highlighted, move the highlight by the list's visible height. A create option counts as the last option.                                                |
+| Tab, Shift+Tab                 | Move focus normally, and close the list. Moving to a tag adds the text, and so does leaving the field.                                                                                 |
+| Typing, Delete, pasting        | Edit the text and clear a refusal; a paste may add values. With suggestions, the filter follows the text and the list opens, as Combobox's does.                                       |
 
 On a tag, [TagGroup's keys](./tag-group.mdx#keyboard), without typeahead,
 and these:

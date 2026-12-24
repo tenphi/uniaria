@@ -11184,7 +11184,7 @@
             {
               "name": "inputchange",
               "type": { "text": "CustomEvent<string>" },
-              "description": "The text changed: typing, pasting, Escape, or an addition taking the text out. `detail` is the new `inputValue`, and `reason`, `source` and `event` say why. Cancelable: `preventDefault()` keeps the value."
+              "description": "The text changed: typing, pasting, Escape, the clear button, `clear()`, or an addition taking the text out. `detail` is the new `inputValue`, and `reason`, `source` and `event` say why. Cancelable: `preventDefault()` keeps the value."
             },
             {
               "name": "openchange",
@@ -11194,7 +11194,7 @@
             {
               "name": "focuschange",
               "type": { "text": "CustomEvent" },
-              "description": "Focus entered or left the field. The input, the tags and their remove buttons, the button and the popover count as one."
+              "description": "Focus entered or left the field. The input, the tags and their remove buttons, the button, the clear button and the popover count as one."
             },
             {
               "name": "tagschange",

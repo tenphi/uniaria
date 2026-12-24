@@ -447,12 +447,21 @@ export const autocomplete = defineBehavior({
         switch (how) {
           case 'first':
           case 'virtual':
-            highlight(selected ?? options.first(), true);
+          case 'last': {
+            // The row a composer added comes last, and is the first one too
+            // where no option can be highlighted.
+            const isRowOffered = row?.isOffered() === true;
+            const target =
+              selected ??
+              (how !== 'last'
+                ? options.first()
+                : isRowOffered
+                  ? null
+                  : options.last());
+            if (target === null && isRowOffered) row!.highlight(true);
+            else highlight(target, true);
             return;
-          case 'last':
-            if (selected === null && row?.isOffered()) row.highlight(true);
-            else highlight(selected ?? options.last(), true);
-            return;
+          }
           case 'button':
             if (selected === null) return;
             highlight(selected, false);
@@ -950,6 +959,7 @@ export const autocomplete = defineBehavior({
       }),
       list: pressable({
         ...listRoot,
+        style: api.row()?.listStyle(listRoot.style) ?? listRoot.style,
         attrs: {
           ...listRoot.attrs,
           'aria-labelledby': control.attrs['aria-labelledby'],
