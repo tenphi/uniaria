@@ -45,6 +45,8 @@ before any script runs. FileField adds what the native input doesn't do.
 
 - **Measured** means Chromium 159, on 2026-12-24, headless on Linux: real files, sent
   through the browser's own file dialog hook and its drag-and-drop protocol.
+- **Heard** means VoiceOver and NVDA in Chromium, on plain HTML with this markup
+  ([the run](https://github.com/tenphi/uniaria/actions/runs/51678586048)).
 - **Read** means a source that is named. Nothing here was measured in Firefox or
   Safari. The scenarios run there on CI.
 
@@ -92,20 +94,21 @@ before any script runs. FileField adds what the native input doesn't do.
 Field's (`name`, `isRequired`, `isInvalid`, `validate`, …), `isDisabled`,
 `isReadOnly`, and:
 
-| Prop               | Type                                                          | Default               | Bindable | Change event  | Notes                                                                                               |
-| ------------------ | ------------------------------------------------------------- | --------------------- | -------- | ------------- | --------------------------------------------------------------------------------------------------- |
-| value              | `readonly File[]`                                             | `[]`                  | yes      | `valueChange` | [The value](#the-value). Property only.                                                             |
-| allowsMultiple     | `boolean`                                                     | `false`               | no       | —             | More than one file. Attribute `multiple`. An element adopts the input's.                            |
-| accept             | `string`                                                      | —                     | no       | —             | As HTML's: `"image/*,.pdf"`. Written on the input, and checked. An element adopts the input's.      |
-| maxFiles           | `number`                                                      | `Infinity`            | no       | —             | How many files the field holds, with `allowsMultiple`. Attribute `max-files`.                       |
-| maxSize            | `number`                                                      | `Infinity`            | no       | —             | The largest file, in bytes. Attribute `max-size`.                                                   |
-| validateFile       | `(file, { files }) => boolean \| string \| null \| undefined` | —                     | no       | —             | A check of your own, as TagField's `validateTag`. `files` are the ones held already. Property only. |
-| fileScope          | `'field' \| 'page'`                                           | `'field'`             | no       | —             | Where files can be dropped and pasted. Attribute `file-scope`.                                      |
-| getValueText       | `(files) => string`                                           | English               | no       | —             | [The text](#the-text). Property only.                                                               |
-| removeLabel        | `(file) => string`                                            | `'Remove report.pdf'` | no       | —             | The name of a `remove` button. Property only.                                                       |
-| rejectionMessage   | `(rejections) => string`                                      | English               | no       | —             | [Refused files](#refused-files). Property only.                                                     |
-| changeAnnouncement | `({ added, removed }) => string`                              | English               | no       | —             | [What is announced](#what-is-announced). `''` says nothing. Property only.                          |
-| locale             | `string`                                                      | the page's            | no       | —             | For the size in a message.                                                                          |
+| Prop                | Type                                                          | Default               | Bindable | Change event  | Notes                                                                                               |
+| ------------------- | ------------------------------------------------------------- | --------------------- | -------- | ------------- | --------------------------------------------------------------------------------------------------- |
+| value               | `readonly File[]`                                             | `[]`                  | yes      | `valueChange` | [The value](#the-value). Property only.                                                             |
+| allowsMultiple      | `boolean`                                                     | `false`               | no       | —             | More than one file. Attribute `multiple`. An element adopts the input's.                            |
+| accept              | `string`                                                      | —                     | no       | —             | As HTML's: `"image/*,.pdf"`. Written on the input, and checked. An element adopts the input's.      |
+| maxFiles            | `number`                                                      | `Infinity`            | no       | —             | How many files the field holds, with `allowsMultiple`. Attribute `max-files`.                       |
+| maxSize             | `number`                                                      | `Infinity`            | no       | —             | The largest file, in bytes. Attribute `max-size`.                                                   |
+| validateFile        | `(file, { files }) => boolean \| string \| null \| undefined` | —                     | no       | —             | A check of your own, as TagField's `validateTag`. `files` are the ones held already. Property only. |
+| fileScope           | `'field' \| 'page'`                                           | `'field'`             | no       | —             | Where files can be dropped and pasted. Attribute `file-scope`.                                      |
+| getValueText        | `(files) => string`                                           | English               | no       | —             | [The text](#the-text). Property only.                                                               |
+| removeLabel         | `(file) => string`                                            | `'Remove report.pdf'` | no       | —             | The name of a `remove` button. Property only.                                                       |
+| rejectionMessage    | `(rejections) => string`                                      | English               | no       | —             | [Refused files](#refused-files). Property only.                                                     |
+| requiredDescription | `string`                                                      | `'Required'`          | no       | —             | What a screen reader hears of `isRequired` ([Required](#required)). `''` says nothing.              |
+| changeAnnouncement  | `({ added, removed }) => string`                              | English               | no       | —             | [What is announced](#what-is-announced). `''` says nothing. Property only.                          |
+| locale              | `string`                                                      | the page's            | no       | —             | For the size in a message.                                                                          |
 
 Exported beside the behavior:
 
@@ -333,8 +336,7 @@ writes it, so choosing renders nothing. It is one more element-owned part, as Se
 displayed value.
 
 It has `aria-hidden="true"`: the input itself says the same to a screen reader
-(measured: the value in Chromium's accessibility tree is "No file chosen", "a.png" or
-"2 files"), in the browser's language.
+(heard: "No file chosen", "report.pdf", "3 files"), in the browser's language.
 
 ## Public state
 
@@ -388,11 +390,12 @@ There is no Backspace on the input. It would remove a file nobody sees selected.
 **Why the input is the control, and not a button beside a hidden input,** as in UI Kit,
 UI SDK and React Aria:
 
-|                          | The native input                                                                                          | A button                      |
-| ------------------------ | --------------------------------------------------------------------------------------------------------- | ----------------------------- |
-| "Required" and "invalid" | Allowed ([read](https://www.w3.org/TR/html-aria/), `input type=file`), and exposed in Chromium (measured) | ARIA has neither for a button |
-| The chosen file          | Its value (measured)                                                                                      | Has to go into its name       |
-| Before the scripts run   | Works                                                                                                     | Does nothing                  |
+|                        | The native input                                                                                | A button                                   |
+| ---------------------- | ----------------------------------------------------------------------------------------------- | ------------------------------------------ |
+| The chosen file        | Its value, read by both (heard)                                                                 | Has to go into its name or its description |
+| "Invalid"              | Allowed ([read](https://www.w3.org/TR/html-aria/), `input type=file`), and read by both (heard) | ARIA has none for a button                 |
+| "Required"             | Allowed, but not read: [below](#required)                                                       | ARIA has none for a button                 |
+| Before the scripts run | Works                                                                                           | Does nothing                               |
 
 - **The name** is the label and the trigger's text: "Attachments Choose files".
 - **It isn't shrunk to one pixel** but covers the trigger, so a finger that explores the
@@ -400,32 +403,57 @@ UI SDK and React Aria:
   assistive technology with some collapsing styles
   ([read](https://bugzilla.mozilla.org/show_bug.cgi?id=1655552), still open).
 - **Firefox** hands the focus to the "Browse…" button inside the input
-  ([read](https://bugzilla.mozilla.org/show_bug.cgi?id=1582323)). What NVDA then says of
-  our name isn't known yet.
+  ([read](https://bugzilla.mozilla.org/show_bug.cgi?id=1582323)). What a reader says of
+  our name there isn't known yet.
+
+### Required
+
+`aria-required`, which Field writes, isn't read on this input: both readers leave it out
+(heard), and Chromium's accessibility tree doesn't have it (measured).
+
+- **So the field says it in the description,** as its last word: "Up to 5 MB each
+  Required". Both read it (heard). The text is `requiredDescription`, in a hidden element
+  of UniAria's, as TagGroup's hint is.
+- **The browser's own `required`** is read by both, but an empty field is then "invalid"
+  before anyone touched it (heard). `aria-invalid="false"` takes that away again (heard).
+  Still, Field never writes it: it starts the browser's own validation in a plain form
+  (Resolved questions 13).
 
 ### What is announced
 
 Politely, through the live announcer, and the error as Field does it:
 
-| After                       | Said                                                    |
-| --------------------------- | ------------------------------------------------------- |
-| Files added                 | "report.pdf added", "3 files added"                     |
-| A file removed              | "report.pdf removed"                                    |
-| Files refused               | The error's text                                        |
-| The same file again         | Nothing. The dialog closes and the input is read again. |
-| A drag over the area        | Nothing: whoever drags sees it.                         |
-| A value from props, a reset | Nothing.                                                |
+| After                                                     | Said                                                                                  |
+| --------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| Files added                                               | Up to three by name: "report.pdf, photo.png added". More as a number: "5 files added" |
+| A file removed                                            | "report.pdf removed"                                                                  |
+| Files refused                                             | The error's text                                                                      |
+| The same file again                                       | Nothing. The dialog closes and the input is read again.                               |
+| A drag over the area                                      | Nothing: whoever drags sees it.                                                       |
+| A value from props, a reset                               | Nothing.                                                                              |
+| The page loads, also with files chosen before the scripts | Nothing.                                                                              |
+
+**Why the added files are said:** when a file arrives while the input has the focus,
+VoiceOver says nothing (heard). NVDA says the new value by itself, so there it is said
+twice.
+
+**Why by name:** for several files the input's value is only "3 files" (heard). So the
+names are in the list and in this announcement. With `allowsMultiple`, render the list:
+the docs say so.
 
 ## Expected spoken output
 
-From Chromium's accessibility tree (measured on this markup). The scenarios settle the
-exact phrases of the virtual screen reader:
+Heard on plain HTML with this markup:
 
-| State     | Role            | Name                     | Value          | Description     |
-| --------- | --------------- | ------------------------ | -------------- | --------------- |
-| empty     | button          | Attachments Choose files | No file chosen | Up to 5 MB each |
-| two files | button          | Attachments Choose files | 2 files        | Up to 5 MB each |
-| invalid   | button, invalid | Attachments Choose files | No file chosen | Up to 5 MB each |
+| State                  | VoiceOver                                                       | NVDA                                                              |
+| ---------------------- | --------------------------------------------------------------- | ----------------------------------------------------------------- |
+| No file                | Attachments Choose files: No file chosen Up to 5 MB each button | Attachments Choose files: No file chosen, button, Up to 5 MB each |
+| One file               | Attachments Choose files: report.pdf Up to 5 MB each button     | Attachments Choose files: report dot pdf, button, Up to 5 MB each |
+| Three files            | Attachments Choose files: 3 files Up to 5 MB each button        | Attachments Choose files: 3 files, button, Up to 5 MB each        |
+| Required               | … Up to 5 MB each Required button                               | … button, Up to 5 MB each Required                                |
+| Invalid, with an error | … Up to 5 MB each Add a file invalid data button                | … button, invalid entry, Up to 5 MB each Add a file               |
+
+The scenarios settle the phrases of the virtual screen reader.
 
 ## Pointer and touch
 
@@ -531,7 +559,8 @@ None is decided yet. ✅ marks the recommendation.
 3. **What takes the focus?**
    - ✅ (a) The native input, over a `label` that looks like the button.
    - (b) A button, with the input hidden, as the other three libraries.
-   - Why (a): it works before the scripts run, and "required" and "invalid" are read.
+   - Why (a): it works before the scripts run, and both readers say the chosen
+     file and "invalid" (heard).
      The price: the trigger is a `label`, not UniAria's Button, so a design system
      styles it as one.
 4. **What is the value for a single file?**
@@ -578,14 +607,18 @@ None is decided yet. ✅ marks the recommendation.
     - (b) With a prop.
     - Why (a): losing a filled form is never wanted.
 
+13. **How does a screen reader hear "required"?**
+    - ✅ (a) From the description, with a text that can be translated.
+    - (b) From the browser's `required` with `aria-invalid="false"`.
+    - Why (a): (b) sounds a little better, in the reader's own language. But in a plain
+      form the browser then blocks the submit and shows its own message, which no other
+      field of ours does.
+
 ## Open questions
 
-What nobody could measure here. None changes the shape of the component except the
-first:
+What nobody could measure here. None of it breaks the field:
 
-1. **What NVDA and VoiceOver say** on the native input with our name, in Chromium. If
-   one of them drops the name or the value, question 3 and `aria-hidden` on the `value`
-   part come back here.
-2. **What Firefox and Safari show of the types** during a drag, and whether
-   `open({ capture })` works on a real phone. Neither breaks the field: the area then
-   says less, and the phone offers its usual dialog.
+1. **What a reader says in Firefox and Safari.** Both runs were in Chromium.
+2. **What Firefox and Safari show of the types** during a drag. The area then says less.
+3. **Whether `open({ capture })` works on a real phone.** Otherwise it offers its usual
+   dialog.
