@@ -24,6 +24,7 @@ import '@uniaria/elements/field';
 import '@uniaria/elements/fieldset';
 import '@uniaria/elements/listbox';
 import '@uniaria/elements/menu';
+import '@uniaria/elements/command-list';
 import '@uniaria/elements/menu-list';
 import '@uniaria/elements/number-field';
 import '@uniaria/elements/popover';
@@ -498,6 +499,32 @@ const menuList = (props: { isRadio?: boolean; isDisabled?: boolean } = {}) => `
     }
     </div>
   </uni-menu-list>`;
+
+// Commands under a search field: the highlighted one, a match marked, links,
+// a disabled one, and nothing that matches.
+const commandList = (
+  props: { text?: string; isDisabled?: boolean; isGrouped?: boolean } = {},
+) => `
+  <uni-command-list disabled-keys='["delete"]'${flags({
+    disabled: props.isDisabled,
+  })}>
+    <div data-uni="command-list" style="inline-size: 144px">
+      <label data-element="Label">Commands</label>
+      <input data-element="Input" type="search" placeholder="Search" value="${props.text ?? ''}" />
+      <div data-element="List">${
+        props.isGrouped
+          ? `
+        <div data-element="Group" data-key="file">
+          <span data-element="GroupLabel" data-key="file">File</span>
+          <div data-element="Item" data-key="open"><span data-element="ItemText" data-key="open">Open</span></div>
+          <div data-element="Item" data-key="close"><span data-element="ItemText" data-key="close">Cl<mark>o</mark>se</span></div>
+        </div>`
+          : MENU_ITEMS
+      }
+      </div>
+      <p data-element="Empty">No commands match.</p>
+    </div>
+  </uni-command-list>`;
 
 const submenu = (id: string, labels: readonly string[]) => `
   <uni-menu id="${id}">
@@ -1284,6 +1311,17 @@ const GALLERIES: readonly Gallery[] = [
     layout: 'popup',
     opens: 'share',
     dir: 'rtl',
+  },
+  {
+    name: 'command-list',
+    html: [
+      commandList(),
+      commandList({ isGrouped: true, text: 'o' }),
+      commandList({ text: 'zz' }),
+      commandList({ isDisabled: true }),
+    ].join(''),
+    columns: 4,
+    isFocused: true,
   },
   {
     name: 'autocomplete',

@@ -137,6 +137,11 @@
       "types": "./dist/menu-list.d.ts",
       "default": "./dist/menu-list.js"
     },
+    "./command-list": {
+      "uniaria-source": "./src/components/command-list.ts",
+      "types": "./dist/command-list.d.ts",
+      "default": "./dist/command-list.js"
+    },
     "./menu": {
       "uniaria-source": "./src/components/menu.ts",
       "types": "./dist/menu.d.ts",

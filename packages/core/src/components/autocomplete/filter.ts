@@ -150,10 +150,13 @@ export function createItemFilter(
   const filterMode = (): AutocompleteFilterMode | null => {
     const filter = props.filter();
     if (typeof filter === 'function' || filter === false) return null;
-    if (filter === undefined || filter === 'contains') return 'contains';
-    if (filter === 'startsWith') return 'startsWith';
-    if (filter === 'fuzzy') return 'fuzzy';
-    if (isDevelopmentMode && !warnedFilters.has(String(filter))) {
+    if (filter === 'startsWith' || filter === 'fuzzy') return filter;
+    if (
+      isDevelopmentMode &&
+      filter !== undefined &&
+      filter !== 'contains' &&
+      !warnedFilters.has(String(filter))
+    ) {
       warnedFilters.add(String(filter));
       warn(
         `${name}: unknown filter "${String(filter)}". Use ` +
@@ -306,37 +309,6 @@ export function createItemFilter(
     if (!children || visible() === null) return children;
     return matching(children, optionScore);
   };
-  // Development: ranked options rendered out of their list order, as
-  // from `items` instead of `renderedKeys`, move the highlight out of
-  // document order (Fuzzy filtering). Checked as the keys move it, long
-  // after the consumer rendered the rows.
-  const checkRankedOrder = (
-    keys: readonly string[],
-    elementOf: (key: string) => unknown,
-  ) => {
-    if (!isDevelopmentMode || hasWarnedOrder || !isRanked()) return;
-    let previous: Element | null = null;
-    for (const key of keys) {
-      const element = elementOf(key) as Element | null;
-      if (!element) continue;
-      if (
-        previous &&
-        previous.compareDocumentPosition(element) &
-          Node.DOCUMENT_POSITION_PRECEDING
-      ) {
-        hasWarnedOrder = true;
-        warn(
-          `${name}: filter "fuzzy" shows the matches best first. ` +
-            'Render the options in `renderedKeys` order (and the groups ' +
-            'in `renderedSections` order), or the highlight moves out of ' +
-            'document order.',
-        );
-        return;
-      }
-      previous = element;
-    }
-  };
-
   return {
     collator,
     collection,
@@ -347,6 +319,39 @@ export function createItemFilter(
     isTextMatch,
     shownItems,
     shownChildren,
-    checkRankedOrder,
   };
+}
+
+/**
+ * Development, while the fuzzy filter ranks: matches rendered out of their
+ * list order, as from `items` instead of `renderedKeys`, move the highlight
+ * out of document order (Fuzzy filtering). Checked as the keys move it, long
+ * after the consumer rendered the rows.
+ */
+export function checkRankedOrder(
+  name: string,
+  keys: readonly string[],
+  elementOf: (key: string) => unknown,
+): void {
+  if (hasWarnedOrder) return;
+  let previous: Element | null = null;
+  for (const key of keys) {
+    const element = elementOf(key) as Element | null;
+    if (!element) continue;
+    if (
+      previous &&
+      previous.compareDocumentPosition(element) &
+        Node.DOCUMENT_POSITION_PRECEDING
+    ) {
+      hasWarnedOrder = true;
+      warn(
+        `${name}: filter "fuzzy" shows the matches best first. ` +
+          'Render them in `renderedKeys` order (and the groups in ' +
+          '`renderedSections` order), or the highlight moves out of ' +
+          'document order.',
+      );
+      return;
+    }
+    previous = element;
+  }
 }

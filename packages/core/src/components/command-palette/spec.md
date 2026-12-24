@@ -28,9 +28,10 @@ How it is made:
 - **WAI-ARIA pattern:** a [menu](https://www.w3.org/WAI/ARIA/apg/patterns/menubar/)
   driven from a search field with `aria-activedescendant`. The APG has no command
   palette.
-- **Builds on:** Autocomplete, inline (the text, the filter, the highlight, the
-  count), with a menu's roles; MenuList's links, shortcuts and pending actions;
-  Dialog; `registerShortcut`. Each component with `ctx.use()`.
+- **Builds on:** Field and TextInput with `ctx.use()`; what Autocomplete does
+  with its text (the filter, the count, the loading delay, the presses) and how
+  MenuList names an item, as code they share; Dialog; `registerShortcut`. Why not
+  Autocomplete itself: [Settled while building](#settled-while-building).
 - **Owner:** none.
 - **Custom elements:** yes, `<uni-command-list>` and `<uni-command-palette>`,
   hosting consumer markup.
@@ -320,8 +321,8 @@ it, as Menu's.
 
 ## Changes outside this spec
 
-- **Autocomplete, internal only:** a highlight that is always there, caret keys
-  that leave it, disabled options the arrows reach, and the wait after focus.
+- **Autocomplete, Listbox and MenuList, internal only:** the code CommandList
+  shares moves into files of its own. Nothing they do changes.
 - **Dialog, internal only:** the part that gets focus on opening.
 - **`checkPattern('menu')`** accepts a menu driven from a search field.
 - **`composition.md`** said a command palette waits for Menu: it points here now.
@@ -340,6 +341,50 @@ it, as Menu's.
 | Pending actions                          | yes, from a Promise      | yes, from a Promise           | no                    | `isLoading` on an item        |
 | The dialog                               | CommandPalette           | composed by the app           | composed by the app   | composed by the app           |
 | Command shortcuts                        | shown; the app runs them | run while the list is mounted | no                    | run while the list is mounted |
+
+## Settled while building
+
+Details the spec left open, agreed with the coordinating session on 2026-12-24.
+The scenarios rely on them.
+
+How it is made:
+
+- **CommandList shares Autocomplete's parts instead of composing it.** Inside
+  Autocomplete, Listbox owns the options, the press and a highlight that skips
+  what is disabled. CommandList would need a switch for each, which Combobox,
+  TagField and Select would carry too.
+
+The highlight:
+
+- **It is computed:** the command the person moved to, while it is in the list and
+  the text is the same. Otherwise the first enabled one.
+- **A command that leaves** loses it for good, also if it comes back.
+- **One that turns disabled** keeps it if the person moved to it. The first command
+  passes it on. One that was run and is pending keeps it.
+- **With every command disabled,** nothing is highlighted, and the arrows reach them.
+- **`focusedKey` is `null`** while focus is elsewhere.
+- **`data-focus-visible` on a command** shows after an arrow or page key only.
+- **The page keys** stop at the ends. Only the arrows wrap.
+- **The mouse** never highlights a disabled command, and leaving the list leaves the
+  highlight.
+
+What a screen reader is told:
+
+- **Only `aria-activedescendant` waits.** The highlight shows at once, and Enter runs
+  it.
+- **A mouse move** changes the highlight and doesn't end the wait.
+- **After new results,** half a second, so the count comes first.
+
+The rest:
+
+- **Old results** means `filter: false`, `isLoading`, and a text that changed since
+  the last load ended. An app that delays its request sets `isLoading` as the text
+  changes. A press on an old command, or an arrow key to it, still runs it.
+- **Enter with a modifier** on something that isn't a link, and with Alt, is left to
+  the app.
+- **A held Escape** does one step.
+- **On the server** nothing is highlighted. Text typed before the page hydrates is
+  taken as typed.
 
 ## Resolved questions
 

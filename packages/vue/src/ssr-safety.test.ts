@@ -46,6 +46,7 @@ const entries = {
   '@uniaria/vue/date-picker': () => import('./date-picker'),
   '@uniaria/vue/tag-field': () => import('./tag-field'),
   '@uniaria/vue/menu': () => import('./menu'),
+  '@uniaria/vue/command-list': () => import('./command-list'),
   '@uniaria/vue/tree': () => import('./tree'),
 };
 

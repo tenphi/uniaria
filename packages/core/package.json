@@ -158,6 +158,11 @@
       "types": "./dist/menu/index.d.ts",
       "default": "./dist/menu/index.js"
     },
+    "./command-list": {
+      "uniaria-source": "./src/components/command-list/index.ts",
+      "types": "./dist/command-list/index.d.ts",
+      "default": "./dist/command-list/index.js"
+    },
     "./tag-group": {
       "uniaria-source": "./src/components/tag-group/index.ts",
       "types": "./dist/tag-group/index.d.ts",

@@ -45,6 +45,7 @@ export default defineConfig({
     'date-picker': 'src/date-picker.ts',
     'tag-field': 'src/tag-field.ts',
     menu: 'src/menu.ts',
+    'command-list': 'src/command-list.ts',
     tree: 'src/tree.ts',
   },
   format: 'esm',

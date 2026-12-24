@@ -195,7 +195,7 @@ event on.
 ### Actions that wait
 
 A few callbacks run an action a person asked for: Button's `press`, `action`
-on MenuList and Menu, and the `onAction` of a
+on MenuList, Menu and CommandList, and the `onAction` of a
 [toast](../components/toast-region.mdx#actions). Their callback gets a second argument, the action's
 details, and the action can wait:
 

@@ -22,12 +22,10 @@ import {
   isDevelopmentMode,
   mergeHandlers,
   modalityTrackerFor,
-  partEffect,
   partElement,
   warn,
 } from '../../dom';
 import type { DomHandlers, DomItemPartProps, DomPartProps } from '../../dom';
-import { onFormReset } from '../../dom/form-reset';
 import type {
   ChangeDetails,
   ChangeOptions,
@@ -49,15 +47,18 @@ import { renderedKeysChange, virtualProps } from '../listbox/virtual-list';
 import { passProps } from '../pass-props';
 import { textInput } from '../text-input/text-input';
 import { linkOptionTooltip, optionTooltipLink } from '../tooltip/link';
-import { createItemFilter } from './filter';
+import { checkRankedOrder, createItemFilter } from './filter';
 import type { AutocompleteFilter, AutocompleteFilterMode } from './filter';
 import {
   DEFAULT_LOADING_DELAY,
   LOADING_COUNT,
   NO_COUNT,
+  TYPING_DELAY,
   createCountAnnouncement,
+  createDescendantHold,
   createFocusKeeper,
   createLoadingDelay,
+  createTextReset,
   defaultOptionCount,
 } from './search';
 
@@ -79,9 +80,6 @@ type Opening =
  * something stops it, which is on inline and off in popup mode.
  */
 type Filtering = 'auto' | 'on' | 'off';
-
-/** The wait before `aria-activedescendant` follows typing (React Aria's). */
-const ACTIVE_DESCENDANT_DELAY = 500;
 
 const flag = (isOn: boolean): string | undefined => (isOn ? '' : undefined);
 
@@ -259,20 +257,15 @@ export const autocomplete = defineBehavior({
     const text = (): string => editing.api.text() ?? '';
 
     // What the text matches (Filtering), shared with CommandList.
-    const {
-      collator,
-      collection,
-      matchesFor,
-      visible,
-      isMatch,
-      query,
-      isTextMatch,
-      shownItems,
-      shownChildren,
-      checkRankedOrder,
-    } = createItemFilter(ctx, 'autocomplete', props, text, isFiltering);
+    const filter = createItemFilter(
+      ctx,
+      'autocomplete',
+      props,
+      text,
+      isFiltering,
+    );
     // Each option shows whether it is filtered out.
-    ctx.watch(visible, () => ctx.invalidateItems());
+    ctx.watch(filter.visible, () => ctx.invalidateItems());
 
     // Autocomplete is the input, the button, the popup and the list, which
     // the root holds when it is rendered; it is optional.
@@ -301,9 +294,9 @@ export const autocomplete = defineBehavior({
         ],
         {
           get items() {
-            return shownItems();
+            return filter.shownItems();
           },
-          getChildren: shownChildren,
+          getChildren: filter.shownChildren,
           get value() {
             return value.get();
           },
@@ -341,14 +334,8 @@ export const autocomplete = defineBehavior({
 
     // `aria-activedescendant` waits after typing highlights a match, so a
     // screen reader still reads the typed character.
-    const isDescendantHeld = ctx.state(false);
-    let descendantTimer: ReturnType<typeof setTimeout> | undefined;
-    const releaseDescendant = () => {
-      clearTimeout(descendantTimer);
-      descendantTimer = undefined;
-      isDescendantHeld.set(false);
-    };
-    ctx.effect(() => releaseDescendant);
+    const descendant = createDescendantHold(ctx, false);
+    ctx.effect(() => descendant.release);
 
     /**
      * Whether typing holds the highlight, and the option it highlighted:
@@ -361,7 +348,7 @@ export const autocomplete = defineBehavior({
     const highlight = (key: string | null, isKeyboard: boolean) => {
       isTypingHeld = false;
       typedKey = null;
-      releaseDescendant();
+      descendant.release();
       list.api.highlight(key, isKeyboard);
     };
 
@@ -390,12 +377,7 @@ export const autocomplete = defineBehavior({
       }
       typedKey = key;
       if (!isTyping) return;
-      isDescendantHeld.set(true);
-      clearTimeout(descendantTimer);
-      descendantTimer = setTimeout(() => {
-        descendantTimer = undefined;
-        isDescendantHeld.set(false);
-      }, ACTIVE_DESCENDANT_DELAY);
+      descendant.hold(TYPING_DELAY);
     };
     // Hover moving the highlight (Listbox's own in popup mode) ends
     // typing's hold on it and the active descendant's wait; Listbox
@@ -406,7 +388,7 @@ export const autocomplete = defineBehavior({
         if (key === null || key === typedKey) return;
         isTypingHeld = false;
         typedKey = null;
-        releaseDescendant();
+        descendant.release();
       },
     );
     // Options arriving after a keystroke (a server-side filter) get the
@@ -427,7 +409,7 @@ export const autocomplete = defineBehavior({
       }
       // Opened again after typing that matches nothing, the list shows
       // every option (Filtering).
-      if (how !== 'typing' && isFiltering() && visible()?.size === 0) {
+      if (how !== 'typing' && isFiltering() && filter.visible()?.size === 0) {
         filtering.set('off');
       }
       opening = how;
@@ -498,7 +480,7 @@ export const autocomplete = defineBehavior({
       filtering.set('on');
       highlight(null, false);
       if (isPopup()) {
-        const matches = matchesFor(typed);
+        const matches = filter.matchesFor(typed);
         const isEmpty = matches !== null && matches.size === 0;
         // With no empty part, nothing matching closes the list (Filtering),
         // unless the matches are still loading (#126).
@@ -573,10 +555,15 @@ export const autocomplete = defineBehavior({
                 ? options.next(current, wrap)
                 : options.previous(current, wrap);
           if (target !== null) highlight(target, true);
-          if (isDevelopmentMode)
-            checkRankedOrder(options.keys, (key) =>
+          if (
+            isDevelopmentMode &&
+            props.filter() === 'fuzzy' &&
+            filter.visible()
+          ) {
+            checkRankedOrder('autocomplete', options.keys, (key) =>
               ctx.itemElement('option', key),
             );
+          }
           return;
         }
         case 'PageDown':
@@ -704,22 +691,7 @@ export const autocomplete = defineBehavior({
     // one to the text it mounted with, as TextInput's, and the filter to
     // where it starts, while the selection stays, as Listbox's (Who resets
     // a form value). Composed with its text given, the composer resets it.
-    let initial: string | undefined;
-    partEffect(ctx, 'input', (element) => {
-      initial ??= inputValue.get();
-      const form = (element as HTMLInputElement).form;
-      if (!form) return;
-      const onReset = (resetEvent: Event) => {
-        ctx.batch(() => {
-          filtering.set('auto');
-          inputValue.reset({
-            fallback: initial,
-            change: changeOf('reset', resetEvent),
-          });
-        });
-      };
-      return onFormReset(form, onReset);
-    });
+    createTextReset(ctx, inputValue, () => filtering.set('auto'));
 
     if (isDevelopmentMode) {
       // Inline, the input and the list need a name (Live announcements); a
@@ -766,6 +738,7 @@ export const autocomplete = defineBehavior({
     }
 
     return {
+      ...filter,
       field: labelling,
       editing,
       list,
@@ -773,18 +746,12 @@ export const autocomplete = defineBehavior({
       text,
       takeLeft: editing.api.takeLeft,
       revertText,
-      collection,
-      collator,
       isFiltering,
-      matchesFor,
-      isMatch,
       isShown,
-      isFiltered: () => visible() !== null,
-      query,
-      isTextMatch,
-      isDescendantHeld: () => isDescendantHeld.get(),
+      isFiltered: () => filter.visible() !== null,
+      isDescendantHeld: descendant.isHeld,
       isLoadingShown,
-      section: (key: string) => collection().section(key),
+      section: (key: string) => filter.collection().section(key),
       isFocusWithin: focusWithin.isFocusWithin,
       isFocusVisible: focusWithin.isFocusVisible,
       inputHandlers: {
@@ -793,9 +760,8 @@ export const autocomplete = defineBehavior({
         focus: onInputFocus,
       } satisfies DomHandlers,
       pressHandlers: {
-        pointerdown: keeper.onPointerDown,
+        ...keeper.pressHandlers,
         pointermove: onPointerMove,
-        mousedown: keeper.onMouseDown,
       } satisfies DomHandlers,
       onButtonPointerDown,
       onWrapperMouseDown: keeper.onWrapperMouseDown,

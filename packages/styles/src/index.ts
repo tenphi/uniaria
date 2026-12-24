@@ -52,6 +52,7 @@ export { splitterStyles } from './components/splitter';
 export { toolbarStyles } from './components/toolbar';
 export { disclosureStyles } from './components/disclosure';
 export { disclosureGroupStyles } from './components/disclosure-group';
+export { commandListStyles } from './components/command-list';
 export { menuListStyles } from './components/menu-list';
 export { tagGroupStyles } from './components/tag-group';
 export { toastRegionStyles } from './components/toast-region';

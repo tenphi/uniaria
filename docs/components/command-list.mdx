@@ -1,0 +1,426 @@
+---
+title: CommandList
+description: A search field over a list of commands. The best match is always highlighted, so Enter runs it.
+---
+
+import { Preview, Tab, Tabs } from '@tenphi/cookbook/components';
+
+import css from './demos/command-list.css?raw';
+import html from './demos/command-list.html?raw';
+import javascript from './demos/command-list.js?raw';
+
+A command list puts a search field over a list of commands. You type a few
+letters, the best match is highlighted, and Enter runs it. Focus stays in the
+field the whole time.
+
+A command is something to run, not a value to pick:
+
+- **An action** reports `action`. It may take a while.
+- **A link** goes to its address.
+
+For options that stay selected, use [Autocomplete](./autocomplete.mdx). For a
+menu without a search field, use [MenuList](./menu-list.mdx).
+
+The list is a WAI-ARIA [menu](https://www.w3.org/WAI/ARIA/apg/patterns/menubar/)
+that the search field drives with `aria-activedescendant`.
+
+<Preview
+  title="A command list"
+  scripts={['/demo/command-list.js']}
+  html={html}
+  css={css}
+  javascript={javascript}
+/>
+
+## Usage
+
+<Tabs label="Usage">
+<Tab label="React">
+
+```tsx
+import { formatShortcut } from '@uniaria/core/dom';
+import { useCommandList } from '@uniaria/react/command-list';
+
+const commands = [
+  { key: 'new-file', textValue: 'New file', shortcut: 'mod+n' },
+  { key: 'rename', textValue: 'Rename' },
+  { key: 'docs', textValue: 'Documentation', href: '/docs' },
+];
+
+export function Commands(props: { run(key: string): Promise<void> }) {
+  const list = useCommandList({
+    items: commands,
+    onAction: (key) => props.run(key),
+  });
+  return (
+    <div {...list.parts.root}>
+      <label {...list.parts.label}>Search commands</label>
+      <input {...list.parts.input} type="search" />
+      <div {...list.parts.list}>
+        {commands.map(({ key, textValue, href, shortcut }) => {
+          const Tag = href ? 'a' : 'div';
+          return (
+            <Tag key={key} {...list.getItemProps('item', key)}>
+              <span {...list.getItemProps('itemLabel', key)}>{textValue}</span>
+              {shortcut && (
+                <kbd {...list.getItemProps('itemShortcut', key)}>
+                  {formatShortcut(shortcut)}
+                </kbd>
+              )}
+            </Tag>
+          );
+        })}
+      </div>
+      <p {...list.parts.empty}>No commands match</p>
+    </div>
+  );
+}
+```
+
+</Tab>
+<Tab label="Vue">
+
+```vue
+<script setup lang="ts">
+import { formatShortcut } from '@uniaria/core/dom';
+import { useCommandList } from '@uniaria/vue/command-list';
+
+const commands = [
+  { key: 'new-file', textValue: 'New file', shortcut: 'mod+n' },
+  { key: 'rename', textValue: 'Rename' },
+  { key: 'docs', textValue: 'Documentation', href: '/docs' },
+];
+
+const props = defineProps<{ run(key: string): Promise<void> }>();
+
+const list = useCommandList({
+  items: commands,
+  onAction: (key) => props.run(key),
+});
+</script>
+
+<template>
+  <div v-bind="list.parts.root">
+    <label v-bind="list.parts.label">Search commands</label>
+    <input v-bind="list.parts.input" type="search" />
+    <div v-bind="list.parts.list">
+      <component
+        :is="command.href ? 'a' : 'div'"
+        v-for="command in commands"
+        :key="command.key"
+        v-bind="list.getItemProps('item', command.key)"
+      >
+        <span v-bind="list.getItemProps('itemLabel', command.key)">
+          {{ command.textValue }}
+        </span>
+        <kbd
+          v-if="command.shortcut"
+          v-bind="list.getItemProps('itemShortcut', command.key)"
+        >
+          {{ formatShortcut(command.shortcut) }}
+        </kbd>
+      </component>
+    </div>
+    <p v-bind="list.parts.empty">No commands match</p>
+  </div>
+</template>
+```
+
+</Tab>
+<Tab label="HTML">
+
+```html
+<uni-command-list id="commands">
+  <div data-uni="command-list">
+    <label data-element="Label">Search commands</label>
+    <input data-element="Input" type="search" />
+    <div data-element="List">
+      <div data-element="Item" data-key="new-file" data-shortcut="mod+n">
+        <span data-element="ItemLabel" data-key="new-file">New file</span>
+        <kbd data-element="ItemShortcut" data-key="new-file">Ctrl+N</kbd>
+      </div>
+      <div data-element="Item" data-key="rename">Rename</div>
+      <a data-element="Item" data-key="docs" data-href="/docs">
+        Documentation
+      </a>
+    </div>
+    <p data-element="Empty">No commands match</p>
+  </div>
+</uni-command-list>
+
+<script type="module">
+  import '@uniaria/elements/command-list';
+
+  document.querySelector('#commands').addEventListener('action', (event) => {
+    console.log('Run', event.detail);
+  });
+</script>
+```
+
+</Tab>
+</Tabs>
+
+Render every command, matching or not: UniAria hides the ones the text leaves
+out. Typing renders nothing again.
+
+### Commands
+
+`items` is an array in display order. Without accessors, a command is read as
+`{ key, textValue, isDisabled?, href?, shortcut?, items? }`. For other data,
+pass `getKey`, `getTextValue`, `isItemDisabled`, `getHref`, `getShortcut` and
+`getChildren`.
+
+- **Groups.** An item with `items` is a group, rendered as a `group` with its
+  `groupLabel`. It is hidden while none of its commands match.
+- **Shortcuts** are shown and read out, never run. Your app runs them with
+  [`registerShortcut()`](../api/dom.md#keyboard-shortcuts), so they work while
+  the list isn't on the page.
+- **Labels, descriptions and extras** work as on
+  [MenuList](./menu-list.mdx#labels-descriptions-and-extras).
+
+Without an `items` property, `<uni-command-list>` reads its commands from the
+markup: an `Item` part is a command, its `data-href` a link's address, and its
+`data-shortcut` a shortcut. Typing matches its `data-text-value`, else its
+`ItemLabel`, else its own text without the description, the shortcut and the
+extras.
+
+### The highlight
+
+One command is highlighted while focus is in the list, so Enter always does
+what you see.
+
+- **At first,** the first enabled command.
+- **Typing, deleting or pasting** highlights the best match.
+- **The arrow keys, Page Up and Page Down** move it. The arrows wrap around.
+  They reach disabled commands too, so a person hears why one can't run.
+- **The mouse** moves it, but only as the mouse moves.
+- **When the commands change,** it stays on the one the person moved to. If
+  that one is gone, the first enabled command has it.
+
+A screen reader is told a little later than it shows, so it can finish what it
+is saying: a second after focus comes in, and half a second after typing. An
+arrow key ends the wait.
+
+### Filtering
+
+By default a command matches when its text contains what is typed, ignoring
+case and accents. `filter` and `getKeywords` work as on
+[Autocomplete](./autocomplete.mdx#filtering):
+
+- `'startsWith'` matches from the start of the text.
+- `'fuzzy'` matches letters in order, so "nf" finds "New file". It puts the
+  best match first, so render the commands from the `renderedKeys` state.
+- A function decides for itself.
+- `false` filters nothing, for results from a server.
+
+To mark the matched letters, put the text in an `itemText` part. It works as
+[`optionText`](./autocomplete.mdx#highlighting-matches).
+
+**Recent commands, or one that always shows** ("Ask the assistant"), need no
+prop of their own. Change `items` while the text is empty, or let a `filter`
+function always keep that command:
+
+```tsx
+const list = useCommandList({
+  items: commands,
+  filter: (text, typed, item: Command, { collator }) =>
+    item.key === 'ask' || contains(text, typed, collator),
+});
+```
+
+### Results from a server
+
+Turn the filter off, and set `isLoading` as soon as the text changes:
+
+```tsx
+const [isLoading, setIsLoading] = useState(false);
+const [items, setItems] = useState(firstCommands);
+
+const list = useCommandList({
+  items,
+  isLoading,
+  filter: false,
+  onInputChange: (text) => {
+    setIsLoading(true);
+    search(text, (found) => {
+      setItems(found);
+      setIsLoading(false);
+    });
+  },
+});
+```
+
+- **Old results never run by themselves.** While `isLoading`, what shows still
+  answers the text from before, so nothing is highlighted and Enter does
+  nothing. An arrow key or a press can still run one.
+- **If you wait before you ask the server,** set `isLoading` before that wait,
+  not when the request starts.
+- `data-loading` appears once a load outlasts `loadingDelay`, so a fast answer
+  doesn't flicker.
+
+### Running a command
+
+A press runs a command, and Enter runs the highlighted one. The text and the
+highlight stay, so the next command can run.
+
+- **An action that waits.** Return a Promise from `onAction`, or pass it to
+  `waitUntil()`, and the command is pending until it settles, as on
+  [MenuList](./menu-list.mdx#pending-items). Other commands still run.
+- **A link** is an `<a>`. UniAria writes its `href`. ⌘ or Ctrl with Enter opens
+  a new tab, and `target`, `download` and a client router work as on any link.
+  It reports no `action`.
+- **Enter never submits a form** around the list, even when nothing matches.
+
+### In a dialog or a popover
+
+Put the list in a [Dialog](./dialog.mdx) or a [Popover](./popover.mdx), and
+close it in `onAction`. Escape does one step at a time: it clears the text
+first, then closes what is around the list.
+
+## Anatomy
+
+| Part              | Element               | Notes                                                                                            |
+| ----------------- | --------------------- | ------------------------------------------------------------------------------------------------ |
+| `root`            | any, usually `div`    | Optional. Around the others. The default styles need it.                                         |
+| `label`           | `label`               | Optional. Names the field and the list.                                                          |
+| `wrapper`         | any, usually `div`    | Optional. A box around the field. A press on it focuses the field.                               |
+| `input`           | `input`               | The search field. Use `type="search"`.                                                           |
+| `scroller`        | any, usually `div`    | Optional. The box that scrolls, around the list. A virtualized list needs it.                    |
+| `list`            | any, usually `div`    | `role="menu"`, named like the field. Never takes focus.                                          |
+| `empty`           | any                   | Optional. Shown while no command matches, and describes the list then.                           |
+| `item`            | any; `a` for a link   | One per command: `role="menuitem"`.                                                              |
+| `itemLabel`       | any, inside the item  | Optional. Names the command.                                                                     |
+| `itemText`        | any, inside the item  | Optional. The text you mark the matches in. `data-matched` while it matched.                     |
+| `itemDescription` | any, inside the item  | Optional. Describes the command.                                                                 |
+| `itemShortcut`    | any, inside the item  | Optional. The shortcut as shown, hidden from screen readers, which hear its spoken form instead. |
+| `itemExtras`      | any, inside the item  | Optional. Badges, icons, a count. Describes the command unless it is `aria-hidden`.              |
+| `group`           | any, usually `div`    | One per item with children: `role="group"`, named by its label.                                  |
+| `groupLabel`      | any, first in a group | Names the group.                                                                                 |
+
+Every item part carries a `data-key` in markup.
+
+## Props
+
+| Prop                                                                                | Attribute                 | Type                                                               | Default               | Description                                                                                 |
+| ----------------------------------------------------------------------------------- | ------------------------- | ------------------------------------------------------------------ | --------------------- | ------------------------------------------------------------------------------------------- |
+| `items`                                                                             | — (a property, or markup) | `readonly Item[]`                                                  | `[]`                  | The commands and groups, in order.                                                          |
+| `getKey`, `getTextValue`, `isItemDisabled`, `getChildren`, `getHref`, `getShortcut` | — (properties)            | `(item: Item) => …`                                                | fields                | How to read an item.                                                                        |
+| `disabledKeys`                                                                      | `disabled-keys` (JSON)    | `readonly string[]`                                                | `[]`                  | Disabled commands, by key.                                                                  |
+| `inputValue` / `defaultInputValue`                                                  | — (properties)            | `string`                                                           | `''`                  | The typed text. The element takes its default from the input.                               |
+| `filter`                                                                            | `filter`                  | `'contains' \| 'startsWith' \| 'fuzzy' \| false \| (…) => boolean` | `'contains'`          | How the text filters.                                                                       |
+| `getKeywords`                                                                       | — (a property)            | `(item: Item) => readonly string[]`                                | —                     | More words a built-in filter matches.                                                       |
+| `locale`                                                                            | `locale`                  | `string`                                                           | the field's           | The language it filters in.                                                                 |
+| `isLoading`                                                                         | `loading`                 | `boolean`                                                          | `false`               | New commands are on their way.                                                              |
+| `loadingDelay`                                                                      | `loading-delay`           | `number`                                                           | `1000`                | Milliseconds a load runs before `data-loading` shows.                                       |
+| `shouldFocusWrap`                                                                   | `focus-wrap`              | `boolean`                                                          | `true`                | The arrows go from the last command to the first and back. `focus-wrap="false"` stops them. |
+| `isDisabled`                                                                        | `disabled`                | `boolean`                                                          | `false`               | Disables the field and every command.                                                       |
+| `labelledBy`                                                                        | `labelled-by`             | `string`                                                           | —                     | Ids of elements that name the field and the list, besides the label.                        |
+| `inputId`, `listId`                                                                 | — (properties)            | `string`                                                           | generated             | The ids of the field and the list, where the elements have none.                            |
+| `optionCountAnnouncement`                                                           | — (a property)            | `(count: number) => string`                                        | "2 options available" | What screen readers hear as the number of matches changes.                                  |
+| `pendingAnnouncement`                                                               | `pending-announcement`    | `string`                                                           | `'Loading'`           | What they hear once a command has been pending for a second. `''` says nothing.             |
+
+The virtualization props (`virtualizer`, `itemSize`, `shouldMeasureItems`,
+`overscan`, `initialItemCount`) are
+[Listbox's](./listbox.mdx#virtualization).
+
+## Events
+
+| Event                | Callback prop          | Detail               | When                                                                                            |
+| -------------------- | ---------------------- | -------------------- | ----------------------------------------------------------------------------------------------- |
+| `action`             | `onAction`             | `string` (the key)   | A command ran. Not for a link, nor a disabled or pending command. Can make the command pending. |
+| `inputchange`        | `onInputChange`        | `string`             | The person typed, or Escape cleared the text. Never for a text you set.                         |
+| `focuschange`        | `onFocusChange`        | `boolean`            | Focus came into the list or left it, the field and the list taken as one.                       |
+| `renderedkeyschange` | `onRenderedKeysChange` | `{ keys, sections }` | The commands to render changed: typing filtered them, or a virtualized list scrolled.           |
+
+`onAction(key, details)` gets the action's `source`, `event` and `waitUntil()`
+(see [Actions that wait](../guide/state.md#actions-that-wait)).
+
+## State
+
+| Field                              | Type                | Meaning                                                             |
+| ---------------------------------- | ------------------- | ------------------------------------------------------------------- |
+| `inputValue`                       | `string`            | The typed text.                                                     |
+| `query`                            | `string`            | The trimmed text that filters now; `''` while every command shows.  |
+| `isFiltered`                       | `boolean`           | The text filters the commands.                                      |
+| `focusedKey`                       | `string \| null`    | The highlighted command; `null` while focus is elsewhere.           |
+| `isEmpty`                          | `boolean`           | No command matches.                                                 |
+| `isDisabled`                       | `boolean`           | The list is disabled, by the prop or a disabled fieldset around it. |
+| `isFocusWithin`, `isFocusVisible`  | `boolean`           | Focus is in the list, and whether it came from the keyboard.        |
+| `isVirtualized`                    | `boolean`           | Only some commands are rendered.                                    |
+| `renderedKeys`, `renderedSections` | `readonly string[]` | The commands and groups to render, in order.                        |
+| `pendingKeys`                      | `readonly string[]` | The commands whose action is pending, in the order they ran.        |
+
+Read what you need with `useCommandListState`. A component that reads nothing
+renders once. See [State](../guide/state.md).
+
+## Styling
+
+| Attribute                                 | On                 | When                                                 |
+| ----------------------------------------- | ------------------ | ---------------------------------------------------- |
+| `data-uni="command-list"`                 | root               | Always.                                              |
+| `data-focus-within`, `data-focus-visible` | every named part   | Focus is in the list, and it came from the keyboard. |
+| `data-empty`                              | every named part   | No command matches.                                  |
+| `data-loading`                            | every named part   | A load has outlasted `loadingDelay`.                 |
+| `data-virtualized`                        | scroller, list     | The list is virtualized.                             |
+| `data-focused`                            | item               | It is highlighted.                                   |
+| `data-focus-visible`                      | item               | A key moved the highlight here.                      |
+| `data-hovered`, `data-pressed`            | item               | The mouse is over it; it is being pressed.           |
+| `data-link`                               | item               | It is a link.                                        |
+| `data-pending`                            | item               | Its action is pending.                               |
+| `data-disabled`                           | every part         | The command is disabled, or the whole list.          |
+| `data-matched`                            | itemText           | The text matched, not only a keyword.                |
+| `hidden`                                  | item, group, empty | The command or group doesn't match; something does.  |
+
+The scroller carries only `data-virtualized` of the first six.
+
+```css
+[data-uni='command-list'] [data-element='Item'][data-focused] {
+  background: #eef;
+}
+```
+
+If your CSS sets `display` on commands, keep `[hidden]` hiding them.
+
+### Default styles
+
+The optional [`@uniaria/styles`](../guide/default-styles.md) package draws the
+field as every text field, and the list under it with a menu's rows, as in the
+demo above. The height is yours: give the list a maximum, and it scrolls.
+
+## Keyboard
+
+Focus stays in the field.
+
+| Key                              | Behavior                                                                                 |
+| -------------------------------- | ---------------------------------------------------------------------------------------- |
+| ArrowDown, ArrowUp               | Move the highlight, and wrap around.                                                     |
+| PageDown, PageUp                 | Move it by a page of the list.                                                           |
+| Enter                            | Runs the highlighted command.                                                            |
+| ⌘, Ctrl or Shift with Enter      | On a link, opens it as a click with that key would. Otherwise left to your app.          |
+| Escape                           | Clears the text. On an empty field it is left to the page, so a dialog around it closes. |
+| Home, End, arrows left and right | Move the caret.                                                                          |
+| Tab                              | Moves on. The list is no tab stop.                                                       |
+
+Keys that belong to an input method (IME) are left alone.
+
+## Accessibility
+
+- **A name.** Give it a `label`, or name it with `labelledBy`.
+- **Commands are menu items.** A screen reader says "menu item", and never
+  "not selected", as it would for options.
+- **How many commands match** is announced as it changes.
+- **Touch.** A tap on a command doesn't move focus to the field, so no keyboard
+  opens. Screen readers on phones ignore the highlight: a person swipes to a
+  command and double-taps it.
+- **Agents.** The [agent bridge](../guide/agents.md) lists it as `command-list`
+  with every command, and `activate` runs one by its key.
+
+## Compared with other libraries
+
+- **UI SDK's Command** reads its commands as options, highlights the best match
+  as here, and filters with `fuzzy` by default. It also runs the shortcuts it
+  shows while the list is on the page.
+- **React Aria** composes an Autocomplete with a Menu. It highlights nothing
+  before typing, and the arrows skip disabled commands.
+- **Cube UI Kit's `CommandMenu`** is a menu too. It highlights nothing before
+  typing.

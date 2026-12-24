@@ -15,6 +15,9 @@ typeahead. [MenuList](../components/menu-list.mdx) and
 [Menu](../components/menu.mdx) take them the same way too, with groups that
 each have their own selection mode, links and shortcuts; their disabled
 items keep focus, and nothing in them is virtualized.
+[CommandList](../components/command-list.mdx) puts a menu's items under a
+search field that filters them, with links and shortcuts, and it can be
+virtualized.
 [Tree](../components/tree.mdx) takes items that nest, with branches that
 open and close, selection or checkboxes, and links.
 [TagGroup](../components/tag-group.mdx) takes its tags as a list does,

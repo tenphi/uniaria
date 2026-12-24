@@ -5,11 +5,19 @@
  * them.
  */
 
-import { announce, clearAnnouncer, partElement } from '../../dom';
+import {
+  announce,
+  changeOf,
+  clearAnnouncer,
+  partEffect,
+  partElement,
+} from '../../dom';
 import type { InteractionContext } from '../../dom';
+import { onFormReset } from '../../dom/form-reset';
+import type { Bindable } from '../../runtime';
 
 /** Elements in the list or the popup that keep their own press. */
-const CONTROLS =
+export const CONTROLS =
   'input, textarea, select, button, a[href], [tabindex], [contenteditable]';
 
 /**
@@ -40,14 +48,12 @@ export function createLoadingDelay(
   let loadingTimer: ReturnType<typeof setTimeout> | undefined;
   const followLoading = (isLoading: boolean) => {
     clearTimeout(loadingTimer);
-    loadingTimer = undefined;
     if (!isLoading) {
       isLoadingShown.set(false);
       return;
     }
     loadingTimer = setTimeout(
       () => {
-        loadingTimer = undefined;
         isLoadingShown.set(true);
       },
       Math.max(0, props.loadingDelay()),
@@ -64,6 +70,35 @@ export function createLoadingDelay(
 /** A count nobody should hear, and one that waits for a load to end. */
 export const NO_COUNT = -1;
 export const LOADING_COUNT = -2;
+
+/** How long a screen reader needs to say what was typed (React Aria's). */
+export const TYPING_DELAY = 500;
+
+/**
+ * Whether `aria-activedescendant` waits (The highlight while typing), so a
+ * screen reader finishes what it is saying before it hears the highlight.
+ * `hold()` keeps it back for `delay`, or until `release()` without one.
+ */
+export function createDescendantHold(
+  ctx: InteractionContext,
+  isHeldFirst: boolean,
+) {
+  const isHeld = ctx.state(isHeldFirst);
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const release = () => {
+    clearTimeout(timer);
+    isHeld.set(false);
+  };
+  return {
+    isHeld: isHeld.get,
+    release,
+    hold(delay?: number) {
+      clearTimeout(timer);
+      isHeld.set(true);
+      if (delay !== undefined) timer = setTimeout(release, delay);
+    },
+  };
+}
 
 /**
  * Says how many options match, politely (Live announcements). `count` is
@@ -83,18 +118,13 @@ export function createCountAnnouncement(
   // after the input event, which has already opened the list, so the
   // count would be the old items'.
   let countTimer: ReturnType<typeof setTimeout> | undefined;
-  ctx.effect(() => () => {
-    clearTimeout(countTimer);
-    countTimer = undefined;
-  });
+  ctx.effect(() => () => clearTimeout(countTimer));
   ctx.watch(count, (count, previous) => {
     clearTimeout(countTimer);
-    countTimer = undefined;
     const document = partElement(ctx, 'input')?.ownerDocument;
     if (count < 0 || !document) return;
     if (previous === NO_COUNT && !isFirstSaid()) return;
     countTimer = setTimeout(() => {
-      countTimer = undefined;
       clearAnnouncer('polite', document);
       announce(announcement()(count), {
         politeness: 'polite',
@@ -107,7 +137,7 @@ export function createCountAnnouncement(
 /**
  * Presses that keep focus in the field, or bring it there. Inline, unless
  * `isPopup()`, a mouse or pen press in the list moves focus to the field.
- * `controls` matches the elements in the list that keep their own press.
+ * `controls` matches what keeps its own press there.
  */
 export function createFocusKeeper(
   ctx: InteractionContext,
@@ -183,7 +213,34 @@ export function createFocusKeeper(
     focusInput,
     isFocusingFromPress: () => isFocusingFromPress,
     onWrapperMouseDown,
-    onPointerDown,
-    onMouseDown,
+    /** For the list, the scroller and the empty part, or the popup. */
+    pressHandlers: { pointerdown: onPointerDown, mousedown: onMouseDown },
   };
+}
+
+/**
+ * A form reset puts the text back to its default, or, controlled without
+ * one, asks for the text it mounted with, as TextInput's does. `onReset`
+ * runs first, in the same batch.
+ */
+export function createTextReset(
+  ctx: InteractionContext,
+  inputValue: Bindable<string>,
+  onReset?: () => void,
+): void {
+  let initial: string | undefined;
+  partEffect(ctx, 'input', (element) => {
+    initial ??= inputValue.get();
+    const form = (element as HTMLInputElement).form;
+    if (!form) return;
+    return onFormReset(form, (resetEvent) => {
+      ctx.batch(() => {
+        onReset?.();
+        inputValue.reset({
+          fallback: initial,
+          change: changeOf('reset', resetEvent),
+        });
+      });
+    });
+  });
 }

@@ -46,6 +46,7 @@ const entries = {
   '@uniaria/react/date-picker': () => import('./date-picker'),
   '@uniaria/react/tag-field': () => import('./tag-field'),
   '@uniaria/react/menu': () => import('./menu'),
+  '@uniaria/react/command-list': () => import('./command-list'),
   '@uniaria/react/tree': () => import('./tree'),
 };
 

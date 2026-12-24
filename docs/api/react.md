@@ -108,6 +108,7 @@ const fruit = useSelect({
 | `@uniaria/react/toolbar`        | `useToolbar`, `useToolbarState`             | `toolbar`       |
 | `@uniaria/react/menu-list`      | `useMenuList`, `useMenuListState`           | `menuList`      |
 | `@uniaria/react/menu`           | `useMenu`, `useMenuState`                   | `menu`          |
+| `@uniaria/react/command-list`   | `useCommandList`, `useCommandListState`     | `commandList`   |
 | `@uniaria/react/tag-group`      | `useTagGroup`, `useTagGroupState`           | `tagGroup`      |
 | `@uniaria/react/tag-field`      | `useTagField`, `useTagFieldState`           | `tagField`      |
 | `@uniaria/react/tree`           | `useTree`, `useTreeState`                   | `tree`          |
