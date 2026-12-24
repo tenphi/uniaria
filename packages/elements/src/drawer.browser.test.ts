@@ -318,16 +318,14 @@ describe('a drawer that changes while it is open', () => {
   it('leaves the screen whole after it grew', async () => {
     await open();
     root.style.height = '600px';
-    let left = Infinity;
-    const watch = () => {
-      if (!root.open) return;
-      left = Math.min(left, inView());
-      requestAnimationFrame(watch);
-    };
     host.close();
-    watch();
+    // Sent to its last moment, not watched frame by frame: a busy machine may
+    // draw none near the end.
+    const [glide] = root.getAnimations();
+    glide!.currentTime = Number(glide!.effect!.getComputedTiming().endTime) - 1;
+    expect(root.open).toBe(true);
+    expect(inView()).toBeLessThan(1);
     await expect.poll(() => root.open, { timeout: 5000 }).toBe(false);
-    expect(left).toBeLessThan(20);
   });
 
   it('closes by a drag past half of what it grew to', async () => {
