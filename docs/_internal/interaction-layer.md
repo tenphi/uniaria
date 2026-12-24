@@ -53,6 +53,7 @@ the items marked for a real device or screen reader stay open.
 | 26. Preview             | Built, standalone; `createStagedPreview` in history    | `dom/preview.ts`, `history/staged-preview.ts`, their tests                                              |
 | 27. Auto-resize         | Built (2026-12-08, #362)                               | `dom/auto-resize.ts`, TextInput's browser tests; TextField conformance                                  |
 | 28. Selection indicator | Built for Tabs (2026-12-08, #362)                      | `dom/indicator.ts`, `indicator.browser.test.ts`; Tabs conformance                                       |
+| 29. Restored values     | Built (#518, #583); a real Back only in Chromium       | `dom/edited.ts`, `dom/restored.ts`; `early-input` and `restored` browser tests in the adapters          |
 
 Press is complete. Button's touch scenarios use real touch input, which only
 Chromium takes in the harness (DevTools `Input.dispatchTouchEvent`), so
@@ -401,6 +402,19 @@ removes it, and only that one. `createPanel` binds its one panel the same
 way, only while `isFindable()` is on, so a disclosure that isn't findable
 (or is disabled) takes no `beforematch`, a script's included. Tabs takes no presence or size variables
 from it, since its panels show at once.
+
+Restored values (#583) are `followRestored` in `dom/restored.ts`, beside
+`isEdited` (`dom/edited.ts`, #518), which reads what a person did before the
+component started. After Back, Chromium puts the values of native controls
+back between `load` and `pageshow`, without an event (measured), which is
+after a module script started the page. So a component that starts before the
+page has loaded reads its control once more on `pageshow`. All of them are
+read before the first one takes anything, from one listener per window: one
+field's change makes its form write the others again, and Chromium runs a
+window's `pageshow` listeners in the order they were added, capture or not
+(measured). A value that changed since the start wins. The browser saves no
+control with `autocomplete="off"` and no hidden input (measured, #586). Not
+tried with a real Back in Firefox and Safari.
 
 The selection indicator (2026-12-08, #362) is UI SDK's `bindIndicator` as
 `createIndicator`: the selected item's box, measured against the list's

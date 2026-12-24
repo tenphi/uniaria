@@ -663,6 +663,9 @@ in Combobox.
 - **The value** is the form's under the field's `name` while bound, as
   every field's. The input holds only the text being typed, so it has no
   `name` and submits nothing.
+- **After Back,** values from the start that the browser leaves unselected in
+  the hidden `<select>` go, in one change with the reason `input` (#583). It
+  doesn't know the tags a person added, so those are lost (#586).
 - **The trigger** is `change`, as for a selection (UI Kit's tag field
   validates on change): a value changes only when a tag is added or
   removed, never per keystroke.

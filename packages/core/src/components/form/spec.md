@@ -590,7 +590,9 @@ field before it found its form, different from the field's default; the
 default the field itself wrote into its control doesn't count. Only the
 field's first bind takes what the control holds: after that the value lives
 in the form, which a field that moves, restarts or changes its name doesn't
-overwrite.
+overwrite. What Chromium puts back
+only once the page has loaded (#583) reaches the form as each field's own
+change.
 
 ## Keyboard
 

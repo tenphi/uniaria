@@ -176,7 +176,8 @@ on a native radio.
   before upgrade) as its default, whichever upgrades first and wherever a
   radio linked by id sits. A radio picked before hydration or upgrade, while
   the group has a value or an owner that controls it, is a change instead,
-  reported as a press is (#518).
+  reported as a press is (#518). So is a radio that the browser puts back
+  after Back, once the page has loaded, in every group (#583).
 - **Values with no radio** stay in the value: no radio is checked.
 - **Focus on a press** (changed on 2026-10-24 (owner)): as Checkbox's, a
   pointer press on a radio's input or a `label` that activates it focuses
