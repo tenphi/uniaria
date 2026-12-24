@@ -39,6 +39,7 @@ import {
   expectStep,
   returnTo,
 } from './composite';
+import { settle } from './input';
 import type { PatternContext } from './pattern-context';
 import {
   arrowsFor,
@@ -83,6 +84,25 @@ async function reopen(
   return popup;
 }
 
+/** The longest exit animation waited for, in ms. */
+const LONGEST_EXIT = 5000;
+
+/**
+ * Waits for the animations a popup closes with. It is still shown, and focus
+ * still in it, until they end. One that never ends (a spinner) isn't an exit.
+ */
+async function exits(popup: Element): Promise<void> {
+  const animations = (popup.getAnimations?.({ subtree: true }) ?? []).filter(
+    ({ effect }) => Number.isFinite(effect?.getComputedTiming().endTime),
+  );
+  if (animations.length === 0) return;
+  await Promise.race([
+    Promise.allSettled(animations.map(({ finished }) => finished)),
+    new Promise((resolve) => setTimeout(resolve, LONGEST_EXIT)),
+  ]);
+  await settle();
+}
+
 /**
  * Presses Escape, which closes the popup and returns focus to its trigger,
  * and returns whether the popup closed.
@@ -96,6 +116,7 @@ async function hasClosedOnEscape(
   await context.press('Escape');
   // A popup rendered again on close is found by its id, in the root's tree.
   const now = (popup.id && byId(context.root, popup.id)) || popup;
+  await exits(now);
   if (isShown(now)) {
     context.problem(popup, `Escape should close it (APG ${source}).`);
     return false;
