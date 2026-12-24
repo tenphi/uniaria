@@ -331,9 +331,11 @@ only they run there. React and the elements each have a
   phrase about every 110 ms, from about 0.7 s after the key, so what it got
   before that and replaced is missing. It gives the newest phrase it got,
   though it may still be saying another: a phrase in `spoken()` can be cut
-  short for a person. `readFocus()` returns what it holds for the focused element, for
-  checks where the speech on arrival is cut short. VoiceOver and NVDA word things differently (`checkbox` and
-  `check box`), so scenarios match what they need to hear, not whole phrases.
+  short for a person. `readFocus()` returns what it holds for the focused
+  element, for checks where the speech on arrival is cut short. What NVDA says
+  by itself meanwhile is in `spoken()`; its answer isn't. VoiceOver and NVDA
+  word things differently (`checkbox` and `check box`), so scenarios match what
+  they need to hear, not whole phrases.
 - **Writing a new scenario.** Run the workflow by hand with its `discover`
   input turned on. It sets `UNIARIA_SCREEN_READERS=discover`, and the run
   logs what the screen reader holds for the focus after each key.
