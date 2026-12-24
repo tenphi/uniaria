@@ -17,6 +17,7 @@ the inert page and the scroll lock are Dialog's. Drawer adds:
   move.
 - **Sizes to rest at** (snap points), with a handle for the keyboard and for screen
   readers.
+- **It stays above a phone's keyboard,** so a field in it can be used.
 - **Every edge:** the bottom, the top and both sides.
 - **A plain dialog on wide screens,** with the same element, so typed text
   stays.
@@ -24,8 +25,7 @@ the inert page and the scroll lock are Dialog's. Drawer adds:
 It follows the WAI-ARIA
 [Dialog (Modal)](https://www.w3.org/WAI/ARIA/apg/patterns/dialog-modal/)
 pattern, and its handle the
-[Slider](https://www.w3.org/WAI/ARIA/apg/patterns/slider/) pattern. The phone's
-keyboard comes next (see the [roadmap](../contributing/roadmap.md)).
+[Slider](https://www.w3.org/WAI/ARIA/apg/patterns/slider/) pattern.
 
 <Preview
   title="Filters in a drawer"
@@ -160,6 +160,30 @@ To control the size, pass `snapPoint` and `onSnapPointChange`. After a key or a 
 the drawer waits for your answer. After a drag it moves ahead, and comes back if
 none comes in 600 ms.
 
+### The keyboard on a phone
+
+A field under the keyboard can't be used, and a phone doesn't move a drawer by
+itself. So the drawer tells your CSS how much the keyboard covers, and your CSS
+lifts it:
+
+```css
+[data-uni='drawer'][data-side='bottom'] {
+  bottom: var(--keyboard-inset, 0px);
+  max-height: calc(100dvh - var(--keyboard-inset, 0px) - 1rem);
+}
+[data-uni='drawer'][data-side='bottom'][data-keyboard] {
+  max-height: calc(var(--visual-viewport-height) - 1rem);
+}
+```
+
+- **Without this CSS** the drawer stays where it is, behind the keyboard.
+- **Snap points count from the keyboard's top** then: `'50%'` is half of what is
+  left above it.
+- **A field that would be hidden** makes the drawer larger and scrolls into view.
+
+[`@uniaria/styles`](../guide/default-styles.md) does the lifting for you. The
+variables are [`trackViewport`](../api/dom.md#trackviewport)'s.
+
 ### Another edge
 
 `side` is `'bottom'`, `'top'`, `'start'` or `'end'`. The last two follow the
@@ -283,7 +307,8 @@ Dialog's attributes, and on every part:
 
 The handle has `data-focus-visible` while a keyboard or a screen reader has focus on
 it. `--drawer-progress` (see [Its motion](#its-motion)) and `--drawer-hidden-size` (see
-[Snap points](#snap-points)) are on the root. While the
+[Snap points](#snap-points)) are on the root, and so are `--keyboard-inset`, the other
+variables of [`trackViewport`](../api/dom.md#trackviewport) and `data-keyboard`. While the
 drawer is open, UniAria also writes `overscroll-behavior: contain` on the root, so
 a scroll at its end never moves the page. Browsers before Chrome 144 and Firefox
 150 need it on your scrolling content.
@@ -315,4 +340,5 @@ the smallest.
 - **Zooming works:** on a zoomed page a finger moves the page, and only the handle
   drags.
 
-Dragging was tested with emulated touches in Chromium, not yet on a phone.
+Dragging was tested with emulated touches in Chromium, and the phone's keyboard with a
+made-up one. Neither was tried on a phone yet.

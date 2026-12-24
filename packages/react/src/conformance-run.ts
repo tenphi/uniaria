@@ -27,7 +27,7 @@ export const REACHED = 49;
  * scenario below them is waiting.
  */
 const AHEAD: ReadonlyMap<string, number> = new Map([
-  ['drawer', 53],
+  ['drawer', 54],
   ['splitter', 52],
 ]);
 

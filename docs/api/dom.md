@@ -3743,7 +3743,11 @@ returned cleanup runs, which removes them:
 .sheet {
   position: fixed;
   bottom: var(--keyboard-inset, 0px);
-  max-height: calc(var(--visual-viewport-height, 100dvh) - 2rem);
+  max-height: calc(100dvh - var(--keyboard-inset, 0px) - 2rem);
+}
+/* Only with a keyboard: zooming in makes this height smaller too. */
+.sheet[data-keyboard] {
+  max-height: calc(var(--visual-viewport-height) - 2rem);
 }
 ```
 

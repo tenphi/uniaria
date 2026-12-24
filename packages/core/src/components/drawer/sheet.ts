@@ -15,6 +15,9 @@
  *   listeners are on the sheet only, and only while it shows.
  * - **A mouse and a pen** are `createDrag`'s.
  * - **Who gets the finger** is decided by its first move (`ownerOf()`).
+ * - **A phone's keyboard** is followed while it is open (`trackViewport()`), for
+ *   the consumer's CSS. Once that lifts the sheet above it, sizes count from
+ *   the keyboard's top, and a field it would hide is brought into view.
  * - **With two or more stops** its handle is a slider (`slider()`), and focus
  *   that lands past the screen's edge asks for a stop that shows it.
  */
@@ -26,6 +29,7 @@ import {
   isRtl,
   partEffect,
   partElement,
+  trackViewport,
   warn,
 } from '../../dom';
 import { prefersReducedMotion } from '../../dom/motion';
@@ -80,7 +84,7 @@ export interface SheetOptions {
   /** The one it rests at, from that list. */
   snapPoint(): string;
   /** Asks for another one; `false` when the change was cancelled. */
-  onSnap(point: string, reason: SnapReason, event: Event): boolean;
+  onSnap(point: string, reason: SnapReason, event?: Event): boolean;
 }
 
 /** A size it can rest at. */
@@ -130,6 +134,8 @@ const axisOf = (side: SheetSide, element: Element): Axis => {
     sign: (side === 'end') === isRtl(element) ? -1 : 1,
   };
 };
+
+const NO_KEYBOARD = { isOpen: false, inset: 0, height: 0, offsetTop: 0 };
 
 /** Sizes a layout can't tell apart. */
 const isSame = (one: number, other: number) => Math.abs(one - other) < 0.5;
@@ -282,8 +288,18 @@ export function createSheet(
   let spring: ElementSpring | null = null;
   let axis: Axis = { isUpright: true, sign: 1 };
   const layout = ctx.state<Layout | null>(null);
-  /** From the screen's edge to its far side, at the place its CSS gives it. */
+  /**
+   * A phone's keyboard: how much of the page's bottom it covers, and what
+   * shows above it, `offsetTop` px down a page that iOS has panned.
+   */
+  let keyboard = NO_KEYBOARD;
+  /**
+   * From the edge it stands on to its far side, at the place its CSS gives it.
+   * That edge is the screen's, or the top of a keyboard it is lifted above.
+   */
   let reach = 0;
+  /** The same from the screen's edge. */
+  let standing = 0;
   /** How far it goes to be out of sight: a handle may hang over its box. */
   let out = 0;
   /** What of `reach` is the gap between it and the edge. */
@@ -419,15 +435,45 @@ export function createSheet(
         : box.right - away;
 
   /**
-   * How far `element` is moved on the screen along the axis, as last drawn:
-   * its box is read from the same moment. The spring's own value isn't, since
-   * an animation's clock runs on between two frames in WebKit.
+   * Reads boxes with the sheet where the consumer's CSS puts it. On its way,
+   * a box and how far it is moved can't be read together: in WebKit the two may
+   * be of two moments. An important declaration wins over the animation, which
+   * runs on. The consumer's transitions (`transition: all`) are off as well,
+   * or they would play the way there and the way back.
    */
-  const movedBy = (element: Element): number => {
-    const [x = '', y = '0px'] = getComputedStyle(element).translate.split(' ');
-    const value = axis.isUpright ? y : x;
-    // `none`, or a share the consumer's CSS has before the first move.
-    return value.endsWith('px') ? Number.parseFloat(value) : 0;
+  const inPlace = <Result>(
+    element: HTMLElement,
+    read: () => Result,
+  ): Result => {
+    const { style } = element;
+    // As a whole: a shorthand with a variable reads back as nothing.
+    const own = style.cssText;
+    style.setProperty('transition', 'none', 'important');
+    style.setProperty('translate', 'none', 'important');
+    try {
+      return read();
+    } finally {
+      style.cssText = own;
+      style.setProperty('transition', 'none', 'important');
+      // Computed once while they are off, so the way back starts none either.
+      void getComputedStyle(element).translate;
+      style.cssText = own;
+    }
+  };
+
+  /**
+   * Where boxes are measured from: the page's top, except that iOS measures
+   * them from the top of what shows while the page is panned
+   * (`avoidKeyboard()` meets the same).
+   */
+  const originOf = (doc: Document): number => {
+    if (!keyboard.offsetTop) return 0;
+    const probe = doc.createElement('div');
+    probe.style.cssText = 'position:fixed;top:0;visibility:hidden';
+    doc.body.append(probe);
+    const { top } = probe.getBoundingClientRect();
+    probe.remove();
+    return top;
   };
 
   const setLayout = (next: Layout | null) => {
@@ -447,24 +493,35 @@ export function createSheet(
 
   const measure = (element: HTMLElement) => {
     axis = axisOf(options.side(), element);
-    const box = element.getBoundingClientRect();
-    const { clientWidth, clientHeight } = element.ownerDocument.documentElement;
-    const away = movedBy(element);
-    reach = Math.max(0, distanceOf(box, away, clientWidth, clientHeight));
-    gap = Math.max(0, reach - (axis.isUpright ? box.height : box.width));
+    const doc = element.ownerDocument;
     const handle = partElement(ctx, options.handle);
-    out = handle?.getClientRects().length
+    // Only boxes in there: what else is written meanwhile would be lost.
+    const { box, handleBox, away } = inPlace(element, () => ({
+      box: element.getBoundingClientRect(),
+      handleBox: handle?.getClientRects().length
+        ? handle.getBoundingClientRect()
+        : null,
+      away: axis.isUpright ? originOf(doc) : 0,
+    }));
+    const { clientWidth, clientHeight } = doc.documentElement;
+    standing = Math.max(0, distanceOf(box, away, clientWidth, clientHeight));
+    const isLifted =
+      options.side() === 'bottom' &&
+      keyboard.isOpen &&
+      box.bottom - away <= clientHeight - keyboard.inset + 0.5;
+    reach = isLifted ? Math.max(0, standing - keyboard.inset) : standing;
+    gap = Math.max(0, reach - (axis.isUpright ? box.height : box.width));
+    out = handleBox
       ? Math.max(
-          reach,
-          distanceOf(
-            handle.getBoundingClientRect(),
-            away,
-            clientWidth,
-            clientHeight,
-          ),
+          standing,
+          distanceOf(handleBox, away, clientWidth, clientHeight),
         )
-      : reach;
-    const screen = axis.isUpright ? clientHeight : clientWidth;
+      : standing;
+    const screen = isLifted
+      ? keyboard.height
+      : axis.isUpright
+        ? clientHeight
+        : clientWidth;
     const found: Stop[] = [];
     for (const point of options.snapPoints()) {
       const size = sizeOf(point, screen, element);
@@ -490,7 +547,7 @@ export function createSheet(
    * Asks for `stop`; `false` when the change was cancelled. An owner may
    * take it later, or never.
    */
-  const ask = (stop: Stop, reason: SnapReason, event: Event): boolean =>
+  const ask = (stop: Stop, reason: SnapReason, event?: Event): boolean =>
     isSame(stop.size, current().size) ||
     options.onSnap(stop.point, reason, event);
 
@@ -849,11 +906,11 @@ export function createSheet(
         ctx.batch(() => {
           if (!spring || !options.isOpen()) return;
           const isResting = offset() === goal;
-          const before = reach;
+          const before = standing;
           measure(element);
           if (dragging.get()) {
             // It stays under the finger, and the release goes by its new size.
-            origin += reach - before;
+            origin += standing - before;
             pull();
             return;
           }
@@ -890,8 +947,13 @@ export function createSheet(
           }
         });
       };
+      /** What focus asked for last, so a keyboard doesn't ask it again. */
+      let asked = '';
       const growFor = (event: FocusEvent) => {
-        const target = event.target as Element;
+        asked = '';
+        grow(event.target as Element, event);
+      };
+      const grow = (target: Element, event?: Event) => {
         if (stops().length < 2 || !options.isOpen() || target === element) {
           return;
         }
@@ -901,14 +963,34 @@ export function createSheet(
         const all = stops();
         const stop =
           all.find(({ size }) => size + 0.5 >= needed) ?? all.at(-1)!;
+        if (stop.point === asked) return;
+        asked = stop.point;
         ctx.batch(() => ask(stop, 'focus', event));
       };
+      const stopViewport = trackViewport(element, {
+        onChange({ keyboardHeight, keyboardInset: inset, height, offsetTop }) {
+          const before = keyboard;
+          // Its inset is 0 once iOS has panned the page by all of it.
+          const isOpen = keyboardHeight > 0 || inset > 0;
+          keyboard = { isOpen, inset, height, offsetTop };
+          const isOpening =
+            isOpen && (!before.isOpen || height < before.height);
+          if (!isOpen) asked = '';
+          onResize();
+          const target = element.ownerDocument.activeElement;
+          if (!isOpening || !target || !element.contains(target)) return;
+          if (!isPressed && target !== element) grow(target);
+          void spring?.settled.then(() => reveal(target, element));
+        },
+      });
       element.addEventListener('focusin', onFocusIn);
       element.addEventListener('pointerdown', onPress, true);
       view.addEventListener('pointerup', onRelease, true);
       view.addEventListener('pointercancel', onRelease, true);
       return () => {
         observer.disconnect();
+        stopViewport();
+        keyboard = NO_KEYBOARD;
         view.removeEventListener('resize', onResize);
         element.removeEventListener('focusin', onFocusIn);
         element.removeEventListener('pointerdown', onPress, true);
@@ -939,6 +1021,21 @@ export function createSheet(
         .filter((node) => isScroller(node, axis.isUpright))
         .map(depth),
     );
+  };
+
+  /** Scrolls a field that has focus above the keyboard, if it is behind it. */
+  const reveal = (target: Element, element: Element) => {
+    const doc = element.ownerDocument;
+    if (!keyboard.isOpen || doc.activeElement !== target) return;
+    const edge =
+      doc.documentElement.clientHeight - keyboard.inset + originOf(doc);
+    for (const node of [...pathTo(target, element).slice(1), element]) {
+      if (!isScroller(node, true)) continue;
+      const limit = Math.min(edge, node.getBoundingClientRect().bottom);
+      const over = target.getBoundingClientRect().bottom - limit;
+      // WebKit scrolls by whole pixels, and drops the rest.
+      if (over > 0) node.scrollTop += Math.ceil(over);
+    }
   };
 
   const slider = (): SheetSlider | null => {

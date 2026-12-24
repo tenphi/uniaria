@@ -30,11 +30,19 @@ export const drawerStyles: Styles = {
     'side=bottom | side=top': 'min(100dvw, 40rem)',
     'side=start | side=end': 'initial 22.5rem (100dvw - 6x)',
   },
+  // With a keyboard, as high as what shows: the inset is too small for that
+  // once iOS pans the page. Without one, not by what shows, which gets smaller
+  // when a person zooms in.
   blockSize: {
     '': 'initial fit-content (100dvh - 8x)',
-    'side=bottom | side=top': 'initial fit-content (100dvh - 4x)',
+    'side=bottom': 'initial fit-content (100dvh - ($keyboard-inset, 0px) - 4x)',
+    'side=bottom & keyboard':
+      'initial fit-content (($visual-viewport-height, 100dvh) - 4x)',
+    'side=top': 'initial fit-content (100dvh - 4x)',
     'side=start | side=end': '100dvh 100dvh',
   },
+  // Above a phone's keyboard, which UniAria measures.
+  inset: { '': false, 'side=bottom': 'auto 0 ($keyboard-inset, 0px) 0' },
   margin: {
     '': 'auto',
     'side=bottom': 'auto auto 0 auto',
