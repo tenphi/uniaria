@@ -30,10 +30,11 @@ interface Options {
   readonly scroller?: string;
   /** A row's height; measured rather than given when set. */
   readonly measured?: number;
+  readonly hasEmpty?: boolean;
   readonly props?: Partial<UniTagFieldElement>;
 }
 
-function render({ items, scroller, measured, props }: Options) {
+function render({ items, scroller, measured, hasEmpty, props }: Options) {
   document.body.innerHTML = `
     <style>
       [data-element='Popover'] { margin: 0; padding: 0; border: 0; inline-size: 200px; }
@@ -57,6 +58,7 @@ function render({ items, scroller, measured, props }: Options) {
           <div data-element="Scroller" style="overflow: auto; ${scroller ?? ''}">
             <div data-element="List"><div data-element="Create">New</div></div>
           </div>
+          ${hasEmpty ? '<p data-element="Empty">No one</p>' : ''}
         </div>
       </div>
     </uni-tag-field>`;
@@ -163,19 +165,26 @@ describe('the create option shows a focus ring only while the keys highlight it'
 });
 
 describe('a virtualized list', () => {
-  it('is as high as the create option when nothing else matches', async () => {
-    const { input, part, isInView } = render({
-      items: MANY,
-      scroller: 'max-block-size: 120px',
-    });
-    input.focus();
-    await type('zed');
-    await expect.poll(() => part('Create').hidden).toBe(false);
-    await expect
-      .poll(() => part('Scroller').getBoundingClientRect().height)
-      .toBe(24);
-    expect(isInView(part('Create'))).toBe(true);
-  });
+  it.each([
+    ['without an empty part', false],
+    ['with an empty part', true],
+  ])(
+    'is as high as the create option when nothing else matches, %s',
+    async (_, hasEmpty) => {
+      const { input, part, isInView } = render({
+        items: MANY,
+        scroller: 'max-block-size: 120px',
+        hasEmpty,
+      });
+      input.focus();
+      await type('zed');
+      await expect.poll(() => part('Create').hidden).toBe(false);
+      await expect
+        .poll(() => part('Scroller').getBoundingClientRect().height)
+        .toBe(24);
+      expect(isInView(part('Create'))).toBe(true);
+    },
+  );
 
   it('shows the create option under a single match without scrolling', async () => {
     const { input, part, option, isInView } = render({
@@ -228,6 +237,34 @@ describe('a virtualized list', () => {
     scroller.scrollTop = 1000;
     await pause(300);
     expect(isInView(part('Create'))).toBe(false);
+  });
+
+  it('stays where the wheel took it while rows are still measured', async () => {
+    const { input, part, highlighted } = render({
+      items: MANY,
+      scroller: 'max-block-size: 120px',
+      // Far more than the estimate, so one row grows the list by more than
+      // a turn of the wheel.
+      measured: 200,
+    });
+    input.focus();
+    await type('person');
+    await keyboard.press('ArrowUp');
+    expect(highlighted()).toBe('create');
+    await pause(300);
+    const scroller = part('Scroller');
+    await pointer.move(scroller);
+    // How far the create option is below the view: it only grows.
+    const below = () =>
+      part('Create').getBoundingClientRect().bottom -
+      scroller.getBoundingClientRect().bottom;
+    let last = below();
+    for (let turn = 0; turn < 12; turn++) {
+      await pointer.wheel({ deltaY: -70 });
+      await pause(80);
+      expect(below(), `turn ${turn}`).toBeGreaterThan(last + 1);
+      last = below();
+    }
   });
 });
 

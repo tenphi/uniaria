@@ -26,6 +26,12 @@ import type { PartProps } from '../../runtime';
 
 const PART = 'create';
 
+/**
+ * How many frames without a change of size the rows' layout takes to have
+ * settled: a new row is rendered, then measured, each a frame or two.
+ */
+const SETTLED_FRAMES = 5;
+
 /** Keys that move the caret, with any modifier: the highlight goes. */
 const CARET_KEYS = ['Home', 'End', 'ArrowLeft', 'ArrowRight'];
 
@@ -116,14 +122,41 @@ export function createCreateOption(
     },
   );
 
-  const reveal = () =>
-    partElement(ctx, PART)?.scrollIntoView({
-      block: 'nearest',
-      inline: 'nearest',
-    });
   /** The height of the virtualized rows, in px; 0 without a virtualizer. */
   const rowsSize = () =>
     parseFloat(list.virtual.listStyle()?.['block-size'] ?? '0');
+
+  let frame = 0;
+  let view: Window | null = null;
+  const stopFollowing = () => view?.cancelAnimationFrame(frame);
+  ctx.effect(() => stopFollowing);
+  /**
+   * Scrolls the row into view after a key highlighted it. Virtualized, the
+   * last rows are measured only then, which grows the list and pushes the
+   * row down, so it is shown again until the layout settles. Never later:
+   * rows measured as the user scrolls away would pull the view back.
+   */
+  const reveal = () => {
+    const element = partElement(ctx, PART);
+    if (!element) return;
+    stopFollowing();
+    view = element.ownerDocument.defaultView;
+    let size = -1;
+    let settledFrames = 0;
+    const follow = () => {
+      if (!isHighlighted()) return;
+      if (rowsSize() === size) settledFrames++;
+      else {
+        size = rowsSize();
+        settledFrames = 0;
+        element.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      }
+      if (list.virtual.isOn() && settledFrames < SETTLED_FRAMES) {
+        frame = view?.requestAnimationFrame(follow) ?? 0;
+      }
+    };
+    follow();
+  };
 
   const highlight = (isKeyboard: boolean) => {
     search.highlight(null, false);
@@ -133,19 +166,6 @@ export function createCreateOption(
     isOn.set(true);
     if (isKeyboard) ctx.afterFlush(reveal);
   };
-
-  // Virtualized with measured rows, the list grows as rows near the row are
-  // measured, and pushes it out of view. It is shown again if the growth
-  // alone hid it, never where the user scrolled it away.
-  ctx.watch(rowsSize, (size, previous) => {
-    if (!isHighlighted() || !list.isHighlightVisible()) return;
-    ctx.afterFlush(() => {
-      const row = partElement(ctx, PART)?.getBoundingClientRect();
-      const view = partElement(ctx, 'scroller')?.getBoundingClientRect();
-      if (!row || !view) return;
-      if (row.bottom - (size - previous) <= view.bottom + 1) reveal();
-    });
-  });
 
   const onKeyDown = (keyEvent: KeyboardEvent): boolean => {
     const { key } = keyEvent;
