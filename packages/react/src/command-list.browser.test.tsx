@@ -13,6 +13,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 
 import { useCommandList } from './command-list';
 import type { CommandListHandle } from './command-list';
+import { countStarts, hydrated } from './hydration.fixture';
 
 const ITEMS = [
   { key: 'new', textValue: 'New file', shortcut: 'mod+n' },
@@ -90,17 +91,17 @@ function render(app: React.ReactElement) {
 
 it('hydrates over a filtered list with nothing highlighted, without a warning', async () => {
   const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
-  const app = (
+  const app = countStarts(
     <StrictMode>
       <List defaultInputValue="bil" />
-    </StrictMode>
+    </StrictMode>,
   );
   const container = server(app);
   expect(shown()).toEqual(['Billing']);
   expect(highlighted()).toBe(null);
   expect(input().hasAttribute('aria-activedescendant')).toBe(false);
   root = hydrateRoot(container, app);
-  await new Promise((resolve) => setTimeout(resolve, 100));
+  await hydrated(app);
   expect(shown()).toEqual(['Billing']);
   expect(error).not.toHaveBeenCalled();
   input().focus();
