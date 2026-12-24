@@ -741,14 +741,17 @@ describe('snap points', () => {
   it('rests at its size when its box is a frame behind its translate', async () => {
     mount('snap-points="100px full"');
     const measured = Element.prototype.getBoundingClientRect;
-    // As in WebKit, whose two answers may be of two moments while it moves.
+    const place = window.innerHeight - 300;
+    // As in WebKit, whose two answers may be of two moments while it moves. By
+    // the box, since WebKit's computed `translate` is the animation's also
+    // where an important declaration wins over it.
     vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(
       function (this: Element) {
         const { x, y, width, height } = measured.call(this);
         const isMoving =
           root.contains(this) &&
           root.getAnimations().length > 0 &&
-          getComputedStyle(root).translate !== 'none';
+          Math.abs(measured.call(root).y - place) > 0.5;
         return new DOMRect(x, y + (isMoving ? 6 : 0), width, height);
       },
     );
