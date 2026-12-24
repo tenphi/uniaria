@@ -438,22 +438,26 @@ export function createSheet(
    * Reads boxes with the sheet where the consumer's CSS puts it. On its way,
    * a box and how far it is moved can't be read together: in WebKit the two may
    * be of two moments. An important declaration wins over the animation, which
-   * runs on.
+   * runs on. The consumer's transitions (`transition: all`) are off as well,
+   * or they would play the way there and the way back.
    */
   const inPlace = <Result>(
     element: HTMLElement,
     read: () => Result,
   ): Result => {
     const { style } = element;
-    const [own, priority] = [
-      style.getPropertyValue('translate'),
-      style.getPropertyPriority('translate'),
-    ];
+    // As a whole: a shorthand with a variable reads back as nothing.
+    const own = style.cssText;
+    style.setProperty('transition', 'none', 'important');
     style.setProperty('translate', 'none', 'important');
     try {
       return read();
     } finally {
-      style.setProperty('translate', own, priority);
+      style.cssText = own;
+      style.setProperty('transition', 'none', 'important');
+      // Computed once while they are off, so the way back starts none either.
+      void getComputedStyle(element).translate;
+      style.cssText = own;
     }
   };
 
@@ -487,15 +491,19 @@ export function createSheet(
     layout.set(next);
   };
 
-  const measure = (element: HTMLElement) =>
-    inPlace(element, () => measureInPlace(element));
-
-  const measureInPlace = (element: HTMLElement) => {
+  const measure = (element: HTMLElement) => {
     axis = axisOf(options.side(), element);
-    const box = element.getBoundingClientRect();
     const doc = element.ownerDocument;
+    const handle = partElement(ctx, options.handle);
+    // Only boxes in there: what else is written meanwhile would be lost.
+    const { box, handleBox, away } = inPlace(element, () => ({
+      box: element.getBoundingClientRect(),
+      handleBox: handle?.getClientRects().length
+        ? handle.getBoundingClientRect()
+        : null,
+      away: axis.isUpright ? originOf(doc) : 0,
+    }));
     const { clientWidth, clientHeight } = doc.documentElement;
-    const away = axis.isUpright ? originOf(doc) : 0;
     standing = Math.max(0, distanceOf(box, away, clientWidth, clientHeight));
     const isLifted =
       options.side() === 'bottom' &&
@@ -503,16 +511,10 @@ export function createSheet(
       box.bottom - away <= clientHeight - keyboard.inset + 0.5;
     reach = isLifted ? Math.max(0, standing - keyboard.inset) : standing;
     gap = Math.max(0, reach - (axis.isUpright ? box.height : box.width));
-    const handle = partElement(ctx, options.handle);
-    out = handle?.getClientRects().length
+    out = handleBox
       ? Math.max(
           standing,
-          distanceOf(
-            handle.getBoundingClientRect(),
-            away,
-            clientWidth,
-            clientHeight,
-          ),
+          distanceOf(handleBox, away, clientWidth, clientHeight),
         )
       : standing;
     const screen = isLifted

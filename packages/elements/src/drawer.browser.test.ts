@@ -762,6 +762,37 @@ describe('snap points', () => {
     await restsAt(100);
   });
 
+  it.each([
+    'transition: all 200ms',
+    'transition: var(--own, all 200ms)',
+    'transition-property: all !important; transition-duration: 200ms',
+  ])('is measured right with %s, and leaves it alone', async (transition) => {
+    mount('snap-points="100px full"');
+    root.style.cssText += `; ${transition}`;
+    const own = () => {
+      const { style } = root;
+      return ['transition', 'transition-property', 'transition-duration'].map(
+        (name) =>
+          `${style.getPropertyValue(name)} ${style.getPropertyPriority(name)}`,
+      );
+    };
+    const before = own();
+    const transitions = () =>
+      root.getAnimations().filter((each) => each instanceof CSSTransition);
+    host.open();
+    await restsAt(100);
+    window.dispatchEvent(new Event('resize'));
+    expect(transitions()).toEqual([]);
+    await wait(50);
+    await restsAt(100);
+    expect(own()).toEqual(before);
+    root.style.height = '320px';
+    await expect
+      .poll(() => root.style.getPropertyValue('--drawer-hidden-size'))
+      .toBe('220px');
+    await restsAt(100);
+  });
+
   it('can bring its last rows into view, and stays as high as its content', async () => {
     mount(
       'snap-points="100px full"',
