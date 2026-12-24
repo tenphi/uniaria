@@ -40,7 +40,8 @@ group }) => …)` in `conformance/src/<name>/`. They name the component by
   `nested('checkbox', { value: 'email' }, …)` puts another component inside:
   React renders it with its own `useBehavior()` inside its owner's
   `OwnerProvider`, Vue with its own `useBehavior()`, which injects its
-  owner, custom elements wrap its children in `<uni-checkbox>`.
+  owner, custom elements wrap its children in `<uni-checkbox>`. Its
+  `on<Event>` props are the scenario's handlers of its events.
 - **Adapters** implement `mount(request)`: render the template (React spreads
   part props onto it, Vue binds them as `v-bind` does; custom elements wrap
   it in `<uni-<name>>`), apply props
