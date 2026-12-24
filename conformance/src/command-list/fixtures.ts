@@ -57,6 +57,74 @@ export const GROUPED: readonly CommandItem[] = [
   },
 ];
 
+/** The roadmap phase of the third build step, pages. */
+export const PAGES_PHASE = { phase: 50 } as const;
+
+/**
+ * Commands with pages: "Change theme" has two commands and a page of its
+ * own, and "Move to" has its commands in a group.
+ */
+export const PAGED: readonly CommandItem[] = [
+  { key: 'new-file', textValue: 'New file' },
+  {
+    key: 'theme',
+    textValue: 'Change theme',
+    pageItems: [
+      { key: 'light', textValue: 'Light' },
+      { key: 'dark', textValue: 'Dark' },
+      {
+        key: 'contrast',
+        textValue: 'Contrast',
+        pageItems: [
+          { key: 'high', textValue: 'High' },
+          { key: 'normal', textValue: 'Normal' },
+        ],
+      },
+    ],
+  },
+  {
+    key: 'move',
+    textValue: 'Move to',
+    pageItems: [
+      {
+        key: 'folders',
+        textValue: 'Folders',
+        items: [
+          { key: 'inbox', textValue: 'Inbox' },
+          { key: 'archive', textValue: 'Archive' },
+        ],
+      },
+    ],
+  },
+  { key: 'billing', textValue: 'Billing' },
+];
+
+/**
+ * The markup of every page: the first page's commands, then one `page` part
+ * for each other, or with `isFlat` their commands alone.
+ */
+export function pageRows(
+  items: readonly CommandItem[],
+  { isFlat = false }: { isFlat?: boolean } = {},
+): TemplateNode[] {
+  const rest = items
+    .flatMap((each) => each.items ?? [each])
+    .flatMap(({ key, pageItems }) => {
+      if (!pageItems) return [];
+      const [own, below] = [itemMarkup(pageItems), pagesOf(pageItems)];
+      return [
+        ...(isFlat
+          ? own
+          : [h('div', { part: 'page', 'data-key': key }, ...own)]),
+        ...below,
+      ];
+    });
+  function pagesOf(nested: readonly CommandItem[]): TemplateNode[] {
+    return pageRows(nested, { isFlat }).slice(itemMarkup(nested).length);
+  }
+  return [...itemMarkup(items), ...rest];
+}
+
 /** Twenty commands, of which four fit a scrolling list at once. */
 export const MANY: readonly CommandItem[] = Array.from(
   { length: 20 },
@@ -80,6 +148,7 @@ export const LAYOUT = h(
    .cl-scroll { max-height: 96px; overflow: auto }
    .mc-item { display: block; height: 24px; margin: 0; padding: 0; font: 14px/24px sans-serif; overflow: hidden }
    .cl-root [hidden] { display: none }
+   .cl-back { position: fixed; left: 340px; top: 50px; width: 60px; height: 30px }
    .cl-beside { position: fixed; left: 340px; top: 152px; width: 40px; height: 24px }
    .cl-after { position: fixed; left: 0; top: 400px; width: 100px }
    .cl-other { position: fixed; left: 0; top: 440px }`,
@@ -94,6 +163,8 @@ export interface ListOptions extends ItemMarkupOptions {
   readonly hasLabel?: boolean;
   /** Put the field in the optional wrapper, after a prefix, `#prefix`. */
   readonly hasWrapper?: boolean;
+  /** Render the back button before the field. */
+  readonly hasBack?: boolean;
   /** Put the list in the scroller part, 96px tall. */
   readonly hasScroller?: boolean;
   /** Put the list in a form with a submit button. */
@@ -110,6 +181,7 @@ export function list({
   hasRoot = true,
   hasLabel = true,
   hasWrapper = false,
+  hasBack = false,
   hasScroller = false,
   inForm = false,
   ...markup
@@ -127,6 +199,9 @@ export function list({
   const parts: TemplateNode[] = [
     ...(hasLabel
       ? [h('label', { part: 'label', class: 'cl-label' }, 'Search commands')]
+      : []),
+    ...(hasBack
+      ? [h('button', { part: 'back', class: 'cl-back' }, 'Back')]
       : []),
     hasWrapper
       ? h(

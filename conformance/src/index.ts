@@ -48,7 +48,9 @@ import {
   commandListDialogConformance,
   commandListPopoverConformance,
 } from './command-list/overlay.conformance';
+import { commandListPagesConformance } from './command-list/pages.conformance';
 import { commandPaletteConformance } from './command-palette/command-palette.conformance';
+import { commandPalettePagesConformance } from './command-palette/pages.conformance';
 import { dialogConformance } from './dialog/dialog.conformance';
 import { dialogItemsConformance } from './dialog/items.conformance';
 import { disclosureConformance } from './disclosure/disclosure.conformance';
@@ -417,6 +419,9 @@ export const suites = [
   commandListPopoverConformance,
   // Step 2: CommandPalette (phase 49).
   commandPaletteConformance,
+  // Step 3: pages, in both (phase 50).
+  commandListPagesConformance,
+  commandPalettePagesConformance,
   // The Drawer spec, step 1: a drawer that drags (phase 51).
   drawerConformance,
 ];
