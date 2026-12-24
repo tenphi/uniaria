@@ -738,6 +738,27 @@ describe('snap points', () => {
     await restsAt(100);
   });
 
+  it('rests at its size when its box is a frame behind its translate', async () => {
+    mount('snap-points="100px full"');
+    const measured = Element.prototype.getBoundingClientRect;
+    // As in WebKit, whose two answers may be of two moments while it moves.
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(
+      function (this: Element) {
+        const { x, y, width, height } = measured.call(this);
+        const isMoving =
+          root.contains(this) &&
+          root.getAnimations().length > 0 &&
+          getComputedStyle(root).translate !== 'none';
+        return new DOMRect(x, y + (isMoving ? 6 : 0), width, height);
+      },
+    );
+    host.open();
+    await expect.poll(seen).toBeGreaterThan(10);
+    expect(root.getAnimations()).not.toEqual([]);
+    window.dispatchEvent(new Event('resize'));
+    await restsAt(100);
+  });
+
   it('can bring its last rows into view, and stays as high as its content', async () => {
     mount(
       'snap-points="100px full"',

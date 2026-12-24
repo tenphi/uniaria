@@ -435,15 +435,26 @@ export function createSheet(
         : box.right - away;
 
   /**
-   * How far `element` is moved on the screen along the axis, as last drawn:
-   * its box is read from the same moment. The spring's own value isn't, since
-   * an animation's clock runs on between two frames in WebKit.
+   * Reads boxes with the sheet where the consumer's CSS puts it. On its way,
+   * a box and how far it is moved can't be read together: in WebKit the two may
+   * be of two moments. An important declaration wins over the animation, which
+   * runs on.
    */
-  const movedBy = (element: Element): number => {
-    const [x = '', y = '0px'] = getComputedStyle(element).translate.split(' ');
-    const value = axis.isUpright ? y : x;
-    // `none`, or a share the consumer's CSS has before the first move.
-    return value.endsWith('px') ? Number.parseFloat(value) : 0;
+  const inPlace = <Result>(
+    element: HTMLElement,
+    read: () => Result,
+  ): Result => {
+    const { style } = element;
+    const [own, priority] = [
+      style.getPropertyValue('translate'),
+      style.getPropertyPriority('translate'),
+    ];
+    style.setProperty('translate', 'none', 'important');
+    try {
+      return read();
+    } finally {
+      style.setProperty('translate', own, priority);
+    }
   };
 
   /**
@@ -476,12 +487,15 @@ export function createSheet(
     layout.set(next);
   };
 
-  const measure = (element: HTMLElement) => {
+  const measure = (element: HTMLElement) =>
+    inPlace(element, () => measureInPlace(element));
+
+  const measureInPlace = (element: HTMLElement) => {
     axis = axisOf(options.side(), element);
     const box = element.getBoundingClientRect();
     const doc = element.ownerDocument;
     const { clientWidth, clientHeight } = doc.documentElement;
-    const away = movedBy(element) + (axis.isUpright ? originOf(doc) : 0);
+    const away = axis.isUpright ? originOf(doc) : 0;
     standing = Math.max(0, distanceOf(box, away, clientWidth, clientHeight));
     const isLifted =
       options.side() === 'bottom' &&
@@ -1017,7 +1031,8 @@ export function createSheet(
       if (!isScroller(node, true)) continue;
       const limit = Math.min(edge, node.getBoundingClientRect().bottom);
       const over = target.getBoundingClientRect().bottom - limit;
-      if (over > 0) node.scrollTop += over;
+      // WebKit scrolls by whole pixels, and drops the rest.
+      if (over > 0) node.scrollTop += Math.ceil(over);
     }
   };
 
