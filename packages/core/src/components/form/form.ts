@@ -30,6 +30,7 @@ import {
   warn,
 } from '../../dom';
 import type { DomPartProps } from '../../dom';
+import { afterFrame } from '../../dom/after-frame';
 import { defineBehavior, event, prop } from '../../runtime';
 import { checkControl, isTextControl, requiredMessage } from './constraints';
 import { formLink } from './link';
@@ -1162,7 +1163,7 @@ export const form = defineBehavior({
     const nextFrame = () =>
       new Promise<void>((resolve) => {
         const view = documentOf()?.defaultView;
-        if (view) view.requestAnimationFrame(() => resolve());
+        if (view) afterFrame(view, resolve);
         else setTimeout(resolve);
       });
 

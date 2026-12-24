@@ -1357,9 +1357,14 @@ These are decided; follow them rather than the catalogue.
   finite, running animations of the part and its subtree finish
   (`getAnimations({ subtree: true })`, which includes `::backdrop` in
   Chromium and WebKit), read a frame after the exiting attribute is written;
-  reopening cancels the exit. React Aria reads `getAnimations()` without the
-  subtree. `shouldSkipExit()`, read as it closes, hides it at once instead:
-  a tooltip another one replaces (Tooltip spec, Warm-up). Until it first
+  reopening cancels the exit. A page can get no frames: a tab in the
+  background gets none, and WebKit on a loaded machine holds them back for
+  up to a second while keys and timers go on. So the exit waits 100 ms for
+  one at most (`afterFrame()`, `dom/after-frame.ts`, which toasts and a
+  form's failed submit use too), and on a hidden page no exit animation
+  counts (#543). React Aria reads `getAnimations()` without the subtree.
+  `shouldSkipExit()`, read as it closes, hides it at once instead: a tooltip
+  another one replaces (Tooltip spec, Warm-up). Until it first
   starts, it follows `isOpen()` rather than the state it set up with, so an
   owner React's or Vue's context links after setup (a grouped disclosure)
   renders it open on the first render and the server; panels' size
