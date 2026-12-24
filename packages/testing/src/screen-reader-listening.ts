@@ -1,7 +1,9 @@
 /**
- * Hearing what a real screen reader says on its own, with no key pressed: a
- * toast read while the user is elsewhere. Guidepup records speech only while
- * one of its commands runs, so without this the log stays empty.
+ * Hearing what a real screen reader says on its own: a toast read while the
+ * user is elsewhere, or a command told a second after focus came in.
+ * Guidepup records speech only while one of its commands runs, and with NVDA
+ * a key's recording ends one second after the last words, so without this
+ * the log misses it.
  *
  * - **NVDA** sends every phrase to Guidepup's client, which emits it whether
  *   it records or not: `hearNvda()` hooks into that. Keeping a recording
@@ -46,6 +48,31 @@ export function hearNvda(
     }
     return emit.call(this, type, ...details);
   };
+}
+
+/** Something listening heard, once the log had `at` entries. */
+export interface Heard {
+  readonly at: number;
+  readonly phrase: string;
+}
+
+/**
+ * What was said from the log's entry `from` on, in order: Guidepup's log
+ * without its `hidden` entries, and what listening heard between them.
+ */
+export function inOrder(
+  log: readonly string[],
+  from: number,
+  hidden: ReadonlySet<number>,
+  heard: readonly Heard[],
+): string[] {
+  const phrases: string[] = [];
+  for (let index = from; index <= log.length; index++) {
+    for (const { at, phrase } of heard) if (at === index) phrases.push(phrase);
+    const entry = log[index];
+    if (entry !== undefined && !hidden.has(index)) phrases.push(entry);
+  }
+  return phrases;
 }
 
 /** The phrases `hearNvda()` adds to `phrases`, from now on. */

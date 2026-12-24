@@ -313,6 +313,8 @@ only they run there. React and the elements each have a
 - **When.** Nightly at 03:00 UTC, and on demand from the Actions tab or with
   `gh workflow run screen-readers.yml`. A night with no new commit on `main`
   in the last day skips the run, since macOS and Windows runners cost more.
+- **Jobs.** VoiceOver has two, since one no longer fits in 45 minutes: React's
+  tests, and all the others. NVDA is faster and has one.
 - **How.** Each job prepares the runner with `@guidepup/setup` (permissions
   and settings on macOS, NVDA's configuration on Windows), installs the
   screen reader, then runs `pnpm test:screen-readers` with
@@ -324,10 +326,11 @@ only they run there. React and the elements each have a
   `type(text)` go through the operating system, as a user's keys would, and
   wait after each key until the reader stops speaking;
   `next()` moves the reader's own cursor; `spoken()` returns what it said
-  since; `readFocus()` returns what it holds for the focused element, for
-  checks where the speech on arrival is cut short. VoiceOver and NVDA word
-  things differently (`checkbox` and `check box`), so scenarios match what
-  they need to hear, not whole phrases.
+  since. NVDA is heard after the key too, so a scenario collects what a
+  component tells late in an `expect.poll`. `readFocus()` returns what it
+  holds for the focused element, for checks where the speech on arrival is
+  cut short. VoiceOver and NVDA word things differently (`checkbox` and
+  `check box`), so scenarios match what they need to hear, not whole phrases.
 - **Writing a new scenario.** Run the workflow by hand with its `discover`
   input turned on. It sets `UNIARIA_SCREEN_READERS=discover`, and the run
   logs what the screen reader holds for the focus after each key.
