@@ -13,7 +13,9 @@ for internal state". Local rules:
   constants: `namedHook()` from `src/named-hooks.ts` builds the hook, and the
   state hook is `useBehaviorState` itself, typed for the component, so an
   entry costs a few dozen bytes. JSDoc is stripped from the emitted
-  JavaScript and kept in the declarations.
+  JavaScript and kept in the declarations. When a value has several shapes, type
+  what its callbacks get by the prop that decides it, with `ReportingProps`
+  (`src/calendar.ts`, `src/slider.ts`), so plain `useState` fits (#508).
 - Code only some definitions need is a half of its own, `src/items.ts` (item
   parts) or `src/owners.ts` (owners, inherited links), which `useInstance()`
   takes. `useBehavior` passes both; a named hook passes those its definition

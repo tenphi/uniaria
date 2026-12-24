@@ -38,6 +38,17 @@ import {
  */
 export type SliderValue = number | readonly number[];
 
+/** A list as long as `V`, with any numbers. */
+type NumbersLike<V extends readonly number[]> = { [K in keyof V]: number };
+
+/**
+ * The value a slider given `V` reports, so what your state holds: a number,
+ * or a list like `V` with any numbers.
+ */
+export type SliderValueOf<V extends SliderValue> = V extends readonly number[]
+  ? NumbersLike<V>
+  : number;
+
 /** The bounds, the step and the gap neighbouring thumbs keep, in values. */
 export interface SliderRange {
   readonly min: number;

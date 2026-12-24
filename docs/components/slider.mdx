@@ -395,7 +395,9 @@ each input.
 | `valuechange` | `onValueChange` | `number \| readonly number[]` | Every change: each step of a drag, each key, a track press, a screen reader's adjustment, a form reset, an agent's action. Never for a value you set. |
 | `valuecommit` | `onValueCommit` | `number \| readonly number[]` | The change is done: a drag or a track press ends, a key is released, a screen reader adjusts it, an agent sets it. Not for a reset.                   |
 
-Both callbacks get `(value, details)`. The reason is `drag` (a thumb
+Both callbacks get `(value, details)`. The value has the shape you gave the
+slider: a number, or a list, so `useState(50)` and `useState([20, 80])` fit. The
+reason is `drag` (a thumb
 dragged, or Escape or the window losing focus putting it back), `press` (a track press, and the drag
 that follows), `step` (a key), `input` (a phone's screen reader), `reset`
 (only on `valueChange`), or `action` when an [agent](../guide/agents.md)

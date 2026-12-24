@@ -9,7 +9,11 @@ import type { PropsOf, StateOf } from '../../runtime';
 import type { calendar } from './calendar';
 
 export { calendar } from './calendar';
-export type { CalendarSelectionMode, CalendarValue } from './calendar';
+export type {
+  CalendarSelectionMode,
+  CalendarValue,
+  CalendarValueOf,
+} from './calendar';
 export type { WeekdayFormat } from './names';
 export type { DateMatcher, UnavailableDates } from '../../collections';
 
