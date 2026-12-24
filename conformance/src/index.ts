@@ -56,6 +56,7 @@ import { dialogItemsConformance } from './dialog/items.conformance';
 import { disclosureConformance } from './disclosure/disclosure.conformance';
 import { disclosureGroupConformance } from './disclosure-group/disclosure-group.conformance';
 import { drawerConformance } from './drawer/drawer.conformance';
+import { drawerSnapPointsConformance } from './drawer/snap-points.conformance';
 import { fieldConformance } from './field/field.conformance';
 import { fieldsetControlsConformance } from './fieldset/controls.conformance';
 import { fieldsetConformance } from './fieldset/fieldset.conformance';
@@ -424,4 +425,6 @@ export const suites = [
   commandPalettePagesConformance,
   // The Drawer spec, step 1: a drawer that drags (phase 51).
   drawerConformance,
+  // Step 2: snap points and the handle (phase 53).
+  drawerSnapPointsConformance,
 ];
