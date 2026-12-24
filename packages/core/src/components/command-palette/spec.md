@@ -401,6 +401,9 @@ What a screen reader is told:
   ([run](https://github.com/tenphi/uniaria/actions/runs/51615086467)). NVDA said
   the announcement and the command every time in all four rows. This shows what VoiceOver
   gets and in which order, not that a person hears each phrase to its end.
+  The reader scenarios for a page change pass with VoiceOver and NVDA, in React and
+  in the elements
+  ([run](https://github.com/tenphi/uniaria/actions/runs/51627824405)).
 
 - **A known gap on opening a palette**
   ([#536](https://github.com/tenphi/uniaria/issues/536)): NVDA sometimes leaves out
