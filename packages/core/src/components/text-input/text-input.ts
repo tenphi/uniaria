@@ -5,9 +5,10 @@
  * buffered as Cube UI Kit's is; it is never written mid-composition, except
  * by a text set from elsewhere (a clear, an agent), which ends the
  * composition; it goes back to its default on a form reset, and is written
- * again after the native reset. Hover and focus come with it. It has no labelling: the
- * behavior around it (TextField, NumberField, Autocomplete, a consumer's)
- * names it, and maps its `root` part onto its own input.
+ * again after the native reset. Text typed into the server's page before it
+ * is hydrated is taken as typed. Hover and focus come with it. It has no
+ * labelling: the behavior around it (TextField, NumberField, Autocomplete, a
+ * consumer's) names it, and maps its `root` part onto its own input.
  *
  * Caught up with UI SDK on 2026-12-08 (owner, #362; TextField spec): a
  * typed edit the consumer cancels goes back with its caret, at once or at
@@ -35,6 +36,7 @@ import {
   partElement,
 } from '../../dom';
 import type { DomPartProps } from '../../dom';
+import { isEdited } from '../../dom/edited';
 import { onFormReset } from '../../dom/form-reset';
 import type { ChangeOptions } from '../../runtime';
 import { bindable, defineBehavior, event, prop } from '../../runtime';
@@ -185,6 +187,31 @@ export const textInput = defineBehavior({
     const setText = (typed: string, change: ChangeOptions): boolean =>
       changeText(typed, change) === 'taken';
 
+    // Text from before the instance started, in a page the server rendered:
+    // typed while the page loaded, filled in or restored by the browser. It
+    // is read once, before the binder writes the state's text over it, and
+    // counts as typed (#518). A custom element took it as its default.
+    let isNew = true;
+    let isLeft = false;
+    ctx.effect(() => {
+      if (!isNew) return;
+      isNew = false;
+      const element = partElement(ctx, 'root') as HTMLInputElement | null;
+      if (!element || isDisabled() || props.isReadOnly()) return;
+      if (element.value === (text() ?? '') || !isEdited(element)) return;
+      apply(element.value, changeOf('input', undefined, element), true);
+      isLeft = element.ownerDocument.activeElement !== element;
+    });
+    /**
+     * Whether such text was left before the instance started, so no blur
+     * will come: for a composer that settles the text on blur. True once.
+     */
+    const takeLeft = () => {
+      const wasLeft = isLeft;
+      isLeft = false;
+      return wasLeft;
+    };
+
     // Where the caret goes back to once a cancelled composition ends: an
     // input method owns its text until then (UI SDK's `typed()`).
     let restoring: { caret: number | null } | undefined;
@@ -299,6 +326,7 @@ export const textInput = defineBehavior({
       text,
       setText,
       changeText,
+      takeLeft,
       isDisabled,
       /** Whether its element is a `<textarea>`, which agents see as one. */
       isTextarea: () => partElement(ctx, 'root')?.localName === 'textarea',

@@ -424,8 +424,12 @@ export const autocomplete = defineBehavior({
         get value() {
           return inputValue.get();
         },
-        onValueChange: (typed: string, details: ChangeDetails) =>
-          inputValue.set(typed, details),
+        onValueChange: (typed: string, details: ChangeDetails) => {
+          // Text typed before the page hydrated has no `input` event to
+          // filter on (`onInput`).
+          if (details.reason === 'input') filtering.set('on');
+          return inputValue.set(typed, details);
+        },
         get isDisabled() {
           return isDisabled();
         },
@@ -1151,6 +1155,7 @@ export const autocomplete = defineBehavior({
       list,
       trigger,
       text,
+      takeLeft: editing.api.takeLeft,
       revertText,
       collection,
       collator,

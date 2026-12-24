@@ -225,6 +225,21 @@ export function createToggle(ctx: ToggleContext, options: ToggleOptions = {}) {
     if (!select(input.checked, change)) settleAfterChange(input);
   };
 
+  // Toggled before the instance started, in a page the server rendered, or
+  // restored by the browser: read once, before the binder writes the state
+  // over it (#518). A custom element took it as its default, and its group
+  // adopts that.
+  let isNew = true;
+  ctx.effect(() => {
+    if (!isNew) return;
+    isNew = false;
+    const input = partElement(ctx, 'input') as HTMLInputElement | null;
+    if (!input || input.checked === input.defaultChecked) return;
+    if (input.checked === isSelected()) return;
+    if (input.checked === (props.isSelected.get() === true)) return;
+    select(input.checked, changeOf('press', undefined, input));
+  });
+
   // Read-only and a focusable disabled control: the browser puts back
   // `checked` and `indeterminate` after a cancelled click, and fires no
   // `input` or `change`.

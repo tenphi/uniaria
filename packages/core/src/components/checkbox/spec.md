@@ -191,7 +191,9 @@ accessibility tree reads only the properties), and ARIA in HTML disallows it.
   again afterwards. A reset leaves `indeterminate` alone, natively and here.
 - **Before JavaScript.** The element adopts the input's `checked` property
   as `defaultSelected` on upgrade: the markup's `checked`, or a click before
-  the script loaded.
+  the script loaded. In React and Vue, a click before hydration counts as a
+  press: it stays, and is reported once as `selectedChange` (#518). Switch
+  does the same.
 
 ## Keyboard
 

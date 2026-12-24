@@ -76,6 +76,28 @@ Everything UniAria writes after the first render goes straight to the DOM,
 without a render. Style the state attributes, not framework state, and the
 page looks right from the first paint after hydration.
 
+## What people do before hydration
+
+A page from the server can be used before its scripts load. In React and Vue,
+UniAria keeps what a person did in a native control by then, and calls your
+change callback once, as if they had done it after hydration:
+
+- text typed into a text field, a number field, a combo box or a tag field;
+- a checkbox or a switch turned on or off, and a radio picked;
+- a slider moved with the keyboard.
+
+If focus has already left a number field, a combo box or a tag field, its text
+is committed right away, as on blur. A controlled value asks your component as
+usual, so you can still refuse the change.
+
+A radio picked in an uncontrolled group without a default becomes the group's
+default instead, without a callback. Custom elements do the same with text and
+ticks: what a control holds when its element upgrades is its starting state.
+
+One case is React's own: it writes a `<textarea>`'s `defaultValue` over the
+typed text as it hydrates, so early text survives only in a `<textarea>` that
+has no default.
+
 ## Saved preferences
 
 The server can't read localStorage or sessionStorage, so a choice saved

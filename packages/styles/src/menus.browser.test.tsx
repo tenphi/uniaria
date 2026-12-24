@@ -284,6 +284,47 @@ describe.each(adapters)('%s', (_name, mount) => {
   });
 });
 
+describe('the soft text of an item', () => {
+  afterEach(async () => {
+    await emulateMedia({ forcedColors: null });
+    await releaseInput();
+    await pointer.move(page.sentinel);
+    unmount();
+  });
+
+  // The row stops following the system's colors while highlighted, so a
+  // color of the palette's would stay on the system's highlight (#519).
+  test.runIf(isChromium)(
+    'in forced colors, takes the text color of the highlight',
+    async () => {
+      await emulateMedia({ forcedColors: 'active' });
+      await mountHtml(`
+        <uni-menu default-open>
+          <button data-uni-part="menu-trigger">File</button>
+          <div data-uni="menu">
+            <div data-element="List">
+              <div data-element="Item" data-key="rename">
+                <span data-element="ItemLabel" data-key="rename">Rename</span>
+                <span data-element="ItemDescription" data-key="rename">
+                  Keeps its place
+                </span>
+                <kbd data-element="ItemShortcut" data-key="rename">F2</kbd>
+              </div>
+            </div>
+          </div>
+        </uni-menu>`);
+      await pointer.move(item('rename'));
+      await settle();
+      const text = rgba(systemColor('HighlightText'));
+      expect(rgba(style(item('rename')).color)).toEqual(text);
+      for (const part of ['ItemDescription', 'ItemShortcut']) {
+        const soft = item('rename').querySelector(`[data-element="${part}"]`)!;
+        expect(rgba(style(soft).color), part).toEqual(text);
+      }
+    },
+  );
+});
+
 describe('the root of the menu', () => {
   afterEach(unmount);
 

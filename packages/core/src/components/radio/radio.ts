@@ -169,8 +169,25 @@ export const radio = defineBehavior({
         group()?.api.adopt(value);
       }
     };
+    // Picked before the instance started, in a page the server rendered, or
+    // restored by the browser, while the group has a value or an owner, so
+    // it adopts nothing: asked for once, as a press (#518).
+    let isNew = true;
+    const askPicked = () => {
+      if (!isNew) return;
+      isNew = false;
+      const input = partElement(ctx, 'input') as HTMLInputElement | null;
+      const value = props.value();
+      if (!input?.checked || input.defaultChecked || value === undefined)
+        return;
+      if (isDisabled() || isReadOnly() || isSelected()) return;
+      group()?.api.select(value, input);
+    };
     // Read as it attaches, before the binder writes the group's state to it.
-    ctx.effect(joinChecked);
+    ctx.effect(() => {
+      joinChecked();
+      askPicked();
+    });
     ctx.watch(() => partElement(ctx, 'input'), joinChecked);
     ctx.watch(() => group()?.instance, joinChecked);
 

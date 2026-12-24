@@ -204,7 +204,13 @@ and React never controls the input.
   native reset and resets its own fields.
 - **Before JavaScript.** The element adopts the input's current `value` as
   `defaultValue` on upgrade: the markup's value, or what the user typed
-  before the script loaded (Resolved questions 5).
+  before the script loaded (Resolved questions 5). In React and Vue, what
+  the user typed into the server's HTML before hydration counts as typed: it
+  stays, with its caret, and is reported once as `valueChange` (#518). Every
+  text control built on TextInput does the same, and settles the text at
+  once, as on blur, when focus has left the input already. React writes a
+  `<textarea>`'s default over it as it hydrates, so there it stays only
+  without one.
 
 ## Filtering keystrokes
 
