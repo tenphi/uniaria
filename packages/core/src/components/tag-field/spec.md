@@ -747,6 +747,14 @@ label "Recipients"; the scenarios will probe them:
 | a refusal shown                          | Field's error announcement: `"ana@" is not a valid value`                                                                                                  |
 | the hidden select                        | nothing                                                                                                                                                    |
 
+Heard with the real screen readers on 2026-12-24 (step 3), in React and the
+elements alike:
+
+| State                          | VoiceOver                               | NVDA                                       |
+| ------------------------------ | --------------------------------------- | ------------------------------------------ |
+| the create option, highlighted | `Add "an" (3 of 3)`                     | `Add an, not selected, 3 of 3`             |
+| Space on the clear button      | `Recipients edit text. Removed Ana, Bo` | `Removed Ana, Bo. Recipients, edit, blank` |
+
 ## Adapter surface
 
 ```tsx
