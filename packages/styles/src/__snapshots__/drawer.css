@@ -51,11 +51,15 @@
 
 [data-uni="drawer"]:where(:not([data-exiting]):not([data-open])) { overflow: auto; }
 
-[data-uni="drawer"] { box-sizing: border-box; padding: calc(1.5 * var(--uni-gap)); border: var(--uni-border-width) solid transparent; background-color: var(--uni-surface-color); color: var(--uni-text-color); --current-color: var(--uni-text-color); box-shadow:  0 var(--uni-gap) calc(4 * var(--uni-gap)) var(--uni-shadow-color); outline: 0 solid transparent; font-size: var(--uni-font-size); line-height: var(--uni-line-height); }
+[data-uni="drawer"] { box-sizing: border-box; padding: calc(1.5 * var(--uni-gap)); background-color: var(--uni-surface-color); color: var(--uni-text-color); --current-color: var(--uni-text-color); box-shadow:  0 var(--uni-gap) calc(4 * var(--uni-gap)) var(--uni-shadow-color); outline: 0 solid transparent; font-size: var(--uni-font-size); line-height: var(--uni-line-height); }
 
 [data-uni="drawer"]:where(:not([data-side="bottom"]):not([data-side="end"]):not([data-side="start"]):not([data-side="top"])) { inline-size: 22.5rem; min-inline-size: min(18rem, calc(100dvw - calc(8 * var(--uni-gap)))); max-inline-size: calc(100dvw - calc(8 * var(--uni-gap))); block-size: fit-content; min-block-size: initial; max-block-size: calc(100dvh - calc(8 * var(--uni-gap))); border-radius: calc(var(--uni-radius) + calc(0.5 * var(--uni-gap))); }
 
 [data-uni="drawer"]:where(:not([data-side="bottom"]):not([data-side="top"])) { margin: auto; }
+
+@media (not (prefers-contrast: more)) {
+  [data-uni="drawer"] { border: var(--uni-border-width) solid transparent; }
+}
 
 @media (not (prefers-reduced-motion: reduce)) {
   [data-uni="drawer"]:where([data-side])::backdrop { opacity: var(--drawer-progress); }
@@ -112,6 +116,10 @@
 [data-uni="drawer"]:where(:is([data-side="bottom"], [data-side="top"])) { inline-size: auto; min-inline-size: 100dvw; max-inline-size: 40rem; block-size: fit-content; min-block-size: initial; max-block-size: calc(100dvh - calc(4 * var(--uni-gap))); }
 
 [data-uni="drawer"]:where([data-side="bottom"]) { margin: auto auto 0 auto; border-radius: calc(var(--uni-radius) + calc(0.5 * var(--uni-gap))) calc(var(--uni-radius) + calc(0.5 * var(--uni-gap))) 0 0; }
+
+@media (prefers-contrast: more) {
+  [data-uni="drawer"] { border: var(--uni-border-width) solid var(--uni-border-color); }
+}
 
 [data-uni="drawer"]:where([data-side="start"]) { margin-inline: 0 auto; }
 

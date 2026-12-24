@@ -133,7 +133,11 @@
 
 [data-uni="command-palette"]:where(:not([data-exiting]):not([data-open])) { overflow: hidden; }
 
-[data-uni="command-palette"] { box-sizing: border-box; inline-size: 32rem; min-inline-size: min(18rem, calc(100dvw - calc(8 * var(--uni-gap)))); max-inline-size: calc(100dvw - calc(8 * var(--uni-gap))); block-size: fit-content; min-block-size: initial; max-block-size: 75dvh; margin: 12.5dvh auto auto auto; padding: calc(1.5 * var(--uni-gap)); border: var(--uni-border-width) solid transparent; border-radius: calc(var(--uni-radius) + calc(0.5 * var(--uni-gap))); background-color: var(--uni-surface-color); color: var(--uni-text-color); --current-color: var(--uni-text-color); box-shadow:  0 var(--uni-gap) calc(4 * var(--uni-gap)) var(--uni-shadow-color); outline: 0 solid transparent; font-size: var(--uni-font-size); line-height: var(--uni-line-height); }
+[data-uni="command-palette"] { box-sizing: border-box; inline-size: 32rem; min-inline-size: min(18rem, calc(100dvw - calc(8 * var(--uni-gap)))); max-inline-size: calc(100dvw - calc(8 * var(--uni-gap))); block-size: fit-content; min-block-size: initial; max-block-size: 75dvh; margin: 12.5dvh auto auto auto; padding: calc(1.5 * var(--uni-gap)); border-radius: calc(var(--uni-radius) + calc(0.5 * var(--uni-gap))); background-color: var(--uni-surface-color); color: var(--uni-text-color); --current-color: var(--uni-text-color); box-shadow:  0 var(--uni-gap) calc(4 * var(--uni-gap)) var(--uni-shadow-color); outline: 0 solid transparent; font-size: var(--uni-font-size); line-height: var(--uni-line-height); }
+
+@media (not (prefers-contrast: more)) {
+  [data-uni="command-palette"] { border: var(--uni-border-width) solid transparent; }
+}
 
 [data-uni="command-palette"]:where(:is([data-entering], [data-exiting]))::backdrop { opacity: 0; }
 
@@ -228,6 +232,10 @@
 [data-uni="command-palette"]:where(:is([data-entering], [data-exiting])) { opacity: 0; translate: 0 calc(-3 * var(--uni-gap)); }
 
 [data-uni="command-palette"]:where(:is([data-exiting], [data-open])) { overflow: hidden; display: flex; gap: calc(1.5 * var(--uni-gap)); flex-flow: column; }
+
+@media (prefers-contrast: more) {
+  [data-uni="command-palette"] { border: var(--uni-border-width) solid var(--uni-border-color); }
+}
 
 @media (forced-colors: active) {
   [data-uni="command-palette"] [data-element="Close"]:where(:not([data-uni="command-palette"] [data-uni]:not([data-uni="command-palette"]) *)):where([data-focus-visible]) { outline: var(--uni-outline-width) solid highlight; outline-offset: var(--uni-border-width); }

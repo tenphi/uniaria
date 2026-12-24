@@ -102,6 +102,7 @@ export const STATES = {
   '@uni-labelled': ':has(> Label)',
   '@uni-reduced-motion': '@media(prefers-reduced-motion: reduce)',
   '@uni-forced-colors': '@media(forced-colors: active)',
+  '@uni-more-contrast': '@media(prefers-contrast: more)',
   // A finger, whose target needs room (WCAG 2.5.8): a splitter's handle.
   '@uni-coarse-pointer': '@media(pointer: coarse)',
 } as const;
