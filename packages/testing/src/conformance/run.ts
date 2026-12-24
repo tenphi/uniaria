@@ -116,9 +116,14 @@ async function settleFrames(): Promise<void> {
   const timeout = new Promise((resolve) => {
     setTimeout(resolve, FRAMES_TIMEOUT);
   });
+  const at: number[] = [performance.now()];
   for (let count = 0; count < 3; count++) {
     await Promise.race([new Promise(requestAnimationFrame), timeout]);
+    at.push(performance.now());
   }
+  console.warn(
+    `FRAMES538 ${JSON.stringify(at.slice(1).map((time, index) => Math.round(time - at[index]!)))}`,
+  );
   content.remove();
 }
 

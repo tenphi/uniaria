@@ -24,6 +24,7 @@
  */
 
 import { createAgent } from '@uniaria/core/agent';
+import { record } from '../probe-538';
 import { defineConformance, h } from '@uniaria/testing';
 import type {
   KeyboardInput,
@@ -307,12 +308,19 @@ export const menuConformance = defineConformance<MenuProps, MenuState>(
       scenario(
         'while open, the trigger is expanded and controls the list, and every part is open',
         async ({ mount, keyboard }) => {
+          const start = performance.now();
           const mounted = await mount({
             template: menu({ hasHeader: true }),
             props: { items: ACTIONS },
           });
+          const probe = record(mounted, start);
+          probe.note('mounted');
           const parts = ['trigger', 'root', 'header', 'list', 'footer'];
-          await openWith(mounted, keyboard);
+          trigger(mounted).focus();
+          await keyboard.press('Enter');
+          probe.note('Enter pressed');
+          await expect.poll(() => isOpen(mounted)).toBe(true);
+          probe.note('seen open');
           const button = trigger(mounted);
           expect(button.getAttribute('aria-controls')).toBe(
             mounted.part('list').id,
@@ -320,7 +328,14 @@ export const menuConformance = defineConformance<MenuProps, MenuState>(
           expectOnParts(mounted, parts, 'data-open', true);
           expect(mounted.part('header').hasAttribute('role')).toBe(false);
           await keyboard.press('Escape');
-          await closed(mounted);
+          probe.note('Escape pressed');
+          await expect
+            .poll(() => isShown(mounted), { timeout: 8000 })
+            .toBe(false);
+          probe.note('seen closed');
+          await new Promise((resolve) => setTimeout(resolve, 300));
+          probe.stop();
+          console.warn(`PROBE538 ${JSON.stringify(probe.log)}`);
           expect(button.hasAttribute('aria-controls')).toBe(false);
           expectOnParts(mounted, parts, 'data-open', false);
         },
