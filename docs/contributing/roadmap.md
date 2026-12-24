@@ -24,11 +24,11 @@ yet comes first.
 In this order (owner, 2026-12-22). The owner approves a spec before work on
 each one starts (see [Component workflow](./component-workflow.md)).
 
-| Next                                                   | Why now                                                                                 | What it builds on                                                     |
-| ------------------------------------------------------ | --------------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
-| **Drawer**                                             | [Drawer](../components/drawer.mdx) is here: one that leaves the page usable comes later | Dialog, `createDrag`, [`createSpring`](../api/motion.md#createspring) |
-| **Progress, Meter, Pagination, one-time code, Rating** | Small, and each one is a case somebody builds by hand                                   | Field, RadioGroup, Button                                             |
-| **FileInput, ColorPicker, Carousel**                   | Larger, and asked for less often                                                        | Area, Slider, scroll snap                                             |
+| Next                                       | Why now                                                                                                                        | What it builds on                                                     |
+| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------- |
+| **Drawer**                                 | [Drawer](../components/drawer.mdx) is here: one that leaves the page usable comes later                                        | Dialog, `createDrag`, [`createSpring`](../api/motion.md#createspring) |
+| **Progress, Meter, one-time code, Rating** | Small, and each one is a case somebody builds by hand. Pagination comes with them as a helper and a docs page, not a component | Field, RadioGroup, Button                                             |
+| **FileInput, ColorPicker, Carousel**       | Larger, and asked for less often                                                                                               | Area, Slider, scroll snap                                             |
 
 [Issue #362](https://github.com/tenphi/uniaria/issues/362) has the full list,
 with what each component reuses.
