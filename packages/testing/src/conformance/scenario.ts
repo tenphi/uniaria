@@ -103,7 +103,11 @@ export interface ScreenReaderInput {
    * until it stops speaking.
    */
   type(text: string): Promise<void>;
-  /** Moves the screen reader's own cursor to the next item. */
+  /**
+   * Moves the screen reader's own cursor to the next item, wherever the
+   * keyboard focus is. From a text field, NVDA leaves its focus mode first,
+   * whose arrow keys would move in the text.
+   */
   next(): Promise<void>;
   /**
    * What the screen reader holds for the element with keyboard focus: NVDA
