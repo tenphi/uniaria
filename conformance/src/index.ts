@@ -53,6 +53,7 @@ import { dialogConformance } from './dialog/dialog.conformance';
 import { dialogItemsConformance } from './dialog/items.conformance';
 import { disclosureConformance } from './disclosure/disclosure.conformance';
 import { disclosureGroupConformance } from './disclosure-group/disclosure-group.conformance';
+import { drawerConformance } from './drawer/drawer.conformance';
 import { fieldConformance } from './field/field.conformance';
 import { fieldsetControlsConformance } from './fieldset/controls.conformance';
 import { fieldsetConformance } from './fieldset/fieldset.conformance';
@@ -416,4 +417,6 @@ export const suites = [
   commandListPopoverConformance,
   // Step 2: CommandPalette (phase 49).
   commandPaletteConformance,
+  // The Drawer spec, step 1: a drawer that drags (phase 51).
+  drawerConformance,
 ];
