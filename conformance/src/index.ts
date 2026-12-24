@@ -55,6 +55,8 @@ import { dialogConformance } from './dialog/dialog.conformance';
 import { dialogItemsConformance } from './dialog/items.conformance';
 import { disclosureConformance } from './disclosure/disclosure.conformance';
 import { disclosureGroupConformance } from './disclosure-group/disclosure-group.conformance';
+import { meterConformance } from './meter/meter.conformance';
+import { progressConformance } from './progress/progress.conformance';
 import { drawerConformance } from './drawer/drawer.conformance';
 import { drawerKeyboardConformance } from './drawer/keyboard.conformance';
 import { drawerSnapPointsConformance } from './drawer/snap-points.conformance';
@@ -430,4 +432,7 @@ export const suites = [
   drawerSnapPointsConformance,
   // Step 3: the keyboard on a phone (phase 54).
   drawerKeyboardConformance,
+  // The Progress and Meter spec (phase 57).
+  progressConformance,
+  meterConformance,
 ];
