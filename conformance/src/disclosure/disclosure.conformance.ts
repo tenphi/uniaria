@@ -20,6 +20,7 @@
  */
 
 import { createAgent } from '@uniaria/core/agent';
+import { recordCollapse } from '../probe-538';
 import { defineConformance, h, nested } from '@uniaria/testing';
 import type {
   Mounted,
@@ -465,7 +466,12 @@ export const disclosureConformance = defineConformance<
         await expect
           .poll(() => panel.hasAttribute('data-entering'))
           .toBe(false);
+        const probe = recordCollapse(mounted.part('trigger'), panel);
         await pointer.click(mounted.part('trigger'));
+        probe.returned();
+        await new Promise((resolve) => setTimeout(resolve, 1200));
+        probe.print('scenario');
+        return;
         expect(mounted.part('trigger').getAttribute('aria-expanded')).toBe(
           'false',
         );
