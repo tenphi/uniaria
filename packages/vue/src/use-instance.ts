@@ -89,6 +89,15 @@ interface PartCache {
   readonly handler: (event: Event) => void;
 }
 
+/** An attribute the consumer wrote over a part's, as the element had it. */
+interface Overridden {
+  readonly part: string;
+  /** An item part's key; none for a named part. */
+  readonly key: string | undefined;
+  readonly name: string;
+  readonly actual: string | null;
+}
+
 export interface Internal<D extends AnyDefinition> {
   readonly instance: Instance<D>;
   readonly binder: Binder;
@@ -108,6 +117,10 @@ export interface Internal<D extends AnyDefinition> {
   readonly attached: Map<string, Element | null>;
   /** Hands `attaching` to the binder; stable, so Vue queues it once. */
   readonly flush: () => void;
+  /** In development: what to report once the definition saw the element. */
+  overridden?: Overridden[];
+  /** Whether the binder writes to an element as it attaches. */
+  isStarted?: boolean;
   /** With owner support: the lookups, and what this one provides. */
   owners?: OwnerLookups;
   /** What `connect()` returned for the first render: the parts' `defaults`. */
@@ -178,26 +191,48 @@ export function toElement(target: unknown): Element | null {
 }
 
 /**
- * Warns when the element's attributes differ from the part props Vue
- * rendered: the template, or a parent's fallthrough attributes, wrote an
- * attribute the binder owns, which the binder would silently overwrite.
+ * Notes where the element's attributes differ from the part props Vue just
+ * rendered: the template, or a parent's fallthrough attributes, wrote an attribute the binder owns, which it would silently
+ * overwrite. `reportOverridden()` tells, once the definition has seen the
+ * element, since it may keep the consumer's, as Menu's trigger keeps its
+ * `aria-haspopup`.
  */
 function checkOwnership<D extends AnyDefinition>(
   internal: Internal<D>,
-  part: string,
+  { part, key, rendered }: Attaching,
   element: Element,
-  rendered: PartProps | undefined,
 ): void {
-  // A named part keeps an id the template gives it after `v-bind`, and the
-  // binder points every reference at it; an item's id is made from its key.
-  const isItem =
-    internal.instance.definition.itemParts?.includes(part) ?? false;
   for (const [name, value] of Object.entries(rendered?.attrs ?? {})) {
-    if (name === 'id' && !isItem) continue;
+    // A named part keeps an id the template gives it after `v-bind`, and the
+    // binder points every reference at it; an item's id is made from its key.
+    if (name === 'id' && key === undefined) continue;
     const actual = element.getAttribute(name);
     if (actual === (value ?? null)) continue;
+    (internal.overridden ??= []).push({ part, key, name, actual });
+  }
+}
+
+/**
+ * Warns about what `checkOwnership()` noted and the definition doesn't keep:
+ * as the instance starts, before the binder writes, or for a part that
+ * attaches later, right after it did.
+ */
+function reportOverridden<D extends AnyDefinition>(
+  internal: Internal<D>,
+): void {
+  const list = internal.overridden?.splice(0);
+  if (!list?.length) return;
+  const { instance } = internal;
+  const connected = instance.connect() as Readonly<Record<string, PartProps>>;
+  for (const { part, key, name, actual } of list) {
+    const props =
+      key === undefined
+        ? connected[part]
+        : instance.connectItem(part as never, key);
+    const attrs = props?.attrs ?? {};
+    if (!(name in attrs) || (attrs[name] ?? null) === actual) continue;
     warn(
-      `${internal.instance.definition.name}: "${name}" on the ${part} part is ` +
+      `${instance.definition.name}: "${name}" on the ${part} part is ` +
         `written by UniAria, but the element has ${actual === null ? 'none' : `"${actual}"`}. ` +
         'Pass it as a prop, or drop it from the template.',
     );
@@ -210,17 +245,19 @@ function flushAttaching<D extends AnyDefinition>(internal: Internal<D>): void {
   const list = Array.from(internal.attaching);
   internal.attaching.clear();
   internal.instance.batch(() => {
-    for (const [id, { part, key, element, rendered }] of list) {
+    for (const [id, entry] of list) {
+      const { part, key, element } = entry;
       const { instance } = internal;
       if (element && isDevelopmentMode && checked.get(element) !== instance) {
         checked.set(element, instance);
-        checkOwnership(internal, part, element, rendered);
+        checkOwnership(internal, entry, element);
       }
       internal.attached.set(id, element);
       if (key === undefined) internal.binder.attach(part, element);
       else internal.binder.attachItem(part, key, element);
     }
   });
+  if (isDevelopmentMode && internal.isStarted) reportOverridden(internal);
 }
 
 /**
@@ -396,12 +433,15 @@ export function useInstance<D extends AnyDefinition>(
     // as it shows.
     instance.batch(() => {
       instance.start();
+      if (isDevelopmentMode) reportOverridden(internal);
       binder.start();
     });
+    internal.isStarted = true;
     internal.owners?.start();
     instance.sync();
     stop = () => {
       internal.owners?.stop();
+      internal.isStarted = false;
       binder.stop();
       instance.stop();
     };

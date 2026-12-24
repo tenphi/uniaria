@@ -6,6 +6,7 @@
  */
 
 import type { AnyDefinition, PartProps } from '@uniaria/core';
+import { isDevelopmentMode } from '@uniaria/core/dom';
 import type { SyntheticEvent } from 'react';
 
 import { reactEventName } from './props';
@@ -15,6 +16,7 @@ import {
   isUnchecked,
   listenNatively,
   liveDefaults,
+  reportOverridden,
   toReactAttrs,
 } from './use-instance';
 
@@ -68,6 +70,7 @@ function flushAttaching(internal: Internal<AnyDefinition>): void {
       internal.binder.attachItem(part, key, element);
     }
   });
+  if (isDevelopmentMode && internal.isStarted) reportOverridden(internal);
 }
 
 function itemsOf(internal: Internal<AnyDefinition>): ItemState {
@@ -101,7 +104,7 @@ function createGetItemProps(
         const { cache, rendered, attaching, listeners } = itemsOf(current);
         const entry = cache.get(id);
         if (isUnchecked(element, current.instance)) {
-          checkOwnership(current, part, element!, entry?.rendered?.props);
+          checkOwnership(current, part, element!, key, entry?.rendered?.props);
         }
         let listener = listeners.get(part);
         if (!listener) {

@@ -3,6 +3,7 @@ import { button } from '@uniaria/core/button';
 import { createRovingFocus, mergePartProps } from '@uniaria/core/dom';
 import { field } from '@uniaria/core/field';
 import type { ButtonProps } from '@uniaria/core/button';
+import { menu } from '@uniaria/core/menu';
 import { popover } from '@uniaria/core/popover';
 import { toggleButton } from '@uniaria/core/toggle-button';
 import { keyboard, pointer, releaseInput } from '@uniaria/testing/browser';
@@ -283,6 +284,50 @@ describe('development warnings', () => {
     expect(messages.some((message) => message.includes('"data-pressed"'))).toBe(
       true,
     );
+  });
+
+  it('says nothing of an attribute the definition keeps, at mount or later', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    function Actions({ isShown }: { isShown: boolean }) {
+      const ui = useBehavior(menu, {});
+      return (
+        isShown && (
+          <button {...ui.parts.trigger} aria-haspopup="dialog">
+            Actions
+          </button>
+        )
+      );
+    }
+    for (const isShownFirst of [true, false]) {
+      const container = render(<Actions isShown={isShownFirst} />);
+      if (!isShownFirst) rerender(<Actions isShown />);
+      const trigger = container.querySelector('button')!;
+      expect(trigger.getAttribute('aria-haspopup')).toBe('dialog');
+    }
+    const messages = warn.mock.calls.map(([message]) => String(message));
+    warn.mockRestore();
+    expect(
+      messages.filter((message) => message.includes('written by UniAria')),
+    ).toEqual([]);
+  });
+
+  it('warns about a part that attaches later too', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    function Late({ isShown }: { isShown: boolean }) {
+      const ui = useBehavior(button, {});
+      return isShown ? (
+        <button {...ui.parts.root} type="submit">
+          Save
+        </button>
+      ) : null;
+    }
+    render(<Late isShown={false} />);
+    rerender(<Late isShown />);
+    const messages = warn.mock.calls.map(([message]) => String(message));
+    warn.mockRestore();
+    expect(
+      messages.filter((message) => message.includes('"type"')),
+    ).toHaveLength(1);
   });
 
   it('warns when the JSX replaces the data-uni of the root', () => {

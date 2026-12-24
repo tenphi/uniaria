@@ -43,8 +43,10 @@ for internal state", and this package's [spec](./spec.md). Local rules:
   `.defaultValue` (`value` on the server, which a `<textarea>` renders as
   content) and `^checked`.
 - Warn in development when the template, or a parent's fallthrough
-  attributes, wrote an attribute the binder owns, checked when the element
-  reaches the binder. A named part's `id` isn't one.
+  attributes, wrote an attribute the binder owns, noted when the element
+  reaches the binder and told once the definition saw it, unless it keeps
+  the consumer's: a Menu trigger's `aria-haspopup`. A named part's `id`
+  isn't one.
 - The handle and the instance are `markRaw`.
 - Tests: render counts (zero for internal interactions), every props form,
   `<KeepAlive>`, `<Teleport>`, SSR + hydration, and compiled templates with
