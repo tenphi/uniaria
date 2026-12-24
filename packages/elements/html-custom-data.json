@@ -792,6 +792,20 @@
           ]
         },
         {
+          "name": "snap-points",
+          "description": {
+            "kind": "markdown",
+            "value": "The sizes it rests at."
+          }
+        },
+        {
+          "name": "default-snap-point",
+          "description": {
+            "kind": "markdown",
+            "value": "The starting `snapPoint`, while the `snapPoint` property is unset."
+          }
+        },
+        {
           "name": "drag-disabled",
           "description": {
             "kind": "markdown",

@@ -1421,6 +1421,39 @@ const GALLERIES: readonly Gallery[] = [
       </uni-drawer>`,
     layout: 'page',
   },
+  // At its small size, with the ring of its handle.
+  {
+    name: 'drawer-snap-points',
+    html: `
+      <uni-drawer default-open snap-points="240px full">
+        <button data-uni-part="drawer-trigger">Filters</button>
+        <dialog data-uni="drawer">
+          <div data-element="Handle" aria-label="Size"></div>
+          <h2 data-element="Title">Filters</h2>
+          <p data-element="Description">Show what is in stock.</p>
+          <div style="block-size: 200px"></div>
+          <button data-element="Close">Done</button>
+        </dialog>
+      </uni-drawer>`,
+    layout: 'page',
+    isFocused: true,
+  },
+  {
+    name: 'drawer-side-snap-points',
+    html: `
+      <uni-drawer default-open side="end" snap-points="240px full">
+        <button data-uni-part="drawer-trigger">Filters</button>
+        <dialog data-uni="drawer">
+          <div data-element="Handle" aria-label="Size"></div>
+          <h2 data-element="Title">Filters</h2>
+          <p data-element="Description">Show what is in stock.</p>
+          <div style="block-size: 200px"></div>
+          <button data-element="Close">Done</button>
+        </dialog>
+      </uni-drawer>`,
+    layout: 'page',
+    isFocused: true,
+  },
   {
     name: 'command-palette',
     html: `

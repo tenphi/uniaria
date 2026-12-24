@@ -99,7 +99,7 @@ describe('each surface declares the protocol the spec lists', () => {
       ['setOpen', 'setValue', 'clear', 'setQuery'],
     ],
     [dialog, 'dialog', ['open'], ['setOpen']],
-    [drawer, 'drawer', ['open'], ['setOpen']],
+    [drawer, 'drawer', ['open', 'snapPoint'], ['setOpen', 'setSnapPoint']],
     [popover, 'popover', ['open'], ['setOpen']],
     [tooltip, 'tooltip', ['open'], ['setOpen']],
     [tabs, 'tabs', ['value'], ['setValue']],

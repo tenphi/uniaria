@@ -381,7 +381,9 @@ describe('the built CSS', () => {
       '--panel-height',
       // How far a toast is swiped, which UniAria writes (ToastRegion spec).
       '--swipe-x',
+      // How far a drawer is out, and how much of it is past the edge.
       '--drawer-progress',
+      '--drawer-hidden-size',
       '--swipe-y',
       // A toast's place in a stack, which UniAria measures (as above).
       '--toast-index',

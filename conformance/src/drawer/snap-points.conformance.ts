@@ -9,6 +9,10 @@
  * Phase 53. Every scenario is skipped until the implementation raises the
  * adapters to it.
  *
+ * Phase 55 (owner, 2026-12-24, #530): at the right edge the handle says it is
+ * vertical, and Arrow Up and Down go by its value, so VoiceOver's "more" makes
+ * the drawer larger there too.
+ *
  * Not here, but in the implementation's own tests: a flick that passes a snap
  * point, a second finger, sizes that change under a finger, the reasons of
  * `snapPointChange`, and the element's `snap-points` attribute.
@@ -43,6 +47,8 @@ import type { MountedDrawer } from './fixtures';
 import type { DrawerProps, DrawerState, SnapPoint } from './types';
 
 const PHASE = { phase: 53 } as const;
+/** VoiceOver's "more" at the right edge (#530). */
+const PHASE_55 = { phase: 55 } as const;
 const TOUCH = { ...PHASE, needs: ['touch'] } as const;
 const READER = { ...PHASE, needs: ['screenReader'] } as const;
 
@@ -465,12 +471,13 @@ export const drawerSnapPointsConformance = defineConformance<
           await restsAt(drawer, x * 200, y * 200);
           const handle = handleOf(mounted);
           expect(handle.getAttribute('aria-orientation')).toBe(
-            // Without one at the top, for VoiceOver's "more" (#530).
+            // None at the top, and vertical at the right, for VoiceOver's
+            // "more" (#530).
             {
               bottom: 'vertical',
               top: null,
               left: 'horizontal',
-              right: 'horizontal',
+              right: 'vertical',
             }[edge],
           );
           handle.focus();
@@ -486,7 +493,7 @@ export const drawerSnapPointsConformance = defineConformance<
           expect(drawer.open).toBe(true);
           expect(document.activeElement).toBe(handle);
         },
-        PHASE,
+        edge === 'right' ? PHASE_55 : PHASE,
       );
     }
 
@@ -514,6 +521,37 @@ export const drawerSnapPointsConformance = defineConformance<
           expect(changes(mounted)).toEqual(['full', '100px']);
         },
         PHASE,
+      );
+    }
+
+    for (const [side, dir] of [
+      ['end', 'ltr'],
+      ['start', 'rtl'],
+    ] as const) {
+      scenario(
+        `at the right, side ${side}, ${dir}: ArrowUp makes it larger too, and ArrowDown smaller`,
+        async ({ mount, pointer, keyboard }) => {
+          const mounted = await mount({
+            template: page({ side, dir, handleName: 'Size' }),
+            props: { side, snapPoints: ['100px', 'full'] },
+            events: EVENTS,
+          });
+          await pointer.click(mounted.part('trigger'));
+          const drawer = root(mounted);
+          await expect.poll(() => drawer.open).toBe(true);
+          await restsAt(drawer, 200, 0);
+          handleOf(mounted).focus();
+          await keyboard.press('ArrowUp');
+          await restsAt(drawer, 0, 0);
+          await keyboard.press('ArrowDown');
+          await restsAt(drawer, 200, 0);
+          await keyboard.press('ArrowDown');
+          await pause(50);
+          await restsAt(drawer, 200, 0);
+          expect(changes(mounted)).toEqual(['full', '100px']);
+          expect(drawer.open).toBe(true);
+        },
+        PHASE_55,
       );
     }
 
