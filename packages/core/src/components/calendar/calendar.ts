@@ -92,6 +92,14 @@ export type CalendarSelectionMode = 'single' | 'multiple' | 'range';
  */
 export type CalendarValue = ISODate | readonly ISODate[] | null;
 
+/** The value a calendar reports in the mode `M`, so what your state holds. */
+export type CalendarValueOf<M extends CalendarSelectionMode> =
+  M extends 'multiple'
+    ? readonly ISODate[]
+    : M extends 'range'
+      ? readonly [start: ISODate, end: ISODate] | null
+      : ISODate | null;
+
 type Direction = 1 | -1;
 
 const flag = (isOn: boolean): string | undefined => (isOn ? '' : undefined);

@@ -45,7 +45,7 @@ const DAYS = [0, 1, 2, 3, 4, 5, 6];
 export function Departure(props: { onChange(date: string | null): void }) {
   const calendar = useCalendar({
     minValue: '2026-12-01',
-    onValueChange: (date) => props.onChange(date as string | null),
+    onValueChange: (date) => props.onChange(date),
   });
   const { parts, getItemProps } = calendar;
   return (
@@ -96,7 +96,7 @@ const emit = defineEmits<{ change: [date: string | null] }>();
 
 const { parts, getItemProps } = useCalendar({
   minValue: '2026-12-01',
-  onValueChange: (date) => emit('change', date as string | null),
+  onValueChange: (date) => emit('change', date),
 });
 </script>
 
@@ -493,7 +493,7 @@ On the element, it is a method: `departure.showDate(today)`.
 <Tab label="React">
 
 ```tsx
-const [date, setDate] = useState<CalendarValue>(null);
+const [date, setDate] = useState<string | null>(null);
 const calendar = useCalendar({ value: date, onValueChange: setDate });
 ```
 
@@ -502,7 +502,7 @@ const calendar = useCalendar({ value: date, onValueChange: setDate });
 
 ```vue
 <script setup lang="ts">
-const date = ref<CalendarValue>(null);
+const date = ref<string | null>(null);
 const calendar = useCalendar(() => ({
   value: date.value,
   onValueChange: (next) => (date.value = next),
@@ -524,9 +524,20 @@ departure.addEventListener('valuechange', (event) => {
 </Tab>
 </Tabs>
 
-`CalendarValue` comes from `@uniaria/core/calendar`. `null` is a value, "no
-date", and controls the calendar too. A controlled `month` works the same with
-`onMonthChange`: focus follows a key into the next month once you show it.
+`null` is a value, "no date", and controls the calendar too. In TypeScript, your
+state has the shape `selectionMode` gives it:
+
+| `selectionMode` | Your state                                      |
+| --------------- | ----------------------------------------------- |
+| `'single'`      | `string \| null`                                |
+| `'multiple'`    | `readonly string[]`                             |
+| `'range'`       | `readonly [start: string, end: string] \| null` |
+
+`CalendarValueOf<'range'>` from `@uniaria/core/calendar` is short for the last
+one, and `CalendarValue` covers all three.
+
+A controlled `month` works the same with `onMonthChange`: focus follows a key
+into the next month once you show it.
 
 ### Language
 

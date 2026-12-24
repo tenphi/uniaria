@@ -90,7 +90,7 @@ import {
   valuesOf,
 } from './values';
 
-export type { SliderRange, SliderValue } from './values';
+export type { SliderRange, SliderValue, SliderValueOf } from './values';
 
 const flag = (isOn: boolean): string | undefined => (isOn ? '' : undefined);
 
