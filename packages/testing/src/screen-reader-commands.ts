@@ -23,6 +23,7 @@ import type { BrowserCommand, BrowserCommandContext } from 'vitest/node';
 
 import type { ScreenReaderName } from './conformance/scenario';
 import {
+  askWithoutPauses,
   hearNvda,
   inOrder,
   listenToNvda,
@@ -32,6 +33,7 @@ import type {
   Heard,
   Listening,
   SpeakingClient,
+  VoiceOverPace,
 } from './screen-reader-listening';
 
 type Guidepup = typeof GuidepupModule;
@@ -58,18 +60,22 @@ interface Running {
 
 let running: Running | undefined;
 
+/**
+ * A file Guidepup keeps to itself. The package has no `exports`, so its files
+ * can be reached; `^0.40.0` keeps to one minor.
+ */
+const guidepupFile = (path: string): unknown =>
+  createRequire(import.meta.url)(`@guidepup/guidepup/lib/${path}`);
+
 /** Everything NVDA has said since it was first started. */
 let nvdaPhrases: string[] | undefined;
 
-/**
- * Hooks into the NVDA client Guidepup keeps to itself. The package has no
- * `exports`, so its files can be reached; `^0.40.0` keeps to one minor.
- */
+/** Hooks into the NVDA client Guidepup keeps to itself. */
 function phrasesOfNvda(): string[] {
   if (nvdaPhrases) return nvdaPhrases;
-  const { NVDAClient } = createRequire(import.meta.url)(
-    '@guidepup/guidepup/lib/windows/NVDA/NVDAClient.js',
-  ) as { NVDAClient: { prototype: SpeakingClient } };
+  const { NVDAClient } = guidepupFile('windows/NVDA/NVDAClient.js') as {
+    NVDAClient: { prototype: SpeakingClient };
+  };
   const phrases: string[] = [];
   hearNvda(NVDAClient.prototype, (phrase) => {
     phrases.push(phrase);
@@ -93,6 +99,9 @@ const isDiscovering = () => process.env.UNIARIA_SCREEN_READERS === 'discover';
 const VOICEOVER_SETTINGS = {
   settings: { SCRShouldOutputVOInstructions: false },
 };
+
+/** Where Guidepup says how long it waits between two questions. */
+const VOICEOVER_PACE = 'macOS/VoiceOver/constants.js';
 
 const delay = (ms: number) =>
   new Promise<void>((resolve) => setTimeout(resolve, ms));
@@ -341,6 +350,7 @@ export const uniScreenReaderStart: BrowserCommand<[]> = async (context) => {
   const guidepup = await import('@guidepup/guidepup');
   const reader = name === 'voiceover' ? guidepup.voiceOver : guidepup.nvda;
   if (name === 'nvda') phrasesOfNvda();
+  else askWithoutPauses(guidepupFile(VOICEOVER_PACE) as VoiceOverPace);
   await startReader(name, reader);
   try {
     if (name === 'voiceover') await enterPageWithVoiceOver(guidepup, context);

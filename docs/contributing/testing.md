@@ -308,7 +308,7 @@ Chromium, driven through `@guidepup/guidepup`. A scenario opts in with
 `needs: ['screenReader']`; those scenarios run only in this workflow, and
 only they run there. React and the elements each have a
 `conformance.screen-reader.test.ts` that runs them with
-`{ phase: 7, screenReader: true }`.
+`screenReader: true`.
 
 - **When.** Nightly at 03:00 UTC, and on demand from the Actions tab or with
   `gh workflow run screen-readers.yml`. A night with no new commit on `main`
@@ -327,9 +327,12 @@ only they run there. React and the elements each have a
   wait after each key until the reader stops speaking;
   `next()` moves the reader's own cursor; `spoken()` returns what it said
   since. NVDA is heard after the key too, so a scenario collects what a
-  component tells late in an `expect.poll`. `readFocus()` returns what it
-  holds for the focused element, for checks where the speech on arrival is
-  cut short. VoiceOver and NVDA word things differently (`checkbox` and
+  component tells late in an `expect.poll`. VoiceOver is asked for its last
+  phrase about every 110 ms, from about 0.7 s after the key, so what it got
+  before that and replaced is missing. It gives the newest phrase it got,
+  though it may still be saying another: a phrase in `spoken()` can be cut
+  short for a person. `readFocus()` returns what it holds for the focused element, for
+  checks where the speech on arrival is cut short. VoiceOver and NVDA word things differently (`checkbox` and
   `check box`), so scenarios match what they need to hear, not whole phrases.
 - **Writing a new scenario.** Run the workflow by hand with its `discover`
   input turned on. It sets `UNIARIA_SCREEN_READERS=discover`, and the run
