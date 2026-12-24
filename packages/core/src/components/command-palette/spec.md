@@ -396,7 +396,9 @@ CommandPalette:
 - **The shortcut closes it with `isDismissable: false` too.** It reports
   `openChange` and no `dismiss`, as a command and `close()` do.
 - **Focus after closing:** opened by its shortcut, focus goes back to where it was,
-  else to the trigger. Opened any other way, as Dialog does.
+  else to the trigger. Opened any other way, as Dialog does. The shortcut counts
+  for one opening, while focus is still where it was: an owner that refuses it may
+  open the palette later from somewhere else.
 - **It starts over once it is hidden,** after the exit animation. Opened again
   before that, it keeps its text.
 - **An owner of the text that answers late** sees the default text at once.

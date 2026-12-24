@@ -145,12 +145,14 @@ export const dialog = defineBehavior({
     let returnValue = '';
 
     /**
-     * Focus goes back to where it was before the trigger: CommandPalette
-     * opened by its shortcut, from anywhere on the page.
+     * Where focus was when a key asked to open it (CommandPalette's
+     * shortcut): it goes back there before the trigger. It counts for the
+     * next opening only, and only while focus is still there. An owner may
+     * answer late, or refuse and open it later from somewhere else.
      */
-    let shouldReturnBefore = false;
+    let keyOrigin: HTMLElement | null | undefined;
     const open = (change?: ChangeOptions) => {
-      shouldReturnBefore = false;
+      keyOrigin = undefined;
       returnValue = '';
       closing = null;
       isParentClose = false;
@@ -325,6 +327,8 @@ export const dialog = defineBehavior({
         if (typeof element.showModal !== 'function') return;
         const document = element.ownerDocument;
         const before = focusOrigin(document);
+        const isFromKey = keyOrigin === before;
+        keyOrigin = undefined;
         // A dialog opened from inside another returns focus there at last.
         const below = before?.closest('dialog');
         let isClosedByBrowser = false;
@@ -412,9 +416,10 @@ export const dialog = defineBehavior({
             !triggerElement?.contains(active) &&
             !(isClosedByBrowser && active === before);
           if (element.open) element.close(returnValue);
+          keyOrigin = undefined;
           // The trigger, else where focus was, else the dialog below
           // (Resolved questions 6).
-          const targets = shouldReturnBefore
+          const targets = isFromKey
             ? [before, triggerElement, below]
             : [triggerElement, before, below];
           if (props.shouldRestoreFocus()) {
@@ -489,8 +494,9 @@ export const dialog = defineBehavior({
       isShown,
       /** Opens it from a key, not the trigger (CommandPalette's shortcut). */
       openFromKey: (change: ChangeOptions) => {
+        const root = partElement(ctx, 'root');
         open(change);
-        shouldReturnBefore = true;
+        if (root) keyOrigin = focusOrigin(root.ownerDocument);
       },
       open: () => open(),
       /**

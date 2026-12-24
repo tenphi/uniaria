@@ -75,6 +75,56 @@ function render(app: React.ReactElement) {
   container.querySelector('button')!.focus();
 }
 
+/** A palette whose owner opens it from a button of its own too, `Tools`. */
+function Owned({ isRefusing = false }: { isRefusing?: boolean }) {
+  const [isOpen, setIsOpen] = useState(false);
+  return (
+    <>
+      <input aria-label="Notes" id="notes" />
+      <button id="tools" onClick={() => setIsOpen(true)}>
+        Tools
+      </button>
+      <Palette
+        isOpen={isOpen}
+        onOpenChange={(next) => {
+          if (!next || !isRefusing) setIsOpen(next);
+        }}
+      />
+    </>
+  );
+}
+const byId = (id: string) => document.getElementById(id)!;
+const trigger = () => dialog().previousElementSibling as HTMLElement;
+const field = () => dialog().querySelector('input')!;
+
+it('forgets its shortcut once closed: opened by its owner, focus goes to the trigger', async () => {
+  render(<Owned />);
+  byId('notes').focus();
+  await toggle();
+  await expect.poll(() => document.activeElement).toBe(field());
+  await keyboard.press('Escape');
+  await expect.poll(() => document.activeElement).toBe(byId('notes'));
+
+  byId('tools').focus();
+  await keyboard.press('Enter');
+  await expect.poll(() => document.activeElement).toBe(field());
+  await keyboard.press('Escape');
+  await expect.poll(() => document.activeElement).toBe(trigger());
+});
+
+it('forgets a shortcut its owner refused, once focus moved on', async () => {
+  render(<Owned isRefusing />);
+  byId('notes').focus();
+  await toggle();
+  expect(dialog().open).toBe(false);
+
+  byId('tools').focus();
+  await keyboard.press('Enter');
+  await expect.poll(() => document.activeElement).toBe(field());
+  await keyboard.press('Escape');
+  await expect.poll(() => document.activeElement).toBe(trigger());
+});
+
 it('starts over with a text and an open state whose owners answer 300 ms late', async () => {
   const asked: unknown[] = [];
   function Late() {
