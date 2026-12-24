@@ -33,6 +33,7 @@ export default defineConfig({
     'disclosure-group': 'src/components/disclosure-group.ts',
     'menu-list': 'src/components/menu-list.ts',
     'command-list': 'src/components/command-list.ts',
+    'command-palette': 'src/components/command-palette.ts',
     menu: 'src/components/menu.ts',
     'tag-group': 'src/components/tag-group.ts',
     'toast-region': 'src/components/toast-region.ts',

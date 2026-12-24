@@ -113,6 +113,93 @@ interface Move {
   readonly isKeyboard: boolean;
 }
 
+/** A command that ran: what CommandPalette closes by. */
+export interface CommandRun {
+  readonly key: string;
+  readonly event?: unknown;
+  /** Whether the action's wait resolved, once it settles, if it waits. */
+  readonly settled?: Promise<boolean>;
+}
+
+/**
+ * CommandList's props, which CommandPalette has too: it is a command list
+ * in a dialog, and an element adopts only into the definition it registers.
+ */
+export const commandProps = {
+  // The element reads them from its item and group parts while the
+  // consumer sets none, as MenuList's. What is typed filters by the
+  // command's own text, not by its shortcut or description.
+  items: prop<readonly unknown[]>([], {
+    attribute: false,
+    adopt: {
+      items: {
+        item: 'item',
+        section: 'group',
+        textPart: 'itemLabel',
+        textExcludes: ['itemDescription', 'itemShortcut', 'itemExtras'],
+        fields: {
+          'data-href': { field: 'href', type: 'text' },
+          'data-shortcut': { field: 'shortcut', type: 'text' },
+        },
+      },
+    },
+  }),
+  getKey: prop<((item: never) => string) | undefined>(undefined, {
+    attribute: false,
+  }),
+  getTextValue: prop<((item: never) => string) | undefined>(undefined, {
+    attribute: false,
+  }),
+  isItemDisabled: prop<((item: never) => boolean) | undefined>(undefined, {
+    attribute: false,
+  }),
+  getChildren: prop<
+    ((item: never) => readonly unknown[] | undefined) | undefined
+  >(undefined, { attribute: false }),
+  disabledKeys: prop<readonly string[]>([], { type: 'json' }),
+  getHref: prop<(item: never) => string | undefined>(defaultGetHref, {
+    attribute: false,
+  }),
+  getShortcut: prop<(item: never) => string | undefined>(defaultGetShortcut, {
+    attribute: false,
+  }),
+  // The element reads the input's text, as TextField's does.
+  inputValue: bindable('', {
+    attribute: false,
+    event: 'inputChange',
+    adopt: { part: 'input', property: 'value' },
+  }),
+  // A built-in filter's name, unset for `contains`, a function, or
+  // `false`, as Autocomplete's.
+  filter: prop<AutocompleteFilter | AutocompleteFilterMode | false | undefined>(
+    undefined,
+    { type: 'string' },
+  ),
+  getKeywords: prop<((item: never) => readonly string[]) | undefined>(
+    undefined,
+    { attribute: false },
+  ),
+  locale: prop<string | undefined>(undefined, { type: 'string' }),
+  isLoading: prop(false),
+  loadingDelay: prop(DEFAULT_LOADING_DELAY),
+  optionCountAnnouncement: prop<(count: number) => string>(defaultOptionCount, {
+    attribute: false,
+  }),
+  pendingAnnouncement: prop('Loading'),
+  shouldFocusWrap: prop(true),
+  isDisabled: prop(false),
+  labelledBy: prop<string | undefined>(undefined, { type: 'string' }),
+  inputId: prop<string | undefined>(undefined, {
+    attribute: false,
+    idOf: 'input',
+  }),
+  listId: prop<string | undefined>(undefined, {
+    attribute: false,
+    idOf: 'list',
+  }),
+  ...virtualProps,
+};
+
 export const commandList = defineBehavior({
   name: 'command-list',
   parts: ['root', 'label', 'wrapper', 'input', 'scroller', 'list', 'empty'],
@@ -126,80 +213,7 @@ export const commandList = defineBehavior({
     'group',
     'groupLabel',
   ],
-  props: {
-    // The element reads them from its item and group parts while the
-    // consumer sets none, as MenuList's. What is typed filters by the
-    // command's own text, not by its shortcut or description.
-    items: prop<readonly unknown[]>([], {
-      attribute: false,
-      adopt: {
-        items: {
-          item: 'item',
-          section: 'group',
-          textPart: 'itemLabel',
-          textExcludes: ['itemDescription', 'itemShortcut', 'itemExtras'],
-          fields: {
-            'data-href': { field: 'href', type: 'text' },
-            'data-shortcut': { field: 'shortcut', type: 'text' },
-          },
-        },
-      },
-    }),
-    getKey: prop<((item: never) => string) | undefined>(undefined, {
-      attribute: false,
-    }),
-    getTextValue: prop<((item: never) => string) | undefined>(undefined, {
-      attribute: false,
-    }),
-    isItemDisabled: prop<((item: never) => boolean) | undefined>(undefined, {
-      attribute: false,
-    }),
-    getChildren: prop<
-      ((item: never) => readonly unknown[] | undefined) | undefined
-    >(undefined, { attribute: false }),
-    disabledKeys: prop<readonly string[]>([], { type: 'json' }),
-    getHref: prop<(item: never) => string | undefined>(defaultGetHref, {
-      attribute: false,
-    }),
-    getShortcut: prop<(item: never) => string | undefined>(defaultGetShortcut, {
-      attribute: false,
-    }),
-    // The element reads the input's text, as TextField's does.
-    inputValue: bindable('', {
-      attribute: false,
-      event: 'inputChange',
-      adopt: { part: 'input', property: 'value' },
-    }),
-    // A built-in filter's name, unset for `contains`, a function, or
-    // `false`, as Autocomplete's.
-    filter: prop<
-      AutocompleteFilter | AutocompleteFilterMode | false | undefined
-    >(undefined, { type: 'string' }),
-    getKeywords: prop<((item: never) => readonly string[]) | undefined>(
-      undefined,
-      { attribute: false },
-    ),
-    locale: prop<string | undefined>(undefined, { type: 'string' }),
-    isLoading: prop(false),
-    loadingDelay: prop(DEFAULT_LOADING_DELAY),
-    optionCountAnnouncement: prop<(count: number) => string>(
-      defaultOptionCount,
-      { attribute: false },
-    ),
-    pendingAnnouncement: prop('Loading'),
-    shouldFocusWrap: prop(true),
-    isDisabled: prop(false),
-    labelledBy: prop<string | undefined>(undefined, { type: 'string' }),
-    inputId: prop<string | undefined>(undefined, {
-      attribute: false,
-      idOf: 'input',
-    }),
-    listId: prop<string | undefined>(undefined, {
-      attribute: false,
-      idOf: 'list',
-    }),
-    ...virtualProps,
-  },
+  props: commandProps,
   events: {
     action: event<string>({ isAction: true }),
     focusChange: event<boolean>(),
@@ -301,8 +315,12 @@ export const commandList = defineBehavior({
       part: 'list',
       announcement: props.pendingAnnouncement,
     });
+    /** What CommandPalette sets: nothing runs while it is closing. */
+    let isPaused = () => false;
+    const runListeners: ((ran: CommandRun) => void)[] = [];
     /** Enabled and not pending: a pending command runs nothing. */
-    const canRun = (key: string) => isEnabled(key) && !pending.isPending(key);
+    const canRun = (key: string) =>
+      isEnabled(key) && !pending.isPending(key) && !isPaused();
     const itemElement = (key: string) =>
       ctx.itemElement('item', key) as HTMLElement | null;
 
@@ -433,11 +451,19 @@ export const commandList = defineBehavior({
     const run = (key: string, runEvent?: unknown): boolean => {
       if (!canRun(key)) return false;
       moveTo(key, move()?.key === key && move()!.isKeyboard);
-      if (targets().hrefs.has(key)) return true;
-      pending.track(
-        ctx.emit('action', key, changeOf('option', runEvent, itemElement(key))),
-        key,
-      );
+      const settled = targets().hrefs.has(key)
+        ? undefined
+        : pending.track(
+            ctx.emit(
+              'action',
+              key,
+              changeOf('option', runEvent, itemElement(key)),
+            ),
+            key,
+          );
+      for (const listener of runListeners) {
+        listener({ key, event: runEvent, settled });
+      }
       return true;
     };
 
@@ -660,6 +686,16 @@ export const commandList = defineBehavior({
       } satisfies DomHandlers,
       pressHandlers: keeper.pressHandlers,
       itemHandlers,
+      /** Hears every command that runs (CommandPalette's closing). */
+      onRun(listener: (ran: CommandRun) => void) {
+        runListeners.push(listener);
+      },
+      /** Runs nothing while `read()` holds (CommandPalette's exit). */
+      pauseWhile(read: () => boolean) {
+        isPaused = read;
+      },
+      /** Highlights the first command again (CommandPalette starting over). */
+      forgetMove: () => moved.set(null),
       /**
        * Runs a command as a press does: the agent bridge's path (Agent
        * bridge). A link opens through its element's `click()`. Refused for a

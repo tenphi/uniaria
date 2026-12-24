@@ -144,7 +144,13 @@ export const dialog = defineBehavior({
     // The value the next native `close()` reports as `returnValue`.
     let returnValue = '';
 
+    /**
+     * Focus goes back to where it was before the trigger: CommandPalette
+     * opened by its shortcut, from anywhere on the page.
+     */
+    let shouldReturnBefore = false;
     const open = (change?: ChangeOptions) => {
+      shouldReturnBefore = false;
       returnValue = '';
       closing = null;
       isParentClose = false;
@@ -408,7 +414,9 @@ export const dialog = defineBehavior({
           if (element.open) element.close(returnValue);
           // The trigger, else where focus was, else the dialog below
           // (Resolved questions 6).
-          const targets = [triggerElement, before, below];
+          const targets = shouldReturnBefore
+            ? [before, triggerElement, below]
+            : [triggerElement, before, below];
           if (props.shouldRestoreFocus()) {
             // For what an action in it opened (Focus).
             noteReturn(element, targets);
@@ -477,6 +485,13 @@ export const dialog = defineBehavior({
       isRendered,
       isEntering: presence.isEntering,
       isExiting: presence.isExiting,
+      /** Open, or closed and still exiting. */
+      isShown,
+      /** Opens it from a key, not the trigger (CommandPalette's shortcut). */
+      openFromKey: (change: ChangeOptions) => {
+        open(change);
+        shouldReturnBefore = true;
+      },
       open: () => open(),
       /**
        * Asks to open the dialog, and returns a promise that settles with

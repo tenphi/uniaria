@@ -389,6 +389,21 @@ The rest:
 - **On the server** nothing is highlighted. Text typed before the page hydrates is
   taken as typed.
 
+CommandPalette:
+
+- **The shortcut is registered twice:** on the page, and within the palette, since a
+  modal dialog pauses the page's. Held down, it toggles once.
+- **The shortcut closes it with `isDismissable: false` too.** It reports
+  `openChange` and no `dismiss`, as a command and `close()` do.
+- **Focus after closing:** opened by its shortcut, focus goes back to where it was,
+  else to the trigger. Opened any other way, as Dialog does.
+- **It starts over once it is hidden,** after the exit animation. Opened again
+  before that, it keeps its text.
+- **An owner of the text that answers late** sees the default text at once.
+- **An action from an earlier opening** that ends late doesn't close the palette.
+- **The field takes focus** on opening, whatever comes before it. The consumer's own
+  `data-autofocus` wins.
+
 ## Resolved questions
 
 Decided by @tenphi on 2026-12-24, all as recommended (✅):

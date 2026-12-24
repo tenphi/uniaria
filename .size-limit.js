@@ -59,6 +59,7 @@ const COMPONENTS = {
   'menu-list': 'menuList',
   menu: 'menu',
   'command-list': 'commandList',
+  'command-palette': 'commandPalette',
   'tag-group': 'tagGroup',
   'toast-region': 'toastRegion',
   calendar: 'calendar',

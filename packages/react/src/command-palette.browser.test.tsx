@@ -1,0 +1,163 @@
+/**
+ * CommandPalette in React: two owners that answer late at once, what a closed
+ * palette costs, and the server's HTML.
+ */
+
+import { keyboard, releaseInput } from '@uniaria/testing/browser';
+import { StrictMode, useState } from 'react';
+import { flushSync } from 'react-dom';
+import { createRoot, hydrateRoot } from 'react-dom/client';
+import type { Root } from 'react-dom/client';
+import { renderToString } from 'react-dom/server';
+import { afterEach, expect, it, vi } from 'vitest';
+
+import { useCommandPalette } from './command-palette';
+import type { CommandPaletteHandle } from './command-palette';
+
+const ITEMS = [
+  { key: 'new', textValue: 'New file' },
+  { key: 'billing', textValue: 'Billing' },
+];
+
+let root: Root | undefined;
+
+afterEach(async () => {
+  await releaseInput();
+  root?.unmount();
+  root = undefined;
+  document.body.replaceChildren();
+  vi.restoreAllMocks();
+});
+
+type Props = Parameters<typeof useCommandPalette>[0];
+
+function Palette(
+  props: Partial<Props> & {
+    items?: typeof ITEMS;
+    onRender?: (handle: CommandPaletteHandle) => void;
+  },
+) {
+  const { onRender, items = ITEMS, ...rest } = props;
+  const palette = useCommandPalette({ items, shortcut: 'ctrl+k', ...rest });
+  onRender?.(palette);
+  return (
+    <>
+      <button {...palette.parts.trigger}>Search</button>
+      <dialog {...palette.parts.root} aria-label="Commands">
+        <input {...palette.parts.input} type="search" aria-label="Search" />
+        <div {...palette.parts.list} aria-label="Commands">
+          {items.map(({ key, textValue }) => (
+            <div key={key} {...palette.getItemProps('item', key)}>
+              {textValue}
+            </div>
+          ))}
+        </div>
+      </dialog>
+    </>
+  );
+}
+
+const input = () => document.querySelector('input')!;
+const dialog = () => document.querySelector('dialog')!;
+
+async function toggle() {
+  await keyboard.down('Control');
+  await keyboard.press('k');
+  await keyboard.up('Control');
+}
+
+function render(app: React.ReactElement) {
+  const container = document.createElement('div');
+  document.body.append(container);
+  root = createRoot(container);
+  flushSync(() => root!.render(app));
+  // The page needs focus somewhere for keys to reach it.
+  container.querySelector('button')!.focus();
+}
+
+it('starts over with a text and an open state whose owners answer 300 ms late', async () => {
+  const asked: unknown[] = [];
+  function Late() {
+    const [text, setText] = useState('');
+    const [isOpen, setIsOpen] = useState(false);
+    return (
+      <Palette
+        inputValue={text}
+        onInputChange={(next) => {
+          asked.push(next);
+          setTimeout(() => setText(next), 300);
+        }}
+        isOpen={isOpen}
+        onOpenChange={(next) => {
+          asked.push(next);
+          setTimeout(() => setIsOpen(next), 300);
+        }}
+      />
+    );
+  }
+  render(<Late />);
+  await toggle();
+  await expect.poll(() => document.activeElement).toBe(input());
+  await keyboard.press('b');
+  await keyboard.press('Enter');
+  await expect.poll(() => dialog().open).toBe(false);
+  expect(asked).toEqual([true, 'b', false, '']);
+  await toggle();
+  await expect.poll(() => document.activeElement).toBe(input());
+  await keyboard.press('n');
+  await new Promise((resolve) => setTimeout(resolve, 700));
+  expect(input().value).toBe('n');
+  expect(asked).toEqual([true, 'b', false, '', true, 'n']);
+});
+
+it('changes nothing while it is closed and the page is used', async () => {
+  let handle!: CommandPaletteHandle;
+  const items = Array.from({ length: 500 }, (_, index) => ({
+    key: `command-${index}`,
+    textValue: `Command ${index}`,
+  }));
+  render(
+    <>
+      <Palette items={items} onRender={(next) => (handle = next)} />
+      <input id="page" aria-label="Page" />
+    </>,
+  );
+  const page = document.querySelector<HTMLInputElement>('#page')!;
+  page.focus();
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  let changes = 0;
+  const stop = handle.instance.subscribe(() => changes++);
+  for (const key of ['a', 'ArrowDown', 'Enter', 'Escape']) {
+    await keyboard.press(key);
+  }
+  await new Promise((resolve) => setTimeout(resolve, 1200));
+  stop();
+  expect(changes).toBe(0);
+  expect(page.value).toBe('a');
+});
+
+it('hydrates closed, and opens once it is hydrated with defaultOpen', async () => {
+  const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+  const app = (
+    <StrictMode>
+      <Palette defaultOpen />
+    </StrictMode>
+  );
+  const container = document.createElement('div');
+  container.innerHTML = renderToString(app);
+  document.body.append(container);
+  expect(dialog().open).toBe(false);
+  root = hydrateRoot(container, app);
+  await expect.poll(() => document.activeElement).toBe(input());
+  expect(error).not.toHaveBeenCalled();
+});
+
+it('lets go of its shortcut as it unmounts', async () => {
+  const onOpenChange = vi.fn();
+  render(<Palette onOpenChange={onOpenChange} />);
+  await toggle();
+  expect(onOpenChange).toHaveBeenCalledTimes(1);
+  flushSync(() => root!.render(null));
+  await toggle();
+  expect(onOpenChange).toHaveBeenCalledTimes(1);
+});

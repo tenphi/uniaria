@@ -114,6 +114,7 @@ export default defineDocsConfig({
               '/components/menu-list',
               '/components/menu',
               '/components/command-list',
+              '/components/command-palette',
               '/components/tag-group',
               '/components/tag-field',
               '/components/tabs',

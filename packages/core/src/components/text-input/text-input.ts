@@ -327,6 +327,12 @@ export const textInput = defineBehavior({
       setText,
       changeText,
       takeLeft,
+      /**
+       * Sets the text as typing does: it shows at once, while an owner that
+       * holds the value answers late (CommandPalette starting over).
+       */
+      typeText: (typed: string, change: ChangeOptions) =>
+        apply(typed, change, true),
       isDisabled,
       /** Whether its element is a `<textarea>`, which agents see as one. */
       isTextarea: () => partElement(ctx, 'root')?.localName === 'textarea',
