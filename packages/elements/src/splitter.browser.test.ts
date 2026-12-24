@@ -250,10 +250,10 @@ describe('<uni-splitter>', () => {
     const inner = outer.querySelector<UniSplitterElement>('#inner')!;
     expect(outer.layout).toEqual({ files: 50, code: 50 });
     expect(inner.layout).toEqual({ source: 75, terminal: 25 });
-    expect(handle(inner, 'source').getAttribute('aria-orientation')).toBe(
+    expect(handle(inner, 'source').getAttribute('data-orientation')).toBe(
       'vertical',
     );
-    expect(handle(outer, 'files').getAttribute('aria-orientation')).toBe(
+    expect(handle(outer, 'files').getAttribute('data-orientation')).toBe(
       'horizontal',
     );
   });

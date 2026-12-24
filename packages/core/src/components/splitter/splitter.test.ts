@@ -373,12 +373,12 @@ describe('part props', () => {
     expect(instance.connect().root.attrs['data-disabled']).toBeUndefined();
   });
 
-  it('a vertical splitter stacks, its handles vertical sliders', () => {
+  it("a vertical splitter stacks, and its handles don't say they are vertical (#530)", () => {
     const instance = install({ orientation: 'vertical' });
     expect(instance.connect().root.style?.['flex-direction']).toBe('column');
-    expect(
-      instance.connectItem('handle', 'files').attrs['aria-orientation'],
-    ).toBe('vertical');
+    const { attrs } = instance.connectItem('handle', 'files');
+    expect(attrs['aria-orientation']).toBeUndefined();
+    expect(attrs['data-orientation']).toBe('vertical');
   });
 });
 
