@@ -58,6 +58,7 @@ export { toastRegionStyles } from './components/toast-region';
 export { calendarStyles } from './components/calendar';
 export { dateFieldStyles } from './components/date-field';
 export { timeFieldStyles } from './components/time-field';
+export { datePickerStyles } from './components/date-picker';
 export { tagFieldStyles } from './components/tag-field';
 export { menuStyles } from './components/menu';
 export { treeStyles } from './components/tree';

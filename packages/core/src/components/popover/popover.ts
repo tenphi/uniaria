@@ -292,6 +292,9 @@ export const popover = defineBehavior({
     const place = ctx.state<PopoverPlace | null>(null);
     const sourceElement = () => place.get()?.source ?? anchorElement();
     const isNested = () => place.get()?.isNested === true;
+    // Where Tab out of a non-modal one goes on from, when a composer opens
+    // it with focus elsewhere than on its trigger (`tabOutFrom()`).
+    let tabOrigin: (() => HTMLElement | null) | undefined;
     const isModal = () => !props.isNonModal() && !isNested();
 
     const trigger = ctx.use(
@@ -458,6 +461,7 @@ export const popover = defineBehavior({
       isActive: isShown,
       shouldContain: () => isModal() && isOpenNow() && !layer.isClosingPress(),
       shouldRestoreFocus: () => !isModal() && !isNested() && isOpenNow(),
+      tabOrigin: () => tabOrigin?.() ?? null,
     });
     // Off the stack while exiting: Escape and presses go to what's below.
     const layer = createLayer(ctx, {
@@ -808,6 +812,11 @@ export const popover = defineBehavior({
        * or trigger, until called with `null`. For composers only.
        */
       placeAt: (next: PopoverPlace | null) => place.set(next),
+      /**
+       * Names the element Tab goes on from past a non-modal one, in place of
+       * the one that had focus as it opened. For composers only.
+       */
+      tabOutFrom: (read: () => HTMLElement | null) => void (tabOrigin = read),
       /** Closes it as the user would, reporting `dismiss` (composers only). */
       dismiss: (reason: PopoverDismissReason, event?: unknown) =>
         requestClose(reason, event),

@@ -21,7 +21,8 @@ types the date, or picks it. It holds one date, a range, or a date with a time.
 - **Level:** a field.
 
 Built last (Dates spec, step 5), in this order: one date, then ranges, then the
-clear button and presets.
+clear button and presets. One date is built. "Settled while building" marks the
+details added on 2026-12-23, with the implementation.
 
 Not part of DatePicker:
 
@@ -33,18 +34,31 @@ Not part of DatePicker:
 
 ## Anatomy
 
-| Part                                       | Element               | From                                                                                                | Notes                                                                             |
-| ------------------------------------------ | --------------------- | --------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
-| root, label, description, error, errorText | as Field's            | Field                                                                                               |                                                                                   |
-| wrapper                                    | any; usually `div`    | Field's control: `role="group"`, named by the label                                                 | The box around the segments and the buttons. The popover is placed against it.    |
-| startInput, endInput                       | any; usually `span`   | DateInput: `role="group"`, `aria-label` in a range                                                  | For a range: one group per date, "Start date" and "End date". One date has none.  |
-| **segment, separator** (items)             | `input`, `span`       | DateInput                                                                                           | A range's end goes on counting: its first segment is `"3"`, or `"7"` with a time. |
-| hiddenInput, endHiddenInput                | `input type="hidden"` | DateField                                                                                           | A range submits both under one `name`, start first, as Slider's thumbs do.        |
-| trigger                                    | `button`              | Button, Popover's trigger: `aria-haspopup="dialog"`, `aria-expanded`, `aria-controls`, `aria-label` | "Choose date, Wednesday, December 23, 2026".                                      |
-| clear                                      | `button`              | Button: `aria-label`, `tabindex="-1"`, `hidden` when empty                                          | Optional, as TagField's.                                                          |
-| popover                                    | any; usually `div`    | Popover: `role="dialog"`, named by the label                                                        |                                                                                   |
-| Calendar's parts                           | as Calendar's         | Calendar                                                                                            | Inside the popover. Its root is the `calendar` part.                              |
-| **preset** (item)                          | `button`              | Button: `aria-pressed`                                                                              | Optional: "Last 7 days". Key: the preset's.                                       |
+| Part                                       | Element               | From                                                                                                | Notes                                                                                                                                                                                                               |
+| ------------------------------------------ | --------------------- | --------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| root, label, description, error, errorText | as Field's            | Field                                                                                               |                                                                                                                                                                                                                     |
+| wrapper                                    | any; usually `div`    | Field's control: `role="group"`, named by the label                                                 | The box around the segments and the buttons. The popover is placed against it.                                                                                                                                      |
+| startInput, endInput                       | any; usually `span`   | DateInput: `role="group"`, `aria-label` in a range                                                  | One per date, around its segments alone. In a range they are named "Start date" and "End date". For one date, `startInput` has no role and no name, since the wrapper is the group (settled while building, below). |
+| **segment, separator** (items)             | `input`, `span`       | DateInput                                                                                           | A range's end goes on counting: its first segment is `"3"`, or `"7"` with a time.                                                                                                                                   |
+| hiddenInput, endHiddenInput                | `input type="hidden"` | DateField                                                                                           | A range submits both under one `name`, start first, as Slider's thumbs do.                                                                                                                                          |
+| trigger                                    | `button`              | Button, Popover's trigger: `aria-haspopup="dialog"`, `aria-expanded`, `aria-controls`, `aria-label` | "Choose date, Wednesday, December 23, 2026".                                                                                                                                                                        |
+| clear                                      | `button`              | Button: `aria-label`, `tabindex="-1"`, `hidden` when empty                                          | Optional, as TagField's.                                                                                                                                                                                            |
+| popover                                    | any; usually `div`    | Popover: `role="dialog"`, named by the label                                                        |                                                                                                                                                                                                                     |
+| arrow, close                               | any; `button`         | Popover                                                                                             | Optional, as Select's (settled while building).                                                                                                                                                                     |
+| Calendar's parts                           | as Calendar's         | Calendar                                                                                            | Inside the popover. Its root is the `calendar` part, without a role: the dialog has the name. Its own label, description and error are left out.                                                                    |
+| **preset** (item)                          | `button`              | Button: `aria-pressed`                                                                              | Optional: "Last 7 days". Key: the preset's.                                                                                                                                                                         |
+
+Settled while building:
+
+- **`startInput` is always rendered.** DateInput follows focus and presses in a box
+  of its own, and turns that box left to right in Hebrew. On the wrapper, that
+  would turn the button around too.
+- **`close` matters on a phone.** The page behind is hidden from screen readers,
+  and there is no Escape key. The docs' first example has it, visually hidden.
+- **The button's name** has the date of a whole value, an invalid one too. Without
+  a value, or with half a date, it is `buttonLabel` alone. The field's label isn't
+  in it, since both readers say the group. iOS reads no groups, so the label is
+  added there, as in the segments.
 
 ## Props
 
@@ -65,6 +79,11 @@ different:
 | startLabel, endLabel | `string`                                                      | `'Start date'`, `'End date'` | no       | —             |                                                                                                    |
 | clearLabel           | `string`                                                      | `'Clear'`                    | no       | —             |                                                                                                    |
 | Popover's            |                                                               |                              |          |               | `positionArea`, `positionTryFallbacks`, `shouldCloseOnInteractOutside`, …                          |
+
+Popover's four are `positionArea` (`block-end span-inline-end`, as Select's),
+`positionTryFallbacks`, `shouldCloseOnInteractOutside` and
+`shouldBlockOutsidePress`. The picker decides the others itself. The popover is
+placed against the wrapper.
 
 ## Actions
 
@@ -99,6 +118,20 @@ In both, Alt + Arrow Down in a segment opens the calendar and moves focus into
 it. A picker without a `trigger` part needs `shouldOpenOnPress`, else only the
 keyboard opens it; development warns.
 
+Settled while building:
+
+- **A press opens on release,** by mouse or touch, on a segment or beside them. The
+  label, Tab and the arrow keys open nothing. A press on an open field leaves it
+  open. Digits, Backspace, Delete, paste and cut count as typing.
+- **From one way to the other.** Alt + Arrow Down while it is open under the field
+  moves focus in, and it turns modal. The button closes it either way, since it
+  says "expanded".
+- **`open()`, `defaultOpen` and an `isOpen` nobody asked for** open as the button
+  does. An `isOpen` that answers the picker's own `openChange` keeps the way it was
+  asked for, for up to a second.
+- **Read-only** opens and pages, and picks nothing, as Select. **Disabled** opens
+  nothing, and closes an open one.
+
 ## Picking and typing
 
 - **Picking a day** sets the value, closes the popover and returns focus to
@@ -113,37 +146,82 @@ keyboard opens it; development warns.
 - **Clear** empties every segment, moves focus to the first one and doesn't open
   the calendar.
 
+Settled while building:
+
+- **The date that is there already** closes it too, and reports no value.
+- **A pick closes it whatever the consumer answers,** as in Select: the segments and
+  the button show the value there is. A controlled `isOpen` stays open until the
+  consumer closes it.
+- **A pick replaces what was typed halfway.**
+- **A date typed outside the limits** shows the nearest month inside them. No month
+  is announced while a person types.
+- **Enter in a segment** takes the date, closes the calendar and submits the form.
+  With half a date the form shows its error, as DateField's.
+
 ## Keyboard
 
 DateField's in the segments and Calendar's in the grid, and:
 
-| Key              | Where                              | Behavior                                                              |
-| ---------------- | ---------------------------------- | --------------------------------------------------------------------- |
-| Alt + Arrow Down | a segment                          | Opens the calendar and moves focus into it.                           |
-| Enter, Space     | the trigger                        | Opens or closes the calendar.                                         |
-| Escape           | the calendar                       | Drops a range's first end, if there is one. Else closes the calendar. |
-| Escape           | a segment, open                    | Closes the calendar. A dialog around stays open.                      |
-| Tab              | the calendar                       | Goes through its controls, and round when it is modal.                |
-| Arrow Right      | the last segment of the start date | Goes on to the end date.                                              |
+| Key              | Where                              | Behavior                                                                                                                                                        |
+| ---------------- | ---------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Alt + Arrow Down | a segment                          | Opens the calendar and moves focus into it.                                                                                                                     |
+| Enter, Space     | the trigger                        | Opens or closes the calendar.                                                                                                                                   |
+| Escape           | the calendar                       | Drops a range's first end, if there is one. Else closes the calendar.                                                                                           |
+| Escape           | a segment, open                    | Closes the calendar. A dialog around stays open.                                                                                                                |
+| Tab              | the calendar                       | Goes through its controls, and round when it is modal. Else on to what follows the picker, which closes. Shift + Tab from the first control goes to the button. |
+| Enter            | a segment                          | Takes the date, closes the calendar and submits the form.                                                                                                       |
+| Arrow Right      | the last segment of the start date | Goes on to the end date.                                                                                                                                        |
 
 ## Focus
 
-- **On open,** the selected day; else today; else the first day that can be
-  picked.
-- **On close,** back to where it was: the trigger or the segment.
+- **On open,** the selected day, else today, each moved into the limits (settled while
+  building). An unavailable day takes focus, as in Calendar. It was "the first day
+  that can be picked": for a birthday with a `maxValue` in the past, that is a day
+  in 1900, far from the month Calendar shows. With no day at all, the dialog itself.
+- **On close,** back to where it was: the trigger or the segment. If that is gone,
+  the first empty segment. Focus that has moved on stays where it is.
 - **The calendar's month** starts over each time it opens: the value's month,
-  else today's.
+  else `defaultMonth`, else today's. A month that changes this way is reported.
+- **The picker is one field.** Focus in the calendar hasn't left it, so a form hears
+  a blur only when focus leaves both.
+
+## Closed
+
+Settled while building. The days are written only while the popover shows, and just
+before it does for the first time. All items of an instance are written together, so
+each digit typed would else work out 42 days nobody sees. So the server's HTML has
+no days, unless the picker starts open.
 
 ## State attributes
 
-DateField's and Calendar's, and `data-open` and `data-exiting` on every part, as
-Select's. `data-range` on the root and the wrapper of a range.
+DateField's and Calendar's, and `data-open` and `data-exiting` on every part but the
+days and segments, as Select's. `data-range` on the root and the wrapper of a range.
 
 ## Announcements
 
 - Calendar's own.
 - **After a pick closes the popover,** nothing: focus lands on the trigger, whose
   name has the new date.
+
+## Public state
+
+DateField's, with `isFocusWithin` for the calendar too, `isOpen`, and Calendar's
+`month`, `heading`, `dates`, `canGoPrevious` and `canGoNext`.
+
+## What screen readers say
+
+Tried on 2026-12-23 with the built component in Chromium, the same in React and the
+element ([run](https://github.com/tenphi/uniaria/actions/runs/51445670267)):
+
+| What happens              | VoiceOver                                                                                                             | NVDA                                                                                             |
+| ------------------------- | --------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| Shift + Tab to the button | "Choose date, Tuesday, December 15, 2026 dialog pop up collapsed button Due date group"                               | "Due date, grouping. Choose date, Tuesday, December 15, 2026, button, collapsed, opens dialog"   |
+| Enter opens the calendar  | "Due date dialog Tuesday, December 15, 2026, selected 15 column 3, row 13 – 19 December 2026 table 7 columns, 6 rows" | "Due date, dialog. December 2026, table. Tuesday, December 15, 2026, selected, …"                |
+| Arrow Right               | "Wednesday, December 16, 2026 16 column 4, row 13 – 19"                                                               | "Wednesday, December 16, 2026, column 4"                                                         |
+| Enter picks the day       | "Choose date, Wednesday, December 16, 2026 dialog pop up collapsed button Due date group"                             | "Due date, grouping. Choose date, Wednesday, December 16, 2026, button, collapsed, opens dialog" |
+
+Both say the group with the button, so the button's own name doesn't need the label.
+iOS wasn't tried.
 
 ## Expected spoken output
 
@@ -157,8 +235,9 @@ To be confirmed by the conformance scenarios:
 
 ## Agent bridge
 
-Kind `date-picker`. State: `value`, `open`. Actions: `setValue`, `clear`, `open`,
-`close`.
+Kind `date-picker`. State: `value`, `open`. Actions: `setValue`, `clear` and
+`setOpen`, as every component with a popup has (settled while building). `setValue`
+refuses what a person can't pick, as Calendar's.
 
 ## Deviations from the WAI-ARIA pattern
 
@@ -174,6 +253,7 @@ Kind `date-picker`. State: `value`, `open`. Actions: `setValue`, `clear`, `open`
 | Range        | `selectionMode: 'range'`          | a range mode              | DateRangePicker           | DateRangePicker, DateRangeSeparatedPicker          |
 | Presets      | yes                               | yes                       | no                        | no                                                 |
 | Clear button | yes                               | yes                       | the consumer's            | no                                                 |
+| Read-only    | opens, as Select                  | —                         | the button is disabled    | React Aria's                                       |
 | Periods      | later                             | no                        | no                        | WeekPicker, MonthPicker, QuarterPicker, YearPicker |
 
 UI Kit's DateRangeSeparatedPicker, two boxes with a calendar each, is two

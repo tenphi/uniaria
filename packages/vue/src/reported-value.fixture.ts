@@ -1,6 +1,6 @@
 /**
  * What a callback gets fits the ref it writes: one date, one number, or the
- * list or pair the calendar or slider is set to (#508), with plain props and
+ * list or pair the calendar, date picker or slider is set to (#508), with plain props and
  * with a getter. `pnpm typecheck` checks this file; nothing imports it.
  */
 
@@ -8,10 +8,12 @@ import type {
   CalendarSelectionMode,
   CalendarValue,
 } from '@uniaria/core/calendar';
+import type { DatePickerValue } from '@uniaria/core/date-picker';
 import type { SliderValue } from '@uniaria/core/slider';
 import { ref } from 'vue';
 
 import { useCalendar } from './calendar';
+import { useDatePicker } from './date-picker';
 import { useSlider } from './slider';
 
 declare const mode: CalendarSelectionMode;
@@ -53,6 +55,23 @@ export function setupCalendars() {
   // @ts-expect-error There is no such mode.
   useCalendar({ selectionMode: 'several' });
   useCalendar();
+}
+
+export function setupDatePickers() {
+  const date = ref<string | null>(null);
+  useDatePicker(() => ({
+    value: date.value,
+    onValueChange: (next) => (date.value = next),
+  }));
+  useDatePicker({ onValueChange: (next) => (date.value = next) });
+
+  // The wide type goes on working.
+  const any = ref<DatePickerValue>(null);
+  useDatePicker(() => ({
+    value: any.value,
+    onValueChange: (next) => (any.value = next),
+  }));
+  useDatePicker();
 }
 
 export function setupSliders() {

@@ -63,6 +63,7 @@ const COMPONENTS = {
   calendar: 'calendar',
   'date-field': 'dateField',
   'time-field': 'timeField',
+  'date-picker': 'datePicker',
   'tag-field': 'tagField',
   tree: 'tree',
 };

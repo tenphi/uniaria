@@ -15,6 +15,7 @@ import './checkbox';
 import './checkbox-group';
 import './combobox';
 import './date-field';
+import './date-picker';
 import './dialog';
 import './disclosure';
 import './disclosure-group';

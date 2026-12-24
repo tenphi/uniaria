@@ -103,6 +103,7 @@ const fruit = useSelect({
 | `@uniaria/react/time-input`     | `useTimeInput`, `useTimeInputState`         | `timeInput`     |
 | `@uniaria/react/date-field`     | `useDateField`, `useDateFieldState`         | `dateField`     |
 | `@uniaria/react/time-field`     | `useTimeField`, `useTimeFieldState`         | `timeField`     |
+| `@uniaria/react/date-picker`    | `useDatePicker`, `useDatePickerState`       | `datePicker`    |
 | `@uniaria/react/splitter`       | `useSplitter`, `useSplitterState`           | `splitter`      |
 | `@uniaria/react/toolbar`        | `useToolbar`, `useToolbarState`             | `toolbar`       |
 | `@uniaria/react/menu-list`      | `useMenuList`, `useMenuListState`           | `menuList`      |

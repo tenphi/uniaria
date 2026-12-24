@@ -75,6 +75,7 @@ export default defineConfig({
     'date-field/index': 'src/components/date-field/index.ts',
     'time-input/index': 'src/components/time-input/index.ts',
     'time-field/index': 'src/components/time-field/index.ts',
+    'date-picker/index': 'src/components/date-picker/index.ts',
     'tag-field/index': 'src/components/tag-field/index.ts',
     'tree/index': 'src/components/tree/index.ts',
     'virtual/index': 'src/virtual/index.ts',

@@ -11,9 +11,8 @@
  *   one, the form says when its errors show.
  */
 
-import { changeOf, elementEffect, partElement } from '../../dom';
+import { partElement } from '../../dom';
 import type { DomPartProps } from '../../dom';
-import { onFormReset } from '../../dom/form-reset';
 import type {
   ChangeDetails,
   Composed,
@@ -25,6 +24,7 @@ import type {
 import { prop } from '../../runtime';
 import { segmentProps } from '../date-input/control';
 import type { DateProblem } from '../date-input/control';
+import { followForm } from '../date-input/form-events';
 import { formFieldProps, readFormProps } from '../field/binding';
 import type { field as fieldDefinition } from '../field/field';
 import {
@@ -152,42 +152,12 @@ export function setupField(
     isControlSubmitted: false,
   });
 
-  // Form reset goes back to the default, as NumberField's does.
-  let initial: string | null | undefined;
-  elementEffect(
-    ctx,
-    () => (ctx.itemElement('segment', '0') as HTMLElement | null) ?? null,
-    (element) => {
-      if (initial === undefined) initial = input.api.value();
-      const { form } = element as HTMLInputElement;
-      if (!form) return;
-      let timer: ReturnType<typeof setTimeout> | undefined;
-      const stop = onFormReset(form, (event) => {
-        ctx.batch(() => {
-          input.api.forget();
-          props.value.reset({
-            change: changeOf('reset', event),
-            fallback: initial,
-            beforeReport: writeHidden,
-          });
-          input.api.writeAgain();
-        });
-        // The native reset runs after this event and puts back the value
-        // attributes, so the segments are written again after it.
-        clearTimeout(timer);
-        timer = setTimeout(() => ctx.batch(input.api.writeAgain));
-      });
-      // A submit that leaves focus in a segment, such as code's: before
-      // anything on the form reads the value.
-      const settle = (event: Event) => ctx.batch(() => input.api.settle(event));
-      form.addEventListener('submit', settle, true);
-      return () => {
-        stop();
-        form.removeEventListener('submit', settle, true);
-        clearTimeout(timer);
-      };
-    },
-  );
+  followForm(ctx, {
+    inputs: [input],
+    value: input.api.value,
+    reset: (change, fallback) =>
+      props.value.reset({ change, fallback, beforeReport: writeHidden }),
+  });
 
   // A disabled fieldset disables the native controls itself (Field spec,
   // A disabled fieldset).

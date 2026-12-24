@@ -43,6 +43,7 @@ const entries = {
   '@uniaria/react/date-field': () => import('./date-field'),
   '@uniaria/react/time-input': () => import('./time-input'),
   '@uniaria/react/time-field': () => import('./time-field'),
+  '@uniaria/react/date-picker': () => import('./date-picker'),
   '@uniaria/react/tag-field': () => import('./tag-field'),
   '@uniaria/react/menu': () => import('./menu'),
   '@uniaria/react/tree': () => import('./tree'),

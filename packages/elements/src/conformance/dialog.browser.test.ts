@@ -1,6 +1,7 @@
 /** Dialog's conformance suites against the custom-elements adapter. */
 
 import '../calendar';
+import '../date-picker';
 import '../dialog';
 import { runComponent } from '../conformance-run';
 

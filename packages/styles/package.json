@@ -167,6 +167,11 @@
       "types": "./dist/time-field.d.ts",
       "default": "./dist/time-field.js"
     },
+    "./date-picker": {
+      "uniaria-source": "./src/components/date-picker.ts",
+      "types": "./dist/date-picker.d.ts",
+      "default": "./dist/date-picker.js"
+    },
     "./tag-field": {
       "uniaria-source": "./src/components/tag-field.ts",
       "types": "./dist/tag-field.d.ts",
