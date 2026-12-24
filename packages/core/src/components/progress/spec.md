@@ -64,12 +64,22 @@ The same for both:
 **No controls inside the root.** ARIA makes the children of a `progressbar` and a `meter`
 presentational, so a button there would take focus and have no role.
 
-**The label is hidden from the reader's own cursor,** and still names the root (decided
-while building, 2026-12-24). With a visible label, NVDA said "progress bar, 37 percent"
-without the name ([run 4](https://github.com/tenphi/uniaria/actions/runs/51662450390)): it
-expects to read the label by itself, which it never does inside these roles. That is in
-[its source](https://github.com/nvaccess/nvda/blob/master/nvdaHelper/vbufBackends/gecko_ia2/gecko_ia2.cpp)
-(`alwaysReportName`).
+**The label is hidden from the reader's own cursor,** and still names the root. Decided by
+the coordinating session, delegated by @tenphi on 2026-12-24, on what both readers say of
+plain HTML ([VoiceOver](https://github.com/tenphi/uniaria/actions/runs/51665369990),
+[NVDA](https://github.com/tenphi/uniaria/actions/runs/51666583725)):
+
+| Markup                              | VoiceOver                                              | NVDA                                      |
+| ----------------------------------- | ------------------------------------------------------ | ----------------------------------------- |
+| A visible label inside the root     | 37% Report.pdf 37% progress indicator                  | progress bar, 37 percent: **no name**     |
+| **The label with `aria-hidden`**    | 37% Report.pdf 37% progress indicator                  | Report.pdf, progress bar, 37 percent      |
+| The role on the track, not the root | Report.pdf. Then 37% Report.pdf 37% progress indicator | Report.pdf. Then progress bar, 37 percent |
+
+- **Why NVDA leaves the name out:** it expects to read a visible label by itself, which it
+  never does inside these roles (`alwaysReportName` in
+  [its source](https://github.com/nvaccess/nvda/blob/master/nvdaHelper/vbufBackends/gecko_ia2/gecko_ia2.cpp)).
+- **Why not the role on the track:** it takes two stops, and VoiceOver says the name twice.
+  Its gain is a button inside the root, and beside the root works too.
 
 ## Props
 

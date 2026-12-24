@@ -190,6 +190,11 @@ Keep buttons and links out of the root. A screen reader takes what is inside a
 progress bar as part of its picture, so a control there would take focus without being
 read as one.
 
+Name it with the `label` part, or with an `aria-label` on the root. With
+`labelledBy` alone, pointing at a text you show elsewhere, expect NVDA to read
+the name at that text and not at the bar: its source says so, and we haven't
+tested that case.
+
 A part keeps an `id` you give it, and everything that refers to the part
 follows it (see [Ids](../guide/accessibility.md#ids)).
 
