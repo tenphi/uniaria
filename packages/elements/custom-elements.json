@@ -10592,6 +10592,13 @@
               "fieldName": "backspaceDescription"
             },
             {
+              "name": "clear-label",
+              "description": "The clear button's own name, read before the label: \"Clear all Recipients\".",
+              "type": { "text": "string" },
+              "default": "\"Clear all\"",
+              "fieldName": "clearLabel"
+            },
+            {
               "name": "remove-label",
               "description": "The remove part's own name, read with its tag's.",
               "type": { "text": "string" },
@@ -10989,6 +10996,20 @@
               "name": "rejectionMessage",
               "type": { "text": "(rejection: TagFieldRejection) => string" },
               "description": "A refusal's message, from its `reason`, `text` and `maxTags`."
+            },
+            {
+              "kind": "field",
+              "name": "clearLabel",
+              "type": { "text": "string" },
+              "description": "The clear button's own name, read before the label: \"Clear all Recipients\".",
+              "default": "\"Clear all\"",
+              "attribute": "clear-label"
+            },
+            {
+              "kind": "field",
+              "name": "createLabel",
+              "type": { "text": "(text: string) => string" },
+              "description": "The create option's name, from the typed text."
             },
             {
               "kind": "field",

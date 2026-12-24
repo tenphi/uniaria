@@ -727,3 +727,47 @@ describe('the warning about items without suggestions', () => {
     instance.stop();
   });
 });
+
+describe('the clear part', () => {
+  it('is a button named by clearLabel, out of the tab order', () => {
+    const { attrs } = field({
+      defaultValue: ['Ana'],
+      clearLabel: 'Remove all',
+    }).connect().clear;
+    expect(attrs).toMatchObject({
+      type: 'button',
+      id: 'to-clear',
+      tabindex: '-1',
+      'aria-label': 'Remove all',
+    });
+    expect(attrs.hidden).toBeUndefined();
+  });
+
+  it('is hidden while there is nothing to clear, and while disabled or read-only', () => {
+    const isHidden = (props: Record<string, unknown>) =>
+      field(props).connect().clear.attrs.hidden === '';
+    expect(isHidden({})).toBe(true);
+    expect(isHidden({ defaultInputValue: 'a' })).toBe(false);
+    expect(isHidden({ defaultValue: ['a'] })).toBe(false);
+    expect(isHidden({ defaultValue: ['a'], disabledKeys: ['a'] })).toBe(true);
+    expect(isHidden({ defaultValue: ['a'], isReadOnly: true })).toBe(true);
+    expect(isHidden({ defaultValue: ['a'], isDisabled: true })).toBe(true);
+  });
+});
+
+describe('the create part', () => {
+  it('is hidden with no name until the part is there and text is typed', () => {
+    const { attrs } = field({
+      hasSuggestions: true,
+      allowsCustomValue: true,
+      defaultInputValue: 'Zed',
+    }).connect().create;
+    expect(attrs).toMatchObject({
+      role: 'option',
+      id: 'to-create',
+      'aria-selected': 'false',
+      hidden: '',
+    });
+    expect(attrs['aria-label']).toBeUndefined();
+  });
+});

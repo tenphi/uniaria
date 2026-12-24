@@ -4186,6 +4186,13 @@
           }
         },
         {
+          "name": "clear-label",
+          "description": {
+            "kind": "markdown",
+            "value": "The clear button's own name, read before the label: \"Clear all Recipients\"."
+          }
+        },
+        {
           "name": "remove-label",
           "description": {
             "kind": "markdown",
@@ -5275,7 +5282,7 @@
           "name": "Clear",
           "description": {
             "kind": "markdown",
-            "value": "- `clear` of `<uni-text-field>`: Optional, usually inside the wrapper.\n- `clear` of `<uni-date-picker>`: Optional."
+            "value": "- `clear` of `<uni-text-field>`: Optional, usually inside the wrapper.\n- `clear` of `<uni-date-picker>`: Optional.\n- `clear` of `<uni-tag-field>`: Optional, usually in the wrapper."
           }
         },
         {
@@ -5290,6 +5297,13 @@
           "description": {
             "kind": "markdown",
             "value": "- `control` of `<uni-field>`: UniAria writes `id`, `aria-labelledby`, `aria-describedby`, `aria-invalid` and `aria-required`; `name` from the `name` prop, and `form` when it sits outside its form's `<form>`; a native control's value while a form or `value` controls it."
+          }
+        },
+        {
+          "name": "Create",
+          "description": {
+            "kind": "markdown",
+            "value": "- `create` of `<uni-tag-field>`: Optional, with suggestions and `allowsCustomValue`."
           }
         },
         {

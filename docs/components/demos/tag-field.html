@@ -27,6 +27,7 @@
   <uni-tag-field
     id="labels"
     has-suggestions
+    allows-custom-value
     max-tags="4"
     disabled-keys='["triage"]'
   >
@@ -48,6 +49,9 @@
           </div>
         </div>
         <input data-element="Input" />
+        <button data-element="Clear">
+          <span aria-hidden="true">×</span>
+        </button>
         <button data-element="Button"></button>
       </div>
       <div data-element="Popover">
@@ -59,10 +63,13 @@
           <div data-element="Option" data-key="question">Question</div>
           <div data-element="Option" data-key="security">Security</div>
           <div data-element="Option" data-key="triage">Triage</div>
+          <div data-element="Create"></div>
         </div>
         <p data-element="Empty">No label matches.</p>
       </div>
-      <p data-element="Description">Up to four, from the list. Triage stays.</p>
+      <p data-element="Description">
+        Up to four, from the list or your own. Triage stays.
+      </p>
       <p data-element="Error"><span data-element="ErrorText"></span></p>
     </div>
   </uni-tag-field>

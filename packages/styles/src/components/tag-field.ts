@@ -3,9 +3,10 @@ import type { Styles } from '@tenphi/tasty';
 import { fieldStackStyles } from '../shared/field';
 import { boxButtonStyles, wrappedInputStyles } from '../shared/input';
 import { chevronStyles } from '../shared/marks';
-import { optionMatchStyles } from '../shared/option';
+import { optionMatchStyles, optionStyles } from '../shared/option';
 import { popupStyles } from '../shared/popup';
 import { tagStyles } from '../shared/tag';
+import { textFieldStyles } from './text-field';
 
 /**
  * The tags inside the input's box, before the input, where the markup puts
@@ -38,6 +39,10 @@ const INSIDE = ':has(Wrapper TagList)';
  * (`./combobox.ts`): the quiet button in the box, drawing a chevron, and
  * the picker's popup, whose picked options take the accent theme and the
  * check.
+ *
+ * The clear button is TextField's. The create option is an option's row,
+ * and shows its name while the markup leaves it empty, so its text follows
+ * what is typed with no render.
  *
  * Typed `Styles`, not inferred: the declarations can't name the spread
  * column's type.
@@ -130,8 +135,21 @@ export const tagFieldStyles: Styles = {
     },
   },
 
+  Clear: {
+    // eslint-disable-next-line tasty/no-style-spread -- TextField's clear button
+    ...textFieldStyles.Clear,
+  },
+
   // eslint-disable-next-line tasty/no-style-spread -- Combobox's popup
   ...popupStyles,
+  Create: {
+    // eslint-disable-next-line tasty/no-style-spread -- the shared option
+    ...optionStyles,
+    // A property, as the option's check: Tasty writes an own state after
+    // the pseudo-element, where it never matches.
+    '$uni-create-text': { '': 'none', '@own(:is(:empty))': 'attr(aria-label)' },
+    '&::before': { content: '$uni-create-text' },
+  },
   OptionMatch: {
     // eslint-disable-next-line tasty/no-style-spread -- the shared marks of a match
     ...optionMatchStyles,

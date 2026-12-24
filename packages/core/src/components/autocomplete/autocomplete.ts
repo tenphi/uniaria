@@ -13,6 +13,10 @@
  * list (`hasList: false`), for TagField without suggestions, the input is a
  * plain text field: no combo box attributes, no keys, nothing filters, opens
  * or is announced (TagField spec, Changes outside this spec).
+ *
+ * A composer can add one row after the options that is no option of its
+ * items (`api.addRow()`): the create option (`./create.ts`), which only a
+ * definition that offers it bundles.
  */
 
 import {
@@ -48,6 +52,7 @@ import { passProps } from '../pass-props';
 import { textInput } from '../text-input/text-input';
 import { linkOptionTooltip, optionTooltipLink } from '../tooltip/link';
 import { checkRankedOrder, createItemFilter } from './filter';
+import type { AutocompleteRow } from './create';
 import type { AutocompleteFilter, AutocompleteFilterMode } from './filter';
 import {
   DEFAULT_LOADING_DELAY,
@@ -344,12 +349,16 @@ export const autocomplete = defineBehavior({
     let isTypingHeld = false;
     let typedKey: string | null = null;
 
+    // The row after the options a composer added (`./create.ts`).
+    let row: AutocompleteRow | undefined;
+
     /** Highlights an option, or none, by keyboard or not. */
     const highlight = (key: string | null, isKeyboard: boolean) => {
+      row?.release();
       isTypingHeld = false;
       typedKey = null;
       descendant.release();
-      list.api.highlight(key, isKeyboard);
+      list.api.highlight(key, isKeyboard && key !== null);
     };
 
     /**
@@ -441,7 +450,8 @@ export const autocomplete = defineBehavior({
             highlight(selected ?? options.first(), true);
             return;
           case 'last':
-            highlight(selected ?? options.last(), true);
+            if (selected === null && row?.isOffered()) row.highlight(true);
+            else highlight(selected ?? options.last(), true);
             return;
           case 'button':
             if (selected === null) return;
@@ -463,7 +473,8 @@ export const autocomplete = defineBehavior({
       () => {
         if (!hasList()) return NO_COUNT;
         if (props.isLoading()) return LOADING_COUNT;
-        const count = list.api.collection().options.length;
+        const count =
+          list.api.collection().options.length + (row?.isOffered() ? 1 : 0);
         if (isPopup()) return props.isOpen.get() ? count : NO_COUNT;
         return focusWithin.isFocusWithin() ? count : NO_COUNT;
       },
@@ -484,7 +495,11 @@ export const autocomplete = defineBehavior({
         const isEmpty = matches !== null && matches.size === 0;
         // With no empty part, nothing matching closes the list (Filtering),
         // unless the matches are still loading (#126).
-        const canShow = !isEmpty || list.api.hasEmpty() || props.isLoading();
+        const canShow =
+          !isEmpty ||
+          list.api.hasEmpty() ||
+          props.isLoading() ||
+          row?.isOffered() === true;
         if (props.isOpen.get()) {
           if (!canShow) close(change);
         } else if (
@@ -524,6 +539,7 @@ export const autocomplete = defineBehavior({
       if (keyEvent.defaultPrevented || isComposing(keyEvent)) return;
       if (isDisabled() || keyEvent.ctrlKey || keyEvent.metaKey) return;
       const isNowShown = isShown();
+      if (isNowShown && row?.onKeyDown(keyEvent)) return;
       const options = list.api.collection();
       const current = isNowShown ? list.api.focusedKey() : null;
       switch (keyEvent.key) {
@@ -743,6 +759,13 @@ export const autocomplete = defineBehavior({
       editing,
       list,
       trigger,
+      highlight,
+      focusInput,
+      /** Adds a row after the options that is no item: the create option. */
+      addRow(added: AutocompleteRow) {
+        row = added;
+      },
+      row: () => row,
       text,
       takeLeft: editing.api.takeLeft,
       revertText,
@@ -837,6 +860,15 @@ export const autocomplete = defineBehavior({
     const listRoot = listParts.list as DomPartProps;
     const listId = listRoot.attrs.id;
     const highlighted = isShown ? api.list.api.focusedKey() : null;
+    const row = isShown ? api.row() : undefined;
+    // Only once the option's element exists: an id that resolves to nothing
+    // is non-conforming, and Chromium drops the relation (virtualization
+    // spec, ARIA).
+    const activeId = row?.isHighlighted()
+      ? row.id()
+      : highlighted !== null && api.list.api.isRendered('option', highlighted)
+        ? itemId(api.list.api.base(), 'option', highlighted)
+        : undefined;
     // Without a list, a plain text field: the hints are the consumer's.
     const comboboxAttrs = hasList
       ? {
@@ -844,16 +876,11 @@ export const autocomplete = defineBehavior({
           'aria-autocomplete': 'list',
           'aria-expanded': String(isShown),
           'aria-controls': listId,
-          // Only once the option's element exists: an id that resolves to
-          // nothing is non-conforming, and Chromium drops the relation
-          // (virtualization spec, ARIA). It waits after typing highlights a
-          // match (The highlight while typing).
-          'aria-activedescendant':
-            highlighted === null ||
-            api.isDescendantHeld() ||
-            !api.list.api.isRendered('option', highlighted)
-              ? undefined
-              : itemId(api.list.api.base(), 'option', highlighted),
+          // It waits after typing highlights a match (The highlight while
+          // typing).
+          'aria-activedescendant': api.isDescendantHeld()
+            ? undefined
+            : activeId,
           autocomplete: 'off',
           autocorrect: 'off',
           spellcheck: 'false',
@@ -948,9 +975,16 @@ export const autocomplete = defineBehavior({
         ? api.isFiltered() &&
           !(api.section(key)?.keys.some((each) => api.isMatch(each)) ?? true)
         : part === 'option' && !api.isMatch(key);
+    // Virtualized, the row a composer added counts too.
+    const size = item.attrs['aria-setsize'];
     const result: DomItemPartProps = {
       ...item,
-      attrs: { ...item.attrs, hidden: flag(isHidden) },
+      attrs: {
+        ...item.attrs,
+        'aria-setsize':
+          size && api.row()?.isOffered() ? String(Number(size) + 1) : size,
+        hidden: flag(isHidden),
+      },
     };
     return result as ItemPartProps;
   },
