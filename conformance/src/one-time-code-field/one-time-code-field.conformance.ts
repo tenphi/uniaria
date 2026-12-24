@@ -8,6 +8,11 @@
  * in UniAria's Form. Field's own linking is Field's suite, the value's rules
  * TextField's. Phase 58.
  *
+ * Phase 63 holds what the review of the first build added or changed. The
+ * changed rules (a press selects the character, `data-caret`, a code taken out
+ * of a message) were decided by the coordinating session, delegated by @tenphi
+ * on 2026-12-24.
+ *
  * An input method and the browser's autofill, which Playwright can't drive in
  * every engine, are left to the component's browser tests.
  */
@@ -30,6 +35,7 @@ const COMPONENT = 'one-time-code-field';
 type MountedCode = Mounted<CodeFieldProps, CodeFieldState>;
 
 const PHASE = { phase: 58 } as const;
+const REVIEWED = { phase: 63 } as const;
 const SCREEN_READER = { phase: 58, needs: ['screenReader'] } as const;
 const EVENTS = ['valueChange', 'valueComplete', 'focusChange'];
 const PARTS = [
@@ -46,7 +52,7 @@ const LAYOUT = h(
   'style',
   null,
   `.otc-box { position: relative; display: flex; width: 180px; height: 40px }
-   .otc-slot { width: 30px; height: 40px }`,
+   .otc-slot { flex: none; width: 30px; height: 40px }`,
 );
 
 interface CodeOptions {
@@ -95,6 +101,16 @@ const shown = (mounted: MountedCode) =>
     .parts('slot')
     .map((slot) => slot.textContent || '_')
     .join('');
+
+/** Which side of which slot the caret is on, as `2 before`. */
+const caretSide = (mounted: MountedCode) =>
+  mounted
+    .parts('slot')
+    .flatMap((slot, index) =>
+      slot.hasAttribute('data-caret')
+        ? [`${index} ${slot.getAttribute('data-caret')}`]
+        : [],
+    );
 
 /** The indexes of the slots with an attribute. */
 const slotsWith = (mounted: MountedCode, attribute: string) =>
@@ -307,10 +323,13 @@ export const oneTimeCodeFieldConformance = defineConformance<
           props: { defaultValue: '482915' },
           events: EVENTS,
         });
-        await placeCaret(mounted, 0, 6);
-        await keyboard.press('a');
-        expect(shown(mounted)).toBe('482915');
-        expect(inputOf(mounted).value).toBe('482915');
+        for (const refused of ['a', ' ', '-']) {
+          await placeCaret(mounted, 0, 6);
+          await keyboard.press(refused);
+          expect(shown(mounted), `after "${refused}"`).toBe('482915');
+          expect(inputOf(mounted).value).toBe('482915');
+          expect(caret(mounted), `after "${refused}"`).toEqual([0, 6]);
+        }
         await keyboard.press('End');
         await keyboard.press('Backspace');
         await keyboard.press('Backspace');
@@ -323,7 +342,7 @@ export const oneTimeCodeFieldConformance = defineConformance<
         await keyboard.press('7');
         expect(details(mounted, 'valueChange')).toEqual(['48729']);
       },
-      PHASE,
+      REVIEWED,
     );
 
     scenario(
@@ -463,6 +482,31 @@ export const oneTimeCodeFieldConformance = defineConformance<
     );
 
     scenario(
+      'takes the code out of a message that has no other number',
+      async ({ mount }) => {
+        const mounted = await mount({
+          template: page(code()),
+          props: { defaultValue: '11' },
+          events: EVENTS,
+        });
+        await placeCaret(mounted, 2);
+        insert(mounted, 'G-482915 is your code.');
+        expect(shown(mounted)).toBe('482915');
+        expect(inputOf(mounted).value).toBe('482915');
+        expect(details(mounted, 'valueComplete')).toEqual(['482915']);
+        await placeCaret(mounted, 0, 6);
+        insert(mounted, 'Your code: 111 222');
+        expect(shown(mounted)).toBe('111222');
+        // A longer number is something else.
+        await placeCaret(mounted, 0, 6);
+        insert(mounted, 'Order 4829157 is on its way');
+        expect(shown(mounted)).toBe('111222');
+        expect(details(mounted, 'valueChange')).toEqual(['482915', '111222']);
+      },
+      REVIEWED,
+    );
+
+    scenario(
       'a part of a code goes where the caret is',
       async ({ mount }) => {
         const mounted = await mount({
@@ -549,8 +593,58 @@ export const oneTimeCodeFieldConformance = defineConformance<
     );
 
     scenario(
-      'a press on a slot puts it before that character, or after the last',
-      async ({ mount, pointer }) => {
+      'data-caret says on which side of its slot the caret is',
+      async ({ mount, keyboard }) => {
+        const mounted = await mount({ template: page(code()) });
+        expect(caretSide(mounted)).toEqual([]);
+        await keyboard.tab();
+        await expect.poll(() => caretSide(mounted)).toEqual(['0 before']);
+        await typeText(keyboard, '482');
+        await expect.poll(() => caretSide(mounted)).toEqual(['3 before']);
+        await keyboard.press('ArrowLeft');
+        await expect.poll(() => caretSide(mounted)).toEqual(['2 before']);
+        // A selection has no caret.
+        await placeCaret(mounted, 0, 3);
+        await expect.poll(() => caretSide(mounted)).toEqual([]);
+        await placeCaret(mounted, 3);
+        await typeText(keyboard, '915');
+        // Behind the last character no slot is left.
+        await expect.poll(() => caretSide(mounted)).toEqual(['5 after']);
+        await keyboard.press('ArrowLeft');
+        await expect.poll(() => caretSide(mounted)).toEqual(['5 before']);
+        inputOf(mounted).blur();
+        await expect.poll(() => caretSide(mounted)).toEqual([]);
+      },
+      REVIEWED,
+    );
+
+    scenario(
+      'goes to the first slot when the app empties the code',
+      async ({ mount, keyboard }) => {
+        const mounted = await mount({
+          template: page(code()),
+          props: { value: '482915' },
+          events: EVENTS,
+        });
+        await placeCaret(mounted, 6);
+        await expect
+          .poll(() => slotsWith(mounted, 'data-focused'))
+          .toEqual([5]);
+        await mounted.setProps({ value: '' });
+        expect(shown(mounted)).toBe('______');
+        await expect
+          .poll(() => slotsWith(mounted, 'data-focused'))
+          .toEqual([0]);
+        expect(caretSide(mounted)).toEqual(['0 before']);
+        await keyboard.press('7');
+        expect(details(mounted, 'valueChange')).toEqual(['7']);
+      },
+      REVIEWED,
+    );
+
+    scenario(
+      'a press on a character selects it, so that typing replaces it',
+      async ({ mount, keyboard, pointer }) => {
         const mounted = await mount({
           template: page(code()),
           props: { defaultValue: '4829' },
@@ -558,13 +652,36 @@ export const oneTimeCodeFieldConformance = defineConformance<
         const slots = mounted.parts('slot');
         await pointer.click(slots[1]!);
         expect(document.activeElement).toBe(inputOf(mounted));
-        expect(caret(mounted)).toBe(1);
-        expect(slotsWith(mounted, 'data-focused')).toEqual([1]);
-        await pointer.click(slots[5]!);
-        expect(caret(mounted)).toBe(4);
-        expect(slotsWith(mounted, 'data-focused')).toEqual([4]);
+        await expect.poll(() => caret(mounted)).toEqual([1, 2]);
+        await expect
+          .poll(() => slotsWith(mounted, 'data-selected'))
+          .toEqual([1]);
+        await keyboard.press('7');
+        expect(shown(mounted)).toBe('4729__');
+        // Typing goes on behind it, with a caret again.
+        expect(caret(mounted)).toBe(2);
+        await pointer.click(slots[3]!);
+        await expect.poll(() => caret(mounted)).toEqual([3, 4]);
+        await keyboard.press('Backspace');
+        expect(shown(mounted)).toBe('472___');
       },
-      PHASE,
+      REVIEWED,
+    );
+
+    scenario(
+      'a press on an empty slot puts it after the last character',
+      async ({ mount, pointer }) => {
+        const mounted = await mount({
+          template: page(code()),
+          props: { defaultValue: '4829' },
+        });
+        await pointer.click(mounted.parts('slot')[5]!);
+        expect(document.activeElement).toBe(inputOf(mounted));
+        await expect.poll(() => caret(mounted)).toBe(4);
+        expect(slotsWith(mounted, 'data-focused')).toEqual([4]);
+        expect(slotsWith(mounted, 'data-selected')).toEqual([]);
+      },
+      REVIEWED,
     );
 
     scenario(
@@ -575,10 +692,39 @@ export const oneTimeCodeFieldConformance = defineConformance<
           props: { defaultValue: '4829' },
         });
         await touch.tap(mounted.parts('slot')[2]!);
-        await expect.poll(() => caret(mounted)).toBe(2);
+        await expect.poll(() => caret(mounted)).toEqual([2, 3]);
         expect(document.activeElement).toBe(inputOf(mounted));
       },
-      { phase: 58, needs: ['touch'] },
+      { phase: 63, needs: ['touch'] },
+    );
+
+    scenario(
+      'a press between two slots counts for the nearest',
+      async ({ mount, pointer }) => {
+        const mounted = await mount({
+          template: page(
+            h(
+              'style',
+              null,
+              `.otc-box { width: 210px }
+               .otc-slot:nth-child(3) { margin-right: 30px }
+               .otc-spot { position: fixed; width: 2px; height: 2px;
+                 pointer-events: none }`,
+            ),
+            code(),
+            h('span', { class: 'otc-spot' }),
+          ),
+          props: { defaultValue: '482915' },
+        });
+        const third = mounted.parts('slot')[2]!.getBoundingClientRect();
+        const spot = mounted.container.querySelector<HTMLElement>('.otc-spot')!;
+        // 6 pixels behind the third slot, and 24 before the fourth.
+        spot.style.left = `${third.right + 5}px`;
+        spot.style.top = `${third.top + 20}px`;
+        await pointer.click(spot);
+        await expect.poll(() => caret(mounted)).toEqual([2, 3]);
+      },
+      REVIEWED,
     );
   });
 
@@ -638,6 +784,25 @@ export const oneTimeCodeFieldConformance = defineConformance<
         expect(details(mounted, 'valueComplete')).toEqual(['111222']);
       },
       PHASE,
+    );
+
+    scenario(
+      'for another code that begins or ends as the old one does',
+      async ({ mount }) => {
+        const mounted = await mount({
+          template: page(code()),
+          props: { defaultValue: '482915' },
+          events: EVENTS,
+        });
+        await placeCaret(mounted, 0, 6);
+        insert(mounted, '417203');
+        expect(shown(mounted)).toBe('417203');
+        expect(details(mounted, 'valueComplete')).toEqual(['417203']);
+        await placeCaret(mounted, 0, 6);
+        insert(mounted, '555503');
+        expect(details(mounted, 'valueComplete')).toEqual(['417203', '555503']);
+      },
+      REVIEWED,
     );
 
     scenario(
@@ -795,6 +960,68 @@ export const oneTimeCodeFieldConformance = defineConformance<
         expect(sent).toEqual(['482915', '482915']);
       },
       PHASE,
+    );
+
+    scenario(
+      'goes through the button of the form, as Enter does',
+      async ({ mount, keyboard }) => {
+        const mounted = await mount({
+          template: inForm(),
+          props: { name: 'code', shouldSubmitOnComplete: true },
+        });
+        const button = mounted.container.querySelector('button')!;
+        const submitters: unknown[] = [];
+        mounted.container
+          .querySelector('form')!
+          .addEventListener('submit', (event) => {
+            event.preventDefault();
+            submitters.push(event.submitter);
+          });
+        // A button that is disabled stops Enter too.
+        button.disabled = true;
+        await keyboard.tab();
+        await typeText(keyboard, '482915');
+        await settle();
+        expect(submitters).toEqual([]);
+        button.disabled = false;
+        await keyboard.press('Backspace');
+        await keyboard.press('6');
+        await expect.poll(() => submitters.length).toBe(1);
+        expect(submitters[0]).toBe(button);
+      },
+      REVIEWED,
+    );
+
+    scenario(
+      'sends the code as its owner writes it',
+      async ({ mount, keyboard }) => {
+        const holder: { mounted?: MountedCode } = {};
+        const mounted = await mount({
+          template: inForm(),
+          props: {
+            name: 'code',
+            value: '',
+            characters: 'alphanumeric',
+            shouldSubmitOnComplete: true,
+            onValueChange: (value) => {
+              void holder.mounted?.setProps({ value: value.toUpperCase() });
+            },
+          },
+        });
+        holder.mounted = mounted;
+        const sent = sentBy(mounted);
+        await keyboard.tab();
+        for (const [index, character] of [...'ab12cd'].entries()) {
+          await keyboard.press(character);
+          await expect
+            .poll(() => shown(mounted).replaceAll('_', ''))
+            .toBe('AB12CD'.slice(0, index + 1));
+        }
+        await expect.poll(() => sent).toEqual(['AB12CD']);
+        await settle();
+        expect(sent).toEqual(['AB12CD']);
+      },
+      REVIEWED,
     );
 
     scenario(
@@ -998,6 +1225,24 @@ export const oneTimeCodeFieldConformance = defineConformance<
     );
 
     scenario(
+      'covers only them in a page that positions nothing',
+      async ({ mount }) => {
+        const mounted = await mount({
+          template: page(
+            h('style', null, '.otc-box.otc-box { position: static }'),
+            code(),
+          ),
+        });
+        const over = inputOf(mounted).getBoundingClientRect();
+        const box = mounted.part('wrapper').getBoundingClientRect();
+        for (const side of ['left', 'top', 'right', 'bottom'] as const) {
+          expect(over[side], side).toBeCloseTo(box[side], 0);
+        }
+      },
+      REVIEWED,
+    );
+
+    scenario(
       'yields to an inline style of its own',
       async ({ mount }) => {
         const mounted = await mount({
@@ -1196,6 +1441,41 @@ export const oneTimeCodeFieldFormConformance = defineConformance<
           .toEqual([{ code: '111222' }, { code: '482915' }]);
       },
       PHASE,
+    );
+
+    scenario(
+      'a code the form had no time for is sent when it is full again',
+      async ({ mount, keyboard }) => {
+        const calls: FormValues[] = [];
+        let answer: (() => void) | undefined;
+        const mounted = await mount({
+          template: signIn({ shouldSubmitOnComplete: true }),
+          props: {
+            handleSubmit: (values: FormValues) => {
+              calls.push(values);
+              return new Promise<void>((resolve) => {
+                answer = resolve;
+              });
+            },
+          },
+        });
+        codePart(mounted, 'input').focus();
+        await typeText(keyboard, '111222');
+        await expect.poll(() => calls).toEqual([{ code: '111222' }]);
+        // The form ignores this one, since it is still sending.
+        (codePart(mounted, 'input') as HTMLInputElement).select();
+        await typeText(keyboard, '482915');
+        await new Promise((resolve) => setTimeout(resolve, 60));
+        answer!();
+        await expect.poll(() => mounted.state().isSubmitting).toBe(false);
+        expect(calls).toHaveLength(1);
+        await keyboard.press('Backspace');
+        await keyboard.press('5');
+        await expect
+          .poll(() => calls)
+          .toEqual([{ code: '111222' }, { code: '482915' }]);
+      },
+      REVIEWED,
     );
   });
 });
