@@ -43,6 +43,7 @@ const COMPONENTS = {
   radio: 'radio',
   'radio-group': 'radioGroup',
   dialog: 'dialog',
+  drawer: 'drawer',
   popover: 'popover',
   tooltip: 'tooltip',
   listbox: 'listbox',

@@ -90,6 +90,7 @@ and field layouts that compose them.
 | `disclosure`       | `disclosure`      | `<uni-disclosure>`       | [Disclosure](../components/disclosure.mdx)                                           |
 | `disclosure-group` | `disclosureGroup` | `<uni-disclosure-group>` | [Disclosure](../components/disclosure.mdx)                                           |
 | `dialog`           | `dialog`          | `<uni-dialog>`           | [Dialog](../components/dialog.mdx)                                                   |
+| `drawer`           | `drawer`          | `<uni-drawer>`           | [Drawer](../components/drawer.mdx)                                                   |
 | `popover`          | `popover`         | `<uni-popover>`          | [Popover](../components/popover.mdx)                                                 |
 | `tooltip`          | `tooltip`         | `<uni-tooltip>`          | [Tooltip](../components/tooltip.mdx)                                                 |
 | `toast-region`     | `toastRegion`     | `<uni-toast-region>`     | [ToastRegion](../components/toast-region.mdx)                                        |

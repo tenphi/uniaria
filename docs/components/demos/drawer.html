@@ -1,0 +1,30 @@
+<uni-drawer id="filters">
+  <button data-uni-part="drawer-trigger">Filters</button>
+  <dialog data-uni="drawer">
+    <div data-element="Handle"></div>
+    <h2 data-element="Title">Filters</h2>
+    <p data-element="Description">Drag it down, or flick it away.</p>
+    <div class="list">
+      <label><input type="checkbox" /> In stock</label>
+      <label><input type="checkbox" /> On sale</label>
+      <label><input type="checkbox" /> New this week</label>
+      <label><input type="checkbox" /> Ships today</label>
+      <label><input type="checkbox" /> Second hand</label>
+      <label><input type="checkbox" /> Made to order</label>
+      <label><input type="checkbox" /> Gift wrapped</label>
+      <label><input type="checkbox" /> Pick up in store</label>
+    </div>
+    <button data-element="Close">Done</button>
+  </dialog>
+</uni-drawer>
+<label>
+  Side
+  <select id="side">
+    <option>bottom</option>
+    <option>top</option>
+    <option>start</option>
+    <option>end</option>
+    <option>none</option>
+  </select>
+</label>
+<output id="log">Open it, and close it any way you like.</output>

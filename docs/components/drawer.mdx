@@ -1,0 +1,256 @@
+---
+title: Drawer
+description: A dialog that comes from an edge of the screen, and that a finger drags and swipes away.
+---
+
+import { Preview, Tab, Tabs } from '@tenphi/cookbook/components';
+
+import css from './demos/drawer.css?raw';
+import html from './demos/drawer.html?raw';
+import javascript from './demos/drawer.js?raw';
+
+A drawer is a [Dialog](./dialog.mdx) that moves. Focus, Escape, the backdrop,
+the inert page and the scroll lock are Dialog's. Drawer adds:
+
+- **A finger moves it** or scrolls its content, never the wrong one.
+- **Letting go keeps the speed:** a flick closes it, and a spring finishes the
+  move.
+- **Every edge:** the bottom, the top and both sides.
+- **A plain dialog on wide screens,** with the same element, so typed text
+  stays.
+
+It follows the WAI-ARIA
+[Dialog (Modal)](https://www.w3.org/WAI/ARIA/apg/patterns/dialog-modal/)
+pattern. Sizes to rest at (snap points) and the phone's keyboard come next (see
+the [roadmap](../contributing/roadmap.md)).
+
+<Preview
+  title="Filters in a drawer"
+  height="26rem"
+  scripts={['/demo/drawer.js']}
+  html={html}
+  css={css}
+  javascript={javascript}
+/>
+
+## Usage
+
+<Tabs label="Usage">
+<Tab label="React">
+
+```tsx
+import { useDrawer } from '@uniaria/react/drawer';
+
+export function Filters() {
+  const filters = useDrawer();
+  return (
+    <>
+      <button {...filters.parts.trigger}>Filters</button>
+      <dialog {...filters.parts.root}>
+        <div {...filters.parts.handle} />
+        <h2 {...filters.parts.title}>Filters</h2>
+        <label>
+          <input type="checkbox" /> In stock
+        </label>
+        <button {...filters.parts.close}>Done</button>
+      </dialog>
+    </>
+  );
+}
+```
+
+</Tab>
+<Tab label="Vue">
+
+```vue
+<script setup lang="ts">
+import { useDrawer } from '@uniaria/vue/drawer';
+
+const filters = useDrawer();
+</script>
+
+<template>
+  <button v-bind="filters.parts.trigger">Filters</button>
+  <dialog v-bind="filters.parts.root">
+    <div v-bind="filters.parts.handle" />
+    <h2 v-bind="filters.parts.title">Filters</h2>
+    <label><input type="checkbox" /> In stock</label>
+    <button v-bind="filters.parts.close">Done</button>
+  </dialog>
+</template>
+```
+
+</Tab>
+<Tab label="HTML">
+
+```html
+<uni-drawer>
+  <button data-uni-part="drawer-trigger">Filters</button>
+  <dialog data-uni="drawer">
+    <div data-element="Handle"></div>
+    <h2 data-element="Title">Filters</h2>
+    <label><input type="checkbox" /> In stock</label>
+    <button data-element="Close">Done</button>
+  </dialog>
+</uni-drawer>
+
+<script type="module">
+  import '@uniaria/elements/drawer';
+</script>
+```
+
+</Tab>
+</Tabs>
+
+Your CSS puts the drawer at its edge and gives it a size:
+
+```css
+[data-uni='drawer'] {
+  position: fixed;
+  inset: auto 0 0;
+  width: 100%;
+  max-width: 40rem;
+  max-height: 90dvh;
+  margin: 0 auto;
+}
+```
+
+Always render a `close` button. A swipe, the backdrop and Escape are not enough
+for a person who uses a switch or a screen reader.
+
+### Another edge
+
+`side` is `'bottom'`, `'top'`, `'start'` or `'end'`. The last two follow the
+writing direction. Place the drawer there with your CSS, by `data-side`:
+
+```css
+[data-uni='drawer'][data-side='end'] {
+  inset: 0 0 0 auto;
+  height: 100dvh;
+}
+```
+
+### A dialog on wide screens
+
+Set `side` to `'none'`, and the drawer is a [Dialog](./dialog.mdx) and nothing
+more: it isn't dragged, UniAria writes no `translate`, and your CSS moves it. It
+is the same element, so it can change while it is open.
+
+```tsx
+const isWide = useMediaQuery('(min-width: 50rem)');
+const filters = useDrawer({ side: isWide ? 'none' : 'bottom' });
+```
+
+To keep a drawer that slides in, only without dragging, set `isDragDisabled`.
+
+### What a finger does
+
+- **Content that scrolls** scrolls. Pulled down from its start, the drawer moves,
+  also in the same swipe.
+- **A row that scrolls sideways** keeps a sideways swipe.
+- **An element that handles touches itself,** a map or a canvas, keeps them if its
+  `touch-action` says so: `none`, or `pan-x` in a drawer that moves up and down.
+  UniAria's sliders, splitters and sortable handles do.
+- **A field with focus** keeps the finger, for its caret and selection.
+- **Two fingers** zoom.
+
+A mouse drags from the handle and from empty space, never from text or controls.
+
+### Its motion
+
+UniAria moves the drawer by writing `translate`, with a spring you can change:
+
+```tsx
+useDrawer({ spring: { response: 0.4, dampingRatio: 0.8 } });
+```
+
+- **Your own `translate` is replaced.** Center a drawer with
+  `margin-inline: auto`, and put no transition on `translate`.
+- **A fade instead:** `spring: null`, and a transition on `opacity` with
+  `data-entering` and `data-exiting`.
+- **Reduced motion** works the same way: the drawer is at its place at once.
+
+`--drawer-progress` goes from 0 (closed) to 1 (open), under a finger too. Give it
+to the backdrop, which has to ask for it:
+
+```css
+[data-uni='drawer']::backdrop {
+  --drawer-progress: inherit;
+  opacity: var(--drawer-progress);
+}
+```
+
+### Controlled
+
+Pass `isOpen` and `onOpenChange`, as for a [Dialog](./dialog.mdx#controlled). A
+swipe asks to close and goes on moving meanwhile. If `isOpen` is still `true`
+after 600 ms, the drawer comes back. If you cancel the change, it does at once.
+
+## Anatomy
+
+Dialog's [parts](./dialog.mdx#anatomy), and:
+
+| Part     | Element            | Notes                                                                                                                   |
+| -------- | ------------------ | ----------------------------------------------------------------------------------------------------------------------- |
+| `handle` | any; usually `div` | Optional. A bar to drag, hidden from screen readers. Keep it empty. A drag can start anywhere else that doesn't scroll. |
+
+## Props
+
+Dialog's [props](./dialog.mdx#props), and:
+
+| Prop             | Attribute       | Type                                                 | Default                               | Description                                                  |
+| ---------------- | --------------- | ---------------------------------------------------- | ------------------------------------- | ------------------------------------------------------------ |
+| `side`           | `side`          | `'bottom' \| 'top' \| 'start' \| 'end' \| 'none'`    | `'bottom'`                            | The edge it comes from. `'none'` makes it a plain dialog.    |
+| `spring`         | — (property)    | `{ response: number; dampingRatio: number } \| null` | `{ response: 0.34, dampingRatio: 1 }` | How it moves by itself. `null`: it doesn't.                  |
+| `isDragDisabled` | `drag-disabled` | `boolean`                                            | `false`                               | No finger and no mouse drags it. It still slides in and out. |
+
+With `isDismissable: false`, a drag resists and never closes it.
+
+## Events
+
+Dialog's [events](./dialog.mdx#events). A swipe that closes the drawer reports
+`dismiss` and `openChange` with the reason `'drag'`.
+
+## Actions
+
+Dialog's [actions](./dialog.mdx#actions): `open()`, `close()` and
+`openForResult()`.
+
+## State
+
+Dialog's [state](./dialog.mdx#state), and `isDragging`. Dragging renders nothing,
+unless a component reads `isDragging`.
+
+## Styling
+
+Dialog's attributes, and on every part:
+
+| Attribute            | Meaning                                                |
+| -------------------- | ------------------------------------------------------ |
+| `data-side`          | `bottom`, `top`, `start` or `end`. Absent with `none`. |
+| `data-dragging`      | A finger or a mouse moves it.                          |
+| `data-drag-disabled` | `isDragDisabled`.                                      |
+
+`--drawer-progress` is on the root (see [Its motion](#its-motion)). While the
+drawer is open, UniAria also writes `overscroll-behavior: contain` on the root, so
+a scroll at its end never moves the page. Browsers before Chrome 144 and Firefox
+150 need it on your scrolling content.
+
+The optional [`@uniaria/styles`](../guide/default-styles.md) package styles every
+part and every edge, as in the demo above.
+
+## Keyboard
+
+Dialog's [keys](./dialog.mdx#keyboard). Escape during a mouse drag puts the drawer
+back and leaves it open.
+
+## Accessibility
+
+- **A swipe is never the only way:** the close button, Escape and the backdrop
+  close it too.
+- **Screen readers** read a dialog with its title. Focus goes back to the trigger
+  once the drawer is out of sight.
+- **Zooming works:** on a zoomed page a finger moves the page, and only the handle
+  drags.
+
+Dragging was tested with emulated touches in Chromium, not yet on a phone.

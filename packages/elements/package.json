@@ -26,6 +26,8 @@
     "./dist/radio-group.js",
     "./src/dialog.ts",
     "./dist/dialog.js",
+    "./src/drawer.ts",
+    "./dist/drawer.js",
     "./src/popover.ts",
     "./dist/popover.js",
     "./src/tooltip.ts",
@@ -124,6 +126,11 @@
       "uniaria-source": "./src/dialog.ts",
       "types": "./dist/dialog.d.ts",
       "default": "./dist/dialog.js"
+    },
+    "./drawer": {
+      "uniaria-source": "./src/drawer.ts",
+      "types": "./dist/drawer.d.ts",
+      "default": "./dist/drawer.js"
     },
     "./popover": {
       "uniaria-source": "./src/popover.ts",

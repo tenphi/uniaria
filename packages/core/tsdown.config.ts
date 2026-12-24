@@ -51,6 +51,7 @@ export default defineConfig({
     'switch/index': 'src/components/switch/index.ts',
     'radio/index': 'src/components/radio/index.ts',
     'dialog/index': 'src/components/dialog/index.ts',
+    'drawer/index': 'src/components/drawer/index.ts',
     'popover/index': 'src/components/popover/index.ts',
     'tooltip/index': 'src/components/tooltip/index.ts',
     'radio-group/index': 'src/components/radio-group/index.ts',

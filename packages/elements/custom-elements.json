@@ -1735,6 +1735,227 @@
     },
     {
       "kind": "javascript-module",
+      "path": "dist/drawer.js",
+      "declarations": [
+        {
+          "kind": "class",
+          "name": "UniDrawer",
+          "description": "A dialog that comes from an edge of the screen, and that a finger drags and swipes away.",
+          "customElement": true,
+          "tagName": "uni-drawer",
+          "superclass": { "name": "HTMLElement" },
+          "attributes": [
+            {
+              "name": "default-open",
+              "description": "The starting `isOpen`, while the `isOpen` property is unset.",
+              "type": { "text": "boolean" },
+              "default": "false",
+              "fieldName": "defaultOpen"
+            },
+            {
+              "name": "dismissable",
+              "description": "Sets `isDismissable`.",
+              "type": { "text": "boolean" },
+              "default": "true",
+              "fieldName": "isDismissable"
+            },
+            {
+              "name": "keyboard-dismiss-disabled",
+              "description": "Sets `isKeyboardDismissDisabled`.",
+              "type": { "text": "boolean" },
+              "default": "false",
+              "fieldName": "isKeyboardDismissDisabled"
+            },
+            {
+              "name": "disabled",
+              "description": "Sets `isDisabled`.",
+              "type": { "text": "boolean" },
+              "default": "false",
+              "fieldName": "isDisabled"
+            },
+            {
+              "name": "restore-focus",
+              "description": "Sets `shouldRestoreFocus`.",
+              "type": { "text": "boolean" },
+              "default": "true",
+              "fieldName": "shouldRestoreFocus"
+            },
+            {
+              "name": "labelled-by",
+              "description": "Sets `labelledBy`.",
+              "type": { "text": "string" },
+              "fieldName": "labelledBy"
+            },
+            {
+              "name": "described-by",
+              "description": "Sets `describedBy`.",
+              "type": { "text": "string" },
+              "fieldName": "describedBy"
+            },
+            {
+              "name": "side",
+              "description": "The edge it comes from. `'none'` makes it a plain dialog.",
+              "type": { "text": "'bottom' | 'top' | 'start' | 'end' | 'none'" },
+              "default": "\"bottom\"",
+              "fieldName": "side"
+            },
+            {
+              "name": "drag-disabled",
+              "description": "No finger and no mouse drags it. It still slides in and out.",
+              "type": { "text": "boolean" },
+              "default": "false",
+              "fieldName": "isDragDisabled"
+            },
+            {
+              "name": "tooltip",
+              "description": "The id of the element its `tooltip` link names.",
+              "type": { "text": "string" }
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "isOpen",
+              "type": { "text": "boolean" },
+              "description": "The current `isOpen`. Reads the current value; setting it controls the value, and `undefined` lets it go."
+            },
+            {
+              "kind": "field",
+              "name": "defaultOpen",
+              "type": { "text": "boolean" },
+              "description": "The starting `isOpen`, while `isOpen` is unset.",
+              "default": "false",
+              "attribute": "default-open"
+            },
+            {
+              "kind": "field",
+              "name": "isDismissable",
+              "type": { "text": "boolean" },
+              "description": "The `isDismissable` prop.",
+              "default": "true",
+              "attribute": "dismissable"
+            },
+            {
+              "kind": "field",
+              "name": "isKeyboardDismissDisabled",
+              "type": { "text": "boolean" },
+              "description": "The `isKeyboardDismissDisabled` prop.",
+              "default": "false",
+              "attribute": "keyboard-dismiss-disabled"
+            },
+            {
+              "kind": "field",
+              "name": "role",
+              "type": { "text": "string" },
+              "description": "The `role` prop.",
+              "default": "\"dialog\""
+            },
+            {
+              "kind": "field",
+              "name": "isDisabled",
+              "type": { "text": "boolean" },
+              "description": "The `isDisabled` prop.",
+              "default": "false",
+              "attribute": "disabled"
+            },
+            {
+              "kind": "field",
+              "name": "shouldRestoreFocus",
+              "type": { "text": "boolean" },
+              "description": "The `shouldRestoreFocus` prop.",
+              "default": "true",
+              "attribute": "restore-focus"
+            },
+            {
+              "kind": "field",
+              "name": "labelledBy",
+              "type": { "text": "string" },
+              "description": "The `labelledBy` prop.",
+              "attribute": "labelled-by"
+            },
+            {
+              "kind": "field",
+              "name": "describedBy",
+              "type": { "text": "string" },
+              "description": "The `describedBy` prop.",
+              "attribute": "described-by"
+            },
+            {
+              "kind": "field",
+              "name": "side",
+              "type": { "text": "'bottom' | 'top' | 'start' | 'end' | 'none'" },
+              "description": "The edge it comes from. `'none'` makes it a plain dialog.",
+              "default": "\"bottom\"",
+              "attribute": "side"
+            },
+            {
+              "kind": "field",
+              "name": "spring",
+              "type": {
+                "text": "{ response: number; dampingRatio: number } | null"
+              },
+              "description": "How it moves by itself. `null`: it doesn't."
+            },
+            {
+              "kind": "field",
+              "name": "isDragDisabled",
+              "type": { "text": "boolean" },
+              "description": "No finger and no mouse drags it. It still slides in and out.",
+              "default": "false",
+              "attribute": "drag-disabled"
+            },
+            {
+              "kind": "field",
+              "name": "instance",
+              "type": { "text": "Instance" },
+              "readonly": true,
+              "description": "The behavior instance the element drives."
+            },
+            {
+              "kind": "method",
+              "name": "open",
+              "description": "The `open` action, as `instance.actions.open()`."
+            },
+            {
+              "kind": "method",
+              "name": "openForResult",
+              "description": "The `openForResult` action, as `instance.actions.openForResult()`."
+            },
+            {
+              "kind": "method",
+              "name": "close",
+              "description": "The `close` action, as `instance.actions.close()`."
+            }
+          ],
+          "events": [
+            {
+              "name": "openchange",
+              "type": { "text": "CustomEvent<boolean>" },
+              "description": "`detail` is the new `isOpen`, and `reason`, `source` and `event` say why. Cancelable: `preventDefault()` keeps the value."
+            },
+            {
+              "name": "dismiss",
+              "type": { "text": "CustomEvent" },
+              "description": "`dismiss`, with its details in `detail`."
+            }
+          ]
+        }
+      ],
+      "exports": [
+        {
+          "kind": "js",
+          "name": "UniDrawer",
+          "declaration": { "name": "UniDrawer", "module": "dist/drawer.js" }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "uni-drawer",
+          "declaration": { "name": "UniDrawer", "module": "dist/drawer.js" }
+        }
+      ]
+    },
+    {
+      "kind": "javascript-module",
       "path": "dist/popover.js",
       "declarations": [
         {

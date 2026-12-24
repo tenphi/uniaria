@@ -38,6 +38,14 @@ export {
   dialogTriggerStyles,
 } from './components/dialog';
 export {
+  drawerStyles,
+  drawerTriggerDescriptionStyles,
+  drawerTriggerExtrasStyles,
+  drawerTriggerFrameStyles,
+  drawerTriggerLabelStyles,
+  drawerTriggerStyles,
+} from './components/drawer';
+export {
   popoverStyles,
   popoverTriggerDescriptionStyles,
   popoverTriggerExtrasStyles,
