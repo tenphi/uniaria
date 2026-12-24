@@ -88,6 +88,7 @@ const fruit = useSelect({
 | `@uniaria/react/radio`          | `useRadio`, `useRadioState`                 | `radio`         |
 | `@uniaria/react/radio-group`    | `useRadioGroup`, `useRadioGroupState`       | `radioGroup`    |
 | `@uniaria/react/dialog`         | `useDialog`, `useDialogState`               | `dialog`        |
+| `@uniaria/react/drawer`         | `useDrawer`, `useDrawerState`               | `drawer`        |
 | `@uniaria/react/popover`        | `usePopover`, `usePopoverState`             | `popover`       |
 | `@uniaria/react/tooltip`        | `useTooltip`, `useTooltipState`             | `tooltip`       |
 | `@uniaria/react/toast-region`   | `useToastRegion`, `useToastRegionState`     | `toastRegion`   |

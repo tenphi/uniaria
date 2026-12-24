@@ -20,6 +20,7 @@ import './date-picker';
 import './dialog';
 import './disclosure';
 import './disclosure-group';
+import './drawer';
 import './field';
 import './fieldset';
 import './form';

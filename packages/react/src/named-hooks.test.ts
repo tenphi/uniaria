@@ -22,6 +22,7 @@ const ENTRIES = {
   radio: () => import('./radio'),
   'radio-group': () => import('./radio-group'),
   dialog: () => import('./dialog'),
+  drawer: () => import('./drawer'),
   popover: () => import('./popover'),
   tooltip: () => import('./tooltip'),
   listbox: () => import('./listbox'),

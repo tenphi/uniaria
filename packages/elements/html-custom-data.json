@@ -726,6 +726,95 @@
       ]
     },
     {
+      "name": "uni-drawer",
+      "description": {
+        "kind": "markdown",
+        "value": "A dialog that comes from an edge of the screen, and that a finger drags and swipes away."
+      },
+      "attributes": [
+        {
+          "name": "default-open",
+          "description": {
+            "kind": "markdown",
+            "value": "The starting `isOpen`, while the `isOpen` property is unset."
+          },
+          "valueSet": "v"
+        },
+        {
+          "name": "dismissable",
+          "description": {
+            "kind": "markdown",
+            "value": "Sets `isDismissable`."
+          },
+          "valueSet": "v"
+        },
+        {
+          "name": "keyboard-dismiss-disabled",
+          "description": {
+            "kind": "markdown",
+            "value": "Sets `isKeyboardDismissDisabled`."
+          },
+          "valueSet": "v"
+        },
+        {
+          "name": "disabled",
+          "description": { "kind": "markdown", "value": "Sets `isDisabled`." },
+          "valueSet": "v"
+        },
+        {
+          "name": "restore-focus",
+          "description": {
+            "kind": "markdown",
+            "value": "Sets `shouldRestoreFocus`."
+          },
+          "valueSet": "v"
+        },
+        {
+          "name": "labelled-by",
+          "description": { "kind": "markdown", "value": "Sets `labelledBy`." }
+        },
+        {
+          "name": "described-by",
+          "description": { "kind": "markdown", "value": "Sets `describedBy`." }
+        },
+        {
+          "name": "side",
+          "description": {
+            "kind": "markdown",
+            "value": "The edge it comes from. `'none'` makes it a plain dialog."
+          },
+          "values": [
+            { "name": "bottom" },
+            { "name": "top" },
+            { "name": "start" },
+            { "name": "end" },
+            { "name": "none" }
+          ]
+        },
+        {
+          "name": "drag-disabled",
+          "description": {
+            "kind": "markdown",
+            "value": "No finger and no mouse drags it. It still slides in and out."
+          },
+          "valueSet": "v"
+        },
+        {
+          "name": "tooltip",
+          "description": {
+            "kind": "markdown",
+            "value": "The id of the element its `tooltip` link names."
+          }
+        }
+      ],
+      "references": [
+        {
+          "name": "UniAria",
+          "url": "https://uniaria.tenphi.me/components/drawer/"
+        }
+      ]
+    },
+    {
       "name": "uni-popover",
       "description": {
         "kind": "markdown",
@@ -4576,6 +4665,13 @@
           }
         },
         {
+          "name": "drawer",
+          "description": {
+            "kind": "markdown",
+            "value": "- The root of `<uni-drawer>`."
+          }
+        },
+        {
           "name": "field",
           "description": {
             "kind": "markdown",
@@ -4802,6 +4898,41 @@
           }
         },
         {
+          "name": "drawer-trigger",
+          "description": {
+            "kind": "markdown",
+            "value": "- `trigger` of `<uni-drawer>`, outside its root."
+          }
+        },
+        {
+          "name": "drawer-trigger-description",
+          "description": {
+            "kind": "markdown",
+            "value": "- `triggerDescription` of `<uni-drawer>`, outside its root."
+          }
+        },
+        {
+          "name": "drawer-trigger-extras",
+          "description": {
+            "kind": "markdown",
+            "value": "- `triggerExtras` of `<uni-drawer>`, outside its root."
+          }
+        },
+        {
+          "name": "drawer-trigger-frame",
+          "description": {
+            "kind": "markdown",
+            "value": "- `triggerFrame` of `<uni-drawer>`, outside its root."
+          }
+        },
+        {
+          "name": "drawer-trigger-label",
+          "description": {
+            "kind": "markdown",
+            "value": "- `triggerLabel` of `<uni-drawer>`, outside its root."
+          }
+        },
+        {
           "name": "menu-anchor",
           "description": {
             "kind": "markdown",
@@ -4975,7 +5106,7 @@
           "name": "Close",
           "description": {
             "kind": "markdown",
-            "value": "- `close` of `<uni-dialog>`: Optional.\n- `close` of `<uni-popover>`: Optional.\n- `close` of `<uni-select>`: Optional, inside the popover.\n- `close` of `<uni-date-picker>`: Optional, and wanted for touch screen readers: see Usage."
+            "value": "- `close` of `<uni-dialog>`: Optional.\n- `close` of `<uni-drawer>`.\n- `close` of `<uni-popover>`: Optional.\n- `close` of `<uni-select>`: Optional, inside the popover.\n- `close` of `<uni-date-picker>`: Optional, and wanted for touch screen readers: see Usage."
           }
         },
         {
@@ -5010,7 +5141,7 @@
           "name": "Description",
           "description": {
             "kind": "markdown",
-            "value": "- `description` of `<uni-button>`: Optional.\n- `description` of `<uni-toggle-button>`: Optional.\n- `description` of `<uni-field>`: UniAria writes its `id` (unless it has one).\n- `description` of `<uni-fieldset>`: Optional.\n- `description` of `<uni-text-field>`: As Field's description.\n- `description` of `<uni-checkbox>`: Optional.\n- `description` of `<uni-checkbox-group>`: Optional.\n- `description` of `<uni-dialog>`: Optional.\n- `description` of `<uni-popover>`: Optional.\n- `description` of `<uni-number-field>`: As Field's description.\n- `description` of `<uni-listbox>`: Optional.\n- `description` of `<uni-select>`: Optional.\n- `description` of `<uni-autocomplete>`: Optional.\n- `description` of `<uni-combobox>`: Optional.\n- `description` of `<uni-slider>`: As Field's description.\n- `description` of `<uni-tag-group>`: Optional.\n- `description` of `<uni-calendar>`: As Field's description.\n- `description` of `<uni-date-field>`: As Field's description.\n- `description` of `<uni-time-field>`.\n- `description` of `<uni-date-picker>`: As Field's.\n- `description` of `<uni-tag-field>`: Optional.\n- `description` of `<uni-radio>`: Optional.\n- `description` of `<uni-radio-group>`: Optional.\n- `description` of `<uni-switch>`: Optional."
+            "value": "- `description` of `<uni-button>`: Optional.\n- `description` of `<uni-toggle-button>`: Optional.\n- `description` of `<uni-field>`: UniAria writes its `id` (unless it has one).\n- `description` of `<uni-fieldset>`: Optional.\n- `description` of `<uni-text-field>`: As Field's description.\n- `description` of `<uni-checkbox>`: Optional.\n- `description` of `<uni-checkbox-group>`: Optional.\n- `description` of `<uni-dialog>`: Optional.\n- `description` of `<uni-drawer>`.\n- `description` of `<uni-popover>`: Optional.\n- `description` of `<uni-number-field>`: As Field's description.\n- `description` of `<uni-listbox>`: Optional.\n- `description` of `<uni-select>`: Optional.\n- `description` of `<uni-autocomplete>`: Optional.\n- `description` of `<uni-combobox>`: Optional.\n- `description` of `<uni-slider>`: As Field's description.\n- `description` of `<uni-tag-group>`: Optional.\n- `description` of `<uni-calendar>`: As Field's description.\n- `description` of `<uni-date-field>`: As Field's description.\n- `description` of `<uni-time-field>`.\n- `description` of `<uni-date-picker>`: As Field's.\n- `description` of `<uni-tag-field>`: Optional.\n- `description` of `<uni-radio>`: Optional.\n- `description` of `<uni-radio-group>`: Optional.\n- `description` of `<uni-switch>`: Optional."
           }
         },
         {
@@ -5101,7 +5232,7 @@
           "name": "Handle",
           "description": {
             "kind": "markdown",
-            "value": "- `handle` of `<uni-splitter>`, an item: give it a `data-key`: Between two panels, keyed by the panel before."
+            "value": "- `handle` of `<uni-drawer>`: Optional.\n- `handle` of `<uni-splitter>`, an item: give it a `data-key`: Between two panels, keyed by the panel before."
           }
         },
         {
@@ -5444,7 +5575,7 @@
           "name": "Title",
           "description": {
             "kind": "markdown",
-            "value": "- `title` of `<uni-dialog>`: Names the dialog through `aria-labelledby`.\n- `title` of `<uni-popover>`: Optional."
+            "value": "- `title` of `<uni-dialog>`: Names the dialog through `aria-labelledby`.\n- `title` of `<uni-drawer>`.\n- `title` of `<uni-popover>`: Optional."
           }
         },
         {

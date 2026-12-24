@@ -23,6 +23,14 @@ import {
   dialogTriggerLabelStyles,
   dialogTriggerStyles,
 } from './dialog';
+import {
+  drawerStyles,
+  drawerTriggerDescriptionStyles,
+  drawerTriggerExtrasStyles,
+  drawerTriggerFrameStyles,
+  drawerTriggerLabelStyles,
+  drawerTriggerStyles,
+} from './drawer';
 import { disclosureStyles } from './disclosure';
 import { disclosureGroupStyles } from './disclosure-group';
 import { fieldStyles } from './field';
@@ -105,6 +113,16 @@ export const COMPONENTS = {
       'trigger-description': dialogTriggerDescriptionStyles,
       'trigger-frame': dialogTriggerFrameStyles,
       'trigger-extras': dialogTriggerExtrasStyles,
+    },
+  },
+  drawer: {
+    styles: drawerStyles,
+    outside: {
+      trigger: drawerTriggerStyles,
+      'trigger-label': drawerTriggerLabelStyles,
+      'trigger-description': drawerTriggerDescriptionStyles,
+      'trigger-frame': drawerTriggerFrameStyles,
+      'trigger-extras': drawerTriggerExtrasStyles,
     },
   },
   popover: {

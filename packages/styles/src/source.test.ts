@@ -16,6 +16,7 @@ import { dateField } from '@uniaria/core/date-field';
 import { timeField } from '@uniaria/core/time-field';
 import { datePicker } from '@uniaria/core/date-picker';
 import { dialog } from '@uniaria/core/dialog';
+import { drawer } from '@uniaria/core/drawer';
 import { disclosure } from '@uniaria/core/disclosure';
 import { disclosureGroup } from '@uniaria/core/disclosure-group';
 import { field } from '@uniaria/core/field';
@@ -71,6 +72,7 @@ const DEFINITIONS: Record<
   autocomplete,
   combobox,
   dialog,
+  drawer,
   popover,
   tooltip,
   tabs,
@@ -118,6 +120,10 @@ const UNIARIA_STATES = new Set([
   'swipe',
   'stacked',
   'placement',
+  // Drawer's.
+  'side',
+  'dragging',
+  'drag-disabled',
   'orientation',
   'placeholder',
   'empty',
@@ -373,6 +379,7 @@ describe('the built CSS', () => {
       '--panel-height',
       // How far a toast is swiped, which UniAria writes (ToastRegion spec).
       '--swipe-x',
+      '--drawer-progress',
       '--swipe-y',
       // A toast's place in a stack, which UniAria measures (as above).
       '--toast-index',

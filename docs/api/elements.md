@@ -48,6 +48,7 @@ a `<uni-number-field>` without a label part is the number input.
 | `@uniaria/elements/radio-group`    | `<uni-radio-group>`    | `UniRadioGroup`    |
 | `@uniaria/elements/radio`          | `<uni-radio>`          | `UniRadio`         |
 | `@uniaria/elements/dialog`         | `<uni-dialog>`         | `UniDialog`        |
+| `@uniaria/elements/drawer`         | `<uni-drawer>`         | `UniDrawer`        |
 | `@uniaria/elements/popover`        | `<uni-popover>`        | `UniPopover`       |
 | `@uniaria/elements/tooltip`        | `<uni-tooltip>`        | `UniTooltip`       |
 | `@uniaria/elements/toast-region`   | `<uni-toast-region>`   | `UniToastRegion`   |

@@ -99,6 +99,7 @@ export default defineDocsConfig({
             label: 'Overlays',
             items: [
               '/components/dialog',
+              '/components/drawer',
               '/components/popover',
               '/components/tooltip',
               '/components/toast-region',

@@ -4,6 +4,7 @@ import { checkbox } from '../components/checkbox/checkbox';
 import { checkboxGroup } from '../components/checkbox-group/checkbox-group';
 import { combobox } from '../components/combobox/combobox';
 import { dialog } from '../components/dialog/dialog';
+import { drawer } from '../components/drawer/drawer';
 import { disclosure } from '../components/disclosure/disclosure';
 import { disclosureGroup } from '../components/disclosure-group/disclosure-group';
 import { field } from '../components/field/field';
@@ -97,6 +98,7 @@ describe('each surface declares the protocol the spec lists', () => {
       ['setOpen', 'setValue', 'clear', 'setQuery'],
     ],
     [dialog, 'dialog', ['open'], ['setOpen']],
+    [drawer, 'drawer', ['open'], ['setOpen']],
     [popover, 'popover', ['open'], ['setOpen']],
     [tooltip, 'tooltip', ['open'], ['setOpen']],
     [tabs, 'tabs', ['value'], ['setValue']],

@@ -255,6 +255,7 @@ inline style (which your own inline style wins over) or inside an anonymous
 | `hidden` attribute                              | A field's error while not shown, filtered-out options, a list's empty message while it has options, and closed popovers in browsers without the Popover API | Hides what isn't shown.                                                                                                 |
 | Visually hidden styles                          | Select's hidden native `<select>`                                                                                                                           | Keeps it out of sight but available to autofill and forms.                                                              |
 | `overflow: hidden` on `<html>`, and more on iOS | While a modal dialog is open                                                                                                                                | Stops the page from scrolling behind it, without the layout shifting when the scrollbar goes.                           |
+| `translate`, `overscroll-behavior: contain`     | An open [drawer](../components/drawer.mdx)                                                                                                                  | Moves it with a finger and by its spring, and keeps a scroll at its end from moving the page.                           |
 
 Everything else is yours, including hiding the native input of a checkbox,
 switch or radio. A common recipe lays the input over its `label`, the

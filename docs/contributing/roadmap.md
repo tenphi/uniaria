@@ -27,7 +27,7 @@ each one starts (see [Component workflow](./component-workflow.md)).
 | Next                                                   | Why now                                                                                         | What it builds on                                                     |
 | ------------------------------------------------------ | ----------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
 | **Command palette**                                    | [CommandList](../components/command-list.mdx) is here: the dialog around it and pages come next | Autocomplete, MenuList, Dialog                                        |
-| **Drawer**                                             | Motion is here now, which it needs to feel right under a finger                                 | Dialog, `createDrag`, [`createSpring`](../api/motion.md#createspring) |
+| **Drawer**                                             | [Drawer](../components/drawer.mdx) is here: sizes to rest at and the phone's keyboard come next | Dialog, `createDrag`, [`createSpring`](../api/motion.md#createspring) |
 | **Progress, Meter, Pagination, one-time code, Rating** | Small, and each one is a case somebody builds by hand                                           | Field, RadioGroup, Button                                             |
 | **FileInput, ColorPicker, Carousel**                   | Larger, and asked for less often                                                                | Area, Slider, scroll snap                                             |
 

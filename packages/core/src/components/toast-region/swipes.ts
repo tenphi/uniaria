@@ -18,6 +18,7 @@
 import { createDrag, isRtl } from '../../dom';
 import type { DragDetail } from '../../dom';
 import { isFocusable } from '../../dom/focusable';
+import { isOnText } from '../../dom/on-text';
 import type { InteractionContext } from '../../dom/types';
 import { createVelocityTracker, rubberBand } from '../../gesture/gesture';
 
@@ -70,28 +71,6 @@ interface Axis {
   readonly name: 'x' | 'y';
   /** The directions along it, by the sign of the movement. */
   readonly ways: ReadonlyMap<number, ToastSwipeDirection>;
-}
-
-/** Whether the point is on text the browser would select. */
-function isOnText(element: Element, x: number, y: number): boolean {
-  const style = getComputedStyle(element);
-  if ((style.userSelect || style.webkitUserSelect) === 'none') return false;
-  const range = element.ownerDocument.createRange();
-  for (const node of element.childNodes) {
-    if (node.nodeType !== Node.TEXT_NODE) continue;
-    range.selectNodeContents(node);
-    for (const rect of range.getClientRects()) {
-      if (
-        x >= rect.left &&
-        x <= rect.right &&
-        y >= rect.top &&
-        y <= rect.bottom
-      ) {
-        return true;
-      }
-    }
-  }
-  return false;
 }
 
 export function createSwipes(

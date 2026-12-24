@@ -80,6 +80,11 @@
       "types": "./dist/dialog.d.ts",
       "default": "./dist/dialog.js"
     },
+    "./drawer": {
+      "uniaria-source": "./src/drawer.ts",
+      "types": "./dist/drawer.d.ts",
+      "default": "./dist/drawer.js"
+    },
     "./popover": {
       "uniaria-source": "./src/popover.ts",
       "types": "./dist/popover.d.ts",
