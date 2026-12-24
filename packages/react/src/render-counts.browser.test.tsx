@@ -198,10 +198,12 @@ const CASES: Record<string, Case> = {
     ),
     steps: [
       ['click', click('input'), 1],
+      // On an empty field Escape only shows the focus. In a text field F2
+      // doesn't, and a key that also acts would tell the component twice.
+      ['show focus', press('Escape'), 1],
       ['a character', press('b'), 1],
       ['ArrowDown', press('ArrowDown'), 0],
-      // The focus it shows after the click, then the text.
-      ['Escape', press('Escape'), 2],
+      ['Escape', press('Escape'), 1],
       ['ArrowDown again', press('ArrowDown'), 1],
       ['Enter', press('Enter'), 0],
     ],
