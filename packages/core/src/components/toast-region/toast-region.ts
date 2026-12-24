@@ -61,6 +61,7 @@ import type {
   DomPartProps,
   PressEvent,
 } from '../../dom';
+import { afterFrame } from '../../dom/after-frame';
 import { focusedElementIn } from '../../dom/focusable';
 import { isOpenLayer } from '../../dom/layers';
 import { deepActiveElement } from '../../dom/modal-dialogs';
@@ -354,7 +355,7 @@ export const toastRegion = defineBehavior({
     // Exits: as `createPresence`, for each toast.
     const nextFrame = (then: () => void) => {
       const view = root()?.ownerDocument.defaultView;
-      if (view) view.requestAnimationFrame(() => ctx.batch(then));
+      if (view) afterFrame(view, () => ctx.batch(then));
       else then();
     };
     const finishExit = (key: string, exit: Exit) => {

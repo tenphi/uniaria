@@ -9,7 +9,8 @@
  * there (a progress bar in an "Uploading" dialog) is no exit animation, and
  * waiting for it would keep a closed dialog modal for seconds. Durations
  * are the stylesheet's: nothing waits for a fixed time, and a part with no
- * running animation hides in the next frame.
+ * running animation hides in the next frame, or without one on a page that
+ * gets none. On a hidden page no exit animation counts.
  *
  * Reopening while exiting cancels the exit. Infinite animations (a spinner
  * inside) are not waited for. Without `getAnimations()` (old engines, a DOM
@@ -21,6 +22,7 @@
  * renders too.
  */
 
+import { afterFrame } from './after-frame';
 import type { InteractionContext } from './types';
 import { partElement } from './types';
 
@@ -64,12 +66,14 @@ export function finiteAnimations(element: Element): Animation[] {
  * The animations an exit started on `element`: those not running `before`
  * it. What the element itself was playing counts too, since an exit that
  * reverses an entering animation keeps its object; so does its backdrop's,
- * but no other pseudo-element's (a toast's progress bar).
+ * but no other pseudo-element's (a toast's progress bar). None on a hidden
+ * page: nobody sees them, and without frames they never finish.
  */
 export function exitAnimations(
   element: Element,
   before: ReadonlySet<Animation>,
 ): Animation[] {
+  if (element.ownerDocument.hidden) return [];
   return finiteAnimations(element).filter((animation) => {
     if (!before.has(animation)) return true;
     const effect = animation.effect as KeyframeEffect | null;
@@ -96,18 +100,17 @@ export function createPresence(
     return element?.ownerDocument.defaultView ?? null;
   };
 
-  /** Runs `then` after `count` frames, unless something changed since. */
-  const afterFrames = (count: number, then: () => void) => {
+  /** Runs `then` after two frames, unless something changed since. */
+  const afterTwoFrames = (then: () => void) => {
     const current = generation;
     const target = view();
     if (!target) return then();
-    const frame = (left: number) =>
+    target.requestAnimationFrame(() => {
+      if (current !== generation) return;
       target.requestAnimationFrame(() => {
-        if (current !== generation) return;
-        if (left > 1) frame(left - 1);
-        else then();
+        if (current === generation) then();
       });
-    frame(count);
+    });
   };
 
   const enter = () => {
@@ -119,8 +122,9 @@ export function createPresence(
       shown.set(true);
     });
     // Two frames: the entering styles are computed in the first, so a
-    // transition starts from them when they go.
-    if (isEntering) afterFrames(2, () => entering.set(false));
+    // transition starts from them when they go. Frames, not a time: a page
+    // that gets none plays it once it does.
+    if (isEntering) afterTwoFrames(() => entering.set(false));
   };
 
   const exit = () => {
@@ -145,7 +149,8 @@ export function createPresence(
     if (options.shouldSkipExit?.()) return finish();
     // Read in the next frame, once every adapter has written the exiting
     // attribute; `getAnimations()` computes styles, which starts transitions.
-    afterFrames(1, () => {
+    const check = () => {
+      if (current !== generation) return;
       const element = partElement(ctx, options.part);
       const animations = element ? exitAnimations(element, before) : [];
       if (animations.length === 0) return finish();
@@ -154,7 +159,10 @@ export function createPresence(
           animation.finished.catch(() => undefined),
         ),
       ).then(finish);
-    });
+    };
+    const target = view();
+    if (target) afterFrame(target, check);
+    else check();
   };
 
   ctx.watch(options.isOpen, (isOpen) => {

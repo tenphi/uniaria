@@ -10,6 +10,7 @@ import { afterEach, expect, test, vi } from 'vitest';
 import { commands, server } from 'vitest/browser';
 
 import {
+  deliverKeyDown,
   isTouchSupported,
   pointer,
   releaseInput,
@@ -72,6 +73,46 @@ test('pointer.wheel resolves in a task after its event, once every listener has 
   expect(isResolved).toBe(false);
   await arrival;
   expect(isResolved).toBe(true);
+});
+
+test('a key the page around the test got is sent again, and does nothing there', async () => {
+  // WebKit can send the first key of a file to the page around it (#105,
+  // #538). Dispatched from script, because it can't be made to happen.
+  const heard: string[] = [];
+  const outer = (event: KeyboardEvent) => heard.push(`outer ${event.type}`);
+  const own = (event: KeyboardEvent) => heard.push(`own ${event.type}`);
+  const dispatch = (target: Document, type: string) =>
+    target.body.dispatchEvent(
+      new KeyboardEvent(type, { key: 'a', bubbles: true, cancelable: true }),
+    );
+  const around = window.parent.document;
+  for (const type of ['keydown', 'keyup'] as const) {
+    around.addEventListener(type, outer);
+    document.addEventListener(type, own);
+  }
+  let sends = 0;
+  try {
+    await deliverKeyDown(
+      document,
+      async () => {
+        sends++;
+        dispatch(sends < 3 ? around : document, 'keydown');
+      },
+      async () => {
+        dispatch(around, 'keyup');
+      },
+    );
+    expect(sends).toBe(3);
+    expect(heard).toEqual(['own keydown']);
+    // Later keys of that page are its own again.
+    dispatch(around, 'keydown');
+    expect(heard).toEqual(['own keydown', 'outer keydown']);
+  } finally {
+    for (const type of ['keydown', 'keyup'] as const) {
+      around.removeEventListener(type, outer);
+      document.removeEventListener(type, own);
+    }
+  }
 });
 
 test('after a native drag the browser left open, releaseInput lets the next press start with a pointerdown', async () => {

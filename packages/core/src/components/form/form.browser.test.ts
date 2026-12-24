@@ -1,4 +1,4 @@
-import { afterEach, expect, it } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 import { commands, userEvent } from 'vitest/browser';
 
 import { createHostBinder, destroyAnnouncer } from '../../dom';
@@ -174,6 +174,19 @@ it("doesn't announce it when focus came back: the control reads its error", asyn
   input.focus();
   await new Promise((resolve) => setTimeout(resolve, 250));
   expect(announced()).toEqual([]);
+});
+
+it('finishes a failed submit in a tab that gets no frames', async () => {
+  // A tab in the background, where an agent submits (#543).
+  const { form: owner, input } = signup();
+  const frames = vi.spyOn(window, 'requestAnimationFrame').mockReturnValue(0);
+  try {
+    const { submit } = owner.actions as { submit(): Promise<unknown> };
+    expect(await submit()).toMatchObject({ status: 'invalid' });
+    expect(document.activeElement).toBe(input);
+  } finally {
+    frames.mockRestore();
+  }
 });
 
 it('focuses the first invalid field after a failed submit', async () => {
