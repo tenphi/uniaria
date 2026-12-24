@@ -40,7 +40,7 @@ each one is easy to get wrong by hand:
 Each with its own scenarios and pull requests, scenarios first:
 
 1. **A drawer that drags.** Every edge, the spring, scrolling content, closing
-   with a swipe, `isDragDisabled`, the element, the default styles. Useful by
+   with a swipe, `side: 'none'` and `isDragDisabled`, the element, the default styles. Useful by
    itself: most drawers have one size.
 2. **Snap points,** with the handle and what is below the screen.
 3. **The keyboard on a phone.**
@@ -67,11 +67,11 @@ A later step, if the owner agrees: a drawer that leaves the page usable
 
 ## Anatomy
 
-| Part                                             | Element                           | Attributes UniAria owns                                                                                                                    | Notes                                                              |
-| ------------------------------------------------ | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------ |
-| root                                             | `dialog`                          | Dialog's; state attributes; `translate` inline                                                                                             | Your CSS puts it at its edge and gives it a size.                  |
-| handle                                           | any but a `button`; usually `div` | with snap points: `role="slider"`, `tabindex="0"`, `aria-orientation`, `aria-valuemin`, `aria-valuemax`, `aria-valuenow`, `aria-valuetext` | Optional. The bar to drag. Its name is yours: `aria-label="Size"`. |
-| trigger and its parts, title, description, close | Dialog's                          | Dialog's                                                                                                                                   | Dialog's.                                                          |
+| Part                                             | Element                           | Attributes UniAria owns                                                                                                                                                  | Notes                                                                                                                                                                                         |
+| ------------------------------------------------ | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| root                                             | `dialog`                          | Dialog's; state attributes; `translate` inline                                                                                                                           | Your CSS puts it at its edge and gives it a size.                                                                                                                                             |
+| handle                                           | any but a `button`; usually `div` | with one size: `aria-hidden="true"`; with more: `role="slider"`, `tabindex="0"`, `aria-orientation`, `aria-valuemin`, `aria-valuemax`, `aria-valuenow`, `aria-valuetext` | Optional. The bar to drag. Its name is yours: `aria-label="Size"`. Keep it empty: a slider hides its children from a screen reader. The title goes beside it, and a drag can start there too. |
+| trigger and its parts, title, description, close | Dialog's                          | Dialog's                                                                                                                                                                 | Dialog's.                                                                                                                                                                                     |
 
 Give every drawer a `close` button. A swipe, the backdrop and Escape are not
 enough for a person who uses a switch or a screen reader.
@@ -81,14 +81,14 @@ enough for a person who uses a switch or a screen reader.
 Dialog's, unchanged: `isOpen`, `isDismissable`, `isKeyboardDismissDisabled`,
 `role`, `isDisabled`, `shouldRestoreFocus`, `labelledBy`, `describedBy`. Its own:
 
-| Prop             | Type                                                | Default                                | Bindable | Change event      | Notes                                                                            |
-| ---------------- | --------------------------------------------------- | -------------------------------------- | -------- | ----------------- | -------------------------------------------------------------------------------- |
-| side             | `'bottom' \| 'top' \| 'start' \| 'end'`             | `'bottom'`                             | no       | —                 | The edge it comes from. `start` and `end` follow the writing direction.          |
-| snapPoints       | `readonly SnapPoint[]`                              | `['full']`                             | no       | —                 | Step 2. The sizes it can rest at.                                                |
-| snapPoint        | `SnapPoint \| null`                                 | `null`                                 | yes      | `snapPointChange` | Step 2. The one it rests at. `null` is the first in the list.                    |
-| getSnapPointText | `(snapPoint: SnapPoint, percent: number) => string` | the percentage, in the page's language | no       | —                 | Step 2. What the handle says: return "Half" instead of "50%". Property only.     |
-| spring           | `SpringOptions \| null`                             | `{ response: 0.34, dampingRatio: 1 }`  | no       | —                 | How it moves by itself. `null`: it doesn't, and your CSS may. Property only.     |
-| isDragDisabled   | `boolean`                                           | `false`                                | no       | —                 | It is a plain Dialog ([Wide screens](#wide-screens)). Attribute `drag-disabled`. |
+| Prop             | Type                                                | Default                                | Bindable | Change event      | Notes                                                                                                                           |
+| ---------------- | --------------------------------------------------- | -------------------------------------- | -------- | ----------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| side             | `'bottom' \| 'top' \| 'start' \| 'end' \| 'none'`   | `'bottom'`                             | no       | —                 | The edge it comes from. `start` and `end` follow the writing direction. `none`: a plain Dialog ([Wide screens](#wide-screens)). |
+| snapPoints       | `readonly SnapPoint[]`                              | `['full']`                             | no       | —                 | Step 2. The sizes it can rest at.                                                                                               |
+| snapPoint        | `SnapPoint \| null`                                 | `null`                                 | yes      | `snapPointChange` | Step 2. The one it rests at. `null` is the first in the list.                                                                   |
+| getSnapPointText | `(snapPoint: SnapPoint, percent: number) => string` | the percentage, in the page's language | no       | —                 | Step 2. What the handle says: return "Half" instead of "50%". Property only.                                                    |
+| spring           | `SpringOptions \| null`                             | `{ response: 0.34, dampingRatio: 1 }`  | no       | —                 | How it moves by itself. `null`: it doesn't, and your CSS may. Property only.                                                    |
+| isDragDisabled   | `boolean`                                           | `false`                                | no       | —                 | No finger and no mouse drags it. The spring, the snap points and the handle's keys and tap stay. Attribute `drag-disabled`.     |
 
 ```ts
 type SnapPoint = 'full' | `${number}%` | `${number}px` | `${number}rem`;
@@ -122,6 +122,10 @@ finger and turned around at the speed it has.
   `data-exiting`. The spring plays over a CSS animation or transition on
   `translate`, so nobody would see yours. Don't put a transition on `translate`: the
   drawer would lag behind the finger.
+- **Your own `translate` is replaced,** so `left: 50%; translate: -50%` doesn't center a drawer.
+  Use `margin-inline: auto`. With `side: 'none'`, `translate` is yours.
+- **Closed is where nothing of it shows.** A drawer that floats 8 px from its edge travels its size
+  plus those 8 px.
 - **A fade and no slide:** `spring: null`, and a transition on `opacity`. The drawer
   is at its place at once. It stays where it is while it closes, also after a swipe.
 - **Reduced motion** works as `spring: null`. The default styles fade it.
@@ -151,8 +155,7 @@ A registered variable is fast enough, so speed alone doesn't decide. These do:
 
 ### The backdrop
 
-`--drawer-progress` goes from 0 (closed) to 1 (the largest snap point), with the
-finger too. UniAria registers it where the browser can, so it isn't inherited, and
+`--drawer-progress` goes from 0 (closed: nothing shows) to 1 (the largest snap point), with the finger too. UniAria registers it where the browser can, so it isn't inherited, and
 your CSS asks for it:
 
 ```css
@@ -162,8 +165,12 @@ your CSS asks for it:
 }
 ```
 
-This works in both cases. Registered and used by the backdrop, it costs 0.21 ms a
-frame together with `translate`.
+- **Registered** (Chrome 85, Firefox 128, Safari 16.4 and later), it costs 0.21 ms a frame together
+  with `translate`.
+- **In an older browser** it works the same and is the slow, inherited variable of the table above.
+- **While the spring runs,** no script does. `createSpring` hands the variable to the browser as an
+  animation, beside the one on `translate`. The browser plays it on the main thread, so on a busy
+  page the backdrop can lag behind the drawer.
 
 ## Dragging and scrolling
 
@@ -174,27 +181,36 @@ with touch events, and a mouse or a pen with `createDrag`.
 
 **Who gets the finger is decided once, from its first move:**
 
-| The finger starts                                       | It moves                              | Who gets it                                                          |
-| ------------------------------------------------------- | ------------------------------------- | -------------------------------------------------------------------- |
-| on the handle                                           | along the drawer's axis               | the drawer, always                                                   |
-| anywhere                                                | more across the axis than along it    | the browser: a row that scrolls sideways works                       |
-| where nothing scrolls along the axis                    | along the axis                        | the drawer                                                           |
-| on content that scrolls, below the largest snap point   | along the axis                        | the drawer, so it grows before its content scrolls                   |
-| on content that scrolls, at the largest snap point      | toward the edge, content at its start | the drawer                                                           |
-| the same                                                | any other way                         | the content. Pulled back to its start, the drawer goes on from there |
-| on a text field, a `select`, a slider, or selected text | any way                               | that element                                                         |
-| inside `data-no-drag`: a map, a canvas                  | any way                               | that element                                                         |
-| in a popup opened from the drawer                       | any way                               | the popup                                                            |
+| The finger starts                                                                                         | It moves                              | Who gets it                                                          |
+| --------------------------------------------------------------------------------------------------------- | ------------------------------------- | -------------------------------------------------------------------- |
+| on the handle                                                                                             | along the drawer's axis               | the drawer, always                                                   |
+| anywhere                                                                                                  | more across the axis than along it    | the browser: a row that scrolls sideways works                       |
+| where nothing scrolls along the axis                                                                      | along the axis                        | the drawer                                                           |
+| on content that scrolls, below the largest snap point                                                     | along the axis                        | the drawer, so it grows before its content scrolls                   |
+| on content that scrolls, at the largest snap point                                                        | toward the edge, content at its start | the drawer                                                           |
+| the same                                                                                                  | any other way                         | the content. Pulled back to its start, the drawer goes on from there |
+| on something that keeps touches for itself: its `touch-action` doesn't let the browser pan along the axis | any way                               | that element                                                         |
+| on selected text, in the field with focus, or on an `input type="range"`                                  | along the axis                        | that element                                                         |
+| in a popup opened from the drawer                                                                         | any way                               | the popup                                                            |
 
 - **Nested scroll areas:** the nearest one that can still scroll counts.
-- **A drag starts after 8 px** for a finger and 4 for a mouse. It ends the press it
-  began with, so a button under the finger doesn't act.
-- **A mouse or a pen** drags from the handle, and from what is neither text nor a
-  control. A mouse has a wheel for the content.
-- **The page behind** never scrolls or refreshes: UniAria writes
-  `overscroll-behavior: contain` on the root and on the scrolling content while a
-  finger is on it. Pull to refresh couldn't be tried here
-  ([Not tested on a phone](#not-tested-on-a-phone)).
+- **`touch-action` is the one sign,** read from the finger's element up to the drawer. Splitter,
+  Slider, NumberField's scrub area, a canvas, boxes to move or resize, the handles of sortable items
+  and swiped rows all write it already, and so do map libraries. A swiped row says `pan-y`, so it
+  works in a bottom drawer and in one from the side. An app's own drag surface needs it anyway, or
+  the browser scrolls. Probed with the real components: Splitter keeps the finger on its handle and
+  8 px beside it, and a sortable item on its handle. A sortable item without a handle has no
+  `touch-action`, so the drawer moves, as a page would scroll.
+- **Fields need the row of their own:** a range, a text field and a `select` all have
+  `touch-action: auto` (probed). A drag that starts on a field without focus moves the drawer.
+- **A drag starts after 8 px** for a finger and 4 for a mouse. It ends the press it began with, so a button under the finger doesn't act. Probed: without that, a UniAria button is pressed as the drawer is let go.
+- **A mouse or a pen** drags from the handle, and from what is neither text nor a control. A press that something inside has already taken (its `pointerdown` is prevented, as all of UniAria's drags do) is left alone. A mouse has a wheel for the content.
+- **The page behind stays still.** Dialog's scroll lock hides its overflow, and on iOS it also adopts
+  `overscroll-behavior: contain` for every element. On other systems it doesn't, and content at its
+  end passes the scroll on to the page. So Drawer writes `overscroll-behavior: contain` on the root,
+  never on your content. Probed in Chromium 159, without the lock: the page moved 313 px, with it 0.
+  Browsers honor it on an element that doesn't scroll since Chrome 144 and Firefox 150. For older
+  ones, put it on your scrolling content.
 
 ### Gestures that are not a drag
 
@@ -238,7 +254,7 @@ the drawer is open: focus stays in it and the page stays inert.
 
 ## Snap points
 
-A snap point is how much of the drawer shows, along its axis:
+A snap point is how far the drawer reaches from the screen's edge, along its axis. A gap between the two counts too:
 
 - **`'50%'`** of the screen, **`'320px'`**, **`'20rem'`**, or **`'full'`**: the drawer's own
   size, from your CSS or its content.
@@ -279,17 +295,20 @@ So:
 WCAG 2.5.7 asks for another way than a drag. With two or more snap points, the handle is a
 slider, as Splitter's is.
 
-| Input                  | What it does                                                                |
-| ---------------------- | --------------------------------------------------------------------------- |
-| Arrow Up, Arrow Right  | The next larger snap point. In a right-to-left page Arrow Left, not Right.  |
-| Arrow Down, Arrow Left | The next smaller one. At the smallest, nothing: it never closes the drawer. |
-| Home, End              | The smallest and the largest.                                               |
-| A tap or a click       | The next larger one, and from the largest to the smallest.                  |
+| Input                              | What it does                                                                                          |
+| ---------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| An arrow along the axis            | The edge moves that way, to the next snap point. In a drawer at the bottom, Arrow Up makes it larger. |
+| The arrow toward the screen's edge | The next smaller one. At the smallest, nothing: it never closes the drawer.                           |
+| Home, End                          | The smallest and the largest.                                                                         |
+| A tap or a click                   | The next larger one, and from the largest to the smallest.                                            |
 
+- **Arrows follow the screen, not the value,** as Splitter's do. So Arrow Down makes a drawer at the
+  top larger, and Arrow Left one at the right edge. The other two arrows do nothing. Seen from the
+  slider pattern, Arrow Up in a drawer at the top lowers the value
+  ([Deviations](#deviations-from-the-wai-aria-pattern)).
 - **Its value** is the share of the screen the drawer covers, in whole percent, and its text
   is `getSnapPointText`.
-- **With one snap point,** or when all come out equal, there is nothing to set: no role, no
-  tab stop. It is a bar to drag.
+- **With one snap point,** or when all come out equal, there is nothing to set: no role and no tab stop. It is a bar to drag, with `aria-hidden="true"`, since ARIA allows no name on an element without a role. That goes as soon as it is a slider. If it has focus when it stops being one, focus moves to the drawer.
 - **It never gets the first focus.** That goes to the element marked with `data-autofocus`,
   else to the drawer itself, as in Dialog.
 
@@ -337,10 +356,10 @@ trigger. Android's back closes it, as Escape does. The handle's keys are above.
 | Token                                              | On         | Meaning                                                    |
 | -------------------------------------------------- | ---------- | ---------------------------------------------------------- |
 | `data-open`, `data-entering`, `data-exiting`       | every part | Dialog's.                                                  |
-| `data-side`                                        | every part | `bottom`, `top`, `start` or `end`.                         |
+| `data-side`                                        | every part | `bottom`, `top`, `start` or `end`. Absent with `none`.     |
 | `data-dragging`                                    | every part | A finger or a mouse moves it.                              |
 | `data-snap-point`                                  | every part | Step 2. The current one, as written: `50%`.                |
-| `data-drag-disabled`                               | every part | It is a plain Dialog.                                      |
+| `data-drag-disabled`                               | every part | `isDragDisabled`.                                          |
 | `--drawer-progress`                                | root       | 0 to 1, how far it is out ([The backdrop](#the-backdrop)). |
 | `--drawer-hidden-size`                             | root       | Step 2. How much is past the edge, in px.                  |
 | `--keyboard-inset` and the others, `data-keyboard` | root       | Step 3. `trackViewport`'s.                                 |
@@ -353,13 +372,17 @@ of them.
 
 A drawer on a phone is often a centered dialog on a computer. It is the same `<dialog>` in the
 same place, so typed text, focus and scroll stay. Your CSS places it in a media query, and the
-app sets `isDragDisabled` from the same query:
+app sets `side` from the same query: `side={isWide ? 'none' : 'bottom'}`.
 
-- **With it on,** Drawer is Dialog and nothing more: no `translate`, no drag, no snap points,
-  no slider, no keyboard tracking. Your CSS animates it.
-- **Turned on while open:** a drag ends, and the drawer is at its CSS place at once. Focus on
-  the handle moves to the drawer. `snapPoint` keeps its value.
-- **Turned off while open:** it goes to its snap point at once.
+**With `side: 'none'`,** it comes from no edge, so it is Dialog and nothing more: no `translate`, no
+drag, no snap points, no slider, no keyboard tracking. The handle is hidden from a screen reader, and
+your CSS hides it. Your CSS animates the dialog.
+
+- **Changed to `none` while open:** a drag ends, and it is at its CSS place at once. Focus on the
+  handle moves to the dialog. `snapPoint` keeps its value.
+- **Changed back while open:** it goes to its snap point at once.
+
+A drawer from the side that should still slide in, only without dragging, is `isDragDisabled`.
 
 UI Kit does this with `mobileType`, which renders another component.
 
@@ -415,6 +438,7 @@ The test page named the handle "Height".
 
 ## Deviations from the WAI-ARIA pattern
 
+- **Arrows follow the screen, not the value,** as Splitter's. In a drawer at the bottom both are the same.
 - **A slider with uneven steps.** Its arrows go from snap point to snap point, not by a fixed
   amount. The value it says is always true.
 
@@ -423,31 +447,33 @@ The test page named the handle "Height".
 Only Chromium on a computer, with emulated touches, and VoiceOver on macOS and NVDA on Windows
 were used. These need a real phone. Each has its source:
 
-| Claim or question                                                                   | What it rests on                                                                                             |
-| ----------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| iOS Safari decides from the first `touchmove` who gets the gesture                  | UI SDK's source, and a W3C mailing list post from 2011                                                       |
-| iOS Safari sends touch events while it scrolls, so a pull can go on into the drawer | UI SDK's source                                                                                              |
-| VoiceOver's two-finger scrub closes the drawer                                      | WebKit's source: it sends the page an Escape key                                                             |
-| VoiceOver on iOS: a swipe up or down on the handle changes the size                 | WebKit's source: it sends arrow keys                                                                         |
-| VoiceOver on iOS: a double tap on the handle goes to the next size                  | WebKit's source: it presses the element                                                                      |
-| TalkBack: whether a swipe changes the size                                          | Not known. Chromium sends keys only behind a flag. Without it, a slider that isn't an `<input>` doesn't move |
-| TalkBack: a double tap on the handle goes to the next size                          | Not known, expected: it is a click                                                                           |
-| Android's back closes the drawer                                                    | Dialog's spec                                                                                                |
-| Pull to refresh stays off during a drag                                             | How `overscroll-behavior` is specified                                                                       |
-| The keyboard on iOS and Android                                                     | `trackViewport`, tested with a stub only                                                                     |
-| iOS 26 shows the page below Safari's toolbar, so a closing drawer may show there    | UI SDK's source: it moves a closed sheet 120 px further                                                      |
-| How smooth a drag is on an iPhone                                                   | UI SDK's source: 60 frames a second                                                                          |
+| Claim or question                                                                                                                              | What it rests on                                                                                                                          |
+| ---------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| iOS Safari decides from the first `touchmove` who gets the gesture                                                                             | UI SDK's source, and a W3C mailing list post from 2011                                                                                    |
+| iOS Safari sends touch events while it scrolls, so a pull can go on into the drawer                                                            | UI SDK's source                                                                                                                           |
+| VoiceOver's two-finger scrub closes the drawer                                                                                                 | WebKit's source: it sends the page an Escape key                                                                                          |
+| VoiceOver on iOS: a swipe up or down on the handle changes the size                                                                            | WebKit's source: it sends arrow keys, always Up or Right for "more". So in a drawer at the top or the right edge, "more" makes it smaller |
+| VoiceOver on iOS: a double tap on the handle goes to the next size                                                                             | WebKit's source: it presses the element                                                                                                   |
+| TalkBack: whether a swipe changes the size                                                                                                     | Not known. Chromium sends keys only behind a flag. Without it, a slider that isn't an `<input>` doesn't move                              |
+| TalkBack: a double tap on the handle goes to the next size                                                                                     | Not known, expected: it is a click                                                                                                        |
+| VoiceOver and TalkBack go from element to element without moving focus, so they can reach content below the screen and the drawer doesn't grow | How they work. The way out is the handle, which is first in the drawer                                                                    |
+| Android's back closes the drawer                                                                                                               | Dialog's spec                                                                                                                             |
+| Pull to refresh stays off                                                                                                                      | A drag prevents the touch. For scrolling content, how `overscroll-behavior` is specified                                                  |
+| The keyboard on iOS and Android                                                                                                                | `trackViewport`, tested with a stub only                                                                                                  |
+| iOS 26 shows the page below Safari's toolbar, so a closing drawer may show there                                                               | UI SDK's source: it moves a closed sheet 120 px further                                                                                   |
+| How smooth a drag is on an iPhone                                                                                                              | UI SDK's source: 60 frames a second                                                                                                       |
 
 The close button and Escape don't depend on any of these.
 
 ## Changes outside this spec
 
-| Change                                                                                                                   | Cost for those who don't use a drawer |
-| ------------------------------------------------------------------------------------------------------------------------ | ------------------------------------- |
-| Dialog, internal only: a way to close with the reason `drag`                                                             | A few bytes                           |
-| Press: probably nothing. It already ends on a `dragstart`, which Drawer can send to the pressed button. Step 1 checks it | None expected                         |
-| ToastRegion's check for text under a mouse moves to `dom/`, for both                                                     | None                                  |
-| Change details: `drag`, `focus`, `press` and `step` also cover a drawer                                                  | None                                  |
+| Change                                                                                                                                                             | Cost for those who don't use a drawer |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------- |
+| Dialog, internal only: a way to close with the reason `drag`                                                                                                       | A few bytes                           |
+| Press: nothing. It already ends on a `dragstart`, which Drawer sends to what the finger pressed (probed with a UniAria button)                                     | None                                  |
+| Motion spec, if question 3 is (a): "UniAria has no default motion; only `@uniaria/styles` does." gets "except Drawer's spring, which finishes what a finger began" | None                                  |
+| ToastRegion's check for text under a mouse moves to `dom/`, for both                                                                                               | None                                  |
+| Change details: `drag`, `focus`, `press` and `step` also cover a drawer                                                                                            | None                                  |
 
 The dragging itself is a module that knows nothing of Dialog, so a later step can use it on
 Popover. It stays internal until then.
@@ -497,8 +523,7 @@ For @tenphi. Each has a recommendation (⭐):
    - (b) Your CSS, from a variable, as a swiped toast.
    - Why it is a question: the Motion spec says that UniAria has no default motion. This would be
      the first.
-   - Why (a): with (b), a flick stops and starts again, and a finger can't catch the drawer on its
-     way ([Why not a CSS variable](#why-not-a-css-variable)).
+   - Why (a): with (b), a flick stops and starts again, every app has to write the motion itself, and the variable that is fast enough is registered for the whole page ([Why not a CSS variable](#why-not-a-css-variable)).
 4. **What is the handle for a screen reader?**
    - ⭐ (a) A slider, as Splitter's. A tap still goes to the next size.
    - (b) A button that goes to the next size, as UI SDK.
