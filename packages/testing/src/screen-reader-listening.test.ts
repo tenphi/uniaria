@@ -22,8 +22,13 @@ describe('hearNvda', () => {
       }
     }
     const phrases: string[] = [];
-    hearNvda(Client.prototype, (phrase) => phrases.push(phrase));
-    return { client: new Client(), phrases };
+    const modes: string[] = [];
+    hearNvda(
+      Client.prototype,
+      (phrase) => phrases.push(phrase),
+      (mode) => modes.push(mode),
+    );
+    return { client: new Client(), phrases, modes };
   }
 
   it('hears every phrase, and Guidepup still gets it', () => {
@@ -35,6 +40,22 @@ describe('hearNvda', () => {
     client.emit('cancel');
     expect(phrases).toEqual(['Saved']);
     expect(recorded).toEqual(['Saved', '']);
+  });
+
+  it('keeps what NVDA says of its mode to itself', () => {
+    const { client, phrases, modes } = nvda();
+    const recorded: string[] = [];
+    client.on('speak', (phrase: string) => recorded.push(phrase));
+    client.say('Focus mode');
+    client.say('Name, edit, blank');
+    client.say('Browse mode  ');
+    client.say('Browse mode settings, button');
+    expect(modes).toEqual(['focus', 'browse']);
+    expect(phrases).toEqual([
+      'Name, edit, blank',
+      'Browse mode settings, button',
+    ]);
+    expect(recorded).toEqual(phrases);
   });
 
   it('gives each phrase once, from the moment it listens', async () => {
@@ -71,7 +92,11 @@ describe('withoutReport', () => {
       };
     };
     const phrases: string[] = [];
-    hearNvda(NVDAClient.prototype, (phrase) => phrases.push(phrase));
+    hearNvda(
+      NVDAClient.prototype,
+      (phrase) => phrases.push(phrase),
+      () => undefined,
+    );
     const client = new NVDAClient();
     const says = (phrase: string, ms: number) =>
       setTimeout(() => client.emit('speak', phrase), ms);

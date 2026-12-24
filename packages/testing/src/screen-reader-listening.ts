@@ -34,18 +34,40 @@ export interface Listening {
 }
 
 /**
+ * How NVDA reads a web page. In browse mode its own cursor moves through the
+ * page; in focus mode, as in a text field, keys go to the page.
+ */
+export type NvdaMode = 'browse' | 'focus';
+
+/** What NVDA says of its mode, once it is asked for words, not a sound. */
+export const nvdaModeOf = (phrase: string): NvdaMode | undefined =>
+  /^browse mode$/i.test(phrase.trim())
+    ? 'browse'
+    : /^focus mode$/i.test(phrase.trim())
+      ? 'focus'
+      : undefined;
+
+/**
  * Runs `onPhrase` with each phrase NVDA says, for every client made from
  * `prototype` (Guidepup's own `NVDAClient`, which it keeps private).
+ * `onMode` has what it says of its mode, which goes no further: a person
+ * hears a sound for it.
  */
 export function hearNvda(
   prototype: SpeakingClient,
   onPhrase: (phrase: string) => void,
+  onMode: (mode: NvdaMode) => void,
 ): void {
   const { emit } = prototype;
   prototype.emit = function (type, ...details) {
     const [phrase] = details;
     // NVDA also sends pauses and changes of voice, with no text in them.
     if (type === 'speak' && typeof phrase === 'string' && phrase.trim()) {
+      const mode = nvdaModeOf(phrase);
+      if (mode) {
+        onMode(mode);
+        return true;
+      }
       onPhrase(phrase);
     }
     return emit.call(this, type, ...details);
