@@ -56,6 +56,8 @@ const LOADING = { phase: 12 } as const;
 const PRESENTATION = { phase: 13 } as const;
 /** The fuzzy filter (owner, 2026-12-08, #362). */
 const FUZZY = { phase: 24 } as const;
+/** No count while nobody is in the field (#576). */
+const UNATTENDED = { phase: 59 } as const;
 
 /** The named parts every template renders and the state attributes reach. */
 const PARTS = [
@@ -1047,6 +1049,44 @@ export const comboboxConformance = defineConformance<
           ]);
       },
       PHASE,
+    );
+
+    scenario(
+      'a list open from the start says no count for options that arrive, or a load that ends, while nobody is in the field',
+      async ({ mount, listen }) => {
+        const heard = await listen();
+        const mounted = await mount({
+          template: fruit(),
+          props: { items: FRUIT.slice(0, 2), defaultOpen: true },
+        });
+        await expect.poll(() => isOpen(mounted)).toBe(true);
+        await mounted.setProps({ items: FRUIT });
+        await pause(200);
+        expect(await heard()).toEqual([]);
+        await mounted.setProps({ isLoading: true });
+        await mounted.setProps({ isLoading: false });
+        await pause(200);
+        expect(await heard()).toEqual([]);
+      },
+      UNATTENDED,
+    );
+
+    scenario(
+      'options that arrive while a person waits in the field are counted, however the list opened',
+      async ({ mount, listen }) => {
+        const mounted = await mount({
+          template: fruit(),
+          props: { items: FRUIT.slice(0, 2), defaultOpen: true },
+        });
+        await expect.poll(() => isOpen(mounted)).toBe(true);
+        input(mounted).focus();
+        const heard = await listen();
+        await mounted.setProps({ items: FRUIT });
+        await expect
+          .poll(heard)
+          .toEqual([`polite: ${FRUIT.length} options available`]);
+      },
+      UNATTENDED,
     );
 
     scenario(

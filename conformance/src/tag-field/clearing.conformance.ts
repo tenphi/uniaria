@@ -38,6 +38,8 @@ import type { TagFieldItem, TagFieldProps, TagFieldState } from './types';
 type MountedField = Mounted<TagFieldProps, TagFieldState>;
 
 const PHASE = { phase: 57 } as const;
+/** No count while nobody is in the field (#576). */
+const UNATTENDED = { phase: 59 } as const;
 const TOUCH = { phase: 57, needs: ['touch'] } as const;
 const READER = { phase: 57, needs: ['screenReader'] } as const;
 
@@ -877,6 +879,36 @@ export const tagFieldClearingConformance = defineConformance<
         expect(mounted.state().isEmpty).toBe(true);
       },
       PHASE,
+    );
+
+    scenario(
+      'a list open from the start says no count as the create option, or options, arrive while nobody is in the field',
+      async ({ mount, listen }) => {
+        const heard = await listen();
+        const mounted = await mount({
+          template: recipients({ hasList: true }),
+          props: {
+            ...CREATING,
+            items: PEOPLE.slice(0, 2),
+            defaultOpen: true,
+            defaultInputValue: 'Zed',
+          },
+        });
+        await expect.poll(() => isOpen(mounted)).toBe(true);
+        expect(create(mounted).hidden).toBe(false);
+        await pause(200);
+        expect(await heardOf(heard, 'available')).toEqual([]);
+        await mounted.setProps({ items: PEOPLE });
+        await pause(200);
+        expect(await heardOf(heard, 'available')).toEqual([]);
+        // In the field, the next change is said.
+        input(mounted).focus();
+        await mounted.setProps({ items: PEOPLE.slice(0, 3) });
+        await expect
+          .poll(() => heardOf(heard, 'available'))
+          .toEqual(['polite: 4 options available']);
+      },
+      UNATTENDED,
     );
 
     scenario(
