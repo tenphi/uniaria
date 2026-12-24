@@ -65,7 +65,7 @@ import { afterFrame } from '../../dom/after-frame';
 import { focusedElementIn } from '../../dom/focusable';
 import { isOpenLayer } from '../../dom/layers';
 import { deepActiveElement } from '../../dom/modal-dialogs';
-import { exitAnimations, finiteAnimations } from '../../dom/presence';
+import { animationsBefore, exitAnimations } from '../../dom/presence';
 import { createPlainItemPress } from '../../dom/press';
 import type { ChangeOptions, ItemPartProps, PartProps } from '../../runtime';
 import { defineBehavior, event, itemId, prop } from '../../runtime';
@@ -376,7 +376,7 @@ export const toastRegion = defineBehavior({
     const startExit = (toast: AnyToast, order: number) => {
       swipes.release(toast.id);
       const element = toastElement(toast.id);
-      const before = new Set(element ? finiteAnimations(element) : []);
+      const before = animationsBefore(element ?? null);
       const exit: Exit = {
         toast,
         order,
