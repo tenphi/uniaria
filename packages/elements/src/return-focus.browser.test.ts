@@ -73,6 +73,7 @@ describe('focus after a menu item’s action', () => {
     await chooseRename(() => byId('name').focus());
     await settle();
     expect(document.activeElement?.id).toBe('name');
+    expect(document.querySelector(':popover-open')).toBe(null);
   });
 });
 

@@ -476,6 +476,7 @@ export const popover = defineBehavior({
       // item a nested one opened from.
       shouldCloseOnBlur: (next) =>
         !isModal() &&
+        !mayFocusLeave &&
         props.isDismissable() &&
         !triggerElement()?.contains(next) &&
         !openedBy?.contains(next) &&
@@ -812,7 +813,10 @@ export const popover = defineBehavior({
        * the one that had focus as it opened. For composers only.
        */
       tabOutFrom: (read: () => HTMLElement | null) => void (tabOrigin = read),
-      /** Runs what may move focus out of an open modal one (composers only). */
+      /**
+       * Runs what may move focus out of it while it is open: a modal one
+       * doesn't pull it back, another doesn't close (composers only).
+       */
       letFocusLeave<Result>(run: () => Result): Result {
         mayFocusLeave = true;
         try {

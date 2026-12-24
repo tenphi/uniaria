@@ -10,7 +10,7 @@ import type { ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 import type { Root } from 'react-dom/client';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { useDialog } from './dialog';
 import { useMenu } from './menu';
@@ -252,14 +252,19 @@ it('a dialog a popover’s button opened returns it to the popover’s trigger',
 
 describe('focus an action moves to a field stays there (#524)', () => {
   const focusName = () => document.getElementById('name')!.focus();
+  let closedBy: string[] = [];
+  const onOpenChange = (isOpen: boolean, { reason }: { reason: string }) => {
+    if (!isOpen) closedBy.push(reason);
+  };
 
   function Rename() {
-    const file = useMenu({ items: FILE, onAction: focusName });
+    const file = useMenu({ items: FILE, onAction: focusName, onOpenChange });
     const share = useMenu({
       items: SHARE,
       menu: file,
       triggerKey: 'share',
       onAction: focusName,
+      onOpenChange,
     });
     return (
       <>
@@ -281,7 +286,18 @@ describe('focus an action moves to a field stays there (#524)', () => {
       </>
     );
   }
-  const field = () => document.activeElement?.id;
+
+  /** Focus is in the field, and every menu closed as after any action. */
+  async function expectInField(...reasons: string[]): Promise<void> {
+    await settle();
+    expect(document.activeElement?.id).toBe('name');
+    expect(document.querySelector(':popover-open')).toBe(null);
+    expect(closedBy).toEqual(reasons);
+  }
+
+  beforeEach(() => {
+    closedBy = [];
+  });
 
   it('from a key', async () => {
     render(<Rename />);
@@ -289,8 +305,7 @@ describe('focus an action moves to a field stays there (#524)', () => {
     await keyboard.press('Enter');
     await expect.poll(focused).toBe('Rename');
     await keyboard.press('Enter');
-    await settle();
-    expect(field()).toBe('name');
+    await expectInField('option');
   });
 
   it('from a press', async () => {
@@ -298,8 +313,7 @@ describe('focus an action moves to a field stays there (#524)', () => {
     await pointer.click(byText('File'));
     await expect.poll(focused).toBe('Rename');
     await pointer.click(byText('Rename'));
-    await settle();
-    expect(field()).toBe('name');
+    await expectInField('option');
   });
 
   it('from a submenu', async () => {
@@ -310,7 +324,6 @@ describe('focus an action moves to a field stays there (#524)', () => {
     await keyboard.press('ArrowRight');
     await expect.poll(focused).toBe('Email');
     await keyboard.press('Enter');
-    await settle();
-    expect(field()).toBe('name');
+    await expectInField('option', 'parent');
   });
 });
