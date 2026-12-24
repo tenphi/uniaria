@@ -1,7 +1,8 @@
 /**
- * What Drawer's suites share (`./drawer.conformance.ts` and
- * `./snap-points.conformance.ts`): a page with a drawer of 300 by 300 px, where
- * it is on the screen, and a pointer that moves by px.
+ * What Drawer's suites share (`./drawer.conformance.ts`,
+ * `./snap-points.conformance.ts` and `./keyboard.conformance.ts`): a page with
+ * a drawer of 300 by 300 px, where it is on the screen, a pointer that moves by
+ * px, and a phone's keyboard.
  */
 
 import { h } from '@uniaria/testing';
@@ -240,4 +241,52 @@ export function details(mounted: MountedDrawer, name: string): unknown[] {
 
 export function dismissals(mounted: MountedDrawer): DrawerDismissEvent[] {
   return details(mounted, 'dismiss') as DrawerDismissEvent[];
+}
+
+/**
+ * A phone's on-screen keyboard, made by the page as `trackViewport`'s own
+ * tests make it: a visual viewport that gets smaller while the page doesn't,
+ * under a coarse pointer. No browser here has a real one, so this can't show
+ * what iOS and Android do beside it: how they scroll and animate the page, or
+ * when they report it. A real phone hasn't been tried.
+ *
+ * Call it before the drawer opens, and `restore()` however the scenario ends.
+ */
+export function fakeKeyboard() {
+  const own = Object.getOwnPropertyDescriptor(window, 'visualViewport');
+  const { matchMedia } = window;
+  window.matchMedia = (query: string) => {
+    const list = matchMedia.call(window, query);
+    return query === '(pointer: coarse)'
+      ? (Object.create(list, {
+          matches: { value: true },
+        }) as MediaQueryList)
+      : list;
+  };
+  let height = window.innerHeight;
+  const viewport = Object.defineProperties(new EventTarget(), {
+    width: { get: () => document.documentElement.clientWidth },
+    height: { get: () => height },
+    offsetTop: { value: 0 },
+    offsetLeft: { value: 0 },
+    scale: { value: 1 },
+  });
+  Object.defineProperty(window, 'visualViewport', {
+    value: viewport,
+    configurable: true,
+  });
+  const resize = (next: number) => {
+    height = next;
+    viewport.dispatchEvent(new Event('resize'));
+  };
+  return {
+    /** Opens it, `size` px high. A field has to have focus. */
+    open: (size: number) => resize(window.innerHeight - size),
+    close: () => resize(window.innerHeight),
+    restore() {
+      window.matchMedia = matchMedia;
+      if (own) Object.defineProperty(window, 'visualViewport', own);
+      else Reflect.deleteProperty(window, 'visualViewport');
+    },
+  };
 }
