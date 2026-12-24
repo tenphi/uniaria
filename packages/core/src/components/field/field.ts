@@ -27,6 +27,7 @@ import {
   warn,
 } from '../../dom';
 import type { DomPartProps } from '../../dom';
+import { followRestored } from '../../dom/restored';
 import type { Bindable, Linked } from '../../runtime';
 import { bindable, defineBehavior, prop } from '../../runtime';
 import type { ControlKind } from '../form/constraints';
@@ -284,6 +285,28 @@ export const field = defineBehavior({
     };
     partEffect(ctx, 'control', () => select(selection()));
     ctx.watch(selection, select);
+    // Field alone's native control, put back by the browser once the page has
+    // loaded (#583). While nothing controls the value, the control has it.
+    const resync = ctx.state(0);
+    const writeNative = () => {
+      resync.set(resync.get() + 1);
+      select(selection());
+    };
+    followRestored(ctx, () => (handed ? null : partElement(ctx, 'control')), {
+      held: () => {
+        const kind = native.get();
+        const control = partElement(ctx, 'control');
+        return kind && control ? readNative(control, kind) : null;
+      },
+      value: () => (props.value.isControlled() ? props.value.get() : null),
+      take: (value) => {
+        const control = partElement(ctx, 'control');
+        if (value === null || !control) return;
+        props.value.set(value, changeOf('input', undefined, control));
+        writeNative();
+      },
+      write: writeNative,
+    });
     const controlHandlers = {
       input: onNativeChange,
       change: onNativeChange,

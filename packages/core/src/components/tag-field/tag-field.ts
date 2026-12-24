@@ -79,6 +79,7 @@ import type {
 import { focusedElementIn } from '../../dom/focusable';
 import { onFormReset } from '../../dom/form-reset';
 import { createPendingCommit } from '../../dom/pending-commit';
+import { followRestored } from '../../dom/restored';
 import type {
   ChangeDetails,
   ChangeOptions,
@@ -993,6 +994,31 @@ export const tagField = defineBehavior({
       };
     });
 
+    // Values the browser took out again once the page has loaded (#583): it
+    // knows only the options written at the start.
+    const writeHidden = () => {
+      const element = hiddenSelect();
+      if (element) syncHidden(element);
+    };
+    const heldKeys = () =>
+      Array.from(
+        hiddenSelect()?.selectedOptions ?? [],
+        (option) => option.value,
+      );
+    followRestored(ctx, hiddenSelect, {
+      held: heldKeys,
+      value: values,
+      take: (keys) => {
+        if (!canEdit()) return writeHidden();
+        const held = new Set(keys);
+        setValue(
+          values().filter((key) => held.has(key)),
+          changeOf('input', undefined, hiddenSelect() ?? undefined),
+        );
+      },
+      write: writeHidden,
+    });
+
     // A change asked for commits once it took: at once uncontrolled, once
     // the value arrives controlled (Adding tags).
     const pending = createPendingCommit(ctx, {
@@ -1770,8 +1796,8 @@ export const tagField = defineBehavior({
       ctx.emit('focusChange', isFocusWithin);
     };
     // Typed and left before the page hydrated: no blur adds it.
-    ctx.effect(() => {
-      if (search.api.takeLeft() && props.shouldCommitOnBlur()) {
+    search.api.onLeft(() => {
+      if (props.shouldCommitOnBlur()) {
         commitText(changeOf('commit'), { isLeaving: true });
       }
     });

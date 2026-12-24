@@ -776,7 +776,7 @@ export const autocomplete = defineBehavior({
       },
       row: () => row,
       text,
-      takeLeft: editing.api.takeLeft,
+      onLeft: editing.api.onLeft,
       revertText,
       isFiltering,
       isShown,

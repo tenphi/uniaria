@@ -19,6 +19,7 @@ import {
 } from '../../dom';
 import type { DomPartProps } from '../../dom';
 import { onFormReset } from '../../dom/form-reset';
+import { followRestored } from '../../dom/restored';
 import type {
   BindableSpec,
   ChangeOptions,
@@ -73,6 +74,15 @@ type ToggleContext = SetupContext<
 export interface ExternalSelection {
   isSelected(): boolean;
   setSelected(isSelected: boolean, change: ChangeOptions): void;
+  /**
+   * Takes what the browser put back in the input after the start (#583);
+   * without it, the state is written again: a parent's follows the others.
+   */
+  restore?(
+    isSelected: boolean,
+    input: HTMLInputElement,
+    writeAgain: () => void,
+  ): void;
 }
 
 /** Where the state comes from when it isn't only the props. */
@@ -238,6 +248,27 @@ export function createToggle(ctx: ToggleContext, options: ToggleOptions = {}) {
     if (input.checked === isSelected()) return;
     if (input.checked === (props.isSelected.get() === true)) return;
     select(input.checked, changeOf('press', undefined, input));
+  });
+
+  // Put back by the browser once the page has loaded (#583).
+  const inputElement = () =>
+    partElement(ctx, 'input') as HTMLInputElement | null;
+  followRestored(ctx, inputElement, {
+    held: () => inputElement()?.checked ?? false,
+    value: isSelected,
+    take: (isChecked) => {
+      const input = inputElement();
+      if (!input) return;
+      const selection = external();
+      if (selection && !isDisabled() && !isReadOnly()) {
+        if (!selection.restore) return writeAgain();
+        return selection.restore(isChecked, input, writeAgain);
+      }
+      if (!select(isChecked, changeOf('press', undefined, input))) {
+        writeAgain();
+      }
+    },
+    write: writeAgain,
   });
 
   // Read-only and a focusable disabled control: the browser puts back

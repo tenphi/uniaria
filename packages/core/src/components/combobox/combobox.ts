@@ -473,9 +473,7 @@ export const combobox = defineBehavior({
     };
 
     // Typed and left before the page hydrated: no blur settles it.
-    ctx.effect(() => {
-      if (search.api.takeLeft()) settle(changeOf('blur'));
-    });
+    search.api.onLeft(() => settle(changeOf('blur')));
 
     // Form reset goes back to the default and its text, as NumberField's
     // does: defaultValue when uncontrolled, even one set after mount, and

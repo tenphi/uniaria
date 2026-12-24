@@ -582,11 +582,9 @@ export const numberInput = defineBehavior({
     );
 
     // Typed and left before the page hydrated: no blur commits it.
-    ctx.effect(() => {
+    editing.api.onLeft(() => {
       const typed = draft.get();
-      if (editing.api.takeLeft() && typed !== undefined) {
-        commit(typed, changeOf('commit'));
-      }
+      if (typed !== undefined) commit(typed, changeOf('commit'));
     });
 
     // Each edit is checked before the browser applies it.

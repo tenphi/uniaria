@@ -45,6 +45,7 @@ import type {
 } from '../../dom';
 import { onFormReset } from '../../dom/form-reset';
 import { containingScopeOf } from '../../dom/focus-scope';
+import { followRestored } from '../../dom/restored';
 import type {
   ChangeDetails,
   ChangeOptions,
@@ -826,6 +827,31 @@ export const select = defineBehavior({
           style.removeProperty(name);
         }
       };
+    });
+
+    // Put back by the browser once the page has loaded (#583).
+    const writeHidden = () => {
+      const element = hiddenSelect();
+      if (element) syncHiddenSelect(element);
+    };
+    const heldKeys = () =>
+      Array.from(
+        hiddenSelect()?.selectedOptions ?? [],
+        (option) => option.value,
+      ).filter(Boolean);
+    followRestored(ctx, hiddenSelect, {
+      held: heldKeys,
+      value: () => value.get(),
+      take: (keys) => {
+        if (labelling.api.isDisabled() || labelling.api.isReadOnly()) {
+          return writeHidden();
+        }
+        setValue(
+          isMultiple() ? keys : keys.slice(0, 1),
+          changeOf('input', undefined, hiddenSelect() ?? undefined),
+        );
+      },
+      write: writeHidden,
     });
 
     if (isDevelopmentMode) {

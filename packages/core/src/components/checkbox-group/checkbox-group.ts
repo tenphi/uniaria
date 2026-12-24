@@ -187,6 +187,53 @@ export const checkboxGroup = defineBehavior({
       );
     };
 
+    /**
+     * What the browser put back in a checkbox after the start (#583). One
+     * change for them all, a task later: a controlled group answers each
+     * change on a render, so the second would undo the first.
+     */
+    interface Restored {
+      readonly isSelected: boolean;
+      readonly input: HTMLInputElement;
+      readonly writeAgain: () => void;
+    }
+    const restored = new Map<string, Restored>();
+    let restoring: ReturnType<typeof setTimeout> | undefined;
+    const restore = (
+      item: string,
+      isSelected: boolean,
+      input: HTMLInputElement,
+      writeAgain: () => void,
+    ) => {
+      restored.set(item, { isSelected, input, writeAgain });
+      restoring ??= setTimeout(() =>
+        ctx.batch(() => {
+          restoring = undefined;
+          const all = [...restored];
+          restored.clear();
+          const kept = value().filter((key) => restoredTo(all, key) !== false);
+          const added = all.flatMap(([key, each]) =>
+            each.isSelected && !kept.includes(key) ? [key] : [],
+          );
+          const next = [...kept, ...added];
+          if (!isSame(next, value())) {
+            setValue(next, changeOf('press', undefined, input));
+          }
+          // What a controlled group doesn't take goes back.
+          for (const [, each] of all) each.writeAgain();
+        }),
+      );
+    };
+    const restoredTo = (
+      all: readonly (readonly [string, Restored])[],
+      item: string,
+    ) => all.find(([key]) => key === item)?.[1].isSelected;
+    ctx.effect(() => () => {
+      clearTimeout(restoring);
+      restoring = undefined;
+      restored.clear();
+    });
+
     // Form reset goes back to the default, as TextField's does: an
     // uncontrolled group follows defaultValue again, even one set after
     // mount, and without one the checkboxes it adopted; a controlled one
@@ -324,6 +371,7 @@ export const checkboxGroup = defineBehavior({
       isSelected: (item: string) => value().includes(item),
       setSelected,
       setValue,
+      restore,
       adopt,
       register,
       refresh,

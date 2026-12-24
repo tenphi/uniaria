@@ -95,6 +95,16 @@ A radio picked in an uncontrolled group without a default becomes the group's
 default instead, without a callback. Custom elements do the same with text and
 ticks: what a control holds when its element upgrades is its starting state.
 
+**After the Back button** the browser may load the page again and put back what a
+person had entered. Chromium does that only once the page has loaded, which can be
+after your components started. UniAria reads each native control once more then, and
+takes what it finds the same way. This holds for custom elements too.
+
+- What changed while the page was loading wins.
+- The browser keeps nothing for a control with `autocomplete="off"` or a hidden
+  input. So a number field, a combo box, new tags of a tag field and the date fields
+  start from their default again.
+
 One case is React's own: it writes a `<textarea>`'s `defaultValue` over the
 typed text as it hydrates, so early text survives only in a `<textarea>` that
 has no default.

@@ -17,6 +17,7 @@ import {
   warn,
 } from '../../dom';
 import type { DomPartProps } from '../../dom';
+import { followRestored } from '../../dom/restored';
 import type { PartProps } from '../../runtime';
 import { defineBehavior, event, prop } from '../../runtime';
 import { labelControl, labellingProps } from '../field/labelling';
@@ -187,6 +188,24 @@ export const radio = defineBehavior({
     ctx.effect(() => {
       joinChecked();
       askPicked();
+    });
+    // Picked by the browser once the page has loaded (#583). The group's
+    // value, not this radio's state, says whether a person chose since.
+    const radioInput = () =>
+      partElement(ctx, 'input') as HTMLInputElement | null;
+    const writeAgain = () => group()?.api.writeAgain();
+    followRestored(ctx, radioInput, {
+      held: () => radioInput()?.checked ?? false,
+      value: () => group()?.api.value() ?? null,
+      take: (isChecked) => {
+        const input = radioInput();
+        const value = props.value();
+        // The one it unchecked says nothing: the checked one asks.
+        if (!input || !isChecked || value === undefined) return;
+        if (isDisabled() || isReadOnly()) return writeAgain();
+        group()?.api.select(value, input);
+      },
+      write: writeAgain,
     });
     ctx.watch(() => partElement(ctx, 'input'), joinChecked);
     ctx.watch(() => group()?.instance, joinChecked);
