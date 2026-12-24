@@ -3,8 +3,9 @@
  * what development says about missing segments.
  */
 
+import { createAgent } from '@uniaria/core/agent';
 import { keyboard, releaseInput } from '@uniaria/testing/browser';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import './date-field';
 import './time-field';
@@ -16,10 +17,16 @@ afterEach(async () => {
   vi.restoreAllMocks();
 });
 
-function render(name: 'date' | 'time', attributes: string, count: number) {
+function render(
+  name: 'date' | 'time',
+  attributes: string,
+  count: number,
+  label = '',
+) {
   document.body.innerHTML = `
     <uni-${name}-field ${attributes}>
       <div data-uni="${name}-field">
+        ${label && `<span data-element="Label">${label}</span>`}
         <div data-element="Wrapper">
           ${Array.from(
             { length: count },
@@ -163,4 +170,48 @@ it('says in development when segments are missing, for a language with AM and PM
   await settle();
   await settle();
   expect(said()).toHaveLength(1);
+});
+
+describe('an agent', () => {
+  const set = (value: string) =>
+    createAgent().act({
+      steps: [{ ref: 'Start', action: 'setValue', args: [value] }],
+    });
+
+  it.each([
+    ['time', 'granularity="minute"', '14:30', '14:30:00'],
+    ['time', 'granularity="minute"', '14:30:00', '14:30'],
+    ['time', 'granularity="second"', '14:30:00', '14:30'],
+    ['date', 'granularity="minute"', '2026-12-23T14:30', '2026-12-23T14:30:00'],
+  ] as const)(
+    'may send what a %s field (%s) holds, "%s", as "%s" (#514)',
+    async (name, attributes, held, sent) => {
+      const { host } = render(
+        name,
+        `locale="en-US" default-value="${held}" ${attributes}`,
+        name === 'time' ? 4 : 6,
+        'Start',
+      );
+      await settle();
+      const changes: unknown[] = [];
+      host.addEventListener('valuechange', (event) =>
+        changes.push((event as CustomEvent).detail),
+      );
+      const answer = await set(sent);
+      expect(answer.error).toBeUndefined();
+      expect(answer.steps[0]!.result).toMatch(
+        /^Start \(c\d+\) is already "[^"]+", so nothing changed\.$/,
+      );
+      expect(changes).toEqual([]);
+    },
+  );
+
+  it('hears that a time the app refuses did not take', async () => {
+    const { host } = render('time', 'locale="en-US"', 3, 'Start');
+    // Controlled, and the app never takes a change.
+    (host as unknown as { value: unknown }).value = '14:30';
+    await settle();
+    expect((await set('14:30:20')).error?.message).toMatch(/didn't take/);
+    expect((await set('15:30:00')).error?.message).toMatch(/didn't take/);
+  });
 });
