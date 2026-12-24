@@ -21,10 +21,11 @@ import {
   partEffect,
   partElement,
 } from '../../dom';
-import type { DomPartProps, PressEvent } from '../../dom';
+import type { DomPartProps } from '../../dom';
 import { onFormReset } from '../../dom/form-reset';
 import type { ChangeDetails, ChangeOptions, PartProps } from '../../runtime';
 import { bindable, defineBehavior, event, prop } from '../../runtime';
+import { clearPress } from '../clear-press';
 import { formFieldProps, heldReader, readFormProps } from '../field/binding';
 import {
   labelControl,
@@ -209,25 +210,15 @@ export const textField = defineBehavior({
      */
     const clear = (change: ChangeOptions): boolean =>
       text.api.changeText('', change) === 'canceled';
-    // A pointer press never focuses the button: the input takes focus as
-    // it starts, so a phone's keyboard stays open (React Aria). A key or a
-    // screen reader's click moves focus there after clearing (UI SDK).
-    const clearPress = createPress(ctx, {
+    const clearing = createPress(ctx, {
       part: 'clear',
       isDisabled: () => !canClear(),
       shouldPreventFocusOnPress: () => true,
-      onPressStart: (event: PressEvent) => {
-        if (
-          event.pointerType !== 'keyboard' &&
-          event.pointerType !== 'virtual'
-        ) {
-          focusField();
-        }
-      },
-      onPress: (event: PressEvent) => {
-        clear(changeOf('clear', event));
-        focusField();
-      },
+      ...clearPress({
+        clear,
+        focusInput: focusField,
+        shouldFocusOnTouch: true,
+      }),
     });
     // Escape clears a filled field that has a clear button, as a native
     // search field does; prevented, so a dialog around it stays open until
@@ -253,7 +244,7 @@ export const textField = defineBehavior({
       focusInput,
       isFilled,
       canClear,
-      clearPress,
+      clearing,
       inputHandlers,
     };
   },
@@ -310,7 +301,7 @@ export const textField = defineBehavior({
         tabindex: '-1',
         hidden: flag(!api.canClear()),
       },
-      on: api.clearPress.handlers,
+      on: api.clearing.handlers,
     };
     return {
       root: withState(parts.root),

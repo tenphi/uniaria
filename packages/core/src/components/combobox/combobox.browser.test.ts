@@ -182,3 +182,22 @@ it('an option that opens under a resting pointer isn’t highlighted until the p
   await userEvent.hover(option('banana'), { position: { x: 4, y: 4 } });
   expect(highlighted()).toBe('banana');
 });
+
+it('a press on an option writes its text at once while an input method composes', async () => {
+  const { instance, input } = start(PARTS);
+  input.focus();
+  input.dispatchEvent(new CompositionEvent('compositionstart'));
+  input.value = 'ban';
+  input.dispatchEvent(
+    new InputEvent('input', {
+      bubbles: true,
+      isComposing: true,
+      inputType: 'insertCompositionText',
+      data: 'ban',
+    }),
+  );
+  // A screen reader's click, as a phone's keyboard keeps composing.
+  document.querySelector<HTMLElement>('[data-key="banana"]')!.click();
+  await expect.poll(() => instance.getState().value).toEqual(['banana']);
+  await expect.poll(() => input.value).toBe('Banana');
+});

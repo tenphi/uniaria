@@ -417,6 +417,8 @@ interface TagFieldProps {
   readonly isInvalid?: boolean;
   /** Suggestions, open on mount. */
   readonly isOpen?: boolean;
+  /** Typed text, with the clear button and the create option. */
+  readonly text?: string;
 }
 
 const json = (name: string, keys?: readonly string[]) =>
@@ -445,6 +447,7 @@ const tagField = (props: TagFieldProps = {}) => {
     props.refused,
   )}${flags({
     'has-suggestions': props.isOpen,
+    'allows-custom-value': props.text !== undefined,
     'default-open': props.isOpen,
     disabled: props.isDisabled,
     invalid: props.isInvalid,
@@ -452,14 +455,24 @@ const tagField = (props: TagFieldProps = {}) => {
     <div data-uni="tag-field" style="inline-size: 288px">
       <label data-element="Label">Fruit</label>
       <div data-element="Wrapper">${props.isInside ? tagList : ''}
-        <input data-element="Input" placeholder="Add a fruit" />${
+        <input data-element="Input" placeholder="Add a fruit"${
+          props.text ? ` value="${props.text}"` : ''
+        } />${props.text ? `<button data-element="Clear">×</button>` : ''}${
           props.isOpen ? '<button data-element="Button"></button>' : ''
         }
       </div>${props.isInside ? '' : tagList}${
         props.isOpen
           ? `
       <div data-element="Popover">
-        <div data-element="List">${OPTIONS}</div>
+        <div data-element="List">${
+          // Two options, so the create option is in view.
+          props.text
+            ? `
+          <div data-element="Option" data-key="apple">Apple</div>
+          <div data-element="Option" data-key="banana">Banana</div>
+          <div data-element="Create"></div>`
+            : OPTIONS
+        }</div>
         <p data-element="Empty">No fruit matches.</p>
       </div>`
           : ''
@@ -1307,6 +1320,11 @@ const GALLERIES: readonly Gallery[] = [
   {
     name: 'tag-field-open',
     html: tagField({ value: ['apple', 'lemon'], isInside: true, isOpen: true }),
+    layout: 'popup',
+  },
+  {
+    name: 'tag-field-create',
+    html: tagField({ value: ['apple'], text: 'Papaya', isOpen: true }),
     layout: 'popup',
   },
   {
