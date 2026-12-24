@@ -379,13 +379,23 @@ export const commandListHighlightConformance = defineConformance<
         await keyboard.press('Enter');
         expect(details(mounted, 'action')).toEqual([]);
 
+        // A screen reader hears how many there are first: it is told of the
+        // highlight half a second after it shows.
+        let shownAt: number | undefined;
+        let toldAt: number | undefined;
+        const watcher = new MutationObserver(() => {
+          if (highlighted(mounted) === 'billing') shownAt ??= performance.now();
+          if (told(mounted) === 'billing') toldAt ??= performance.now();
+        });
+        watcher.observe(mounted.container, {
+          subtree: true,
+          attributeFilter: ['data-focused', 'aria-activedescendant'],
+        });
         await mounted.setProps({ items: COMMANDS.slice(3), isLoading: false });
         expect(highlighted(mounted)).toBe('billing');
-        // A screen reader hears how many there are first.
-        expect(told(mounted)).toBe(null);
-        await expect
-          .poll(() => told(mounted), { timeout: 2000 })
-          .toBe('billing');
+        await expect.poll(() => toldAt, { timeout: 3000 }).toBeDefined();
+        watcher.disconnect();
+        expect(toldAt! - shownAt!).toBeGreaterThanOrEqual(490);
         await keyboard.press('Enter');
         expect(details(mounted, 'action')).toEqual(['billing']);
       },
@@ -528,11 +538,14 @@ export const commandListHighlightConformance = defineConformance<
           props: { items: COMMANDS },
         });
         await pointer.moveOutside(mounted.part('root'));
-        const seen: (string | null)[] = [];
-        const watcher = new MutationObserver(() => seen.push(told(mounted)));
+        const seen: { key: string | null; at: number }[] = [];
+        const watcher = new MutationObserver(() =>
+          seen.push({ key: told(mounted), at: performance.now() }),
+        );
         watcher.observe(input(mounted), {
           attributeFilter: ['aria-activedescendant'],
         });
+        const from = performance.now();
         input(mounted).focus();
         await pointer.move(item(mounted, 'rename'));
         expect(highlighted(mounted)).toBe('rename');
@@ -540,7 +553,9 @@ export const commandListHighlightConformance = defineConformance<
           .poll(() => told(mounted), { timeout: 3000 })
           .toBe('rename');
         watcher.disconnect();
-        expect(seen).toEqual(['rename']);
+        // The first thing told waited its second, however late the mouse was.
+        expect(seen[0]!.at - from).toBeGreaterThanOrEqual(990);
+        expect(seen.at(-1)!.key).toBe('rename');
         await pointer.move(item(mounted, 'billing'));
         expect(told(mounted)).toBe('billing');
       },
