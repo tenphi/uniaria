@@ -186,7 +186,8 @@ every item; on the element, `close-on-select` sets `true`, and `false` is the
 The menu reports `action` first and then closes, and focus goes back to
 the trigger a task later, unless something took it first. An action that
 moves focus elsewhere, such as a "Rename" that focuses a field, keeps it
-there.
+there. A [Dialog](./dialog.mdx) an action opens takes focus, and gives it to
+the menu's trigger when it closes.
 
 ### Actions that wait
 

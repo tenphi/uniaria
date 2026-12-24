@@ -876,7 +876,8 @@ first extra, which follows the trigger, and the popover closes.
   leaves any other way is brought back.
 - **Focus on close**, after the exit animation: the trigger, else the element
   focused before it opened, so a press outside returns it to the trigger, as
-  Escape does. Focus stays put when it has already moved to an element
+  Escape does. When that element was in an overlay that has closed since,
+  focus goes where that overlay returns it. Focus stays put when it has already moved to an element
   outside the popover and its trigger: after a click let through onto a
   field outside, it stays on the field. Natively it would land on the body.
 - **The page behind a modal popover** gets `aria-hidden="true"`, never
