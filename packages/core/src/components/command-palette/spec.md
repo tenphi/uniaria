@@ -308,6 +308,9 @@ What both said on plain HTML with this markup and these delays:
   [run 4](https://github.com/tenphi/uniaria/actions/runs/51580396986)): in 2 of 8
   openings in React, and in 0 of 4 in the elements. The dialog, the list and the
   highlighted command are always said, so nothing a person needs to act is lost.
+- **VoiceOver said the search field on each of four openings** in React, with the
+  real component: "Commands dialog with 6 items Search commands search text field.
+  New file menu item (1 of 6)". Its run ended before the palette's element.
 - On going back, the test page said the list's name before the count. The
   component says the count only ([Pages](#pages)).
 - JAWS, Narrator, and Safari with VoiceOver are not tested.
