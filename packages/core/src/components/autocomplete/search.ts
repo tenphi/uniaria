@@ -1,0 +1,189 @@
+/**
+ * What a search field over a list does besides matching: the delay before a
+ * load shows (#126), the count of matches a screen reader hears, and the
+ * presses that keep focus in the field. Autocomplete and CommandList share
+ * them.
+ */
+
+import { announce, clearAnnouncer, partElement } from '../../dom';
+import type { InteractionContext } from '../../dom';
+
+/** Elements in the list or the popup that keep their own press. */
+const CONTROLS =
+  'input, textarea, select, button, a[href], [tabindex], [contenteditable]';
+
+/**
+ * Milliseconds a load runs before `data-loading` shows, so a fast answer
+ * shows no flicker: UI Kit's `loadingDelay` (#126).
+ */
+export const DEFAULT_LOADING_DELAY = 1000;
+
+/** Elements in the wrapper that keep their own press, as in TextField. */
+const WRAPPER_CONTROLS = `${CONTROLS}, label`;
+
+export const defaultOptionCount = (count: number): string =>
+  count === 1 ? '1 option available' : `${count} options available`;
+
+interface LoadingProps {
+  isLoading(): boolean;
+  loadingDelay(): number;
+}
+
+/** Whether a load has run long enough to show. */
+export function createLoadingDelay(
+  ctx: InteractionContext,
+  props: LoadingProps,
+): () => boolean {
+  // Loading (#126): `data-loading` waits for `loadingDelay` and ends with
+  // the load, so a fast answer shows no flicker.
+  const isLoadingShown = ctx.state(false);
+  let loadingTimer: ReturnType<typeof setTimeout> | undefined;
+  const followLoading = (isLoading: boolean) => {
+    clearTimeout(loadingTimer);
+    loadingTimer = undefined;
+    if (!isLoading) {
+      isLoadingShown.set(false);
+      return;
+    }
+    loadingTimer = setTimeout(
+      () => {
+        loadingTimer = undefined;
+        isLoadingShown.set(true);
+      },
+      Math.max(0, props.loadingDelay()),
+    );
+  };
+  ctx.effect(() => {
+    followLoading(props.isLoading());
+    return () => clearTimeout(loadingTimer);
+  });
+  ctx.watch(() => props.isLoading(), followLoading);
+  return isLoadingShown.get;
+}
+
+/** A count nobody should hear, and one that waits for a load to end. */
+export const NO_COUNT = -1;
+export const LOADING_COUNT = -2;
+
+/**
+ * Says how many options match, politely (Live announcements). `count` is
+ * their number, `NO_COUNT` or `LOADING_COUNT`; `isFirstSaid` says whether a
+ * count is said when there was `NO_COUNT` before it.
+ */
+export function createCountAnnouncement(
+  ctx: InteractionContext,
+  count: () => number,
+  announcement: () => (count: number) => string,
+  isFirstSaid: () => boolean,
+): void {
+  // While loading it waits (`LOADING_COUNT`), and once the load ends it is
+  // said even unchanged, since it answers what was typed (#126). It is
+  // said a task later, and a newer value, loading included, replaces it:
+  // React and Vue pass the `isLoading` that typing starts in a render
+  // after the input event, which has already opened the list, so the
+  // count would be the old items'.
+  let countTimer: ReturnType<typeof setTimeout> | undefined;
+  ctx.effect(() => () => {
+    clearTimeout(countTimer);
+    countTimer = undefined;
+  });
+  ctx.watch(count, (count, previous) => {
+    clearTimeout(countTimer);
+    countTimer = undefined;
+    const document = partElement(ctx, 'input')?.ownerDocument;
+    if (count < 0 || !document) return;
+    if (previous === NO_COUNT && !isFirstSaid()) return;
+    countTimer = setTimeout(() => {
+      countTimer = undefined;
+      clearAnnouncer('polite', document);
+      announce(announcement()(count), {
+        politeness: 'polite',
+        document,
+      });
+    });
+  });
+}
+
+/**
+ * Presses that keep focus in the field, or bring it there. Inline, unless
+ * `isPopup()`, a mouse or pen press in the list moves focus to the field.
+ * `controls` matches the elements in the list that keep their own press.
+ */
+export function createFocusKeeper(
+  ctx: InteractionContext,
+  isDisabled: () => boolean,
+  isPopup: () => boolean,
+  controls = CONTROLS,
+) {
+  let isFocusingFromPress = false;
+  /** Focuses the input without scrolling, unless it has focus. */
+  const focusInput = () => {
+    const input = partElement(ctx, 'input');
+    if (!input || input.ownerDocument.activeElement === input) return;
+    isFocusingFromPress = true;
+    try {
+      input.focus({ preventScroll: true });
+    } finally {
+      isFocusingFromPress = false;
+    }
+  };
+
+  // The wrapper draws the box around the input, as TextField's: a press
+  // on it outside any control focuses the input (#192).
+  const onWrapperMouseDown = (mouseEvent: MouseEvent) => {
+    const wrapper = partElement(ctx, 'wrapper');
+    if (!wrapper || mouseEvent.button !== 0 || isDisabled()) return;
+    const control = (mouseEvent.target as Element | null)?.closest(
+      WRAPPER_CONTROLS,
+    );
+    if (control && wrapper.contains(control)) return;
+    mouseEvent.preventDefault();
+    focusInput();
+  };
+
+  /**
+   * A press in the popup, or inline in the list, the scroller or the
+   * empty part, outside a control of its own, keeps focus where it is:
+   * those parts count as no control, though the list and the scroller
+   * carry a `tabindex`. Inline, a mouse or pen press then moves focus to
+   * the input; a touch doesn't, so no virtual keyboard opens (Focus).
+   */
+  let pressType = 'mouse';
+  const onPointerDown = (pointerEvent: PointerEvent) => {
+    pressType = pointerEvent.pointerType;
+  };
+  // A press reaches each of these parts on its path; the innermost acts.
+  const handled = new WeakSet<Event>();
+  const onMouseDown = (mouseEvent: MouseEvent) => {
+    if (handled.has(mouseEvent) || mouseEvent.button !== 0) return;
+    handled.add(mouseEvent);
+    const target = mouseEvent.target as Element | null;
+    if (!target) return;
+    // The parts themselves: React and custom elements listen from the
+    // root, so `currentTarget` isn't one, and a focusable element around
+    // them (a dialog) is no control of theirs.
+    const parts = ['list', 'scroller', isPopup() ? 'popup' : 'empty'].map(
+      (name) => partElement(ctx, name),
+    );
+    const control = target.closest<HTMLElement>(controls);
+    if (
+      control &&
+      !parts.includes(control) &&
+      parts.some((part) => part?.contains(control))
+    ) {
+      return;
+    }
+    mouseEvent.preventDefault();
+    if (!isPopup() && pressType !== 'touch' && !isDisabled()) {
+      focusInput();
+    }
+  };
+
+  return {
+    focusInput,
+    isFocusingFromPress: () => isFocusingFromPress,
+    onWrapperMouseDown,
+    onPointerDown,
+    onMouseDown,
+  };
+}

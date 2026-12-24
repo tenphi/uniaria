@@ -16,24 +16,10 @@
  */
 
 import {
-  canonicalLocale,
-  contains,
-  createListCollection,
-  defaultAccessors,
-  fuzzyScore,
-  searchCollator,
-  startsWith,
-} from '../../collections';
-import type { ListCollection } from '../../collections';
-import {
-  announce,
   changeOf,
-  clearAnnouncer,
   createFocusWithin,
   isComposing,
   isDevelopmentMode,
-  localeOf,
-  watchLanguage,
   mergeHandlers,
   modalityTrackerFor,
   partEffect,
@@ -63,40 +49,26 @@ import { renderedKeysChange, virtualProps } from '../listbox/virtual-list';
 import { passProps } from '../pass-props';
 import { textInput } from '../text-input/text-input';
 import { linkOptionTooltip, optionTooltipLink } from '../tooltip/link';
+import { createItemFilter } from './filter';
+import type { AutocompleteFilter, AutocompleteFilterMode } from './filter';
+import {
+  DEFAULT_LOADING_DELAY,
+  LOADING_COUNT,
+  NO_COUNT,
+  createCountAnnouncement,
+  createFocusKeeper,
+  createLoadingDelay,
+  defaultOptionCount,
+} from './search';
+
+export type {
+  AutocompleteFilter,
+  AutocompleteFilterContext,
+  AutocompleteFilterMode,
+} from './filter';
 
 /** What opens the list in popup mode besides the button and the arrows. */
 export type AutocompletePopupTrigger = 'input' | 'focus' | 'manual';
-
-/**
- * Whether an option matches the typed text, trimmed. `item` is the item as
- * `items` holds it, so a filter can match more than the text, and
- * `context` has the collator and language the default filter uses, so a
- * custom one matches by the same rules (`startsWith(text, query,
- * context.collator)`).
- */
-export type AutocompleteFilter = (
-  textValue: string,
-  inputValue: string,
-  item: never,
-  context: AutocompleteFilterContext,
-) => boolean;
-
-/**
- * The built-in filters: `contains`, the default, keeps the options whose
- * text or keywords contain the typed text, and `startsWith` the ones whose
- * text or a keyword starts with it. `fuzzy` keeps the ones whose text or a
- * keyword holds the typed letters in order, and ranks them best first
- * (`fuzzyScore()`). Case and accents don't count.
- */
-export type AutocompleteFilterMode = 'contains' | 'startsWith' | 'fuzzy';
-
-/** What a custom filter gets to match as the default filter does. */
-export interface AutocompleteFilterContext {
-  /** The default filter's collator: case and accents ignored. */
-  readonly collator: Intl.Collator;
-  /** The language it filters in: `locale`, else the input's. */
-  readonly locale: string;
-}
 
 /** How the list opened, which decides what is highlighted (Focus). */
 type Opening =
@@ -111,41 +83,7 @@ type Filtering = 'auto' | 'on' | 'off';
 /** The wait before `aria-activedescendant` follows typing (React Aria's). */
 const ACTIVE_DESCENDANT_DELAY = 500;
 
-/** Elements in the list or the popup that keep their own press. */
-const CONTROLS =
-  'input, textarea, select, button, a[href], [tabindex], [contenteditable]';
-
-/**
- * Milliseconds a load runs before `data-loading` shows, so a fast answer
- * shows no flicker: UI Kit's `loadingDelay` (#126).
- */
-const DEFAULT_LOADING_DELAY = 1000;
-
-/** Elements in the wrapper that keep their own press, as in TextField. */
-const WRAPPER_CONTROLS = `${CONTROLS}, label`;
-
 const flag = (isOn: boolean): string | undefined => (isOn ? '' : undefined);
-
-/** Unknown filter names warned about once per page, not per option. */
-const warnedFilters = new Set<string>();
-
-/** Options rendered out of the fuzzy filter's order: warned once per page. */
-let hasWarnedOrder = false;
-
-/**
- * A keyword's fuzzy score counts a little less than the text's, so the
- * text wins a tie (UI SDK's).
- */
-const KEYWORD_WEIGHT = 0.95;
-
-/** Scores sorted best first; `sort` is stable, so ties keep their order. */
-const byScore = (
-  a: { readonly score: number },
-  b: { readonly score: number },
-) => b.score - a.score;
-
-const defaultOptionCount = (count: number): string =>
-  count === 1 ? '1 option available' : `${count} options available`;
 
 /** Typing that adds text, which `shouldHighlightFirstMatch` follows. */
 const isInsertion = (inputType: string) =>
@@ -286,134 +224,11 @@ export const autocomplete = defineBehavior({
     const isDisabled = labelling.api.isDisabled;
     const isReadOnly = labelling.api.isReadOnly;
 
-    // The filter's language: the prop, else the input's, else the
-    // browser's, as NumberField's, followed as the page changes it. The
-    // server filters in `en-US`, as NumberField formats.
-    const inherited = ctx.state('en-US');
-    partEffect(ctx, 'input', (input) => {
-      const read = () => inherited.set(localeOf(input) ?? 'en-US');
-      read();
-      return watchLanguage(input.ownerDocument, () => ctx.batch(read));
-    });
-    const locale = () => canonicalLocale(props.locale()) ?? inherited.get();
-    const collator = ctx.memo(
-      () => [locale()] as const,
-      (language) => searchCollator(language),
-    );
-
-    // Listbox's default accessors, for the whole collection.
-    const getKey = () =>
-      (props.getKey() ?? defaultAccessors.getKey) as (item: unknown) => string;
-    const getChildren = () =>
-      (props.getChildren() ?? defaultAccessors.getChildren) as (
-        item: unknown,
-      ) => readonly unknown[] | undefined;
-
-    // Every option, matching or not.
-    const collection = ctx.memo(
-      () => [props.items(), props.disabledKeys()] as const,
-      (items, disabledKeys): ListCollection<unknown> =>
-        createListCollection<unknown>(
-          items,
-          {
-            getKey: getKey(),
-            getTextValue: (props.getTextValue() ??
-              defaultAccessors.getTextValue) as (item: unknown) => string,
-            isDisabled: (props.isItemDisabled() ??
-              defaultAccessors.isDisabled) as (item: unknown) => boolean,
-            getChildren: getChildren(),
-          },
-          disabledKeys,
-        ),
-    );
-
     const filtering = ctx.state<Filtering>('auto');
     const isFiltering = () => {
       if (!hasList()) return false;
       const now = filtering.get();
       return now === 'auto' ? !isPopup() : now === 'on';
-    };
-
-    /** The built-in filter, or `null` for a function or none. */
-    const filterMode = (): AutocompleteFilterMode | null => {
-      const filter = props.filter();
-      if (typeof filter === 'function' || filter === false) return null;
-      if (filter === undefined || filter === 'contains') return 'contains';
-      if (filter === 'startsWith') return 'startsWith';
-      if (filter === 'fuzzy') return 'fuzzy';
-      if (isDevelopmentMode && !warnedFilters.has(String(filter))) {
-        warnedFilters.add(String(filter));
-        warn(
-          `autocomplete: unknown filter "${String(filter)}". Use ` +
-            '"contains", "startsWith", "fuzzy", a function or false; it ' +
-            'filters with "contains".',
-        );
-      }
-      return 'contains';
-    };
-    /**
-     * How the built-in filter scores a text, from 0 (no match) to 1, or
-     * `null` for a custom one: `contains` and `startsWith` score 1 for a
-     * match, `fuzzy` ranks (Fuzzy filtering).
-     */
-    const builtInScore = ():
-      | ((text: string, query: string, compare: Intl.Collator) => number)
-      | null => {
-      const mode = filterMode();
-      if (mode === null) return null;
-      if (mode === 'fuzzy') return fuzzyScore;
-      const test = mode === 'startsWith' ? startsWith : contains;
-      return (text, query, compare) => (test(text, query, compare) ? 1 : 0);
-    };
-    /**
-     * The filter for typed text, as a score from 0 (no match) to 1, or
-     * `null` when nothing is filtered.
-     */
-    const matcher = ():
-      ((textValue: string, query: string, item: unknown) => number) | null => {
-      const custom = props.filter();
-      if (custom === false) return null;
-      const compare = collator();
-      if (typeof custom === 'function') {
-        const context: AutocompleteFilterContext = {
-          collator: compare,
-          locale: locale(),
-        };
-        const match = custom as (
-          textValue: string,
-          query: string,
-          item: unknown,
-          context: AutocompleteFilterContext,
-        ) => boolean;
-        return (textValue, query, item) =>
-          match(textValue, query, item, context) ? 1 : 0;
-      }
-      const score = builtInScore()!;
-      const keywordsOf = props.getKeywords() as
-        ((item: unknown) => readonly string[]) | undefined;
-      return (textValue, query, item) => {
-        let best = score(textValue, query, compare);
-        if (best === 1) return best;
-        for (const word of keywordsOf?.(item) ?? []) {
-          best = Math.max(best, score(word, query, compare) * KEYWORD_WEIGHT);
-        }
-        return best;
-      };
-    };
-    /**
-     * The keys matching `typed`, each with its score, or `null` for every
-     * option.
-     */
-    const matchesFor = (typed: string): ReadonlyMap<string, number> | null => {
-      const match = matcher();
-      const query = typed.trim();
-      if (!match || query === '') return null;
-      const scores = new Map<string, number>();
-      for (const option of collection().options) {
-        const score = match(option.textValue, query, option.item);
-        if (score > 0) scores.set(option.key, score);
-      }
-      return scores;
     };
 
     // The text, IME and the draft on the input. Typing reports through the
@@ -443,85 +258,19 @@ export const autocomplete = defineBehavior({
     // A controlled `null` is the empty text, as in TextField.
     const text = (): string => editing.api.text() ?? '';
 
-    const visible = ctx.memo(
-      () =>
-        [
-          isFiltering(),
-          text(),
-          collection(),
-          props.filter(),
-          props.getKeywords(),
-          collator(),
-        ] as const,
-      // The others are read again inside.
-      (
-        isOn,
-        typed,
-        _options,
-        _filter,
-        _keywords,
-        _collator,
-      ): ReadonlyMap<string, number> | null =>
-        isOn ? matchesFor(typed) : null,
-    );
-    const isMatch = (key: string) => visible()?.has(key) ?? true;
-    /** The text the filter matches now, or `''` while it shows every option. */
-    const query = () => (visible() === null ? '' : text().trim());
-    /**
-     * Whether the matches show best first (Fuzzy filtering): only the fuzzy
-     * filter ranks, and only while it narrows the options.
-     */
-    const isRanked = () => visible() !== null && filterMode() === 'fuzzy';
-    /**
-     * Whether an option's own text matched (`data-matched` on its
-     * `optionText`): not when only a keyword or a custom filter did.
-     */
-    const isTextMatch = (key: string): boolean => {
-      const typed = query();
-      const score = builtInScore();
-      const option = typed === '' || !score ? undefined : collection().get(key);
-      return (
-        option !== undefined && score!(option.textValue, typed, collator()) > 0
-      );
-    };
-
-    /**
-     * The items that match, in order: best first while ranked, else as
-     * given. A group's score is its best option's, and 0 drops an item.
-     */
-    const matching = (
-      items: readonly unknown[],
-      scoreOf: (item: unknown) => number,
-    ): readonly unknown[] => {
-      const kept = items
-        .map((item) => ({ item, score: scoreOf(item) }))
-        .filter((entry) => entry.score > 0);
-      if (isRanked()) kept.sort(byScore);
-      return kept.map((entry) => entry.item);
-    };
-    const optionScore = (item: unknown) => visible()?.get(getKey()(item)) ?? 0;
-
-    // Listbox shows the matching items: a group keeps its matching options,
-    // and goes when it has none. Ranked, the best go first, and a group
-    // goes where its best option does.
-    const shownItems = ctx.memo(
-      () => [props.items(), visible(), props.filter()] as const,
-      // The filter decides the ranking, read again inside.
-      (items, scores, _filter): readonly unknown[] => {
-        if (scores === null) return items;
-        const childrenOf = getChildren();
-        return matching(items, (item) => {
-          const children = childrenOf(item);
-          if (!children) return optionScore(item);
-          return Math.max(0, ...children.map(optionScore));
-        });
-      },
-    );
-    const shownChildren = (item: unknown): readonly unknown[] | undefined => {
-      const children = getChildren()(item);
-      if (!children || visible() === null) return children;
-      return matching(children, optionScore);
-    };
+    // What the text matches (Filtering), shared with CommandList.
+    const {
+      collator,
+      collection,
+      matchesFor,
+      visible,
+      isMatch,
+      query,
+      isTextMatch,
+      shownItems,
+      shownChildren,
+      checkRankedOrder,
+    } = createItemFilter(ctx, 'autocomplete', props, text, isFiltering);
     // Each option shows whether it is filtered out.
     ctx.watch(visible, () => ctx.invalidateItems());
 
@@ -581,34 +330,6 @@ export const autocomplete = defineBehavior({
       // Autocomplete's Field labels the input and the list.
       { parts: { root: null, label: null, description: null, error: null } },
     );
-    // Development: ranked options rendered out of their list order, as
-    // from `items` instead of `renderedKeys`, move the highlight out of
-    // document order (Fuzzy filtering). Checked as the keys move it, long
-    // after the consumer rendered the rows.
-    const checkRankedOrder = () => {
-      if (!isDevelopmentMode || hasWarnedOrder || !isRanked()) return;
-      let previous: Element | null = null;
-      for (const key of list.api.collection().keys) {
-        const element = ctx.itemElement('option', key) as Element | null;
-        if (!element) continue;
-        if (
-          previous &&
-          previous.compareDocumentPosition(element) &
-            Node.DOCUMENT_POSITION_PRECEDING
-        ) {
-          hasWarnedOrder = true;
-          warn(
-            'autocomplete: filter "fuzzy" shows the matches best first. ' +
-              'Render the options in `renderedKeys` order (and the groups ' +
-              'in `renderedSections` order), or the highlight moves out of ' +
-              'document order.',
-          );
-          return;
-        }
-        previous = element;
-      }
-    };
-
     // Driven by the visible highlight; typing in the input closes it.
     linkOptionTooltip(
       ctx,
@@ -750,69 +471,22 @@ export const autocomplete = defineBehavior({
       },
     );
 
-    // Loading (#126): `data-loading` waits for `loadingDelay` and ends with
-    // the load, so a fast answer shows no flicker.
-    const isLoadingShown = ctx.state(false);
-    let loadingTimer: ReturnType<typeof setTimeout> | undefined;
-    const followLoading = (isLoading: boolean) => {
-      clearTimeout(loadingTimer);
-      loadingTimer = undefined;
-      if (!isLoading) {
-        isLoadingShown.set(false);
-        return;
-      }
-      loadingTimer = setTimeout(
-        () => {
-          loadingTimer = undefined;
-          isLoadingShown.set(true);
-        },
-        Math.max(0, props.loadingDelay()),
-      );
-    };
-    ctx.effect(() => {
-      followLoading(props.isLoading());
-      return () => clearTimeout(loadingTimer);
-    });
-    ctx.watch(() => props.isLoading(), followLoading);
+    const isLoadingShown = createLoadingDelay(ctx, props);
 
     // The option count, politely (Live announcements): in popup mode when
     // the list opens and when it changes while open; inline whenever it
     // changes while focus is in Autocomplete, never on focus or mount.
-    // While loading it waits (`LOADING`), and once the load ends it is
-    // said even unchanged, since it answers what was typed (#126). It is
-    // said a task later, and a newer value, loading included, replaces it:
-    // React and Vue pass the `isLoading` that typing starts in a render
-    // after the input event, which has already opened the list, so the
-    // count would be the old items'.
-    const LOADING = -2;
-    let countTimer: ReturnType<typeof setTimeout> | undefined;
-    ctx.effect(() => () => {
-      clearTimeout(countTimer);
-      countTimer = undefined;
-    });
-    ctx.watch(
+    createCountAnnouncement(
+      ctx,
       () => {
-        if (!hasList()) return -1;
-        if (props.isLoading()) return LOADING;
+        if (!hasList()) return NO_COUNT;
+        if (props.isLoading()) return LOADING_COUNT;
         const count = list.api.collection().options.length;
-        if (isPopup()) return props.isOpen.get() ? count : -1;
-        return focusWithin.isFocusWithin() ? count : -1;
+        if (isPopup()) return props.isOpen.get() ? count : NO_COUNT;
+        return focusWithin.isFocusWithin() ? count : NO_COUNT;
       },
-      (count, previous) => {
-        clearTimeout(countTimer);
-        countTimer = undefined;
-        const document = inputElement()?.ownerDocument;
-        if (count < 0 || !document) return;
-        if (!isPopup() && previous === -1) return;
-        countTimer = setTimeout(() => {
-          countTimer = undefined;
-          clearAnnouncer('polite', document);
-          announce(props.optionCountAnnouncement()(count), {
-            politeness: 'polite',
-            document,
-          });
-        });
-      },
+      props.optionCountAnnouncement,
+      isPopup,
     );
 
     // Typing, after TextInput took the text (Filtering, Keyboard): every
@@ -899,7 +573,10 @@ export const autocomplete = defineBehavior({
                 ? options.next(current, wrap)
                 : options.previous(current, wrap);
           if (target !== null) highlight(target, true);
-          checkRankedOrder();
+          if (isDevelopmentMode)
+            checkRankedOrder(options.keys, (key) =>
+              ctx.itemElement('option', key),
+            );
           return;
         }
         case 'PageDown':
@@ -948,34 +625,11 @@ export const autocomplete = defineBehavior({
       }
     };
 
-    /** Focuses the input without scrolling, unless it has focus. */
-    let isFocusingFromPress = false;
-    const focusInput = () => {
-      const input = inputElement();
-      if (!input || input.ownerDocument.activeElement === input) return;
-      isFocusingFromPress = true;
-      try {
-        input.focus({ preventScroll: true });
-      } finally {
-        isFocusingFromPress = false;
-      }
-    };
-
-    // The wrapper draws the box around the input, as TextField's: a press
-    // on it outside any control focuses the input (#192).
-    const onWrapperMouseDown = (mouseEvent: MouseEvent) => {
-      const wrapper = partElement(ctx, 'wrapper');
-      if (!wrapper || mouseEvent.button !== 0 || isDisabled()) return;
-      const control = (mouseEvent.target as Element | null)?.closest(
-        WRAPPER_CONTROLS,
-      );
-      if (control && wrapper.contains(control)) return;
-      mouseEvent.preventDefault();
-      focusInput();
-    };
+    const keeper = createFocusKeeper(ctx, isDisabled, isPopup);
+    const { focusInput } = keeper;
 
     const onInputFocus = (focusEvent: FocusEvent) => {
-      if (!isPopup() || isFocusingFromPress) return;
+      if (!isPopup() || keeper.isFocusingFromPress()) return;
       if (props.popupTrigger() === 'focus') {
         open('focus', changeOf('focus', focusEvent));
       }
@@ -1030,44 +684,6 @@ export const autocomplete = defineBehavior({
       if (modalityTrackerFor(target)?.isRestingMove(pointerEvent)) return;
       const key = list.api.hoveredKey();
       if (key !== null && key !== list.api.focusedKey()) highlight(key, false);
-    };
-
-    /**
-     * A press in the popup, or inline in the list, the scroller or the
-     * empty part, outside a control of its own, keeps focus where it is:
-     * those parts count as no control, though the list and the scroller
-     * carry a `tabindex`. Inline, a mouse or pen press then moves focus to
-     * the input; a touch doesn't, so no virtual keyboard opens (Focus).
-     */
-    let pressType = 'mouse';
-    const onPointerDown = (pointerEvent: PointerEvent) => {
-      pressType = pointerEvent.pointerType;
-    };
-    // A press reaches each of these parts on its path; the innermost acts.
-    const handled = new WeakSet<Event>();
-    const onMouseDown = (mouseEvent: MouseEvent) => {
-      if (handled.has(mouseEvent) || mouseEvent.button !== 0) return;
-      handled.add(mouseEvent);
-      const target = mouseEvent.target as Element | null;
-      if (!target) return;
-      // The parts themselves: React and custom elements listen from the
-      // root, so `currentTarget` isn't one, and a focusable element around
-      // them (a dialog) is no control of theirs.
-      const parts = ['list', 'scroller', isPopup() ? 'popup' : 'empty'].map(
-        (name) => partElement(ctx, name),
-      );
-      const control = target.closest<HTMLElement>(CONTROLS);
-      if (
-        control &&
-        !parts.includes(control) &&
-        parts.some((part) => part?.contains(control))
-      ) {
-        return;
-      }
-      mouseEvent.preventDefault();
-      if (!isPopup() && pressType !== 'touch' && !isDisabled()) {
-        focusInput();
-      }
     };
 
     // Focus leaving: reported first, so a composer that settles on it acts
@@ -1167,7 +783,7 @@ export const autocomplete = defineBehavior({
       query,
       isTextMatch,
       isDescendantHeld: () => isDescendantHeld.get(),
-      isLoadingShown: () => isLoadingShown.get(),
+      isLoadingShown,
       section: (key: string) => collection().section(key),
       isFocusWithin: focusWithin.isFocusWithin,
       isFocusVisible: focusWithin.isFocusVisible,
@@ -1177,12 +793,12 @@ export const autocomplete = defineBehavior({
         focus: onInputFocus,
       } satisfies DomHandlers,
       pressHandlers: {
-        pointerdown: onPointerDown,
+        pointerdown: keeper.onPointerDown,
         pointermove: onPointerMove,
-        mousedown: onMouseDown,
+        mousedown: keeper.onMouseDown,
       } satisfies DomHandlers,
       onButtonPointerDown,
-      onWrapperMouseDown,
+      onWrapperMouseDown: keeper.onWrapperMouseDown,
       // As a press on the button opens it (Actions).
       open: () => open('button'),
       close: () => close(),
