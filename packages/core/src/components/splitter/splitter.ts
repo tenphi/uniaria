@@ -675,17 +675,24 @@ export const splitter = defineBehavior({
       const current = sizes();
       if (keyEvent.key === 'Home') return homeDelta(current, bounds(), index);
       if (keyEvent.key === 'End') return endDelta(current, bounds(), index);
-      const isVertical = props.orientation() === 'vertical';
-      const forward = isVertical ? 'ArrowDown' : 'ArrowRight';
-      const backward = isVertical ? 'ArrowUp' : 'ArrowLeft';
-      let direction =
-        keyEvent.key === forward ? 1 : keyEvent.key === backward ? -1 : 0;
-      if (direction === 0) return null;
-      // In a right-to-left page, Left grows the panel before.
-      if (!isVertical && isRtl(handleElement(keys()[index]!))) {
-        direction = -direction;
+      const step = keyEvent.shiftKey ? props.pageStep() : props.step();
+      switch (keyEvent.key) {
+        // In a vertical splitter too, where VoiceOver's "more" is Right
+        // (#530). In a right-to-left page, Left grows the panel before.
+        case 'ArrowRight':
+        case 'ArrowLeft': {
+          const isRight = keyEvent.key === 'ArrowRight';
+          return isRight !== isRtl(handleElement(keys()[index]!))
+            ? step
+            : -step;
+        }
+        case 'ArrowDown':
+          return props.orientation() === 'vertical' ? step : null;
+        case 'ArrowUp':
+          return props.orientation() === 'vertical' ? -step : null;
+        default:
+          return null;
       }
-      return direction * (keyEvent.shiftKey ? props.pageStep() : props.step());
     };
 
     const onHandleKeyDown = (key: string, keyEvent: KeyboardEvent) => {
@@ -1363,7 +1370,11 @@ export const splitter = defineBehavior({
         // A slider needs a value, so none until the layout is known (ARIA
         // and state attributes per state).
         tabindex: isOff || !isKnown ? undefined : '0',
-        'aria-orientation': orientation,
+        // A vertical handle doesn't say so: WebKit turns VoiceOver's "more"
+        // into Arrow Up for a slider that does, which makes the panel before
+        // smaller, and into Arrow Right for any other (#530).
+        'aria-orientation':
+          orientation === 'vertical' ? undefined : orientation,
         'aria-controls': itemId(api.base(), 'panel', key),
         'aria-valuenow': range ? String(Math.round(sizes[index]!)) : undefined,
         'aria-valuemin': range ? String(Math.round(range.min)) : undefined,

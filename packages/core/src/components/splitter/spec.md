@@ -95,11 +95,11 @@ Not part of Splitter:
 
 ## Anatomy
 
-| Part   | Element            | Attributes UniAria owns                                                                                                                                                                                                                                         | Notes                                                                                                                                                                                                                                                               |
-| ------ | ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| root   | any; usually `div` | `display: flex` and `flex-direction` inline (unless it has inline values); state attributes                                                                                                                                                                     | The outermost element: holds the panels and the handles, in order: panel, handle, panel, …                                                                                                                                                                          |
-| panel  | any; usually `div` | item part, keyed by the panel's key; `id`; `flex: <size> 1 0px`, `min-width: 0` and `min-height: 0` inline (unless it has inline values); `inert` while collapsed to 0; state attributes                                                                        | One per panel. Its content is the consumer's.                                                                                                                                                                                                                       |
-| handle | any; usually `div` | item part, keyed by the panel before it; `role="slider"`, `tabindex="0"`, `aria-orientation`, `aria-controls` (that panel), `aria-valuenow`, `aria-valuemin`, `aria-valuemax`, `aria-valuetext`, `aria-disabled`; `touch-action: none` inline; state attributes | Between two panels. It resizes the panel before it and the one after. Its name is the consumer's: `aria-label` or `aria-labelledby`, usually the panel's name. A press within its hit area, around its box, drags it ([Hit area and cursor](#hit-area-and-cursor)). |
+| Part   | Element            | Attributes UniAria owns                                                                                                                                                                                                                                                           | Notes                                                                                                                                                                                                                                                               |
+| ------ | ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| root   | any; usually `div` | `display: flex` and `flex-direction` inline (unless it has inline values); state attributes                                                                                                                                                                                       | The outermost element: holds the panels and the handles, in order: panel, handle, panel, …                                                                                                                                                                          |
+| panel  | any; usually `div` | item part, keyed by the panel's key; `id`; `flex: <size> 1 0px`, `min-width: 0` and `min-height: 0` inline (unless it has inline values); `inert` while collapsed to 0; state attributes                                                                                          | One per panel. Its content is the consumer's.                                                                                                                                                                                                                       |
+| handle | any; usually `div` | item part, keyed by the panel before it; `role="slider"`, `tabindex="0"`, `aria-orientation` (horizontal only), `aria-controls` (that panel), `aria-valuenow`, `aria-valuemin`, `aria-valuemax`, `aria-valuetext`, `aria-disabled`; `touch-action: none` inline; state attributes | Between two panels. It resizes the panel before it and the one after. Its name is the consumer's: `aria-label` or `aria-labelledby`, usually the panel's name. A press within its hit area, around its box, drags it ([Hit area and cursor](#hit-area-and-cursor)). |
 
 State attributes on every part: `data-orientation`, `data-disabled` and
 `data-dragging` (a handle is being dragged). On a handle, its own:
@@ -200,14 +200,15 @@ handles](#disabled-handles)).
 
 On a handle:
 
-| Key                                                             | Behavior                                                                                                                                                                        |
-| --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Left and Right Arrow (horizontal), Up and Down Arrow (vertical) | One `step`: the panel before grows toward the arrow's side, the one after shrinks. In a right-to-left page, Left grows the panel before. The other two arrows do nothing (APG). |
-| Shift with an arrow                                             | `pageStep`.                                                                                                                                                                     |
-| Home                                                            | The panel before goes to its smallest: its minimum, or collapsed if it can collapse (APG).                                                                                      |
-| End                                                             | The panel before goes to its largest.                                                                                                                                           |
-| Enter                                                           | Collapses the panel before, or puts it back if collapsed (APG). When only the panel after can collapse, that one.                                                               |
-| Escape                                                          | During a pointer drag: puts the layout back where the drag started.                                                                                                             |
+| Key                  | Behavior                                                                                                                                                                                                                                      |
+| -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Right and Left Arrow | One `step`: Right grows the panel before and shrinks the one after, Left the other way. In a right-to-left page, Left grows the panel before. In a vertical splitter they work too, so VoiceOver's "more" grows it (owner, 2026-12-24, #530). |
+| Down and Up Arrow    | Vertical: one `step`, the way the arrow points, so Down grows the panel before. Horizontal: nothing (APG).                                                                                                                                    |
+| Shift with an arrow  | `pageStep`.                                                                                                                                                                                                                                   |
+| Home                 | The panel before goes to its smallest: its minimum, or collapsed if it can collapse (APG).                                                                                                                                                    |
+| End                  | The panel before goes to its largest.                                                                                                                                                                                                         |
+| Enter                | Collapses the panel before, or puts it back if collapsed (APG). When only the panel after can collapse, that one.                                                                                                                             |
+| Escape               | During a pointer drag: puts the layout back where the drag started.                                                                                                                                                                           |
 
 A key is prevented. Keys with Alt, Control or Meta are left to the browser
 and the system, like Alt with Left Arrow going back (UI SDK); only Shift
@@ -225,7 +226,7 @@ it isn't a tab stop.
 | -------------------- | ------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | any                  | handle | `role="slider"`, `aria-controls` the panel before, `aria-valuenow` its size, `aria-valuemin` and `aria-valuemax` the smallest and largest it can get by this handle (stopping at a disabled handle), each rounded to a whole percent; `aria-valuetext` its size as a percentage in the splitter's language ("25%", "25 %" in German), `en-US` on the server |
 | horizontal           | handle | `aria-orientation="horizontal"`: the way the handle moves; `data-orientation="horizontal"` on every part                                                                                                                                                                                                                                                    |
-| vertical             | handle | `aria-orientation="vertical"`; `data-orientation="vertical"` on every part                                                                                                                                                                                                                                                                                  |
+| vertical             | handle | no `aria-orientation` (owner, 2026-12-24, #530; Resolved questions 16); `data-orientation="vertical"` on every part                                                                                                                                                                                                                                         |
 | layout not yet known | handle | no `tabindex` and no values: a slider needs `aria-valuenow`. Only on the server with sizes in `px` or `rem`, until the first measure                                                                                                                                                                                                                        |
 | collapsed            | panel  | `data-collapsed`; `inert` when its collapsed size is 0, so its content leaves the tab order and the accessibility tree (UI SDK)                                                                                                                                                                                                                             |
 | disabled             | handle | `aria-disabled="true"`, no `tabindex`; `data-disabled` on every part                                                                                                                                                                                                                                                                                        |
@@ -642,6 +643,9 @@ React Aria has no splitter.
 - **A handle is a `slider`,** not a focusable `separator` (owner,
   2026-12-23, #480; Resolved questions 14). Its `aria-orientation` is the
   way it moves, as a slider's, where a separator's is the line it draws.
+- **A vertical handle doesn't say it is vertical,** and Right and Left move
+  it too (owner, 2026-12-24, #530; Resolved questions 16). The APG asks for
+  `aria-orientation="vertical"` on a vertical slider.
 - **More than two panels.** Each handle is the APG's splitter for the
   panel before it, with that panel as its primary pane.
 - **Shift with an arrow takes a page step,** as UI SDK and UI Kit do.
@@ -800,3 +804,19 @@ Decided on 2026-12-08 (owner, #362), catching Splitter up with UI SDK's
     as how far it is between its bounds: a panel at 26%, able to go from 10%
     to 60%, was "32%". `aria-valuetext` says the size itself, "26%", in the
     language of the splitter's nearest `lang`, as Slider's does.
+16. **VoiceOver's "more" on a vertical handle** (owner, 2026-12-24, #530).
+    WebKit turns it into an arrow key: Up for a slider that says it is
+    vertical, Right for any other. Up moves the handle up, so "more" made
+    the panel before smaller. (a) A vertical handle has no
+    `aria-orientation`, and Right and Left move it too, by its value.
+    (b) Up always makes the panel before larger, so the handle moves down.
+    (c) Leave it. Decided: (a). Measured with VoiceOver on macOS in WebKit
+    26.6: "more" goes from 50% to 60%, and VoiceOver says "50% Files
+    slider" where it said "vertical slider".
+    - **The key can't be told from a person's.** WebKit makes it so on
+      purpose, and a page that could tell would know who uses a screen
+      reader.
+    - **Not `aria-orientation="undefined"`:** VoiceOver calls it a
+      "circular slider".
+    - **Still the wrong way:** a page that reads in the other direction than
+      the device's language. WebKit goes by the device's.
