@@ -515,6 +515,39 @@ export const commandPaletteConformance = defineConformance<
     );
 
     scenario(
+      'a press on the backdrop closes it at once, text or not, and does nothing when it is not dismissable',
+      async ({ mount, keyboard, pointer }) => {
+        const mounted = await mount({
+          template: palette({ hasExit: true }),
+          props: {
+            items: COMMANDS,
+            defaultOpen: true,
+            isDismissable: false,
+          },
+          events: EVENTS,
+        });
+        await expect.poll(() => activeElement(mounted)).toBe(input(mounted));
+        await typeText(keyboard, 'bil');
+        mounted.clearEvents();
+        // At the top of the page, so the press lands on the backdrop.
+        await pointer.click(byId(mounted, 'before'));
+        await pause(50);
+        expect(mounted.events).toEqual([]);
+        expect(mounted.state().isOpen).toBe(true);
+
+        await mounted.setProps({ isDismissable: true });
+        await pointer.click(byId(mounted, 'before'));
+        expect(mounted.state().isOpen).toBe(false);
+        expect(mounted.eventNames()).toEqual(['dismiss', 'openChange']);
+        expect(reasons(mounted)).toEqual(['outside']);
+        expect(input(mounted).value).toBe('bil');
+        endExit(mounted);
+        await closed(mounted);
+      },
+      PHASE,
+    );
+
+    scenario(
       'nothing runs while it is closing, so a second Enter or press runs no second command',
       async ({ mount, keyboard, pointer }) => {
         const mounted = await mount({
@@ -744,7 +777,7 @@ export const commandPaletteConformance = defineConformance<
     );
 
     scenario(
-      'shouldRestoreFocus false leaves it alone',
+      'shouldRestoreFocus false leaves focus where the browser puts it',
       async ({ mount, keyboard }) => {
         const mounted = await mount({
           template: palette(),
@@ -754,13 +787,14 @@ export const commandPaletteConformance = defineConformance<
             shouldRestoreFocus: false,
           },
         });
-        mounted.part('trigger').focus();
+        // With focus nowhere it would go to the trigger (above).
+        (activeElement(mounted) as HTMLElement | null)?.blur();
         await chord(keyboard, ['Control'], 'k');
         await expect.poll(() => activeElement(mounted)).toBe(input(mounted));
         await keyboard.press('Escape');
         await closed(mounted);
         await pause(50);
-        expect(activeElement(mounted)).not.toBe(input(mounted));
+        expect(activeElement(mounted)).not.toBe(mounted.part('trigger'));
       },
       PHASE,
     );
