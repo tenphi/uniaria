@@ -300,6 +300,9 @@ What both said on plain HTML with this markup and these delays:
 | Enter on "Change theme"        | Change theme, 2 options available. Light menu item (1 of 2)                     | Change theme, 2 options available. Search commands, edit, blank. Light, 1 of 2    |
 | Backspace                      | Commands, 6 options available. Change theme menu item (6 of 6)                  | Commands, 6 options available. Search commands, edit, blank. Change theme, 6 of 6 |
 
+- **CommandList says the same on the real component,** in React and the elements
+  ([run 3](https://github.com/tenphi/uniaria/actions/runs/51556920575)). Both named
+  the search field each of the six times focus came in.
 - **NVDA left out the search field once in four openings.** The first step's
   screen reader scenario checks the opening again, with the real component.
 - On going back, the test page said the list's name before the count. The
