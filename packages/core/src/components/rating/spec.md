@@ -104,6 +104,8 @@ the docs show it.
   value: the stars show 4, Tab goes to the fourth, Arrow Right to the fifth, the browser
   submits `4`, and a required rating is filled. It isn't reported as a change. Only a
   [read-only](#read-only) rating shows 4.2.
+- **A Form keeps the value it was given:** its `values` say 4.2 until the person picks a
+  star, as with Slider. Round it before you pass it if your submit handler minds.
 - **Halfway** goes up: 3.5 with whole stars is 4. A value above `maxValue` is
   `maxValue`. A positive one below the first radio is the first, and 0 or less is not
   rated.
