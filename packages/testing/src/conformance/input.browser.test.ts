@@ -7,7 +7,7 @@
 
 import { modalityTracker } from '@uniaria/core/dom';
 import { afterEach, expect, test, vi } from 'vitest';
-import { commands } from 'vitest/browser';
+import { commands, server } from 'vitest/browser';
 
 import {
   isTouchSupported,
@@ -148,15 +148,20 @@ test('after a touch, releaseInput waits until the page takes the mouse for a mou
 // a task it queues. A release sent after the press waits for that, one sent
 // with the press doesn't. The events' `timeStamp` is when the browser took
 // the input, not when the page got around to it.
-test.each([
+test.for([
   ['pointer.click', 'the press', 'pointerdown', 'pointerup', pointer.click],
   ['pointer.click', 'a task', 'pointerdown', 'pointerup', pointer.click],
   ['touch.tap', 'the press', 'touchstart', 'touchend', touch.tap],
   ['touch.tap', 'a task', 'touchstart', 'touchend', touch.tap],
 ] as const)(
   '%s releases without waiting for a page that %s keeps busy',
-  async (name, cause, down, up, press) => {
-    if (name === 'touch.tap' && !(await isTouchSupported())) return;
+  async ([name, cause, down, up, press], context) => {
+    if (name === 'touch.tap' && !(await isTouchSupported())) {
+      context.skip('touch is Chromium only');
+    }
+    if (cause === 'the press' && server.browser === 'firefox') {
+      context.skip("Playwright's Firefox takes one input at a time");
+    }
     const BUSY = 600;
     document.body.innerHTML = '<button type="button">Step</button>';
     const button = document.querySelector('button')!;

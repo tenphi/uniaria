@@ -59,7 +59,9 @@ export const uniPointerDown: BrowserCommand<
  * loaded runner that gap can last long enough to count as a hold, so a
  * stepper repeats (#443). Both go to the browser before either is handled,
  * as Playwright's own `mouse.click()` sends them: a release sent after the
- * press waits for a page that is slow to handle it.
+ * press waits for a page that is slow to handle it. Playwright's Firefox
+ * takes them one at a time anyway, so a page that needs 400 ms for a press
+ * still repeats there.
  */
 export const uniPointerClick: BrowserCommand<
   [selector: string, button: MouseButton]
