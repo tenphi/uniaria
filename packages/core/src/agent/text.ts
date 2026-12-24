@@ -82,8 +82,17 @@ export function sameValue(now: unknown, asked: unknown): boolean {
   return fold(String(held).trim()) === fold(String(asked).trim());
 }
 
-/** Whether two lists have the same entries, in whatever order. */
-export const sameEntries = (now: unknown, asked: unknown): boolean =>
-  Array.isArray(now) &&
-  Array.isArray(asked) &&
-  !differs([...now].sort(), [...asked].sort());
+/** Dates and times in one order, with no seconds where they are `:00`. */
+const datesOf = (value: unknown): unknown =>
+  Array.isArray(value)
+    ? value.map(datesOf).sort()
+    : typeof value === 'string'
+      ? value.replace(/^(.*T)?(\d\d:\d\d):00$/, '$1$2')
+      : value;
+
+/**
+ * Whether two values can be the same dates or times, written another way: a
+ * list in another order, or `14:30:00` for `14:30`.
+ */
+export const sameDates = (now: unknown, asked: unknown): boolean =>
+  !differs(datesOf(now), datesOf(asked));

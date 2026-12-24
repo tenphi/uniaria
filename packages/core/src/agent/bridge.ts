@@ -46,7 +46,7 @@ import {
   isPlain,
   messageOf,
   quoted,
-  sameEntries,
+  sameDates,
   sameValue,
   wordsOf,
 } from './text';
@@ -1515,15 +1515,16 @@ export function createAgent(options: AgentOptions = {}): Agent {
       };
     }
     const reported = () => (current(entry) ?? entry).reported;
-    // Dates sent in another order, which the component says it holds, are
-    // there already. An order that counts, like a list of tags', would have
-    // changed the value, or the component would have answered false (#509).
+    // Dates sent in another order (#509) or a time sent with its seconds
+    // (#514), which the component says it holds, are there already. Where
+    // the difference counts, as in a list of tags, the value would have
+    // changed, or the component would have answered false.
     if (
       goal &&
       !isSecret &&
       result === true &&
       !differs(was, reported()[goal.key]) &&
-      sameEntries(was, goal.value)
+      sameDates(was, goal.value)
     ) {
       return already();
     }
