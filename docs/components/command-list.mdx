@@ -311,13 +311,16 @@ page. A `page` part around the commands of one page is optional:
 <Tab label="Vue">
 
 ```vue
-<button v-bind="list.parts.back">Back</button>
-<input v-bind="list.parts.input" type="search" />
-<div v-bind="list.parts.list">
-  <Command v-for="command in commands" :key="command.key" :command />
-  <div v-bind="list.getItemProps('page', 'theme')">
-    <Command v-for="theme in themes" :key="theme.key" :command="theme" />
+<template>
+  <button v-bind="list.parts.back">Back</button>
+  <input v-bind="list.parts.input" type="search" />
+  <div v-bind="list.parts.list">
+    <Command v-for="command in commands" :key="command.key" :command />
+    <div v-bind="list.getItemProps('page', 'theme')">
+      <Command v-for="theme in themes" :key="theme.key" :command="theme" />
+    </div>
   </div>
+</template>
 ```
 
 </Tab>
