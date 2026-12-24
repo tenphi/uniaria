@@ -45,6 +45,12 @@
  *   (`hostAnnouncer`), the topmost one still in the document, and the
  *   container goes back to `<body>` when the last closes. A move waits the
  *   same 100 ms as a new container.
+ * - To a screen reader, a message that moves along is a new one: NVDA read
+ *   the last message again each time a dialog opened or closed (#266). So a
+ *   move takes the messages out. One that has just gone in may not be heard:
+ *   "Saved" as the dialog closes, which VoiceOver lost to the focus that went
+ *   back. It goes in again after the move, unless the user pressed something
+ *   since, which stops a screen reader anyway.
  */
 
 export type Politeness = 'assertive' | 'polite';
@@ -78,6 +84,16 @@ const DEFAULT_TIMEOUT = 7000;
  * found shorter waits unreliable.
  */
 const SETTLE_DELAY = 100;
+
+/**
+ * After this long in its region, a message counts as heard. Of those taken out
+ * sooner, VoiceOver missed nearly all up to 100 ms, some at 200 ms and none
+ * from 350 ms on, and NVDA only those taken out at once (probed, #266).
+ */
+const HEARD_DELAY = 500;
+
+/** What the user does to go on, which stops a screen reader. */
+const INPUTS = ['keydown', 'pointerdown'] as const;
 
 /**
  * React Aria's visually hidden styles. Hiding the container is behaviour, so
@@ -115,6 +131,17 @@ interface Announcement {
   readonly message: AnnouncerMessage;
   readonly politeness: Politeness;
   readonly timeout: number;
+}
+
+/** An announcement in its region. */
+interface Inserted {
+  readonly announcement: Announcement;
+  /** When it went in, on the window's clock. */
+  readonly time: number;
+  /** Its removal timer. */
+  readonly timer: number;
+  /** The user pressed something since. */
+  isPassed: boolean;
 }
 
 type AnnouncerWindow = Window & {
@@ -221,12 +248,25 @@ function createAnnouncer(view: Window): Announcer {
   };
   container.append(logs.assertive, logs.polite);
 
-  // The removal timer of each message node in a region.
-  const timers = new Map<Element, number>();
+  // The message nodes in the regions, the oldest first.
+  const inserted = new Map<Element, Inserted>();
   let queue: Announcement[] = [];
   let isSettled = false;
 
-  const insert = ({ message, politeness, timeout }: Announcement) => {
+  const onInput = () => {
+    for (const each of inserted.values()) each.isPassed = true;
+  };
+
+  const remove = (node: Element) => {
+    view.clearTimeout(inserted.get(node)?.timer);
+    inserted.delete(node);
+    node.remove();
+    if (inserted.size > 0) return;
+    for (const type of INPUTS) view.removeEventListener(type, onInput, true);
+  };
+
+  const insert = (announcement: Announcement) => {
+    const { message, politeness, timeout } = announcement;
     const node = document.createElement('div');
     if (typeof message === 'string') {
       node.textContent = message;
@@ -236,11 +276,13 @@ function createAnnouncer(view: Window): Announcer {
       node.setAttribute('aria-labelledby', message['aria-labelledby']);
     }
     logs[politeness].append(node);
-    const timer = view.setTimeout(() => {
-      timers.delete(node);
-      node.remove();
-    }, timeout);
-    timers.set(node, timer);
+    inserted.set(node, {
+      announcement,
+      time: view.performance.now(),
+      timer: view.setTimeout(() => remove(node), timeout),
+      isPassed: false,
+    });
+    for (const type of INPUTS) view.addEventListener(type, onInput, true);
   };
 
   let settleTimer = 0;
@@ -262,20 +304,19 @@ function createAnnouncer(view: Window): Announcer {
       if (hosts[index]!.isConnected) host = hosts[index];
     }
     if (container.parentNode === (host ?? document.body)) return;
+    const heardBefore = view.performance.now() - HEARD_DELAY;
+    const unheard: Announcement[] = [];
+    for (const [node, { announcement, time, isPassed }] of inserted) {
+      if (time > heardBefore && !isPassed) unheard.push(announcement);
+      remove(node);
+    }
+    queue.unshift(...unheard);
     if (host) host.append(container);
     else document.body.prepend(container);
     // Inserted again: Safari needs the same wait as for a new one.
     settle();
   };
   place();
-
-  const clearLog = (politeness: Politeness) => {
-    for (const node of logs[politeness].children) {
-      view.clearTimeout(timers.get(node));
-      timers.delete(node);
-    }
-    logs[politeness].replaceChildren();
-  };
 
   return {
     announce(message, politeness, timeout) {
@@ -287,13 +328,14 @@ function createAnnouncer(view: Window): Announcer {
       const cleared: readonly Politeness[] = politeness
         ? [politeness]
         : ['assertive', 'polite'];
-      cleared.forEach(clearLog);
+      for (const [node, { announcement }] of inserted) {
+        if (cleared.includes(announcement.politeness)) remove(node);
+      }
       queue = queue.filter((waiting) => !cleared.includes(waiting.politeness));
     },
     destroy() {
       view.clearTimeout(settleTimer);
-      for (const timer of timers.values()) view.clearTimeout(timer);
-      timers.clear();
+      [...inserted.keys()].forEach(remove);
       queue = [];
       container.remove();
     },
