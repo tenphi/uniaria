@@ -49,6 +49,8 @@ type Props = Readonly<Record<string, unknown>>;
 const PHASE = { phase: 7 } as const;
 /** An error shown on leaving a field waits for the reader (#484). */
 const PHASE_39 = { phase: 39 } as const;
+/** The same defaults, written anew, are no change (#587). */
+const PHASE_51 = { phase: 51 } as const;
 
 const EVENTS = ['submitted', 'submitFailed', 'valuesChange'];
 
@@ -1935,6 +1937,39 @@ export const formConformance = defineConformance<FormProps, FormState>(
       );
 
       scenario(
+        'the same defaults written anew during the checks leave the submit alone; others settle it stale',
+        async ({ mount }) => {
+          const { checks, validate } = asyncValidate();
+          const { calls, handleSubmit } = recorder();
+          // As a component gives them that writes them inline and renders.
+          const defaults = (username = 'ann') => ({
+            username,
+            address: { lines: ['1 Main St'], since: new Date(0) },
+          });
+          const mounted = await mount({
+            template: signUp([textField('username', 'Username', { validate })]),
+            props: { handleSubmit, defaultValues: defaults() },
+            events: EVENTS,
+          });
+          const kept = mounted.call('submit');
+          await expect.poll(() => checks.length).toBe(1);
+          await mounted.setProps({ defaultValues: defaults() });
+          checks[0]!.settle(null);
+          expect(await kept).toMatchObject({ status: 'submitted' });
+          expect(calls).toHaveLength(1);
+
+          const dropped = mounted.call('submit');
+          await expect.poll(() => checks.length).toBe(2);
+          await mounted.setProps({ defaultValues: defaults('bob') });
+          checks[1]!.settle(null);
+          expect(await dropped).toMatchObject({ status: 'stale' });
+          expect(calls).toHaveLength(1);
+          expect(controlOf(mounted, 'username').value).toBe('bob');
+        },
+        PHASE_51,
+      );
+
+      scenario(
         'cancelSubmit and reset abort a running submit, which settles stale',
         async ({ mount }) => {
           const { calls, handleSubmit } = recorder(
@@ -2286,6 +2321,39 @@ export const formConformance = defineConformance<FormProps, FormState>(
           });
         },
         PHASE,
+      );
+
+      scenario(
+        'the same defaults written anew keep what the fields show; one that changed moves only its own',
+        async ({ mount }) => {
+          const defaults = (email = 'a@b.co') => ({
+            notifications: ['email'],
+            email,
+          });
+          const mounted = await mount({
+            template: signUp([
+              checkboxGroup('notifications', 'Notifications', [
+                ['email', 'Email'],
+                ['sms', 'SMS'],
+              ]),
+              textField('email', 'Email'),
+            ]),
+            props: { defaultValues: defaults() },
+          });
+          await mounted.call('setFieldErrors', 'notifications', ['Pick two']);
+          await mounted.setProps({ defaultValues: defaults() });
+          expect(fieldState(mounted, 'notifications')).toMatchObject({
+            errors: ['Pick two'],
+            status: 'invalid',
+          });
+          await mounted.setProps({ defaultValues: defaults('c@d.co') });
+          expect(controlOf(mounted, 'email').value).toBe('c@d.co');
+          expect(fieldState(mounted, 'notifications')).toMatchObject({
+            errors: ['Pick two'],
+            status: 'invalid',
+          });
+        },
+        PHASE_51,
       );
 
       scenario(
