@@ -1,0 +1,28 @@
+<uni-command-palette id="palette" shortcut="mod+k" disabled-keys='["print"]'>
+  <button data-uni-part="command-palette-trigger">Search commands…</button>
+  <dialog data-uni="command-palette">
+    <label data-element="Label">Search commands</label>
+    <input data-element="Input" type="search" placeholder="Try “set”" />
+    <div data-element="List">
+      <div data-element="Group" data-key="file">
+        <span data-element="GroupLabel" data-key="file">File</span>
+        <div data-element="Item" data-key="new-file">New file</div>
+        <div data-element="Item" data-key="publish">
+          <span data-element="ItemLabel" data-key="publish">Publish</span>
+          <span data-element="ItemDescription" data-key="publish"
+            >Takes two seconds</span
+          >
+        </div>
+        <div data-element="Item" data-key="print">Print</div>
+      </div>
+      <div data-element="Group" data-key="go">
+        <span data-element="GroupLabel" data-key="go">Go to</span>
+        <div data-element="Item" data-key="settings">Settings</div>
+        <a data-element="Item" data-key="help" data-href="#help">Help</a>
+      </div>
+    </div>
+    <p data-element="Empty">No commands match.</p>
+  </dialog>
+</uni-command-palette>
+
+<output id="log">Press the button, or ⌘K or Ctrl+K in here.</output>

@@ -18,6 +18,7 @@ import { useCheckbox } from './checkbox';
 import { useCheckboxGroup } from './checkbox-group';
 import { useCombobox } from './combobox';
 import { useForm } from './form';
+import { countStarts, hydrated } from './hydration.fixture';
 import { useNumberField } from './number-field';
 import { OwnerProvider } from './owner';
 import { useRadio } from './radio';
@@ -50,12 +51,14 @@ async function hydrate(
   app: ReactElement,
   before: (input: HTMLInputElement) => void,
 ): Promise<HTMLInputElement> {
+  const page = countStarts(app);
   container = document.createElement('div');
-  container.innerHTML = renderToString(app);
+  container.innerHTML = renderToString(page);
   document.body.append(container);
   const input = container.querySelector<HTMLInputElement>('input, textarea')!;
   before(input);
-  root = hydrateRoot(container, app);
+  root = hydrateRoot(container, page);
+  await hydrated(page);
   await settle();
   return input;
 }

@@ -109,7 +109,9 @@ specs), a field with its element `<uni-date-picker>`, built in the spec's two
 steps (one date, then ranges, times, a clear button and presets).
 CommandList joined on 2026-12-24 (owner, the CommandPalette spec), a control
 with its element `<uni-command-list>`: a search field over a list of commands,
-the first of the spec's three steps (the list, the dialog around it, pages).
+and CommandPalette, the same in a dialog with a shortcut, with its element
+`<uni-command-palette>`: the first two of the spec's three steps (the list,
+the dialog around it, pages).
 Drawer joined on 2026-12-24 (owner, the Drawer spec), a control with its
 element `<uni-drawer>`: a Dialog that comes from an edge and drags, the first
 of the spec's three steps (dragging, snap points, the phone's keyboard).

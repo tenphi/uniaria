@@ -144,7 +144,15 @@ export const dialog = defineBehavior({
     // The value the next native `close()` reports as `returnValue`.
     let returnValue = '';
 
+    /**
+     * Where focus was when a key asked to open it (CommandPalette's
+     * shortcut): it goes back there before the trigger. It counts for the
+     * next opening only, and only while focus is still there. An owner may
+     * answer late, or refuse and open it later from somewhere else.
+     */
+    let keyOrigin: HTMLElement | null | undefined;
     const open = (change?: ChangeOptions) => {
+      keyOrigin = undefined;
       returnValue = '';
       closing = null;
       isParentClose = false;
@@ -320,6 +328,8 @@ export const dialog = defineBehavior({
         if (typeof element.showModal !== 'function') return;
         const document = element.ownerDocument;
         const before = focusOrigin(document);
+        const isFromKey = keyOrigin === before;
+        keyOrigin = undefined;
         // A dialog opened from inside another returns focus there at last.
         const below = before?.closest('dialog');
         let isClosedByBrowser = false;
@@ -407,9 +417,12 @@ export const dialog = defineBehavior({
             !triggerElement?.contains(active) &&
             !(isClosedByBrowser && active === before);
           if (element.open) element.close(returnValue);
+          keyOrigin = undefined;
           // The trigger, else where focus was, else the dialog below
           // (Resolved questions 6).
-          const targets = [triggerElement, before, below];
+          const targets = isFromKey
+            ? [before, triggerElement, below]
+            : [triggerElement, before, below];
           if (props.shouldRestoreFocus()) {
             // For what an action in it opened (Focus).
             noteReturn(element, targets);
@@ -476,9 +489,16 @@ export const dialog = defineBehavior({
       closeButton,
       tooltip,
       isRendered,
-      isShown,
       isEntering: presence.isEntering,
       isExiting: presence.isExiting,
+      /** Open, or closed and still exiting. */
+      isShown,
+      /** Opens it from a key, not the trigger (CommandPalette's shortcut). */
+      openFromKey: (change: ChangeOptions) => {
+        const root = partElement(ctx, 'root');
+        open(change);
+        if (root) keyOrigin = focusOrigin(root.ownerDocument);
+      },
       /**
        * A drawer's drag asks to close it (Drawer spec); `false` when the
        * change was cancelled. Dialog itself never reports `drag`.

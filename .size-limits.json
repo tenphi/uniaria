@@ -47,5 +47,6 @@
   "@uniaria/react/time-input": 22,
   "@uniaria/react/command-list": 33.5,
   "@uniaria/react/date-picker": 59,
-  "@uniaria/react/drawer": 32
+  "@uniaria/react/drawer": 32,
+  "@uniaria/react/command-palette": 45
 }

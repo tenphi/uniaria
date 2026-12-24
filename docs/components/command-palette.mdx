@@ -1,0 +1,248 @@
+---
+title: CommandPalette
+description: A command list in a dialog, opened by a button and a keyboard shortcut from anywhere on the page.
+---
+
+import { Preview, Tab, Tabs } from '@tenphi/cookbook/components';
+
+import css from './demos/command-palette.css?raw';
+import html from './demos/command-palette.html?raw';
+import javascript from './demos/command-palette.js?raw';
+
+A command palette is a [CommandList](./command-list.mdx) in a
+[Dialog](./dialog.mdx). A person presses ⌘K, types a few letters and presses
+Enter. The palette runs the command and closes.
+
+Everything about the commands is on
+[CommandList](./command-list.mdx): the highlight, filtering, links, shortcuts,
+results from a server and pending actions. This page has what the dialog adds.
+
+<Preview
+  title="A command palette"
+  scripts={['/demo/command-palette.js']}
+  html={html}
+  css={css}
+  javascript={javascript}
+/>
+
+## Usage
+
+<Tabs label="Usage">
+<Tab label="React">
+
+```tsx
+import { useCommandPalette } from '@uniaria/react/command-palette';
+
+const commands = [
+  { key: 'new-file', textValue: 'New file' },
+  { key: 'settings', textValue: 'Settings' },
+];
+
+export function Palette(props: { run(key: string): Promise<void> }) {
+  const palette = useCommandPalette({
+    items: commands,
+    shortcut: 'mod+k',
+    onAction: (key) => props.run(key),
+  });
+  return (
+    <>
+      <button {...palette.parts.trigger}>Search…</button>
+      <dialog {...palette.parts.root}>
+        <h2 {...palette.parts.title}>Commands</h2>
+        <input {...palette.parts.input} type="search" />
+        <div {...palette.parts.list}>
+          {commands.map(({ key, textValue }) => (
+            <div key={key} {...palette.getItemProps('item', key)}>
+              {textValue}
+            </div>
+          ))}
+        </div>
+        <p {...palette.parts.empty}>No commands match</p>
+      </dialog>
+    </>
+  );
+}
+```
+
+</Tab>
+<Tab label="Vue">
+
+```vue
+<script setup lang="ts">
+import { useCommandPalette } from '@uniaria/vue/command-palette';
+
+const commands = [
+  { key: 'new-file', textValue: 'New file' },
+  { key: 'settings', textValue: 'Settings' },
+];
+
+const props = defineProps<{ run(key: string): Promise<void> }>();
+
+const palette = useCommandPalette({
+  items: commands,
+  shortcut: 'mod+k',
+  onAction: (key) => props.run(key),
+});
+</script>
+
+<template>
+  <button v-bind="palette.parts.trigger">Search…</button>
+  <dialog v-bind="palette.parts.root">
+    <h2 v-bind="palette.parts.title">Commands</h2>
+    <input v-bind="palette.parts.input" type="search" />
+    <div v-bind="palette.parts.list">
+      <div
+        v-for="command in commands"
+        :key="command.key"
+        v-bind="palette.getItemProps('item', command.key)"
+      >
+        {{ command.textValue }}
+      </div>
+    </div>
+    <p v-bind="palette.parts.empty">No commands match</p>
+  </dialog>
+</template>
+```
+
+</Tab>
+<Tab label="HTML">
+
+```html
+<uni-command-palette shortcut="mod+k">
+  <button data-uni-part="command-palette-trigger">Search…</button>
+  <dialog data-uni="command-palette">
+    <h2 data-element="Title">Commands</h2>
+    <input data-element="Input" type="search" />
+    <div data-element="List">
+      <a data-element="Item" data-key="start" data-href="/start">
+        Getting started
+      </a>
+      <a data-element="Item" data-key="api" data-href="/api">API</a>
+    </div>
+    <p data-element="Empty">No commands match</p>
+  </dialog>
+</uni-command-palette>
+
+<script type="module">
+  import '@uniaria/elements/command-palette';
+</script>
+```
+
+A palette of links, as on a documentation site, needs no script of its own.
+
+</Tab>
+</Tabs>
+
+### The shortcut
+
+`shortcut` opens the palette from anywhere on the page, and pressed again it
+closes it. Write it as `registerShortcut()` takes it: `'mod+k'` is ⌘K on Apple's
+devices and Ctrl+K elsewhere.
+
+- It works while the person types in a text field, if it has a modifier key.
+- Another modal dialog on top pauses it.
+- The trigger gets `aria-keyshortcuts`, so a screen reader says it.
+
+### Opening and closing
+
+Opening puts focus in the field, whatever comes before it in the dialog. Your
+own `data-autofocus` on another element wins.
+
+It closes:
+
+- **after a command ran.** One that waits keeps it open until it is done, and a
+  failed one keeps it open. `shouldCloseOnSelect: false` leaves it open for the
+  next command.
+- **on Escape,** one step at a time: the text clears first, then it closes.
+- **from the `close` button, a press outside, the shortcut** and `close()`.
+
+Focus goes back to the trigger. If the shortcut opened the palette, it goes back
+to where it was.
+
+### Starting over
+
+Once the palette is closed and its exit animation is over, its text goes back to
+the default. If you control `inputValue`, `onInputChange` asks you for it.
+
+Opened again before its exit is over, it keeps the text.
+
+## Anatomy
+
+| Part          | Element    | Notes                                                                                      |
+| ------------- | ---------- | ------------------------------------------------------------------------------------------ |
+| `trigger`     | `button`   | Optional, outside the dialog. Opens the palette.                                           |
+| `root`        | `<dialog>` | The dialog. It has to be a native `<dialog>`.                                              |
+| `title`       | any        | Names the dialog. Without a `label`, it names the field and the list too.                  |
+| `description` | any        | Optional. Describes the dialog.                                                            |
+| `close`       | `button`   | Optional. Closes the palette.                                                              |
+| the others    |            | [CommandList's](./command-list.mdx#anatomy), without its root: the dialog takes its place. |
+
+## Props
+
+[CommandList's](./command-list.mdx#props), and:
+
+| Prop                        | Attribute                   | Type      | Default | Description                                             |
+| --------------------------- | --------------------------- | --------- | ------- | ------------------------------------------------------- |
+| `shortcut`                  | `shortcut`                  | `string`  | —       | Opens and closes the palette from anywhere on the page. |
+| `shouldCloseOnSelect`       | `close-on-select`           | `boolean` | `true`  | A command that ran closes the palette.                  |
+| `isOpen` / `defaultOpen`    | — / `default-open`          | `boolean` | `false` | Whether it is open.                                     |
+| `isDismissable`             | `dismissable`               | `boolean` | `true`  | Escape and a press outside close it.                    |
+| `isKeyboardDismissDisabled` | `keyboard-dismiss-disabled` | `boolean` | `false` | Escape doesn't close it. It still clears the text.      |
+| `shouldRestoreFocus`        | `restore-focus`             | `boolean` | `true`  | Focus goes back when it closes.                         |
+
+`isDisabled` disables the trigger and the shortcut too.
+
+## Events
+
+[CommandList's](./command-list.mdx#events), and
+[Dialog's](./dialog.mdx#events) `openchange` and `dismiss`. A command, the
+shortcut and `close()` report no `dismiss`: nobody dismissed it.
+
+## Actions
+
+| Action    | What it does |
+| --------- | ------------ |
+| `open()`  | Opens it.    |
+| `close()` | Closes it.   |
+
+## State
+
+[CommandList's](./command-list.mdx#state), with `isOpen` and `isExiting`. Read
+it with `useCommandPaletteState`.
+
+## Styling
+
+| Attribute                                    | On                        | When                                          |
+| -------------------------------------------- | ------------------------- | --------------------------------------------- |
+| `data-uni="command-palette"`                 | root                      | Always.                                       |
+| `data-uni-part="command-palette-trigger"`    | trigger                   | Always.                                       |
+| `data-open`, `data-entering`, `data-exiting` | root and Dialog's parts   | The dialog is open, entering or exiting.      |
+| `data-empty`, `data-loading`                 | root and the list's parts | No command matches; a load is taking a while. |
+
+The commands carry [CommandList's attributes](./command-list.mdx#styling).
+
+### Default styles
+
+The optional [`@uniaria/styles`](../guide/default-styles.md) package draws
+Dialog's panel, wider and nearer the top, so it keeps its place as the list gets
+shorter. The list scrolls inside it.
+
+## Keyboard
+
+[CommandList's](./command-list.mdx#keyboard). Escape on an empty field closes the
+palette, and Tab stays inside it.
+
+## Accessibility
+
+- **A name.** Give it a `title`, or name the dialog and the field with an
+  `aria-label`.
+- **On opening,** a screen reader says the dialog, then the search field, then the
+  highlighted command.
+- **Agents.** The [agent bridge](../guide/agents.md) lists it as `command-list`,
+  closed too. `activate` runs a command without opening the palette, and `setOpen`
+  opens it.
+
+## A palette in a popover
+
+Put a [CommandList](./command-list.mdx) in a [Popover](./popover.mdx), and close
+the popover in `onAction`.

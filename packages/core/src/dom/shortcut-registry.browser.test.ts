@@ -307,6 +307,24 @@ describe('registerShortcut with layers', () => {
     expect(log).toEqual(['dialog keydown', 'page keydown']);
   });
 
+  it('is no longer paused by a dialog UniAria is closing, while it fades', () => {
+    const log: string[] = [];
+    const byId = render(
+      '<button id="page">Page</button><dialog id="dialog"><button id="inside">In</button></dialog>',
+    );
+    register(log, 'page', 'ctrl+enter');
+    const dialog = byId('dialog') as HTMLDialogElement;
+    dialog.showModal();
+    // Another's own attribute says nothing: it is open until it closes.
+    dialog.setAttribute('data-exiting', '');
+    press(byId('inside'), 'Enter', { ctrlKey: true });
+    expect(log).toEqual([]);
+    dialog.setAttribute('data-uni', 'dialog');
+    press(byId('inside'), 'Enter', { ctrlKey: true });
+    expect(log).toEqual(['page keydown']);
+    dialog.close();
+  });
+
   it('pauses the page under a modal dialog in a closed shadow root, as a layer', () => {
     const log: string[] = [];
     const byId = render('<button id="page">Page</button>');

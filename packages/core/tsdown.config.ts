@@ -70,6 +70,7 @@ export default defineConfig({
     'menu-list/index': 'src/components/menu-list/index.ts',
     'menu/index': 'src/components/menu/index.ts',
     'command-list/index': 'src/components/command-list/index.ts',
+    'command-palette/index': 'src/components/command-palette/index.ts',
     'tag-group/index': 'src/components/tag-group/index.ts',
     'toast-region/index': 'src/components/toast-region/index.ts',
     'calendar/index': 'src/components/calendar/index.ts',

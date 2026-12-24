@@ -1,0 +1,330 @@
+/**
+ * CommandPalette, from the approved spec (`./spec.md`): CommandList in a
+ * Dialog, with a button and a keyboard shortcut that open it.
+ *
+ * - The field takes focus as it opens: it carries `data-autofocus`, which
+ *   Dialog reads, so a close button before it doesn't.
+ * - The shortcut is registered twice, since a modal dialog pauses the page's
+ *   shortcuts, its own too: for the page, and inside the dialog, where it
+ *   closes it. A held one toggles once. Opened by it, focus goes back to
+ *   where it was, else to the trigger.
+ * - A command that ran closes it, once what its action waits for resolves,
+ *   if it stayed open since (Menu spec, Pending actions). While it is
+ *   closing, nothing runs, so a double click runs a command once.
+ * - It starts over once it is closed and its exit is over (Opening and
+ *   closing), so nobody sees the list change while it fades.
+ */
+
+import {
+  ariaKeyshortcuts,
+  changeOf,
+  partElement,
+  registerShortcut,
+} from '../../dom';
+import type { ActionDetails, ChangeDetails } from '../../runtime';
+import { bindable, defineBehavior, event, prop } from '../../runtime';
+import { collectionItems, toKeys } from '../agent';
+import { commandList, commandProps } from '../command-list/command-list';
+import { dialog } from '../dialog/dialog';
+import type { DialogDismissEvent } from '../dialog/dialog';
+import { renderedKeysChange } from '../listbox/virtual-list';
+import type { RenderedKeys } from '../listbox/virtual-list';
+import { passProps } from '../pass-props';
+
+const flag = (isOn: boolean): string | undefined => (isOn ? '' : undefined);
+
+export const commandPalette = defineBehavior({
+  name: 'command-palette',
+  parts: [
+    'trigger',
+    'root',
+    'title',
+    'description',
+    'close',
+    'label',
+    'wrapper',
+    'input',
+    'scroller',
+    'list',
+    'empty',
+  ],
+  // It sits outside the dialog (root AGENTS.md → Part markers).
+  outsideParts: ['trigger'],
+  itemParts: [
+    'item',
+    'itemLabel',
+    'itemText',
+    'itemDescription',
+    'itemShortcut',
+    'itemExtras',
+    'group',
+    'groupLabel',
+  ],
+  props: {
+    ...commandProps,
+    // Dialog's.
+    isOpen: bindable(false),
+    isDismissable: prop(true),
+    isKeyboardDismissDisabled: prop(false),
+    shouldRestoreFocus: prop(true),
+    // Its own.
+    shortcut: prop<string | undefined>(undefined, { type: 'string' }),
+    shouldCloseOnSelect: prop(true, { attribute: 'close-on-select' }),
+  },
+  // The only members of setup()'s result consumers may call (Actions).
+  actions: ['open', 'close'],
+  events: {
+    action: event<string>({ isAction: true }),
+    focusChange: event<boolean>(),
+    renderedKeysChange,
+    dismiss: event<DialogDismissEvent>(),
+  },
+  setup(ctx) {
+    const { props } = ctx;
+    const { isOpen, inputValue } = props;
+
+    const layer = ctx.use(
+      dialog,
+      passProps(
+        props,
+        [
+          'isDisabled',
+          'isDismissable',
+          'isKeyboardDismissDisabled',
+          'shouldRestoreFocus',
+          'labelledBy',
+        ],
+        {
+          get isOpen() {
+            return isOpen.get();
+          },
+          onOpenChange: (next: boolean, details: ChangeDetails) =>
+            isOpen.set(next, details),
+          onDismiss: (detail: DialogDismissEvent) =>
+            ctx.emit('dismiss', detail),
+        },
+      ),
+      {
+        parts: {
+          triggerLabel: null,
+          triggerDescription: null,
+          triggerFrame: null,
+          triggerExtras: null,
+        },
+      },
+    );
+
+    const list = ctx.use(
+      commandList,
+      passProps(
+        props,
+        [
+          'items',
+          'getKey',
+          'getTextValue',
+          'isItemDisabled',
+          'getChildren',
+          'disabledKeys',
+          'getHref',
+          'getShortcut',
+          'filter',
+          'getKeywords',
+          'locale',
+          'isLoading',
+          'loadingDelay',
+          'optionCountAnnouncement',
+          'pendingAnnouncement',
+          'shouldFocusWrap',
+          'isDisabled',
+          'inputId',
+          'listId',
+          'virtualizer',
+          'itemSize',
+          'shouldMeasureItems',
+          'overscan',
+          'initialItemCount',
+        ],
+        {
+          get inputValue() {
+            return inputValue.get();
+          },
+          onInputChange: (next: string, details: ChangeDetails) =>
+            inputValue.set(next, details),
+          // Without a label, the dialog's title names the field and the
+          // list too (Anatomy).
+          get labelledBy() {
+            return (
+              props.labelledBy() ??
+              (!ctx.element('label') && layer.api.isRendered('title')
+                ? ctx.ids.title
+                : undefined)
+            );
+          },
+          onAction: (key: string, details: ActionDetails) =>
+            ctx.emit('action', key, details),
+          onFocusChange: (isFocusWithin: boolean) =>
+            ctx.emit('focusChange', isFocusWithin),
+          onRenderedKeysChange: (detail: RenderedKeys) =>
+            ctx.emit('renderedKeysChange', detail),
+        },
+      ),
+      { parts: { root: null } },
+    );
+    list.api.pauseWhile(() => layer.api.isShown() && !isOpen.get());
+
+    // Closed and opened again, a wait from before closes nothing.
+    let session = 0;
+    ctx.watch(
+      () => isOpen.get(),
+      (isNowOpen) => {
+        if (!isNowOpen) session++;
+      },
+    );
+    list.api.onRun(({ key, event: runEvent, settled }) => {
+      if (!isOpen.get() || !props.shouldCloseOnSelect()) return;
+      const change = changeOf(
+        'option',
+        runEvent,
+        ctx.itemElement('item', key) ?? partElement(ctx, 'list'),
+      );
+      if (!settled) {
+        isOpen.set(false, change);
+        return;
+      }
+      const opened = session;
+      void settled.then((isResolved) => {
+        if (!isResolved || session !== opened || !isOpen.get()) return;
+        ctx.batch(() => isOpen.set(false, change));
+      });
+    });
+
+    const startOver = () => {
+      if (layer.api.isShown()) return;
+      list.api.forgetMove();
+      const change = changeOf('reset');
+      if (!inputValue.isControlled()) {
+        inputValue.reset({ change });
+        return;
+      }
+      // The owner is asked. Its answer may come after the palette opened
+      // again, so the default text shows at once, as typed text does.
+      const text = inputValue.getDefault() ?? '';
+      if (text !== list.api.text()) {
+        list.api.editing.api.typeText(text, change);
+      }
+    };
+    // Closed, and its exit is over: it starts over, once the dialog closed
+    // and focus left the field, which drops a text its owner hasn't taken.
+    ctx.watch(layer.api.isShown, (isShown) => {
+      if (!isShown) ctx.afterFlush(() => ctx.batch(startOver));
+    });
+
+    const toggle = (keyEvent: KeyboardEvent) =>
+      ctx.batch(() => {
+        const change = changeOf('trigger', keyEvent);
+        if (isOpen.get()) isOpen.set(false, change);
+        else layer.api.openFromKey(change);
+      });
+    let unregister: (() => void)[] = [];
+    const register = () => {
+      for (const each of unregister) each();
+      unregister = [];
+      const keys = props.shortcut();
+      if (!keys || props.isDisabled()) return;
+      const root = () => partElement(ctx, 'root');
+      const document = (root() ?? partElement(ctx, 'trigger'))?.ownerDocument;
+      unregister = [
+        registerShortcut(keys, toggle, { document }),
+        registerShortcut(keys, toggle, { document, within: root }),
+      ];
+    };
+    ctx.effect(() => {
+      register();
+      return () => {
+        for (const each of unregister) each();
+        unregister = [];
+      };
+    });
+    ctx.watch(
+      () =>
+        [
+          props.isDisabled() ? '' : props.shortcut(),
+          // Parts may attach late, in another document than the page's.
+          partElement(ctx, 'root') !== null,
+        ].join(' '),
+      register,
+    );
+    const keyshortcuts = ctx.memo(
+      // The platform is known once the trigger attaches, as MenuList's.
+      () => [props.shortcut(), !partElement(ctx, 'trigger')] as const,
+      (keys, isUnattached) =>
+        keys
+          ? ariaKeyshortcuts(keys, isUnattached ? { isApple: false } : {})
+          : undefined,
+    );
+
+    return {
+      layer,
+      list,
+      keyshortcuts,
+      open: () => layer.api.open(),
+      close: () => layer.api.close(),
+    };
+  },
+  expose({ api }) {
+    const { isOpen, isExiting } = api.layer.state();
+    return { ...api.list.state(), isOpen, isExiting };
+  },
+  connect({ api }) {
+    const { trigger, root, title, description, close } = api.layer.connect();
+    const { label, wrapper, input, scroller, list, empty } = api.list.connect();
+    const state = api.list.state();
+    return {
+      trigger: {
+        ...trigger,
+        attrs: {
+          ...trigger.attrs,
+          'aria-keyshortcuts': api.keyshortcuts() || undefined,
+        },
+      },
+      root: {
+        ...root,
+        attrs: {
+          ...root.attrs,
+          'data-disabled': flag(state.isDisabled),
+          'data-empty': flag(state.isEmpty),
+          'data-loading': label.attrs['data-loading'],
+        },
+      },
+      title,
+      description,
+      close,
+      label,
+      wrapper,
+      // Dialog gives it focus on opening (Opening and closing).
+      input: { ...input, attrs: { ...input.attrs, 'data-autofocus': '' } },
+      scroller,
+      list,
+      empty,
+    };
+  },
+  connectItem: ({ api }, part, key) => api.list.connectItem(part, key),
+  // The agent bridge's command list (Agent bridge): a command runs without
+  // opening the palette.
+  agent: {
+    kind: 'command-list',
+    state: { open: (state) => state.isOpen },
+    actions: {
+      setOpen: {
+        args: ['boolean'],
+        run: (api, [isOn]) => (isOn ? api.open() : api.close()),
+      },
+      activate: {
+        args: ['item'],
+        run: (api, [keys]) => api.list.api.activate(toKeys(keys)[0] ?? ''),
+      },
+    },
+    items: (api) => collectionItems(api.list.api.collection()),
+    isClosed: true,
+  },
+});

@@ -89,8 +89,9 @@ paths:
   Tree spec), TagGroup (owner, 2026-12-07, the TagGroup spec, #318),
   Calendar (owner, 2026-12-23, the Calendar spec), DateInput and TimeInput (owner,
   2026-12-23, the Dates spec), CommandList (Field and TextInput over a menu's
-  items; owner, 2026-12-24, the CommandPalette spec), Drawer (Dialog and a
-  sheet that moves it; owner, 2026-12-24, the Drawer spec).
+  items; owner, 2026-12-24, the CommandPalette spec), CommandPalette (CommandList and
+  Dialog) and Drawer (Dialog and a sheet that moves it; owner, 2026-12-24, the
+  Drawer spec).
   Fields are Field around a control, with a form value: TextField (Field
   and TextInput), NumberField (Field and NumberInput), DateField (Field and DateInput), TimeField (Field and TimeInput), DatePicker (Field,
   DateInput, Calendar and Popover; owner, 2026-12-23), Select, Combobox,
@@ -129,7 +130,8 @@ paths:
   Autocomplete, Form, Field, Splitter, Toolbar, Disclosure, Tree,
   TagField, Calendar and DatePicker have any:
   `open` and `close` on Dialog, Popover, Tooltip, Select and Combobox
-  (owner, 2026-10-19), and on Menu (owner, 2026-12-07, the Menu spec);
+  (owner, 2026-10-19), on Menu (owner, 2026-12-07, the Menu spec) and on
+  CommandPalette (owner, 2026-12-24, the CommandPalette spec);
   `open`, `close`
   and `showAll` on Autocomplete, whose `open` and `close` do nothing inline
   (owner, 2026-10-24, the composition spec); Form's `submit`, `reset`,

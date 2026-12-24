@@ -48,6 +48,7 @@ const entries = {
   '@uniaria/vue/tag-field': () => import('./tag-field'),
   '@uniaria/vue/menu': () => import('./menu'),
   '@uniaria/vue/command-list': () => import('./command-list'),
+  '@uniaria/vue/command-palette': () => import('./command-palette'),
   '@uniaria/vue/tree': () => import('./tree'),
 };
 

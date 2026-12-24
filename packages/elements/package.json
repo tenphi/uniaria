@@ -62,6 +62,8 @@
     "./dist/menu.js",
     "./src/command-list.ts",
     "./dist/command-list.js",
+    "./src/command-palette.ts",
+    "./dist/command-palette.js",
     "./src/tag-group.ts",
     "./dist/tag-group.js",
     "./src/toast-region.ts",
@@ -214,6 +216,11 @@
       "uniaria-source": "./src/command-list.ts",
       "types": "./dist/command-list.d.ts",
       "default": "./dist/command-list.js"
+    },
+    "./command-palette": {
+      "uniaria-source": "./src/command-palette.ts",
+      "types": "./dist/command-palette.d.ts",
+      "default": "./dist/command-palette.js"
     },
     "./tag-group": {
       "uniaria-source": "./src/tag-group.ts",

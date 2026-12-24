@@ -39,6 +39,7 @@ const ENTRIES = {
   'menu-list': () => import('./menu-list'),
   menu: () => import('./menu'),
   'command-list': () => import('./command-list'),
+  'command-palette': () => import('./command-palette'),
   'tag-group': () => import('./tag-group'),
   'toast-region': () => import('./toast-region'),
   calendar: () => import('./calendar'),

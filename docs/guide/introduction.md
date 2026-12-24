@@ -91,7 +91,7 @@ UniAria covers Button (with link mode), ToggleButton, Form, Field, Fieldset,
 TextField (inputs and text areas), NumberField, Checkbox, CheckboxGroup,
 Switch, RadioGroup, Slider, Calendar, DateField, TimeField, DatePicker, Splitter, Toolbar, Disclosure, DisclosureGroup,
 Dialog, Drawer, Popover, Tooltip, ToastRegion, Listbox, Autocomplete, Select,
-Combobox, Menu (with MenuList, its list on its own), CommandList, Tree, TagGroup, TagField
+Combobox, Menu (with MenuList, its list on its own), CommandPalette (with CommandList, its list on its own), Tree, TagGroup, TagField
 and Tabs. TextInput, the input inside the text fields, NumberInput, the
 number input inside NumberField, and DateInput and TimeInput, the segments inside DateField and TimeField, have no element and are for your own
 definitions and field layouts. See

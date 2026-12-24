@@ -26,6 +26,7 @@ import '@uniaria/elements/fieldset';
 import '@uniaria/elements/listbox';
 import '@uniaria/elements/menu';
 import '@uniaria/elements/command-list';
+import '@uniaria/elements/command-palette';
 import '@uniaria/elements/menu-list';
 import '@uniaria/elements/number-field';
 import '@uniaria/elements/popover';
@@ -1388,6 +1389,20 @@ const GALLERIES: readonly Gallery[] = [
           <button data-element="Close">Done</button>
         </dialog>
       </uni-drawer>`,
+    layout: 'page',
+  },
+  {
+    name: 'command-palette',
+    html: `
+      <uni-command-palette default-open disabled-keys='["delete"]'>
+        <button data-uni-part="command-palette-trigger">Search…</button>
+        <dialog data-uni="command-palette">
+          <label data-element="Label">Commands</label>
+          <input data-element="Input" type="search" placeholder="Search" />
+          <div data-element="List">${MENU_ITEMS}</div>
+          <p data-element="Empty">No commands match.</p>
+        </dialog>
+      </uni-command-palette>`,
     layout: 'page',
   },
   {

@@ -7086,6 +7086,458 @@
     },
     {
       "kind": "javascript-module",
+      "path": "dist/command-palette.js",
+      "declarations": [
+        {
+          "kind": "class",
+          "name": "UniCommandPalette",
+          "description": "A command list in a dialog, opened by a button and a keyboard shortcut from anywhere on the page.",
+          "customElement": true,
+          "tagName": "uni-command-palette",
+          "superclass": { "name": "HTMLElement" },
+          "attributes": [
+            {
+              "name": "disabled-keys",
+              "description": "Sets `disabledKeys`.",
+              "type": { "text": "unknown[]" },
+              "default": "[]",
+              "fieldName": "disabledKeys"
+            },
+            {
+              "name": "filter",
+              "description": "Sets `filter`.",
+              "type": { "text": "string" },
+              "fieldName": "filter"
+            },
+            {
+              "name": "locale",
+              "description": "Sets `locale`.",
+              "type": { "text": "string" },
+              "fieldName": "locale"
+            },
+            {
+              "name": "loading",
+              "description": "Sets `isLoading`.",
+              "type": { "text": "boolean" },
+              "default": "false",
+              "fieldName": "isLoading"
+            },
+            {
+              "name": "loading-delay",
+              "description": "Sets `loadingDelay`.",
+              "type": { "text": "number" },
+              "default": "1000",
+              "fieldName": "loadingDelay"
+            },
+            {
+              "name": "pending-announcement",
+              "description": "Sets `pendingAnnouncement`.",
+              "type": { "text": "string" },
+              "default": "\"Loading\"",
+              "fieldName": "pendingAnnouncement"
+            },
+            {
+              "name": "focus-wrap",
+              "description": "Sets `shouldFocusWrap`.",
+              "type": { "text": "boolean" },
+              "default": "true",
+              "fieldName": "shouldFocusWrap"
+            },
+            {
+              "name": "disabled",
+              "description": "Sets `isDisabled`.",
+              "type": { "text": "boolean" },
+              "default": "false",
+              "fieldName": "isDisabled"
+            },
+            {
+              "name": "labelled-by",
+              "description": "Sets `labelledBy`.",
+              "type": { "text": "string" },
+              "fieldName": "labelledBy"
+            },
+            {
+              "name": "item-size",
+              "description": "Sets `itemSize`.",
+              "type": { "text": "number" },
+              "fieldName": "itemSize"
+            },
+            {
+              "name": "measure-items",
+              "description": "Sets `shouldMeasureItems`.",
+              "type": { "text": "boolean" },
+              "default": "false",
+              "fieldName": "shouldMeasureItems"
+            },
+            {
+              "name": "overscan",
+              "description": "Sets `overscan`.",
+              "type": { "text": "number" },
+              "default": "10",
+              "fieldName": "overscan"
+            },
+            {
+              "name": "initial-item-count",
+              "description": "Sets `initialItemCount`.",
+              "type": { "text": "number" },
+              "default": "20",
+              "fieldName": "initialItemCount"
+            },
+            {
+              "name": "default-open",
+              "description": "Whether it is open.",
+              "type": { "text": "boolean" },
+              "default": "false",
+              "fieldName": "defaultOpen"
+            },
+            {
+              "name": "dismissable",
+              "description": "Escape and a press outside close it.",
+              "type": { "text": "boolean" },
+              "default": "true",
+              "fieldName": "isDismissable"
+            },
+            {
+              "name": "keyboard-dismiss-disabled",
+              "description": "Escape doesn't close it. It still clears the text.",
+              "type": { "text": "boolean" },
+              "default": "false",
+              "fieldName": "isKeyboardDismissDisabled"
+            },
+            {
+              "name": "restore-focus",
+              "description": "Focus goes back when it closes.",
+              "type": { "text": "boolean" },
+              "default": "true",
+              "fieldName": "shouldRestoreFocus"
+            },
+            {
+              "name": "shortcut",
+              "description": "Opens and closes the palette from anywhere on the page.",
+              "type": { "text": "string" },
+              "fieldName": "shortcut"
+            },
+            {
+              "name": "close-on-select",
+              "description": "A command that ran closes the palette.",
+              "type": { "text": "boolean" },
+              "default": "true",
+              "fieldName": "shouldCloseOnSelect"
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "items",
+              "type": { "text": "unknown[]" },
+              "description": "The `items` prop.",
+              "default": "[]"
+            },
+            {
+              "kind": "field",
+              "name": "getKey",
+              "type": { "text": "string" },
+              "description": "The `getKey` prop."
+            },
+            {
+              "kind": "field",
+              "name": "getTextValue",
+              "type": { "text": "string" },
+              "description": "The `getTextValue` prop."
+            },
+            {
+              "kind": "field",
+              "name": "isItemDisabled",
+              "type": { "text": "string" },
+              "description": "The `isItemDisabled` prop."
+            },
+            {
+              "kind": "field",
+              "name": "getChildren",
+              "type": { "text": "string" },
+              "description": "The `getChildren` prop."
+            },
+            {
+              "kind": "field",
+              "name": "disabledKeys",
+              "type": { "text": "unknown[]" },
+              "description": "The `disabledKeys` prop.",
+              "default": "[]",
+              "attribute": "disabled-keys"
+            },
+            {
+              "kind": "field",
+              "name": "getHref",
+              "type": { "text": "object" },
+              "description": "The `getHref` prop."
+            },
+            {
+              "kind": "field",
+              "name": "getShortcut",
+              "type": { "text": "object" },
+              "description": "The `getShortcut` prop."
+            },
+            {
+              "kind": "field",
+              "name": "inputValue",
+              "type": { "text": "string" },
+              "description": "The current `inputValue`. Reads the current value; setting it controls the value, and `undefined` lets it go."
+            },
+            {
+              "kind": "field",
+              "name": "defaultInputValue",
+              "type": { "text": "string" },
+              "description": "The starting `inputValue`, while `inputValue` is unset.",
+              "default": "\"\""
+            },
+            {
+              "kind": "field",
+              "name": "filter",
+              "type": { "text": "string" },
+              "description": "The `filter` prop.",
+              "attribute": "filter"
+            },
+            {
+              "kind": "field",
+              "name": "getKeywords",
+              "type": { "text": "string" },
+              "description": "The `getKeywords` prop."
+            },
+            {
+              "kind": "field",
+              "name": "locale",
+              "type": { "text": "string" },
+              "description": "The `locale` prop.",
+              "attribute": "locale"
+            },
+            {
+              "kind": "field",
+              "name": "isLoading",
+              "type": { "text": "boolean" },
+              "description": "The `isLoading` prop.",
+              "default": "false",
+              "attribute": "loading"
+            },
+            {
+              "kind": "field",
+              "name": "loadingDelay",
+              "type": { "text": "number" },
+              "description": "The `loadingDelay` prop.",
+              "default": "1000",
+              "attribute": "loading-delay"
+            },
+            {
+              "kind": "field",
+              "name": "optionCountAnnouncement",
+              "type": { "text": "object" },
+              "description": "The `optionCountAnnouncement` prop."
+            },
+            {
+              "kind": "field",
+              "name": "pendingAnnouncement",
+              "type": { "text": "string" },
+              "description": "The `pendingAnnouncement` prop.",
+              "default": "\"Loading\"",
+              "attribute": "pending-announcement"
+            },
+            {
+              "kind": "field",
+              "name": "shouldFocusWrap",
+              "type": { "text": "boolean" },
+              "description": "The `shouldFocusWrap` prop.",
+              "default": "true",
+              "attribute": "focus-wrap"
+            },
+            {
+              "kind": "field",
+              "name": "isDisabled",
+              "type": { "text": "boolean" },
+              "description": "The `isDisabled` prop.",
+              "default": "false",
+              "attribute": "disabled"
+            },
+            {
+              "kind": "field",
+              "name": "labelledBy",
+              "type": { "text": "string" },
+              "description": "The `labelledBy` prop.",
+              "attribute": "labelled-by"
+            },
+            {
+              "kind": "field",
+              "name": "inputId",
+              "type": { "text": "string" },
+              "description": "The `inputId` prop."
+            },
+            {
+              "kind": "field",
+              "name": "listId",
+              "type": { "text": "string" },
+              "description": "The `listId` prop."
+            },
+            {
+              "kind": "field",
+              "name": "virtualizer",
+              "type": { "text": "string" },
+              "description": "The `virtualizer` prop."
+            },
+            {
+              "kind": "field",
+              "name": "itemSize",
+              "type": { "text": "number" },
+              "description": "The `itemSize` prop.",
+              "attribute": "item-size"
+            },
+            {
+              "kind": "field",
+              "name": "shouldMeasureItems",
+              "type": { "text": "boolean" },
+              "description": "The `shouldMeasureItems` prop.",
+              "default": "false",
+              "attribute": "measure-items"
+            },
+            {
+              "kind": "field",
+              "name": "overscan",
+              "type": { "text": "number" },
+              "description": "The `overscan` prop.",
+              "default": "10",
+              "attribute": "overscan"
+            },
+            {
+              "kind": "field",
+              "name": "initialItemCount",
+              "type": { "text": "number" },
+              "description": "The `initialItemCount` prop.",
+              "default": "20",
+              "attribute": "initial-item-count"
+            },
+            {
+              "kind": "field",
+              "name": "isOpen",
+              "type": { "text": "boolean" },
+              "description": "Whether it is open. Reads the current value; setting it controls the value, and `undefined` lets it go."
+            },
+            {
+              "kind": "field",
+              "name": "defaultOpen",
+              "type": { "text": "boolean" },
+              "description": "Whether it is open.",
+              "default": "false",
+              "attribute": "default-open"
+            },
+            {
+              "kind": "field",
+              "name": "isDismissable",
+              "type": { "text": "boolean" },
+              "description": "Escape and a press outside close it.",
+              "default": "true",
+              "attribute": "dismissable"
+            },
+            {
+              "kind": "field",
+              "name": "isKeyboardDismissDisabled",
+              "type": { "text": "boolean" },
+              "description": "Escape doesn't close it. It still clears the text.",
+              "default": "false",
+              "attribute": "keyboard-dismiss-disabled"
+            },
+            {
+              "kind": "field",
+              "name": "shouldRestoreFocus",
+              "type": { "text": "boolean" },
+              "description": "Focus goes back when it closes.",
+              "default": "true",
+              "attribute": "restore-focus"
+            },
+            {
+              "kind": "field",
+              "name": "shortcut",
+              "type": { "text": "string" },
+              "description": "Opens and closes the palette from anywhere on the page.",
+              "attribute": "shortcut"
+            },
+            {
+              "kind": "field",
+              "name": "shouldCloseOnSelect",
+              "type": { "text": "boolean" },
+              "description": "A command that ran closes the palette.",
+              "default": "true",
+              "attribute": "close-on-select"
+            },
+            {
+              "kind": "field",
+              "name": "instance",
+              "type": { "text": "Instance" },
+              "readonly": true,
+              "description": "The behavior instance the element drives."
+            },
+            {
+              "kind": "method",
+              "name": "open",
+              "description": "The `open` action, as `instance.actions.open()`."
+            },
+            {
+              "kind": "method",
+              "name": "close",
+              "description": "The `close` action, as `instance.actions.close()`."
+            }
+          ],
+          "events": [
+            {
+              "name": "inputchange",
+              "type": { "text": "CustomEvent<string>" },
+              "description": "`detail` is the new `inputValue`, and `reason`, `source` and `event` say why. Cancelable: `preventDefault()` keeps the value."
+            },
+            {
+              "name": "openchange",
+              "type": { "text": "CustomEvent<boolean>" },
+              "description": "`detail` is the new `isOpen`, and `reason`, `source` and `event` say why. Cancelable: `preventDefault()` keeps the value."
+            },
+            {
+              "name": "action",
+              "type": { "text": "CustomEvent" },
+              "description": "`action`, with its details in `detail`."
+            },
+            {
+              "name": "focuschange",
+              "type": { "text": "CustomEvent" },
+              "description": "`focusChange`, with its details in `detail`."
+            },
+            {
+              "name": "renderedkeyschange",
+              "type": { "text": "CustomEvent" },
+              "description": "`renderedKeysChange`, with its details in `detail`."
+            },
+            {
+              "name": "dismiss",
+              "type": { "text": "CustomEvent" },
+              "description": "`dismiss`, with its details in `detail`."
+            }
+          ]
+        }
+      ],
+      "exports": [
+        {
+          "kind": "js",
+          "name": "UniCommandPalette",
+          "declaration": {
+            "name": "UniCommandPalette",
+            "module": "dist/command-palette.js"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "uni-command-palette",
+          "declaration": {
+            "name": "UniCommandPalette",
+            "module": "dist/command-palette.js"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "javascript-module",
       "path": "dist/tag-group.js",
       "declarations": [
         {

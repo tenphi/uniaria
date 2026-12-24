@@ -147,6 +147,11 @@
       "types": "./dist/command-list.d.ts",
       "default": "./dist/command-list.js"
     },
+    "./command-palette": {
+      "uniaria-source": "./src/components/command-palette.ts",
+      "types": "./dist/command-palette.d.ts",
+      "default": "./dist/command-palette.js"
+    },
     "./menu": {
       "uniaria-source": "./src/components/menu.ts",
       "types": "./dist/menu.d.ts",

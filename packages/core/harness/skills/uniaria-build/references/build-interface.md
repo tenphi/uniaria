@@ -24,6 +24,7 @@
 | A button or a context menu with actions                 | Menu            | `menu`             | `<uni-menu>`                                 |
 | A menu's list on its own, without a popup               | MenuList        | `menu-list`        | `<uni-menu-list>`                            |
 | A search field over commands to run                     | CommandList     | `command-list`     | `<uni-command-list>`                         |
+| Commands in a dialog that a shortcut opens (⌘K)         | CommandPalette  | `command-palette`  | `<uni-command-palette>`                      |
 | Tags or chips to select or remove                       | TagGroup        | `tag-group`        | `<uni-tag-group>`                            |
 | Values typed, or picked from a list, as tags            | TagField        | `tag-field`        | `<uni-tag-field>`                            |
 | A modal window or a confirmation                        | Dialog          | `dialog`           | `<uni-dialog>`                               |
