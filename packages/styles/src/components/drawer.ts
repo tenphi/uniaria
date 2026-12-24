@@ -27,7 +27,7 @@ export const drawerStyles: Styles = {
   ...dialogStyles,
   inlineSize: {
     '': 'min(18rem, (100dvw - 8x)) 22.5rem (100dvw - 8x)',
-    'side=bottom | side=top': '100dvw 40rem',
+    'side=bottom | side=top': 'min(100dvw, 40rem)',
     'side=start | side=end': 'initial 22.5rem (100dvw - 6x)',
   },
   blockSize: {

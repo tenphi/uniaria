@@ -113,7 +113,7 @@
 
 [data-uni="drawer"]:where(:is([data-exiting], [data-open])) { overflow: auto; display: flex; gap: calc(1.5 * var(--uni-gap)); flex-flow: column; }
 
-[data-uni="drawer"]:where(:is([data-side="bottom"], [data-side="top"])) { inline-size: auto; min-inline-size: 100dvw; max-inline-size: 40rem; block-size: fit-content; min-block-size: initial; max-block-size: calc(100dvh - calc(4 * var(--uni-gap))); }
+[data-uni="drawer"]:where(:is([data-side="bottom"], [data-side="top"])) { inline-size: min(100dvw, 40rem); min-inline-size: initial; max-inline-size: initial; block-size: fit-content; min-block-size: initial; max-block-size: calc(100dvh - calc(4 * var(--uni-gap))); }
 
 [data-uni="drawer"]:where([data-side="bottom"]) { margin: auto auto 0 auto; border-radius: calc(var(--uni-radius) + calc(0.5 * var(--uni-gap))) calc(var(--uni-radius) + calc(0.5 * var(--uni-gap))) 0 0; }
 
