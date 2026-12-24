@@ -416,6 +416,18 @@ export function createSheet(
         ? width - box.left + away
         : box.right - away;
 
+  /**
+   * How far `element` is moved on the screen along the axis, as last drawn:
+   * its box is read from the same moment. The spring's own value isn't, since
+   * an animation's clock runs on between two frames in WebKit.
+   */
+  const movedBy = (element: Element): number => {
+    const [x = '', y = '0px'] = getComputedStyle(element).translate.split(' ');
+    const value = axis.isUpright ? y : x;
+    // `none`, or a share the consumer's CSS has before the first move.
+    return value.endsWith('px') ? Number.parseFloat(value) : 0;
+  };
+
   const setLayout = (next: Layout | null) => {
     const handle = partElement(ctx, options.handle);
     // With one size the handle loses its tab stop, and focus would be nowhere.
@@ -435,7 +447,7 @@ export function createSheet(
     axis = axisOf(options.side(), element);
     const box = element.getBoundingClientRect();
     const { clientWidth, clientHeight } = element.ownerDocument.documentElement;
-    const away = offset() * axis.sign;
+    const away = movedBy(element);
     reach = Math.max(0, distanceOf(box, away, clientWidth, clientHeight));
     gap = Math.max(0, reach - (axis.isUpright ? box.height : box.width));
     const handle = partElement(ctx, options.handle);

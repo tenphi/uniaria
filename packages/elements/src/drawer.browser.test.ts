@@ -699,6 +699,26 @@ describe('snap points', () => {
     await expect.poll(seen).toBeCloseTo(100, 0);
   });
 
+  it('rests at its size when it is measured on its way', async () => {
+    mount('snap-points="100px full"');
+    // In WebKit an animation's clock runs ahead of what was last drawn.
+    const clock = Object.getOwnPropertyDescriptor(
+      Animation.prototype,
+      'currentTime',
+    )!;
+    vi.spyOn(Animation.prototype, 'currentTime', 'get').mockImplementation(
+      function (this: Animation) {
+        const time = clock.get!.call(this) as number | null;
+        return time && time + 10;
+      },
+    );
+    host.open();
+    await expect.poll(seen).toBeGreaterThan(10);
+    expect(root.getAnimations()).not.toEqual([]);
+    window.dispatchEvent(new Event('resize'));
+    await restsAt(100);
+  });
+
   it('can bring its last rows into view, and stays as high as its content', async () => {
     mount(
       'snap-points="100px full"',
