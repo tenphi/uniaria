@@ -37,13 +37,12 @@ It holds one date. For several dates, use [Calendar](./calendar.mdx).
 <Tab label="React">
 
 ```tsx
-import type { DatePickerValue } from '@uniaria/core/date-picker';
 import { useDatePicker } from '@uniaria/react/date-picker';
 
 const keys = (length: number, from = 0) =>
   Array.from({ length }, (_, index) => String(from + index));
 
-export function DueDate(props: { onChange(date: DatePickerValue): void }) {
+export function DueDate(props: { onChange(date: string | null): void }) {
   const { parts, getItemProps } = useDatePicker({
     name: 'due',
     onValueChange: (date) => props.onChange(date),
@@ -107,10 +106,9 @@ export function DueDate(props: { onChange(date: DatePickerValue): void }) {
 
 ```vue
 <script setup lang="ts">
-import type { DatePickerValue } from '@uniaria/core/date-picker';
 import { useDatePicker } from '@uniaria/vue/date-picker';
 
-const emit = defineEmits<{ change: [date: DatePickerValue] }>();
+const emit = defineEmits<{ change: [date: string | null] }>();
 
 const { parts, getItemProps } = useDatePicker({
   name: 'due',
@@ -262,14 +260,9 @@ them that is nearest to it, or to today.
 ### Controlled value
 
 ```tsx
-import type { DatePickerValue } from '@uniaria/core/date-picker';
-
-const [date, setDate] = useState<DatePickerValue>(null);
+const [date, setDate] = useState<string | null>(null);
 const picker = useDatePicker({ value: date, onValueChange: setDate });
 ```
-
-`DatePickerValue` also has the pairs that ranges will use, so your code still
-fits then. Check for a string before you use it as one date.
 
 A value may come late, or never, as [DateField's](./date-field.mdx#controlled-value). A pick closes the calendar at
 once, whether you take the date or not. The segments and the button always show

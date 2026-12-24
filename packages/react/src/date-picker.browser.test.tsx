@@ -4,7 +4,6 @@
  * holds, there as the button gets focus or late.
  */
 
-import type { DatePickerValue } from '@uniaria/core/date-picker';
 import { keyboard, pointer, releaseInput } from '@uniaria/testing/browser';
 import { StrictMode, useState } from 'react';
 import { flushSync } from 'react-dom';
@@ -159,7 +158,7 @@ it('has its days by the time it shows, the first time too', async () => {
 
 it('gives focus back once a value React holds is on the button', async () => {
   function App() {
-    const [date, setDate] = useState<DatePickerValue>('2026-12-15');
+    const [date, setDate] = useState<string | null>('2026-12-15');
     return <Due locale="en-US" value={date} onValueChange={setDate} />;
   }
   render(<App />);
@@ -182,7 +181,7 @@ it('takes a value its owner stores 300 ms later, and types on meanwhile', async 
   // take longer than its 300 ms to answer a key press.
   const before: unknown[] = [];
   function App() {
-    const [date, setDate] = useState<DatePickerValue>('2026-12-15');
+    const [date, setDate] = useState<string | null>('2026-12-15');
     return (
       <Due
         locale="en-US"

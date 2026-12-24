@@ -1,6 +1,6 @@
 /**
  * What a callback gets fits the state it sets: one date, one number, or the
- * list or pair the calendar or slider is set to (#508). `pnpm typecheck`
+ * list or pair the calendar, date picker or slider is set to (#508). `pnpm typecheck`
  * checks this file; nothing imports it.
  */
 
@@ -8,11 +8,13 @@ import type {
   CalendarSelectionMode,
   CalendarValue,
 } from '@uniaria/core/calendar';
+import type { DatePickerValue } from '@uniaria/core/date-picker';
 import type { SliderValue } from '@uniaria/core/slider';
 import { useState } from 'react';
 import { expectTypeOf } from 'vitest';
 
 import { useCalendar } from './calendar';
+import { useDatePicker } from './date-picker';
 import { useSlider } from './slider';
 
 declare const mode: CalendarSelectionMode;
@@ -60,6 +62,23 @@ export function useCalendars() {
   // @ts-expect-error There is no such mode.
   useCalendar({ selectionMode: 'several' });
   useCalendar();
+}
+
+export function useDatePickers() {
+  const [date, setDate] = useState<string | null>(null);
+  useDatePicker({ value: date, onValueChange: setDate });
+
+  // The wide type goes on working.
+  const [any, setAny] = useState<DatePickerValue>(null);
+  useDatePicker({ value: any, onValueChange: setAny });
+
+  useDatePicker({
+    onValueChange: (next, details) => {
+      expectTypeOf(next).toEqualTypeOf<string | null>();
+      expectTypeOf(details.reason).toBeString();
+    },
+  });
+  useDatePicker();
 }
 
 export function useSliders() {
