@@ -145,19 +145,24 @@ a right-to-left page too.
 
 Heard on plain HTML with this markup (run 1):
 
-| Bar                               | VoiceOver                                     | NVDA                                  |
-| --------------------------------- | --------------------------------------------- | ------------------------------------- |
-| "Text" at 37                      | 37% Text 37% progress indicator               | Text, progress bar, 37 percent        |
-| "Files", "3 of 12 files"          | 3 of 12 files Files 25% progress indicator    | Files, progress bar, 3 of 12 files    |
-| "Unknown", no amount              | Unknown indeterminate progress indicator      | Unknown, busy indicator               |
-| A meter, "3.2 GB of 5 GB"         | 3.2 GB of 5 GB Storage level indicator        | Storage, progress bar, 3.2 GB of 5 GB |
-| A bar that grows, focus elsewhere | nothing heard; the scenarios have to prove it | nothing spoken                        |
+| Bar                               | VoiceOver                                  | NVDA                                  |
+| --------------------------------- | ------------------------------------------ | ------------------------------------- |
+| "Text" at 37                      | 37% Text 37% progress indicator            | Text, progress bar, 37 percent        |
+| "Files", "3 of 12 files"          | 3 of 12 files Files 25% progress indicator | Files, progress bar, 3 of 12 files    |
+| "Unknown", no amount              | Unknown indeterminate progress indicator   | Unknown, busy indicator               |
+| A meter, "3.2 GB of 5 GB"         | 3.2 GB of 5 GB Storage level indicator     | Storage, progress bar, 3.2 GB of 5 GB |
+| A bar that grows, focus elsewhere | nothing                                    | nothing                               |
 
 - NVDA calls a meter a progress bar. It does so for `<meter>` too.
 - VoiceOver adds a percentage of its own.
 - Beeps can't be heard in these runs.
-- **The VoiceOver scenario** starts from an element, lets the bar grow and asks for
-  the speech with no key in between, as ToastRegion's does.
+- **The component says the same.** The scenarios
+  ([run 3](https://github.com/tenphi/uniaria/actions/runs/51654853406)) heard in
+  VoiceOver, with React and with the elements alike: "37% Storage 37% progress
+  indicator", "Storage indeterminate progress indicator" and "3.2 GB of 5 GB Storage
+  level indicator".
+- **While the bar grew** from 38 to 100 in six steps, with focus elsewhere and no key
+  pressed, neither reader said a word (run 3).
 
 ## The rest
 
