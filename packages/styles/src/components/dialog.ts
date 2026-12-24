@@ -18,7 +18,9 @@ import { buttonFrameStyles, buttonItemStyles } from './button';
  * `#uni-backdrop`, and the dialog drops into place as it fades in
  * (`../shared/motion.ts`). The dialog is hidden while closed, so its
  * `display` is set only while it is open or exiting. A transparent border
- * keeps its edge in forced colors, where the fill and shadow go.
+ * keeps its edge in forced colors, where the fill and shadow go. In high
+ * contrast it takes Popover's color: a dark panel, the backdrop and the
+ * page are all black there (#535).
  *
  * Typed `Styles`, not inferred: the close part's styles are built, and the
  * declarations can't name their type.
@@ -39,7 +41,7 @@ export const dialogStyles: Styles = {
   margin: 'auto',
   padding: '1.5x',
   overflow: 'auto',
-  border: '1bw #clear',
+  border: { '': '1bw #clear', '@uni-more-contrast': '1bw #uni-border' },
   radius: '(1r + .5x)',
   fill: '#uni-surface',
   color: '#uni-text',
