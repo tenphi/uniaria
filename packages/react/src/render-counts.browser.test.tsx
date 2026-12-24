@@ -20,6 +20,7 @@ import { datePicker } from '@uniaria/core/date-picker';
 import { checkbox } from '@uniaria/core/checkbox';
 import { combobox } from '@uniaria/core/combobox';
 import { commandList } from '@uniaria/core/command-list';
+import { commandPalette } from '@uniaria/core/command-palette';
 import { disclosure } from '@uniaria/core/disclosure';
 import { menu } from '@uniaria/core/menu';
 import { numberField } from '@uniaria/core/number-field';
@@ -184,6 +185,25 @@ const CASES: Record<string, Case> = {
       ['a character', press('b'), 1],
       ['ArrowDown', press('ArrowDown'), 1],
       ['Enter', press('Enter'), 1],
+    ],
+  },
+  'command-palette': {
+    definition: commandPalette,
+    props: { items: FRUITS },
+    render: (parts, item) => (
+      <>
+        <button {...parts.trigger}>Search</button>
+        <dialog {...parts.root} aria-label="Fruit">
+          <input {...parts.input} />
+          <div {...parts.list}>{options(item, 'item')}</div>
+        </dialog>
+      </>
+    ),
+    steps: [
+      ['open', click('button'), 1],
+      ['a character', press('b'), 1],
+      // It closes, then starts over.
+      ['Enter', press('Enter'), 2],
     ],
   },
   'command-list': {

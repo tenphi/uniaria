@@ -303,8 +303,14 @@ What both said on plain HTML with this markup and these delays:
 - **CommandList says the same on the real component,** in React and the elements
   ([run 3](https://github.com/tenphi/uniaria/actions/runs/51556920575)). Both named
   the search field each of the six times focus came in.
-- **NVDA left out the search field once in four openings.** The first step's
-  screen reader scenario checks the opening again, with the real component.
+- **NVDA left out the search field once in four openings.** With the real component
+  it does so too, a known gap ([#536](https://github.com/tenphi/uniaria/issues/536),
+  [run 4](https://github.com/tenphi/uniaria/actions/runs/51580396986)): in 2 of 8
+  openings in React, and in 0 of 4 in the elements. The dialog, the list and the
+  highlighted command are always said, so nothing a person needs to act is lost.
+- **VoiceOver said the search field on each of four openings** in React, with the
+  real component: "Commands dialog with 6 items Search commands search text field.
+  New file menu item (1 of 6)". Its run ended before the palette's element.
 - On going back, the test page said the list's name before the count. The
   component says the count only ([Pages](#pages)).
 - JAWS, Narrator, and Safari with VoiceOver are not tested.
@@ -388,6 +394,24 @@ The rest:
 - **A held Escape** does one step.
 - **On the server** nothing is highlighted. Text typed before the page hydrates is
   taken as typed.
+
+CommandPalette:
+
+- **The shortcut is registered twice:** on the page, and within the palette, since a
+  modal dialog pauses the page's. Held down, it toggles once. Another dialog that
+  only plays its exit animation pauses it no longer.
+- **The shortcut closes it with `isDismissable: false` too.** It reports
+  `openChange` and no `dismiss`, as a command and `close()` do.
+- **Focus after closing:** opened by its shortcut, focus goes back to where it was,
+  else to the trigger. Opened any other way, as Dialog does. The shortcut counts
+  for one opening, while focus is still where it was: an owner that refuses it may
+  open the palette later from somewhere else.
+- **It starts over once it is hidden,** after the exit animation. Opened again
+  before that, it keeps its text.
+- **An owner of the text that answers late** sees the default text at once.
+- **An action from an earlier opening** that ends late doesn't close the palette.
+- **The field takes focus** on opening, whatever comes before it. The consumer's own
+  `data-autofocus` wins.
 
 ## Resolved questions
 

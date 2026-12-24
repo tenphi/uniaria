@@ -17,6 +17,7 @@ import { renderToString } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { useDatePicker } from './date-picker';
+import { countStarts, hydrated } from './hydration.fixture';
 
 type Props<M extends DatePickerSelectionMode> = NonNullable<
   Parameters<typeof useDatePicker<M>>[0]
@@ -133,16 +134,17 @@ afterEach(async () => {
 
 it('hydrates over a closed picker without a warning, and opens on its date', async () => {
   const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
-  const app = (
+  const app = countStarts(
     <StrictMode>
       <Due locale="de" defaultValue="2026-04-05" />
-    </StrictMode>
+    </StrictMode>,
   );
   const container = server(app);
   expect(texts()).toEqual(['05', '04', '2026']);
   expect(dayNumbers()).toEqual([]);
   root = hydrateRoot(container, app);
-  await expect.poll(() => part('Separator').textContent).toBe('.');
+  await hydrated(app);
+  expect(part('Separator').textContent).toBe('.');
   expect(error).not.toHaveBeenCalled();
   part('Trigger').focus();
   await keyboard.press('Enter');
@@ -270,15 +272,16 @@ it('hydrates a range, and takes one its owner stores late', async () => {
       />
     );
   }
-  const app = (
+  const app = countStarts(
     <StrictMode>
       <App />
-    </StrictMode>
+    </StrictMode>,
   );
   const container = server(app);
   expect(texts()).toEqual(['12', '15', '2026', '12', '18', '2026']);
   root = hydrateRoot(container, app);
-  await expect.poll(() => part('Separator').textContent).toBe('/');
+  await hydrated(app);
+  expect(part('Separator').textContent).toBe('/');
   part('Trigger').focus();
   await keyboard.press('Enter');
   await expect

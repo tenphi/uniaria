@@ -12,6 +12,7 @@ import { checkbox } from '@uniaria/core/checkbox';
 import { checkboxGroup } from '@uniaria/core/checkbox-group';
 import { combobox } from '@uniaria/core/combobox';
 import { commandList } from '@uniaria/core/command-list';
+import { commandPalette } from '@uniaria/core/command-palette';
 import { dateField } from '@uniaria/core/date-field';
 import { datePicker } from '@uniaria/core/date-picker';
 import { dialog } from '@uniaria/core/dialog';
@@ -54,6 +55,7 @@ registerDefinitions([
   checkboxGroup,
   combobox,
   commandList,
+  commandPalette,
   dateField,
   timeField,
   datePicker,

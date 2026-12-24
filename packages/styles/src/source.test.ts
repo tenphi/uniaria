@@ -31,6 +31,7 @@ import { splitter } from '@uniaria/core/splitter';
 import { toggleSwitch } from '@uniaria/core/switch';
 import { menu } from '@uniaria/core/menu';
 import { commandList } from '@uniaria/core/command-list';
+import { commandPalette } from '@uniaria/core/command-palette';
 import { menuList } from '@uniaria/core/menu-list';
 import { tabs } from '@uniaria/core/tabs';
 import { tagField } from '@uniaria/core/tag-field';
@@ -81,6 +82,7 @@ const DEFINITIONS: Record<
   'disclosure-group': disclosureGroup,
   'menu-list': menuList,
   'command-list': commandList,
+  'command-palette': commandPalette,
   menu,
   'tag-group': tagGroup,
   'tag-field': tagField,

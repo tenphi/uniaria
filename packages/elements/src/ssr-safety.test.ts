@@ -42,6 +42,7 @@ const entries = {
   '@uniaria/elements/tag-field': () => import('./tag-field'),
   '@uniaria/elements/menu': () => import('./menu'),
   '@uniaria/elements/command-list': () => import('./command-list'),
+  '@uniaria/elements/command-palette': () => import('./command-palette'),
   '@uniaria/elements/tree': () => import('./tree'),
 };
 

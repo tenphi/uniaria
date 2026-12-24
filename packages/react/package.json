@@ -170,6 +170,11 @@
       "types": "./dist/command-list.d.ts",
       "default": "./dist/command-list.js"
     },
+    "./command-palette": {
+      "uniaria-source": "./src/command-palette.ts",
+      "types": "./dist/command-palette.d.ts",
+      "default": "./dist/command-palette.js"
+    },
     "./tag-group": {
       "uniaria-source": "./src/tag-group.ts",
       "types": "./dist/tag-group.d.ts",

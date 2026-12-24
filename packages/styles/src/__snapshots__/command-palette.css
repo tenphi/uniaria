@@ -1,0 +1,488 @@
+/* command-palette */
+[data-uni="command-palette"]:where(:not([data-entering]):not([data-exiting]))::backdrop { opacity: 1; }
+
+@media (not (prefers-reduced-motion: reduce)) {
+  [data-uni="command-palette"]::backdrop { transition: opacity var(--uni-dialog-transition) linear; }
+}
+
+[data-uni="command-palette"]::backdrop { background-color: var(--uni-backdrop-color); }
+
+[data-uni="command-palette"] [data-element="Title"]:where(:not([data-uni="command-palette"] [data-uni]:not([data-uni="command-palette"]) *)) { margin: 0px; font-size: 1.125rem; line-height: 1.5rem; font-weight: 600; }
+
+[data-uni="command-palette"] [data-element="Description"]:where(:not([data-uni="command-palette"] [data-uni]:not([data-uni="command-palette"]) *)) { margin: 0px; color: var(--uni-text-soft-color); --current-color: var(--uni-text-soft-color); }
+
+[data-uni="command-palette"] [data-element="Close"]:where(:not([data-uni="command-palette"] [data-uni]:not([data-uni="command-palette"]) *)):where(:not([data-focus-visible])) { outline: 0 solid transparent; outline-offset: var(--uni-border-width); }
+
+[data-uni="command-palette"] [data-element="Close"]:where(:not([data-uni="command-palette"] [data-uni]:not([data-uni="command-palette"]) *)) { display: inline-flex; gap: calc(0.5 * var(--uni-gap)); align-items: center; justify-content: center; box-sizing: border-box; block-size: auto; min-block-size: max(24px, var(--uni-control-height)); max-block-size: initial; inline-size: auto; min-inline-size: max(24px, var(--uni-control-height)); max-inline-size: initial; margin: 0px; padding: calc(0.5 * var(--uni-gap)) calc(calc(var(--uni-control-height) - var(--uni-line-height)) / 2 - var(--uni-border-width) + calc(0.5 * var(--uni-gap))); border-radius: var(--uni-radius); font-size: var(--uni-font-size); line-height: var(--uni-line-height); font-weight: 500; font-family: inherit; text-align: center; text-decoration: none; overflow-wrap: anywhere; align-self: end; }
+
+[data-uni="command-palette"] [data-element="Close"]:where(:not([data-uni="command-palette"] [data-uni]:not([data-uni="command-palette"]) *)):where(:not(:disabled, [data-disabled])) { cursor: pointer; }
+
+@media (not (prefers-reduced-motion: reduce)) {
+  [data-uni="command-palette"] [data-element="Close"]:where(:not([data-uni="command-palette"] [data-uni]:not([data-uni="command-palette"]) *)) { transition: background-color var(--uni-transition), background-image var(--uni-transition), --tasty-second-fill-color var(--uni-transition), border var(--uni-transition), border-top var(--uni-transition), border-right var(--uni-transition), border-bottom var(--uni-transition), border-left var(--uni-transition), color var(--uni-transition); }
+}
+
+@media (not (forced-colors: active)) {
+  [data-uni="command-palette"] [data-element="Close"]:where(:not([data-uni="command-palette"] [data-uni]:not([data-uni="command-palette"]) *)):where(:not([data-hovered]):not([data-pressed]):not([data-variant="danger"]):not([data-variant="primary"]):not([data-variant="quiet"]):not(:disabled, [data-disabled])) { background-color: var(--uni-surface-color); }
+}
+
+@media (not (forced-colors: active)) {
+  [data-uni="command-palette"] [data-element="Close"]:where(:not([data-uni="command-palette"] [data-uni]:not([data-uni="command-palette"]) *)):where(:not([data-variant="danger"]):not([data-variant="primary"]):not([data-variant="quiet"]):not(:disabled, [data-disabled])) { border: var(--uni-border-width) solid var(--uni-border-color); color: var(--uni-text-color); --current-color: var(--uni-text-color); }
+}
+
+[data-uni="command-palette"] [data-element="Label"]:where(:not([data-uni="command-palette"] [data-uni]:not([data-uni="command-palette"]) *)) { margin: 0px; font-size: var(--uni-font-size); line-height: var(--uni-line-height); font-weight: 500; margin-block: 0 calc(0.5 * var(--uni-gap)); }
+
+@media (not (forced-colors: active)) {
+  [data-uni="command-palette"]:where(:not([data-disabled])) [data-element="Label"]:where(:not([data-uni="command-palette"] [data-uni]:not([data-uni="command-palette"]) *)) { color: var(--uni-text-color); --current-color: var(--uni-text-color); }
+}
+
+[data-uni="command-palette"]:where(:not([data-disabled]):not(:has([data-element="Input"]:disabled))) [data-element="Input"]:where(:not([data-uni="command-palette"] [data-uni]:not([data-uni="command-palette"]) *))::placeholder { color: var(--uni-text-soft-color); --current-color: var(--uni-text-soft-color); }
+
+[data-uni="command-palette"] [data-element="Input"]:where(:not([data-uni="command-palette"] [data-uni]:not([data-uni="command-palette"]) *)) { box-sizing: border-box; block-size: auto; min-block-size: max(24px, var(--uni-control-height)); max-block-size: initial; border-radius: var(--uni-radius); margin: 0px; font-size: var(--uni-font-size); line-height: var(--uni-line-height); font-family: inherit; padding: calc(calc(var(--uni-control-height) - var(--uni-line-height)) / 2 - var(--uni-border-width)) calc(var(--uni-gap) - var(--uni-border-width)); flex-shrink: 0; }
+
+[data-uni="command-palette"]:where(:not([data-disabled]):not([data-readonly]):not(:has([data-element="Input"]:disabled))) [data-element="Input"]:where(:not([data-uni="command-palette"] [data-uni]:not([data-uni="command-palette"]) *)):where(:not(:disabled, [data-disabled])), [data-uni="command-palette"]:where([data-readonly]:not([data-disabled]):not(:has([data-element="Input"]:disabled))) [data-element="Input"]:where(:not([data-uni="command-palette"] [data-uni]:not([data-uni="command-palette"]) *)):where(:not(:disabled, [data-disabled]):is(:placeholder-shown, :has([data-element="Input"]:placeholder-shown))) { background-color: var(--uni-surface-color); }
+
+[data-uni="command-palette"]:where(:not([data-disabled]):not([data-invalid]):not(:has([data-element="Input"]:disabled))) [data-element="Input"]:where(:not([data-uni="command-palette"] [data-uni]:not([data-uni="command-palette"]) *)):where(:not(:disabled, [data-disabled])) { border: var(--uni-border-width) solid var(--uni-border-color); }
+
+[data-uni="command-palette"]:where(:not([data-disabled]):not(:has([data-element="Input"]:disabled))) [data-element="Input"]:where(:not([data-uni="command-palette"] [data-uni]:not([data-uni="command-palette"]) *)):where(:not(:disabled, [data-disabled])) { color: var(--uni-text-color); --current-color: var(--uni-text-color); }
+
+[data-uni="command-palette"] [data-element="Input"]:where(:not([data-uni="command-palette"] [data-uni]:not([data-uni="command-palette"]) *)):where(:not(:focus-within, [data-focused])) { outline: 0 solid transparent; outline-offset: var(--uni-border-width); }
+
+@media (not (prefers-reduced-motion: reduce)) {
+  [data-uni="command-palette"] [data-element="Input"]:where(:not([data-uni="command-palette"] [data-uni]:not([data-uni="command-palette"]) *)) { transition: border var(--uni-transition), border-top var(--uni-transition), border-right var(--uni-transition), border-bottom var(--uni-transition), border-left var(--uni-transition); }
+}
+
+[data-uni="command-palette"] [data-element="List"]:where(:not([data-uni="command-palette"] [data-uni]:not([data-uni="command-palette"]) *)):where(:not([data-virtualized])) { overflow: auto; display: block; }
+
+[data-uni="command-palette"] [data-element="List"]:where(:not([data-uni="command-palette"] [data-uni]:not([data-uni="command-palette"]) *)) { margin: 0px; padding: 0px; list-style: none; }
+
+[data-uni="command-palette"] [data-element="Item"]:where(:not([data-uni="command-palette"] [data-uni]:not([data-uni="command-palette"]) *))::after { content: var(--uni-option-mark); position: absolute; inset-inline: auto calc(var(--uni-gap) + .125rem); inset-block: calc(50% - .3125rem) auto; box-sizing: border-box; inline-size: .25rem; min-inline-size: .25rem; max-inline-size: .25rem; block-size: .5rem; min-block-size: .5rem; max-block-size: .5rem; border-top: 0 solid currentcolor; border-right: calc(2 * var(--uni-border-width)) solid currentcolor; border-bottom: calc(2 * var(--uni-border-width)) solid currentcolor; border-left: 0 solid currentcolor; rotate: 45deg; }
+
+[data-uni="command-palette"] [data-element="Item"]:where(:not([data-uni="command-palette"] [data-uni]:not([data-uni="command-palette"]) *))::before { content: var(--uni-menu-chevron); position: absolute; inset-inline: auto calc(var(--uni-gap) + .1875rem); inset-block: calc(50% - .1875rem) auto; box-sizing: border-box; inline-size: .375rem; min-inline-size: .375rem; max-inline-size: .375rem; block-size: .375rem; min-block-size: .375rem; max-block-size: .375rem; border-top: 0 solid currentcolor; border-right: calc(1.5 * var(--uni-border-width)) solid currentcolor; border-bottom: calc(1.5 * var(--uni-border-width)) solid currentcolor; border-left: 0 solid currentcolor; rotate: var(--uni-menu-chevron-turn); }
+
+[data-uni="command-palette"] [data-element="Item"]:where(:not([data-uni="command-palette"] [data-uni]:not([data-uni="command-palette"]) *)) { position: relative; inset-inline: auto 0; box-sizing: border-box; block-size: auto; min-block-size: max(24px, var(--uni-control-height)); max-block-size: initial; margin: 0px; padding: calc(calc(var(--uni-control-height) - var(--uni-line-height)) / 2) var(--uni-gap); border-radius: var(--uni-radius); font-size: var(--uni-font-size); line-height: var(--uni-line-height); font-family: inherit; grid-template-columns: [icon] auto [label] minmax(0, 1fr) [suffix] auto [extras] auto [shortcut] auto; align-items: center; text-decoration: none; }
+
+[data-uni="command-palette"] [data-element="Item"]:where(:not([data-uni="command-palette"] [data-uni]:not([data-uni="command-palette"]) *)):where(:not(:is([role="menuitemcheckbox"], [role="menuitemradio"], [aria-haspopup="menu"]))) { padding-inline: var(--uni-gap); }
+
+[data-uni="command-palette"] [data-element="Item"]:where(:not([data-uni="command-palette"] [data-uni]:not([data-uni="command-palette"]) *)):where([data-disabled]), [data-uni="command-palette"] [data-element="Item"]:where(:not([data-uni="command-palette"] [data-uni]:not([data-uni="command-palette"]) *)):where(:not([data-disabled]):not([data-focused]):not([data-hovered]):not([data-open]):not([data-pressed])) { background-color: transparent; }
+
+@media (not (forced-colors: active)) {
+  [data-uni="command-palette"] [data-element="Item"]:where(:not([data-uni="command-palette"] [data-uni]:not([data-uni="command-palette"]) *)):where(:not([data-disabled])) { color: var(--uni-text-color); --current-color: var(--uni-text-color); }
+}
+
+[data-uni="command-palette"] [data-element="Item"]:where(:not([data-uni="command-palette"] [data-uni]:not([data-uni="command-palette"]) *)):where(:not([data-focus-visible])) { outline: 0 solid transparent; outline-offset: calc(calc(-1 * var(--uni-outline-width))); }
+
+@media (not (forced-colors: active)) {
+  [data-uni="command-palette"] [data-element="Item"]:where(:not([data-uni="command-palette"] [data-uni]:not([data-uni="command-palette"]) *)) { forced-color-adjust: auto; }
+}
+
+@media (forced-colors: active) {
+  [data-uni="command-palette"] [data-element="Item"]:where(:not([data-uni="command-palette"] [data-uni]:not([data-uni="command-palette"]) *)):where([data-focused][data-disabled]), [data-uni="command-palette"] [data-element="Item"]:where(:not([data-uni="command-palette"] [data-uni]:not([data-uni="command-palette"]) *)):where(:not([data-focused])[data-hovered][data-disabled]), [data-uni="command-palette"] [data-element="Item"]:where(:not([data-uni="command-palette"] [data-uni]:not([data-uni="command-palette"]) *)):where(:not([data-focused]):not([data-hovered]):not([data-open]):not([data-pressed])), [data-uni="command-palette"] [data-element="Item"]:where(:not([data-uni="command-palette"] [data-uni]:not([data-uni="command-palette"]) *)):where(:not([data-focused]):not([data-hovered])[data-open][data-disabled]), [data-uni="command-palette"] [data-element="Item"]:where(:not([data-uni="command-palette"] [data-uni]:not([data-uni="command-palette"]) *)):where(:not([data-focused]):not([data-hovered]):not([data-open])[data-pressed][data-disabled]) { forced-color-adjust: auto; }
+}
+
+[data-uni="command-palette"] [data-element="Item"]:where(:not([data-uni="command-palette"] [data-uni]:not([data-uni="command-palette"]) *)):where(:not([hidden]):not(:has(> [data-element="ItemLabel"]))) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: block; }
+
+[data-uni="command-palette"] [data-element="Item"]:where(:not([data-uni="command-palette"] [data-uni]:not([data-uni="command-palette"]) *)):where(:not(:has(> [data-element="ItemDescription"]))) { grid-template-rows: auto; }
+
+[data-uni="command-palette"] [data-element="Item"]:where(:not([data-uni="command-palette"] [data-uni]:not([data-uni="command-palette"]) *)):where(:not([data-disabled])) { cursor: pointer; }
+
+@media (not (prefers-reduced-motion: reduce)) {
+  [data-uni="command-palette"] [data-element="Item"]:where(:not([data-uni="command-palette"] [data-uni]:not([data-uni="command-palette"]) *)) { transition: background-color var(--uni-transition), background-image var(--uni-transition), --tasty-second-fill-color var(--uni-transition), color var(--uni-transition); }
+}
+
+[data-uni="command-palette"] [data-element="Item"]:where(:not([data-uni="command-palette"] [data-uni]:not([data-uni="command-palette"]) *)):where(:not([data-selected])) { --uni-option-mark: none; }
+
+[data-uni="command-palette"] [data-element="Item"]:where(:not([data-uni="command-palette"] [data-uni]:not([data-uni="command-palette"]) *)):where(:not([aria-haspopup="menu"])) { --uni-menu-chevron: none; }
+
+[data-uni="command-palette"] [data-element="Item"]:where(:not([data-uni="command-palette"] [data-uni]:not([data-uni="command-palette"]) *)):where(:not(:dir(rtl))) { --uni-menu-chevron-turn: -45deg; }
+
+[data-uni="command-palette"] [data-element="ItemLabel"]:where(:not([data-uni="command-palette"] [data-uni]:not([data-uni="command-palette"]) *)) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: block; grid-column: label; grid-row: 1; margin: 0px; padding: 0px; text-align: start; }
+
+[data-uni="command-palette"] [data-element="ItemText"]:where(:not([data-uni="command-palette"] [data-uni]:not([data-uni="command-palette"]) *)) mark { background-color: transparent; color: currentcolor; }
+
+[data-uni="command-palette"] [data-element="ItemDescription"]:where(:not([data-uni="command-palette"] [data-uni]:not([data-uni="command-palette"]) *)) { margin: 0px; font-size: var(--uni-font-size-small); line-height: var(--uni-line-height-small); font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: block; grid-column: label; grid-row: 2; padding: 0px; text-align: start; }
+
+@media (not (forced-colors: active)) {
+  [data-uni="command-palette"] [data-element="ItemDescription"]:where(:not([data-uni="command-palette"] [data-uni]:not([data-uni="command-palette"]) *)):where(:not(:is([data-disabled] > *))) { color: var(--uni-text-soft-color); --current-color: var(--uni-text-soft-color); }
+}
+
+[data-uni="command-palette"] [data-element="ItemExtras"]:where(:not([data-uni="command-palette"] [data-uni]:not([data-uni="command-palette"]) *)) { display: flex; gap: calc(0.5 * var(--uni-gap)); align-items: center; grid-column: extras; grid-row: 1 / -1; margin-inline: calc(0.5 * var(--uni-gap)) 0; }
+
+[data-uni="command-palette"] [data-element="ItemShortcut"]:where(:not([data-uni="command-palette"] [data-uni]:not([data-uni="command-palette"]) *)) { grid-column: shortcut; grid-row: 1 / -1; margin-inline: var(--uni-gap) 0; font-size: var(--uni-font-size-small); line-height: var(--uni-line-height-small); font-family: inherit; }
+
+@media (not (forced-colors: active)) {
+  [data-uni="command-palette"] [data-element="ItemShortcut"]:where(:not([data-uni="command-palette"] [data-uni]:not([data-uni="command-palette"]) *)):where(:not(:is([data-disabled] > *))) { color: var(--uni-text-soft-color); --current-color: var(--uni-text-soft-color); }
+}
+
+[data-uni="command-palette"] [data-element="GroupLabel"]:where(:not([data-uni="command-palette"] [data-uni]:not([data-uni="command-palette"]) *)) { margin: 0px; font-size: var(--uni-font-size-small); line-height: var(--uni-line-height-small); letter-spacing: .01em; font-weight: 600; text-transform: uppercase; display: block; padding: var(--uni-gap) var(--uni-gap) calc(0.5 * var(--uni-gap)) var(--uni-gap); }
+
+@media (not (forced-colors: active)) {
+  [data-uni="command-palette"]:where(:not([data-disabled])) [data-element="GroupLabel"]:where(:not([data-uni="command-palette"] [data-uni]:not([data-uni="command-palette"]) *)) { color: var(--uni-text-soft-color); --current-color: var(--uni-text-soft-color); }
+}
+
+[data-uni="command-palette"]:where(:not([data-empty])) [data-element="List"]:where(:not([data-uni="command-palette"] [data-uni]:not([data-uni="command-palette"]) *)) > hr { display: block; }
+
+[data-uni="command-palette"] [data-element="List"]:where(:not([data-uni="command-palette"] [data-uni]:not([data-uni="command-palette"]) *)) > hr { block-size: 0px; min-block-size: initial; max-block-size: initial; margin: calc(0.5 * var(--uni-gap)) 0; padding: 0px; border-top: var(--uni-border-width) solid var(--uni-border-color); border-right: 0 solid var(--uni-border-color); border-bottom: 0 solid var(--uni-border-color); border-left: 0 solid var(--uni-border-color); }
+
+[data-uni="command-palette"] [data-element="Empty"]:where(:not([data-uni="command-palette"] [data-uni]:not([data-uni="command-palette"]) *)) { margin: 0px; padding: 0 var(--uni-gap); color: var(--uni-text-soft-color); --current-color: var(--uni-text-soft-color); }
+
+[data-uni="command-palette"]:where(:not([data-entering]):not([data-exiting])) { opacity: 1; translate: none; }
+
+@media (not (prefers-reduced-motion: reduce)) {
+  [data-uni="command-palette"] { transition: opacity var(--uni-dialog-transition) linear, transform var(--uni-dialog-transition) var(--uni-dialog-easing), translate var(--uni-dialog-transition) var(--uni-dialog-easing); }
+}
+
+[data-uni="command-palette"]:where(:not([data-exiting]):not([data-open])) { overflow: hidden; }
+
+[data-uni="command-palette"] { box-sizing: border-box; inline-size: 32rem; min-inline-size: min(18rem, calc(100dvw - calc(8 * var(--uni-gap)))); max-inline-size: calc(100dvw - calc(8 * var(--uni-gap))); block-size: fit-content; min-block-size: initial; max-block-size: 75dvh; margin: 12.5dvh auto auto auto; padding: calc(1.5 * var(--uni-gap)); border: var(--uni-border-width) solid transparent; border-radius: calc(var(--uni-radius) + calc(0.5 * var(--uni-gap))); background-color: var(--uni-surface-color); color: var(--uni-text-color); --current-color: var(--uni-text-color); box-shadow:  0 var(--uni-gap) calc(4 * var(--uni-gap)) var(--uni-shadow-color); outline: 0 solid transparent; font-size: var(--uni-font-size); line-height: var(--uni-line-height); }
+
+[data-uni="command-palette"]:where(:is([data-entering], [data-exiting]))::backdrop { opacity: 0; }
+
+@media (not (forced-colors: active)) {
+  [data-uni="command-palette"] [data-element="Close"]:where(:not([data-uni="command-palette"] [data-uni]:not([data-uni="command-palette"]) *)):where([data-focus-visible]) { outline: var(--uni-outline-width) solid var(--uni-accent-outline-color); outline-offset: var(--uni-border-width); }
+}
+
+[data-uni="command-palette"] [data-element="Close"]:where(:not([data-uni="command-palette"] [data-uni]:not([data-uni="command-palette"]) *)):where(:is(:disabled, [data-disabled])) { cursor: default; }
+
+@media (not (forced-colors: active)) {
+  [data-uni="command-palette"] [data-element="Close"]:where(:not([data-uni="command-palette"] [data-uni]:not([data-uni="command-palette"]) *)):where(:not([data-pressed]):not([data-variant="danger"]):not([data-variant="primary"]):not([data-variant="quiet"]):not(:disabled, [data-disabled])[data-hovered]) { background-color: var(--uni-surface-hover-color); }
+}
+
+@media (not (forced-colors: active)) {
+  [data-uni="command-palette"] [data-element="Close"]:where(:not([data-uni="command-palette"] [data-uni]:not([data-uni="command-palette"]) *)):where(:not(:disabled, [data-disabled])[data-variant="quiet"]) { color: currentcolor; }
+}
+
+@media (not (forced-colors: active)) {
+  [data-uni="command-palette"]:where([data-disabled]) [data-element="Label"]:where(:not([data-uni="command-palette"] [data-uni]:not([data-uni="command-palette"]) *)) { color: var(--uni-disabled-text-color); --current-color: var(--uni-disabled-text-color); }
+}
+
+[data-uni="command-palette"]:where(:is(:has([data-element="Input"]:disabled), [data-disabled])) [data-element="Input"]:where(:not([data-uni="command-palette"] [data-uni]:not([data-uni="command-palette"]) *))::placeholder { color: var(--uni-disabled-text-color); --current-color: var(--uni-disabled-text-color); }
+
+[data-uni="command-palette"]:where([data-readonly]:not([data-disabled]):not(:has([data-element="Input"]:disabled))) [data-element="Input"]:where(:not([data-uni="command-palette"] [data-uni]:not([data-uni="command-palette"]) *)):where(:not(:disabled, [data-disabled]):not(:is(:placeholder-shown, :has([data-element="Input"]:placeholder-shown)))) { background-color: var(--uni-surface-hover-color); }
+
+[data-uni="command-palette"]:where([data-invalid]:not([data-disabled]):not(:has([data-element="Input"]:disabled))) [data-element="Input"]:where(:not([data-uni="command-palette"] [data-uni]:not([data-uni="command-palette"]) *)):where(:not(:disabled, [data-disabled])) { border: var(--uni-border-width) solid var(--uni-danger-border-color); }
+
+@media (not (forced-colors: active)) {
+  [data-uni="command-palette"]:where(:is(:not([data-disabled]):has([data-element="Input"]:disabled), [data-disabled])) [data-element="Input"]:where(:not([data-uni="command-palette"] [data-uni]:not([data-uni="command-palette"]) *)), [data-uni="command-palette"]:where(:not([data-disabled]):not(:has([data-element="Input"]:disabled))) [data-element="Input"]:where(:not([data-uni="command-palette"] [data-uni]:not([data-uni="command-palette"]) *)):where(:is(:disabled, [data-disabled])) { color: var(--uni-disabled-text-color); --current-color: var(--uni-disabled-text-color); border: var(--uni-border-width) solid var(--uni-disabled-border-color); }
+}
+
+@media (not (forced-colors: active)) {
+  [data-uni="command-palette"]:where(:not([data-invalid])) [data-element="Input"]:where(:not([data-uni="command-palette"] [data-uni]:not([data-uni="command-palette"]) *)):where(:is(:focus-within, [data-focused])) { outline: var(--uni-outline-width) solid var(--uni-accent-outline-color); outline-offset: var(--uni-border-width); }
+}
+
+[data-uni="command-palette"] [data-element="Scroller"]:where(:not([data-uni="command-palette"] [data-uni]:not([data-uni="command-palette"]) *)):where([data-virtualized]) { overflow: auto; }
+
+[data-uni="command-palette"] [data-element="List"]:where(:not([data-uni="command-palette"] [data-uni]:not([data-uni="command-palette"]) *)):where([data-virtualized]) { display: block; }
+
+[data-uni="command-palette"] [data-element="Item"]:where(:not([data-uni="command-palette"] [data-uni]:not([data-uni="command-palette"]) *)):where(:is([role="menuitemcheckbox"], [role="menuitemradio"], [aria-haspopup="menu"])) { padding-inline: var(--uni-gap) calc(2.5 * var(--uni-gap)); }
+
+@media (not (forced-colors: active)) {
+  [data-uni="command-palette"] [data-element="Item"]:where(:not([data-uni="command-palette"] [data-uni]:not([data-uni="command-palette"]) *)):where(:not([data-disabled]):not([data-pressed])[data-focused]), [data-uni="command-palette"] [data-element="Item"]:where(:not([data-uni="command-palette"] [data-uni]:not([data-uni="command-palette"]) *)):where(:not([data-disabled]):not([data-focused]):not([data-pressed])[data-hovered]), [data-uni="command-palette"] [data-element="Item"]:where(:not([data-uni="command-palette"] [data-uni]:not([data-uni="command-palette"]) *)):where(:not([data-disabled]):not([data-focused]):not([data-hovered]):not([data-pressed])[data-open]) { background-color: var(--uni-surface-hover-color); }
+}
+
+@media (not (forced-colors: active)) {
+  [data-uni="command-palette"] [data-element="Item"]:where(:not([data-uni="command-palette"] [data-uni]:not([data-uni="command-palette"]) *)):where([data-disabled]) { color: var(--uni-disabled-text-color); --current-color: var(--uni-disabled-text-color); }
+}
+
+@media (not (forced-colors: active)) {
+  [data-uni="command-palette"] [data-element="Item"]:where(:not([data-uni="command-palette"] [data-uni]:not([data-uni="command-palette"]) *)):where([data-focus-visible]) { outline: var(--uni-outline-width) solid var(--uni-accent-outline-color); outline-offset: calc(calc(-1 * var(--uni-outline-width))); }
+}
+
+@media (forced-colors: active) {
+  [data-uni="command-palette"] [data-element="Item"]:where(:not([data-uni="command-palette"] [data-uni]:not([data-uni="command-palette"]) *)):where(:not([data-disabled])[data-focused]), [data-uni="command-palette"] [data-element="Item"]:where(:not([data-uni="command-palette"] [data-uni]:not([data-uni="command-palette"]) *)):where(:not([data-disabled]):not([data-focused])[data-hovered]), [data-uni="command-palette"] [data-element="Item"]:where(:not([data-uni="command-palette"] [data-uni]:not([data-uni="command-palette"]) *)):where(:not([data-disabled]):not([data-focused]):not([data-hovered])[data-open]), [data-uni="command-palette"] [data-element="Item"]:where(:not([data-uni="command-palette"] [data-uni]:not([data-uni="command-palette"]) *)):where(:not([data-disabled]):not([data-focused]):not([data-hovered]):not([data-open])[data-pressed]) { forced-color-adjust: none; background-color: highlight; color: HighlightText; --current-color: HighlightText; }
+}
+
+[data-uni="command-palette"] [data-element="Item"]:where(:not([data-uni="command-palette"] [data-uni]:not([data-uni="command-palette"]) *)):where([hidden]) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: none; }
+
+[data-uni="command-palette"] [data-element="Item"]:where(:not([data-uni="command-palette"] [data-uni]:not([data-uni="command-palette"]) *)):where(:not([hidden]):has(> [data-element="ItemLabel"])) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: grid; }
+
+[data-uni="command-palette"] [data-element="Item"]:where(:not([data-uni="command-palette"] [data-uni]:not([data-uni="command-palette"]) *)):where(:has(> [data-element="ItemDescription"])) { grid-template-rows: auto auto; }
+
+[data-uni="command-palette"] [data-element="Item"]:where(:not([data-uni="command-palette"] [data-uni]:not([data-uni="command-palette"]) *)):where([data-disabled]) { cursor: default; }
+
+[data-uni="command-palette"] [data-element="Item"]:where(:not([data-uni="command-palette"] [data-uni]:not([data-uni="command-palette"]) *)):where([data-selected]) { --uni-option-mark: ""; }
+
+[data-uni="command-palette"] [data-element="Item"]:where(:not([data-uni="command-palette"] [data-uni]:not([data-uni="command-palette"]) *)):where([aria-haspopup="menu"]) { --uni-menu-chevron: ""; }
+
+[data-uni="command-palette"] [data-element="Item"]:where(:not([data-uni="command-palette"] [data-uni]:not([data-uni="command-palette"]) *)):where(:dir(rtl)) { --uni-menu-chevron-turn: 135deg; }
+
+[data-uni="command-palette"] [data-element="ItemText"]:where(:not([data-uni="command-palette"] [data-uni]:not([data-uni="command-palette"]) *)) mark:where(:is([data-element="ItemText"][data-matched] *)) { font-weight: 600; }
+
+[data-uni="command-palette"] [data-element="ItemDescription"]:where(:not([data-uni="command-palette"] [data-uni]:not([data-uni="command-palette"]) *)):where(:is([data-disabled] > *)) { color: inherit; --current-color: inherit; }
+
+@media (forced-colors: active) {
+  [data-uni="command-palette"] [data-element="ItemDescription"]:where(:not([data-uni="command-palette"] [data-uni]:not([data-uni="command-palette"]) *)):where(:not(:is([data-disabled] > *))) { color: inherit; --current-color: inherit; }
+}
+
+[data-uni="command-palette"] [data-element="ItemShortcut"]:where(:not([data-uni="command-palette"] [data-uni]:not([data-uni="command-palette"]) *)):where(:is([data-disabled] > *)) { color: inherit; --current-color: inherit; }
+
+@media (forced-colors: active) {
+  [data-uni="command-palette"] [data-element="ItemShortcut"]:where(:not([data-uni="command-palette"] [data-uni]:not([data-uni="command-palette"]) *)):where(:not(:is([data-disabled] > *))) { color: inherit; --current-color: inherit; }
+}
+
+@media (not (forced-colors: active)) {
+  [data-uni="command-palette"]:where([data-disabled]) [data-element="GroupLabel"]:where(:not([data-uni="command-palette"] [data-uni]:not([data-uni="command-palette"]) *)) { color: var(--uni-disabled-text-color); --current-color: var(--uni-disabled-text-color); }
+}
+
+[data-uni="command-palette"]:where([data-empty]) [data-element="List"]:where(:not([data-uni="command-palette"] [data-uni]:not([data-uni="command-palette"]) *)) > hr { display: none; }
+
+[data-uni="command-palette"]:where(:is([data-entering], [data-exiting])) { opacity: 0; translate: 0 calc(-3 * var(--uni-gap)); }
+
+[data-uni="command-palette"]:where(:is([data-exiting], [data-open])) { overflow: hidden; display: flex; gap: calc(1.5 * var(--uni-gap)); flex-flow: column; }
+
+@media (forced-colors: active) {
+  [data-uni="command-palette"] [data-element="Close"]:where(:not([data-uni="command-palette"] [data-uni]:not([data-uni="command-palette"]) *)):where([data-focus-visible]) { outline: var(--uni-outline-width) solid highlight; outline-offset: var(--uni-border-width); }
+}
+
+@media (not (forced-colors: active)) {
+  [data-uni="command-palette"] [data-element="Close"]:where(:not([data-uni="command-palette"] [data-uni]:not([data-uni="command-palette"]) *)):where(:not([data-variant="danger"]):not([data-variant="primary"]):not([data-variant="quiet"]):not(:disabled, [data-disabled])[data-pressed]) { background-color: var(--uni-surface-pressed-color); }
+}
+
+@media (not (forced-colors: active)) {
+  [data-uni="command-palette"] [data-element="Close"]:where(:not([data-uni="command-palette"] [data-uni]:not([data-uni="command-palette"]) *)):where(:not([data-hovered]):not([data-pressed]):not(:disabled, [data-disabled])[data-variant="primary"]) { border: var(--uni-border-width) solid var(--uni-accent-fill-color); background-color: var(--uni-accent-fill-color); }
+}
+
+@media (not (forced-colors: active)) {
+  [data-uni="command-palette"] [data-element="Close"]:where(:not([data-uni="command-palette"] [data-uni]:not([data-uni="command-palette"]) *)):where(:not(:disabled, [data-disabled])[data-variant="primary"]) { color: var(--uni-accent-fill-text-color); --current-color: var(--uni-accent-fill-text-color); }
+}
+
+@media (forced-colors: active) {
+  [data-uni="command-palette"]:where(:not([data-disabled])) [data-element="Label"]:where(:not([data-uni="command-palette"] [data-uni]:not([data-uni="command-palette"]) *)) { color: CanvasText; --current-color: CanvasText; }
+}
+
+[data-uni="command-palette"]:where(:is(:not([data-disabled]):has([data-element="Input"]:disabled), [data-disabled])) [data-element="Input"]:where(:not([data-uni="command-palette"] [data-uni]:not([data-uni="command-palette"]) *)), [data-uni="command-palette"]:where(:not([data-disabled]):not(:has([data-element="Input"]:disabled))) [data-element="Input"]:where(:not([data-uni="command-palette"] [data-uni]:not([data-uni="command-palette"]) *)):where(:is(:disabled, [data-disabled])) { background-color: var(--uni-disabled-surface-color); }
+
+@media (forced-colors: active) {
+  [data-uni="command-palette"]:where([data-disabled]) [data-element="Input"]:where(:not([data-uni="command-palette"] [data-uni]:not([data-uni="command-palette"]) *)), [data-uni="command-palette"]:where(:not([data-disabled])) [data-element="Input"]:where(:not([data-uni="command-palette"] [data-uni]:not([data-uni="command-palette"]) *)):where(:is(:disabled, [data-disabled])), [data-uni="command-palette"]:where(:not([data-disabled]):has([data-element="Input"]:disabled)) [data-element="Input"]:where(:not([data-uni="command-palette"] [data-uni]:not([data-uni="command-palette"]) *)):where(:not(:disabled, [data-disabled])) { color: GrayText; --current-color: GrayText; border: var(--uni-border-width) solid graytext; }
+}
+
+@media (not (forced-colors: active)) {
+  [data-uni="command-palette"]:where([data-invalid]) [data-element="Input"]:where(:not([data-uni="command-palette"] [data-uni]:not([data-uni="command-palette"]) *)):where(:is(:focus-within, [data-focused])) { outline: var(--uni-outline-width) solid var(--uni-danger-outline-color); outline-offset: var(--uni-border-width); }
+}
+
+@media (not (forced-colors: active)) {
+  [data-uni="command-palette"] [data-element="Item"]:where(:not([data-uni="command-palette"] [data-uni]:not([data-uni="command-palette"]) *)):where(:not([data-disabled])[data-pressed]) { background-color: var(--uni-surface-pressed-color); }
+}
+
+@media (forced-colors: active) {
+  [data-uni="command-palette"] [data-element="Item"]:where(:not([data-uni="command-palette"] [data-uni]:not([data-uni="command-palette"]) *)):where(:not([data-disabled]):not([data-focused]):not([data-hovered]):not([data-open]):not([data-pressed])) { color: CanvasText; --current-color: CanvasText; }
+}
+
+@media (forced-colors: active) {
+  [data-uni="command-palette"] [data-element="Item"]:where(:not([data-uni="command-palette"] [data-uni]:not([data-uni="command-palette"]) *)):where(:not([data-focused]):not([data-hovered]):not([data-pressed])[data-focus-visible]), [data-uni="command-palette"]:where([data-readonly]) [data-element="Item"]:where(:not([data-uni="command-palette"] [data-uni]:not([data-uni="command-palette"]) *)):where(:not([data-focused])[data-hovered][data-focus-visible]), [data-uni="command-palette"]:where(:not([data-readonly])) [data-element="Item"]:where(:not([data-uni="command-palette"] [data-uni]:not([data-uni="command-palette"]) *)):where([data-hovered][data-disabled][data-focus-visible]), [data-uni="command-palette"]:where([data-readonly]) [data-element="Item"]:where(:not([data-uni="command-palette"] [data-uni]:not([data-uni="command-palette"]) *)):where(:not([data-focused]):not([data-hovered])[data-pressed][data-focus-visible]), [data-uni="command-palette"]:where(:not([data-readonly])) [data-element="Item"]:where(:not([data-uni="command-palette"] [data-uni]:not([data-uni="command-palette"]) *)):where(:not([data-hovered])[data-pressed][data-disabled][data-focus-visible]), [data-uni="command-palette"] [data-element="Item"]:where(:not([data-uni="command-palette"] [data-uni]:not([data-uni="command-palette"]) *)):where(:not([data-hovered]):not([data-pressed])[data-focused][data-disabled][data-focus-visible]), [data-uni="command-palette"]:where([data-readonly]) [data-element="Item"]:where(:not([data-uni="command-palette"] [data-uni]:not([data-uni="command-palette"]) *)):where([data-hovered][data-focused][data-disabled][data-focus-visible]), [data-uni="command-palette"]:where([data-readonly]) [data-element="Item"]:where(:not([data-uni="command-palette"] [data-uni]:not([data-uni="command-palette"]) *)):where(:not([data-hovered])[data-pressed][data-focused][data-disabled][data-focus-visible]) { outline: var(--uni-outline-width) solid highlight; outline-offset: calc(calc(-1 * var(--uni-outline-width))); }
+}
+
+@media (forced-colors: active) {
+  [data-uni="command-palette"]:where(:not([data-disabled])) [data-element="GroupLabel"]:where(:not([data-uni="command-palette"] [data-uni]:not([data-uni="command-palette"]) *)) { color: CanvasText; --current-color: CanvasText; }
+}
+
+@media (not (forced-colors: active)) {
+  [data-uni="command-palette"] [data-element="Close"]:where(:not([data-uni="command-palette"] [data-uni]:not([data-uni="command-palette"]) *)):where([data-variant="quiet"]:is(:disabled, [data-disabled])), [data-uni="command-palette"] [data-element="Close"]:where(:not([data-uni="command-palette"] [data-uni]:not([data-uni="command-palette"]) *)):where(:not([data-hovered]):not([data-pressed]):not(:disabled, [data-disabled])[data-variant="quiet"]) { background-color: transparent; }
+}
+
+@media (not (forced-colors: active)) {
+  [data-uni="command-palette"] [data-element="Close"]:where(:not([data-uni="command-palette"] [data-uni]:not([data-uni="command-palette"]) *)):where(:not([data-pressed]):not(:disabled, [data-disabled])[data-hovered][data-variant="primary"]) { border: var(--uni-border-width) solid var(--uni-accent-fill-hover-color); background-color: var(--uni-accent-fill-hover-color); }
+}
+
+@media (not (forced-colors: active)) {
+  [data-uni="command-palette"] [data-element="Close"]:where(:not([data-uni="command-palette"] [data-uni]:not([data-uni="command-palette"]) *)):where(:not(:disabled, [data-disabled])[data-variant="danger"]) { color: var(--uni-danger-fill-text-color); --current-color: var(--uni-danger-fill-text-color); }
+}
+
+@media (forced-colors: active) {
+  [data-uni="command-palette"]:where([data-disabled]) [data-element="Label"]:where(:not([data-uni="command-palette"] [data-uni]:not([data-uni="command-palette"]) *)) { color: GrayText; --current-color: GrayText; }
+}
+
+@media (forced-colors: active) {
+  [data-uni="command-palette"] [data-element="Input"]:where(:not([data-uni="command-palette"] [data-uni]:not([data-uni="command-palette"]) *)):where(:is(:focus-within, [data-focused])) { outline: var(--uni-outline-width) solid highlight; outline-offset: var(--uni-border-width); }
+}
+
+@media (forced-colors: active) {
+  [data-uni="command-palette"] [data-element="Item"]:where(:not([data-uni="command-palette"] [data-uni]:not([data-uni="command-palette"]) *)):where([data-disabled]) { color: GrayText; --current-color: GrayText; }
+}
+
+@media (forced-colors: active) {
+  [data-uni="command-palette"]:where(:not([data-readonly])) [data-element="Item"]:where(:not([data-uni="command-palette"] [data-uni]:not([data-uni="command-palette"]) *)):where(:not([data-disabled])[data-hovered][data-focus-visible]), [data-uni="command-palette"]:where(:not([data-readonly])) [data-element="Item"]:where(:not([data-uni="command-palette"] [data-uni]:not([data-uni="command-palette"]) *)):where(:not([data-disabled]):not([data-hovered])[data-pressed][data-focus-visible]), [data-uni="command-palette"] [data-element="Item"]:where(:not([data-uni="command-palette"] [data-uni]:not([data-uni="command-palette"]) *)):where(:not([data-disabled]):not([data-hovered]):not([data-pressed])[data-focused][data-focus-visible]), [data-uni="command-palette"]:where([data-readonly]) [data-element="Item"]:where(:not([data-uni="command-palette"] [data-uni]:not([data-uni="command-palette"]) *)):where(:not([data-disabled])[data-hovered][data-focused][data-focus-visible]), [data-uni="command-palette"]:where([data-readonly]) [data-element="Item"]:where(:not([data-uni="command-palette"] [data-uni]:not([data-uni="command-palette"]) *)):where(:not([data-disabled]):not([data-hovered])[data-pressed][data-focused][data-focus-visible]) { outline: var(--uni-outline-width) solid highlighttext; outline-offset: calc(calc(-2 * var(--uni-outline-width))); }
+}
+
+@media (forced-colors: active) {
+  [data-uni="command-palette"]:where([data-disabled]) [data-element="GroupLabel"]:where(:not([data-uni="command-palette"] [data-uni]:not([data-uni="command-palette"]) *)) { color: GrayText; --current-color: GrayText; }
+}
+
+@media (not (forced-colors: active)) {
+  [data-uni="command-palette"] [data-element="Close"]:where(:not([data-uni="command-palette"] [data-uni]:not([data-uni="command-palette"]) *)):where(:not([data-pressed]):not(:disabled, [data-disabled])[data-hovered][data-variant="quiet"]) { background-color: color-mix(in oklab, currentcolor calc(var(--uni-quiet-hover) * 100%), transparent); }
+}
+
+@media (not (forced-colors: active)) {
+  [data-uni="command-palette"] [data-element="Close"]:where(:not([data-uni="command-palette"] [data-uni]:not([data-uni="command-palette"]) *)):where(:not(:disabled, [data-disabled])[data-pressed][data-variant="primary"]) { border: var(--uni-border-width) solid var(--uni-accent-fill-pressed-color); background-color: var(--uni-accent-fill-pressed-color); }
+}
+
+@media (not (forced-colors: active)) {
+  [data-uni="command-palette"] [data-element="Close"]:where(:not([data-uni="command-palette"] [data-uni]:not([data-uni="command-palette"]) *)):where(:is(:disabled, [data-disabled])) { color: var(--uni-disabled-text-color); --current-color: var(--uni-disabled-text-color); }
+}
+
+@media (not (forced-colors: active)) {
+  [data-uni="command-palette"] [data-element="Close"]:where(:not([data-uni="command-palette"] [data-uni]:not([data-uni="command-palette"]) *)):where(:not(:disabled, [data-disabled])[data-pressed][data-variant="quiet"]) { background-color: color-mix(in oklab, currentcolor calc(var(--uni-quiet-pressed) * 100%), transparent); }
+}
+
+@media (not (forced-colors: active)) {
+  [data-uni="command-palette"] [data-element="Close"]:where(:not([data-uni="command-palette"] [data-uni]:not([data-uni="command-palette"]) *)):where(:not([data-hovered]):not([data-pressed]):not(:disabled, [data-disabled])[data-variant="danger"]) { border: var(--uni-border-width) solid var(--uni-danger-fill-color); background-color: var(--uni-danger-fill-color); }
+}
+
+@media (forced-colors: active) {
+  [data-uni="command-palette"] [data-element="Close"]:where(:not([data-uni="command-palette"] [data-uni]:not([data-uni="command-palette"]) *)):where(:not(:disabled, [data-disabled])) { color: ButtonText; --current-color: ButtonText; border: var(--uni-border-width) solid buttontext; }
+}
+
+@media (not (forced-colors: active)) {
+  [data-uni="command-palette"] [data-element="Close"]:where(:not([data-uni="command-palette"] [data-uni]:not([data-uni="command-palette"]) *)):where(:not([data-pressed]):not(:disabled, [data-disabled])[data-hovered][data-variant="danger"]) { border: var(--uni-border-width) solid var(--uni-danger-fill-hover-color); background-color: var(--uni-danger-fill-hover-color); }
+}
+
+@media (forced-colors: active) {
+  [data-uni="command-palette"] [data-element="Close"]:where(:not([data-uni="command-palette"] [data-uni]:not([data-uni="command-palette"]) *)):where(:is(:disabled, [data-disabled])) { color: GrayText; --current-color: GrayText; border: var(--uni-border-width) solid graytext; }
+}
+
+@media (not (forced-colors: active)) {
+  [data-uni="command-palette"] [data-element="Close"]:where(:not([data-uni="command-palette"] [data-uni]:not([data-uni="command-palette"]) *)):where(:not(:disabled, [data-disabled])[data-pressed][data-variant="danger"]) { border: var(--uni-border-width) solid var(--uni-danger-fill-pressed-color); background-color: var(--uni-danger-fill-pressed-color); }
+}
+
+@media (not (forced-colors: active)) {
+  [data-uni="command-palette"] [data-element="Close"]:where(:not([data-uni="command-palette"] [data-uni]:not([data-uni="command-palette"]) *)):where(:not([data-variant="quiet"]):is(:disabled, [data-disabled])) { border: var(--uni-border-width) solid var(--uni-disabled-border-color); background-color: var(--uni-disabled-surface-color); }
+}
+
+@media (not (forced-colors: active)) {
+  [data-uni="command-palette"] [data-element="Close"]:where(:not([data-uni="command-palette"] [data-uni]:not([data-uni="command-palette"]) *)):where([data-variant="quiet"]) { border: var(--uni-border-width) solid transparent; }
+}
+
+@media (forced-colors: active) {
+  [data-uni="command-palette"] [data-element="Close"]:where(:not([data-uni="command-palette"] [data-uni]:not([data-uni="command-palette"]) *)) { background-color: buttonface; }
+}
+
+[data-uni-part="command-palette-trigger"]:where(:not([data-focus-visible])) { outline: 0 solid transparent; outline-offset: var(--uni-border-width); }
+
+[data-uni-part="command-palette-trigger"]:where(:not(:has(> [data-element="Label"]))) { display: inline-flex; gap: calc(0.5 * var(--uni-gap)); }
+
+[data-uni-part="command-palette-trigger"] { align-items: center; justify-content: center; box-sizing: border-box; margin: 0px; font-size: var(--uni-font-size); line-height: var(--uni-line-height); font-weight: 500; font-family: inherit; text-align: center; text-decoration: none; overflow-wrap: anywhere; }
+
+[data-uni-part="command-palette-trigger"]:where(:not([data-uni-part$="-extras"] > *, [data-uni-part$="-extras"] > * > *, [data-element="TriggerExtras"] > *, [data-element="TriggerExtras"] > * > *)) { block-size: auto; min-block-size: max(24px, var(--uni-control-height)); max-block-size: initial; inline-size: auto; min-inline-size: max(24px, var(--uni-control-height)); max-inline-size: initial; padding: calc(0.5 * var(--uni-gap)) calc(calc(var(--uni-control-height) - var(--uni-line-height)) / 2 - var(--uni-border-width) + calc(0.5 * var(--uni-gap))); border-radius: var(--uni-radius); }
+
+[data-uni-part="command-palette-trigger"]:where(:not([data-disabled]):not(:disabled)) { cursor: pointer; }
+
+@media (not (prefers-reduced-motion: reduce)) {
+  [data-uni-part="command-palette-trigger"] { transition: background-color var(--uni-transition), background-image var(--uni-transition), --tasty-second-fill-color var(--uni-transition), border var(--uni-transition), border-top var(--uni-transition), border-right var(--uni-transition), border-bottom var(--uni-transition), border-left var(--uni-transition), color var(--uni-transition); }
+}
+
+@media (not (forced-colors: active)) {
+  [data-uni-part="command-palette-trigger"]:where(:not([data-disabled]):not([data-hovered]):not([data-pressed]):not([data-variant="danger"]):not([data-variant="primary"]):not([data-variant="quiet"]):not(:disabled)) { background-color: var(--uni-surface-color); }
+}
+
+@media (not (forced-colors: active)) {
+  [data-uni-part="command-palette-trigger"]:where(:not([data-disabled]):not([data-variant="danger"]):not([data-variant="primary"]):not([data-variant="quiet"]):not(:disabled)) { border: var(--uni-border-width) solid var(--uni-border-color); color: var(--uni-text-color); --current-color: var(--uni-text-color); }
+}
+
+[data-uni-part="command-palette-trigger"] > *:where(:not(:is([data-element="Label"] ~ *)):has(~ [data-element="Label"])), [data-uni-part="command-palette-trigger"] > *:where([data-element="Description"]:is([data-element="Label"] ~ *):has(~ [data-element="Label"])) { grid-column: icon; margin-inline: 0 calc(0.5 * var(--uni-gap)); }
+
+[data-uni-part="command-palette-trigger"] > *:where(:not([data-element="Description"]):has(~ [data-element="Label"])), [data-uni-part="command-palette-trigger"] > *:where(:not([data-element="Description"]):not(:has(~ [data-element="Label"])):is([data-element="Label"] ~ *)) { grid-row: 1 / -1; }
+
+@media (not (forced-colors: active)) {
+  [data-uni-part="command-palette-trigger"]:where([data-focus-visible]) { outline: var(--uni-outline-width) solid var(--uni-accent-outline-color); outline-offset: var(--uni-border-width); }
+}
+
+[data-uni-part="command-palette-trigger"]:where(:has(> [data-element="Label"])) { display: inline-grid; gap: 0px; }
+
+[data-uni-part="command-palette-trigger"]:where(:is([data-uni-part$="-extras"] > *, [data-uni-part$="-extras"] > * > *, [data-element="TriggerExtras"] > *, [data-element="TriggerExtras"] > * > *)) { block-size: max(24px, calc(3 * var(--uni-gap))); min-block-size: max(24px, calc(3 * var(--uni-gap))); max-block-size: max(24px, calc(3 * var(--uni-gap))); inline-size: auto; min-inline-size: max(24px, calc(3 * var(--uni-gap))); max-inline-size: initial; padding: 0 calc(0.5 * var(--uni-gap)); border-radius: calc(var(--uni-radius) - var(--uni-border-width) - calc(calc(var(--uni-control-height) - calc(2 * var(--uni-border-width)) - max(24px, calc(3 * var(--uni-gap)))) / 2)); }
+
+[data-uni-part="command-palette-trigger"]:where(:is(:disabled, [data-disabled])) { cursor: default; }
+
+@media (not (forced-colors: active)) {
+  [data-uni-part="command-palette-trigger"]:where([data-hovered]:not([data-disabled]):not([data-pressed]):not([data-variant="danger"]):not([data-variant="primary"]):not([data-variant="quiet"]):not(:disabled)) { background-color: var(--uni-surface-hover-color); }
+}
+
+@media (not (forced-colors: active)) {
+  [data-uni-part="command-palette-trigger"]:where([data-variant="quiet"]:not([data-disabled]):not(:disabled)) { color: currentcolor; }
+}
+
+[data-uni-part="command-palette-trigger"]:where(:has(> [data-element="Label"])):where(:not([data-uni-part$="-frame"] > *)) { grid-template-columns: [icon] auto [label] minmax(0, 1fr) [suffix] auto [extras] auto; }
+
+[data-uni-part="command-palette-trigger"]:where(:has(> [data-element="Label"]):not(:has(> [data-element="Description"]))) { grid-template-rows: auto; }
+
+[data-uni-part="command-palette-trigger"]:where([data-uni-part$="-frame"] > *) { grid-column: 1 / -1; grid-row: 1; }
+
+[data-uni-part="command-palette-trigger"] > *:where(:not([data-element="Description"]):is([data-element="Label"] ~ *)) { grid-column: suffix; margin-inline: calc(0.5 * var(--uni-gap)) 0; }
+
+@media (forced-colors: active) {
+  [data-uni-part="command-palette-trigger"]:where([data-focus-visible]) { outline: var(--uni-outline-width) solid highlight; outline-offset: var(--uni-border-width); }
+}
+
+@media (not (forced-colors: active)) {
+  [data-uni-part="command-palette-trigger"]:where([data-pressed]:not([data-disabled]):not([data-variant="danger"]):not([data-variant="primary"]):not([data-variant="quiet"]):not(:disabled)) { background-color: var(--uni-surface-pressed-color); }
+}
+
+@media (not (forced-colors: active)) {
+  [data-uni-part="command-palette-trigger"]:where([data-variant="primary"]:not([data-disabled]):not([data-hovered]):not([data-pressed]):not(:disabled)) { border: var(--uni-border-width) solid var(--uni-accent-fill-color); background-color: var(--uni-accent-fill-color); }
+}
+
+@media (not (forced-colors: active)) {
+  [data-uni-part="command-palette-trigger"]:where([data-variant="primary"]:not([data-disabled]):not(:disabled)) { color: var(--uni-accent-fill-text-color); --current-color: var(--uni-accent-fill-text-color); }
+}
+
+[data-uni-part="command-palette-trigger"]:where(:has(> [data-element="Label"])):where([data-uni-part$="-frame"] > *) { grid-template-columns: subgrid; }
+
+[data-uni-part="command-palette-trigger"]:where(:has(> [data-element="Description"]):has(> [data-element="Label"])) { grid-template-rows: auto auto; }
+
+@media (not (forced-colors: active)) {
+  [data-uni-part="command-palette-trigger"]:where([data-variant="quiet"]:is(:disabled, :not([data-disabled]):not([data-hovered]):not([data-pressed]):not(:disabled), [data-disabled])) { background-color: transparent; }
+}
+
+@media (not (forced-colors: active)) {
+  [data-uni-part="command-palette-trigger"]:where([data-hovered][data-variant="primary"]:not([data-disabled]):not([data-pressed]):not(:disabled)) { border: var(--uni-border-width) solid var(--uni-accent-fill-hover-color); background-color: var(--uni-accent-fill-hover-color); }
+}
+
+@media (not (forced-colors: active)) {
+  [data-uni-part="command-palette-trigger"]:where([data-variant="danger"]:not([data-disabled]):not(:disabled)) { color: var(--uni-danger-fill-text-color); --current-color: var(--uni-danger-fill-text-color); }
+}
+
+@media (not (forced-colors: active)) {
+  [data-uni-part="command-palette-trigger"]:where([data-hovered][data-variant="quiet"]:not([data-disabled]):not([data-pressed]):not(:disabled)) { background-color: color-mix(in oklab, currentcolor calc(var(--uni-quiet-hover) * 100%), transparent); }
+}
+
+@media (not (forced-colors: active)) {
+  [data-uni-part="command-palette-trigger"]:where([data-pressed][data-variant="primary"]:not([data-disabled]):not(:disabled)) { border: var(--uni-border-width) solid var(--uni-accent-fill-pressed-color); background-color: var(--uni-accent-fill-pressed-color); }
+}
+
+@media (not (forced-colors: active)) {
+  [data-uni-part="command-palette-trigger"]:where(:is(:disabled, [data-disabled])) { color: var(--uni-disabled-text-color); --current-color: var(--uni-disabled-text-color); }
+}
+
+@media (not (forced-colors: active)) {
+  [data-uni-part="command-palette-trigger"]:where([data-pressed][data-variant="quiet"]:not([data-disabled]):not(:disabled)) { background-color: color-mix(in oklab, currentcolor calc(var(--uni-quiet-pressed) * 100%), transparent); }
+}
+
+@media (not (forced-colors: active)) {
+  [data-uni-part="command-palette-trigger"]:where([data-variant="danger"]:not([data-disabled]):not([data-hovered]):not([data-pressed]):not(:disabled)) { border: var(--uni-border-width) solid var(--uni-danger-fill-color); background-color: var(--uni-danger-fill-color); }
+}
+
+@media (forced-colors: active) {
+  [data-uni-part="command-palette-trigger"]:where(:not([data-disabled]):not(:disabled)) { color: ButtonText; --current-color: ButtonText; border: var(--uni-border-width) solid buttontext; }
+}
+
+@media (not (forced-colors: active)) {
+  [data-uni-part="command-palette-trigger"]:where([data-hovered][data-variant="danger"]:not([data-disabled]):not([data-pressed]):not(:disabled)) { border: var(--uni-border-width) solid var(--uni-danger-fill-hover-color); background-color: var(--uni-danger-fill-hover-color); }
+}
+
+@media (forced-colors: active) {
+  [data-uni-part="command-palette-trigger"]:where(:is(:disabled, [data-disabled])) { color: GrayText; --current-color: GrayText; border: var(--uni-border-width) solid graytext; }
+}
+
+@media (not (forced-colors: active)) {
+  [data-uni-part="command-palette-trigger"]:where([data-pressed][data-variant="danger"]:not([data-disabled]):not(:disabled)) { border: var(--uni-border-width) solid var(--uni-danger-fill-pressed-color); background-color: var(--uni-danger-fill-pressed-color); }
+}
+
+@media (not (forced-colors: active)) {
+  [data-uni-part="command-palette-trigger"]:where(:not([data-variant="quiet"]):is(:disabled, [data-disabled])) { border: var(--uni-border-width) solid var(--uni-disabled-border-color); background-color: var(--uni-disabled-surface-color); }
+}
+
+@media (not (forced-colors: active)) {
+  [data-uni-part="command-palette-trigger"]:where([data-variant="quiet"]) { border: var(--uni-border-width) solid transparent; }
+}
+
+@media (forced-colors: active) {
+  [data-uni-part="command-palette-trigger"] { background-color: buttonface; }
+}

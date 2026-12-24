@@ -40,6 +40,7 @@ export default defineConfig({
     'tag-field': 'src/tag-field.ts',
     menu: 'src/menu.ts',
     'command-list': 'src/command-list.ts',
+    'command-palette': 'src/command-palette.ts',
     tree: 'src/tree.ts',
   },
   format: 'esm',

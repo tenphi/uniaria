@@ -101,6 +101,7 @@ and field layouts that compose them.
 | `menu-list`        | `menuList`        | `<uni-menu-list>`        | [MenuList](../components/menu-list.mdx)                                              |
 | `menu`             | `menu`            | `<uni-menu>`             | [Menu](../components/menu.mdx)                                                       |
 | `command-list`     | `commandList`     | `<uni-command-list>`     | [CommandList](../components/command-list.mdx)                                        |
+| `command-palette`  | `commandPalette`  | `<uni-command-palette>`  | [CommandPalette](../components/command-palette.mdx)                                  |
 | `tag-group`        | `tagGroup`        | `<uni-tag-group>`        | [TagGroup](../components/tag-group.mdx)                                              |
 | `tag-field`        | `tagField`        | `<uni-tag-field>`        | [TagField](../components/tag-field.mdx)                                              |
 | `tree`             | `tree`            | `<uni-tree>`             | [Tree](../components/tree.mdx)                                                       |
