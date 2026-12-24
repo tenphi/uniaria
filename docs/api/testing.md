@@ -557,6 +557,11 @@ read after the key's own speech included. VoiceOver runs with its hints
 ("Speak instructions for using the item") off, so what it says is the page,
 not how to use VoiceOver.
 
+NVDA starts in the page and in browse mode, as a person has it, and switches
+to focus mode by itself in a field. When a start can't get there, it fails and
+says which mode NVDA is in and what has its focus. `next()` leaves focus mode
+first, and fails when NVDA stays in it, since its cursor can't move there.
+
 From `startFrom` until the first key, it also holds what the page has read
 out on its own, such as a toast. Nothing waits for that speech, so poll:
 

@@ -59,11 +59,26 @@ describe('with NVDA', () => {
   afterEach(() => {
     Object.defineProperty(process, 'platform', { value: platform });
     vi.restoreAllMocks();
+    vi.unstubAllGlobals();
     vi.useRealTimers();
   });
 
-  /** Guidepup with its own client, and a script where NVDA would be. */
-  function withNvda(focus: string, isTyping = false) {
+  /**
+   * Guidepup with its own client, and a model where NVDA and Chrome would
+   * be. `stops` is what F6 goes through, starting where Chrome's focus is.
+   */
+  function withNvda(focus: string, stops: ('page' | 'tab')[] = ['page']) {
+    // As NVDA is: turned to focus mode by hand, it stays there.
+    const reader = { mode: 'browse', isForced: false, isSilent: false };
+    const window = new EventTarget();
+    vi.stubGlobal('window', window);
+    const isInPage = () => stops[0] === 'page';
+    const change = (mode: 'browse' | 'focus', isForced: boolean) => {
+      if (!isInPage() || reader.isSilent) return;
+      reader.mode = mode;
+      reader.isForced = isForced;
+      says(mode === 'browse' ? 'Browse mode' : 'Focus mode');
+    };
     Object.defineProperty(process, 'platform', { value: 'win32' });
     vi.useFakeTimers();
     interface Options {
@@ -109,22 +124,40 @@ describe('with NVDA', () => {
       run(() => {
         const answer = answers.get(command);
         if (answer) says(answer);
+        if (command === NVDAKeyCodeCommands.toggleBetweenBrowseAndFocusMode) {
+          const isFocus = reader.mode === 'browse';
+          change(isFocus ? 'focus' : 'browse', isFocus);
+        }
+        if (command === NVDAKeyCodeCommands.exitFocusMode) {
+          if (reader.mode === 'focus' && !reader.isForced) {
+            change('browse', false);
+          }
+        }
       }, options as Options),
     );
     const keys = new Map<string, () => void>();
     vi.spyOn(nvda, 'press').mockImplementation((key, options) =>
-      run(() => keys.get(key)?.(), options as Options),
+      run(() => {
+        if (key === 'F6' && stops.length > 1) stops.shift();
+        if (isInPage()) window.dispatchEvent(new Event('keydown'));
+        keys.get(key)?.();
+      }, options as Options),
     );
     vi.spyOn(nvda, 'next').mockImplementation((options) =>
       run(() => keys.get('next')?.(), options as Options),
     );
     const nothing = () => Promise.resolve();
     const context = {
-      frame: () => Promise.resolve({ evaluate: async () => isTyping }),
       context: { browser: () => null },
       page: {
         title: () => Promise.resolve('UniAria'),
         bringToFront: nothing,
+        frames: () => [
+          {
+            evaluate: (run: (name: string) => unknown, name: string) =>
+              Promise.resolve(run(name)),
+          },
+        ],
         locator: () => ({ focus: nothing, click: nothing, blur: nothing }),
       },
     } as unknown as BrowserCommandContext;
@@ -134,7 +167,8 @@ describe('with NVDA', () => {
     };
     return {
       context,
-      answers,
+      reader,
+      change,
       says,
       keys,
       soon,
@@ -194,10 +228,83 @@ describe('with NVDA', () => {
     await screenReaderCommands.uniScreenReaderStop(context);
   });
 
-  it('moves its cursor out of a text field, and says nothing of the mode', async () => {
-    const { context, answers, says, keys, soon, start } = withNvda('', true);
+  /** The commands and keys NVDA got, but for Shift, which asks the page. */
+  const pressed = () => [
+    ...vi.mocked(nvda.perform).mock.calls.map(([command]) => command),
+    ...vi
+      .mocked(nvda.press)
+      .mock.calls.map(([key]) => key)
+      .filter((key) => key !== 'Shift'),
+  ];
+
+  it('starts in browse mode, with nothing forced', async () => {
+    const { context, reader, start } = withNvda('');
     await start();
-    answers.set(NVDAKeyCodeCommands.exitFocusMode, 'Browse mode');
+    expect(reader).toMatchObject({ mode: 'browse', isForced: false });
+    expect(pressed()).not.toContain('F6');
+    await screenReaderCommands.uniScreenReaderStop(context);
+  });
+
+  it('leaves a focus mode that was set by hand, where Escape does nothing', async () => {
+    const { context, reader, start } = withNvda('');
+    Object.assign(reader, { mode: 'focus', isForced: true });
+    await start();
+    expect(reader).toMatchObject({ mode: 'browse', isForced: false });
+    await screenReaderCommands.uniScreenReaderStop(context);
+  });
+
+  // Its name holds the page's title, so what NVDA says of it is no proof.
+  it("goes on from the browser's tab into the page", async () => {
+    const { context, reader, start } = withNvda('', ['tab', 'tab', 'page']);
+    Object.assign(reader, { mode: 'focus', isForced: true });
+    await start();
+    expect(pressed().filter((key) => key === 'F6')).toHaveLength(2);
+    expect(reader).toMatchObject({ mode: 'browse', isForced: false });
+    await screenReaderCommands.uniScreenReaderStop(context);
+  });
+
+  // Five in a row open Windows' Sticky Keys, which takes the focus.
+  it('never presses Shift twice in a row while it looks for the page', async () => {
+    const { context, soon } = withNvda('', ['tab']);
+    await soon(
+      screenReaderCommands.uniScreenReaderStart(context).catch(() => undefined),
+    );
+    const keys = vi.mocked(nvda.press).mock.calls.map(([key]) => key);
+    expect(keys.join(' ')).toMatch(/^(Shift F6 ?)+$/);
+  });
+
+  it("fails when the focus stays in the browser's tab", async () => {
+    const { context, soon } = withNvda('', ['tab']);
+    await expect(
+      soon(
+        screenReaderCommands.uniScreenReaderStart(context).catch(
+          // Caught at once: it rejects while the clock still runs.
+          (error: Error) => error.message,
+        ),
+      ),
+    ).resolves.toContain(
+      'NVDA could not enter the page in browse mode. Its mode: none said. Its focus: UniAria document.',
+    );
+  });
+
+  it('fails when NVDA says nothing of its mode', async () => {
+    const { context, reader, soon } = withNvda('');
+    reader.isSilent = true;
+    await expect(
+      soon(
+        screenReaderCommands
+          .uniScreenReaderStart(context)
+          .catch((error: Error) => error.message),
+      ),
+    ).resolves.toContain('Its mode: none said');
+  });
+
+  it('moves its cursor out of a text field, and says nothing of the mode', async () => {
+    const { context, change, says, keys, soon, start } = withNvda('');
+    await start();
+    // As NVDA does by itself when a field gets focus.
+    change('focus', false);
+    await vi.advanceTimersByTimeAsync(100);
     keys.set('next', () => says('Storage, progress bar, 37 percent'));
     const performed = vi.mocked(nvda.perform);
     performed.mockClear();
@@ -212,12 +319,27 @@ describe('with NVDA', () => {
   });
 
   it('presses no Escape where it can move already', async () => {
-    const { context, soon, start } = withNvda('', false);
+    const { context, soon, start } = withNvda('');
     await start();
     const performed = vi.mocked(nvda.perform);
     performed.mockClear();
     await soon(screenReaderCommands.uniScreenReaderNext(context));
     expect(performed).not.toHaveBeenCalled();
+    await screenReaderCommands.uniScreenReaderStop(context);
+  });
+
+  it('says so when its cursor cannot move', async () => {
+    const { context, change, soon, start } = withNvda('');
+    await start();
+    change('focus', true);
+    await vi.advanceTimersByTimeAsync(100);
+    await expect(
+      soon(
+        screenReaderCommands
+          .uniScreenReaderNext(context)
+          .catch((error: Error) => error.message),
+      ),
+    ).resolves.toContain('NVDA stays in focus mode');
     await screenReaderCommands.uniScreenReaderStop(context);
   });
 });
