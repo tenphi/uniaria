@@ -89,7 +89,8 @@ Not part of this spec:
 - **Token completion in a `<textarea>`** (UI Kit's CommandTextArea). It
   needs a textbox role, since HTML allows no other role on a `<textarea>`,
   and a query that is the word at the caret rather than the whole text.
-- **A command palette** (CommandMenu): it waits for Menu.
+- **A command palette** (CommandMenu): see the
+  [CommandPalette spec](./command-palette/spec.md).
 - **An Autocomplete for any collection.** React Aria's drives menus and
   grids through DOM events. UniAria's composes Listbox; Menu decides how it
   joins.
@@ -1453,7 +1454,7 @@ The unchanged suites are what catch a difference.
 | SearchComboBox                                  | TextInputBase and ListBox; a state counter bumped on every highlight move to render the input again  | Autocomplete (popup) and Popover in a definition, clearing the text on `action`                       |
 | TagInput                                        | Its own virtual focus (`setActiveOption`)                                                            | TagField: Autocomplete (popup, multiple), Popover and the tags (Combobox spec, Resolved questions 16) |
 | CommandTextArea                                 | `role="combobox"` on a `<textarea>`, which HTML doesn't allow; the query is a token                  | Later ([Summary](#summary))                                                                           |
-| CommandMenu                                     | A searchbox in front of a menu, with virtual focus                                                   | Later, with Menu                                                                                      |
+| CommandMenu                                     | A searchbox in front of a menu, with virtual focus                                                   | CommandList and CommandPalette ([CommandPalette spec](./command-palette/spec.md))                     |
 | TextInput, TextArea, SearchInput, PasswordInput | TextInputBase, with the buffered value added to each field                                           | TextField, with TextInput inside; search and password buttons are the consumer's (TextField spec)     |
 | NumberInput                                     | TextInputBase, with its own text                                                                     | NumberField: Field and NumberInput                                                                    |
 | SliderInput (a bare NumberInput, not in a form) | NumberInput with `isBare` and `insideForm={false}`; unused and not exported                          | NumberInput, composed in the slider                                                                   |
