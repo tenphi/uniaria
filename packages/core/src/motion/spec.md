@@ -32,8 +32,9 @@ The owner asked for it on 2026-12-22, with
 ## Principles
 
 - **UniAria moves, the consumer decides how it looks.** The consumer picks
-  the spring and what moves. UniAria has no default motion; only
-  `@uniaria/styles` does.
+  the spring and what moves. UniAria has no default motion, with one exception:
+  the spring that moves a Drawer, however it opens, closes or is let go (owner,
+  2026-12-24, the Drawer spec). The rest is `@uniaria/styles`'.
 - **No renders.** Motion goes straight to the element, as all internal state
   does.
 - **The Web Animations API plays it, not a frame loop.** `linear()` easing is

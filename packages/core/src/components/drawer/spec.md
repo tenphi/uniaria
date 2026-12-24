@@ -1,8 +1,6 @@
 # Drawer spec
 
-Status: proposed
-
-Five questions wait for the owner: [Open questions](#open-questions).
+Status: approved by @tenphi on 2026-12-24
 
 ## Summary
 
@@ -45,8 +43,7 @@ Each with its own scenarios and pull requests, scenarios first:
 2. **Snap points,** with the handle and what is below the screen.
 3. **The keyboard on a phone.**
 
-A later step, if the owner agrees: a drawer that leaves the page usable
-(question 2).
+Later, as a step of its own: a drawer that leaves the page usable ([question 2](#resolved-questions)).
 
 ### Not part of it
 
@@ -447,33 +444,33 @@ The test page named the handle "Height".
 Only Chromium on a computer, with emulated touches, and VoiceOver on macOS and NVDA on Windows
 were used. These need a real phone. Each has its source:
 
-| Claim or question                                                                                                                              | What it rests on                                                                                                                          |
-| ---------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| iOS Safari decides from the first `touchmove` who gets the gesture                                                                             | UI SDK's source, and a W3C mailing list post from 2011                                                                                    |
-| iOS Safari sends touch events while it scrolls, so a pull can go on into the drawer                                                            | UI SDK's source                                                                                                                           |
-| VoiceOver's two-finger scrub closes the drawer                                                                                                 | WebKit's source: it sends the page an Escape key                                                                                          |
-| VoiceOver on iOS: a swipe up or down on the handle changes the size                                                                            | WebKit's source: it sends arrow keys, always Up or Right for "more". So in a drawer at the top or the right edge, "more" makes it smaller |
-| VoiceOver on iOS: a double tap on the handle goes to the next size                                                                             | WebKit's source: it presses the element                                                                                                   |
-| TalkBack: whether a swipe changes the size                                                                                                     | Not known. Chromium sends keys only behind a flag. Without it, a slider that isn't an `<input>` doesn't move                              |
-| TalkBack: a double tap on the handle goes to the next size                                                                                     | Not known, expected: it is a click                                                                                                        |
-| VoiceOver and TalkBack go from element to element without moving focus, so they can reach content below the screen and the drawer doesn't grow | How they work. The way out is the handle, which is first in the drawer                                                                    |
-| Android's back closes the drawer                                                                                                               | Dialog's spec                                                                                                                             |
-| Pull to refresh stays off                                                                                                                      | A drag prevents the touch. For scrolling content, how `overscroll-behavior` is specified                                                  |
-| The keyboard on iOS and Android                                                                                                                | `trackViewport`, tested with a stub only                                                                                                  |
-| iOS 26 shows the page below Safari's toolbar, so a closing drawer may show there                                                               | UI SDK's source: it moves a closed sheet 120 px further                                                                                   |
-| How smooth a drag is on an iPhone                                                                                                              | UI SDK's source: 60 frames a second                                                                                                       |
+| Claim or question                                                                                                                              | What it rests on                                                                                                                                                                                                                                                            |
+| ---------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| iOS Safari decides from the first `touchmove` who gets the gesture                                                                             | UI SDK's source, and a W3C mailing list post from 2011                                                                                                                                                                                                                      |
+| iOS Safari sends touch events while it scrolls, so a pull can go on into the drawer                                                            | UI SDK's source                                                                                                                                                                                                                                                             |
+| VoiceOver's two-finger scrub closes the drawer                                                                                                 | WebKit's source: it sends the page an Escape key                                                                                                                                                                                                                            |
+| VoiceOver on iOS: a swipe up or down on the handle changes the size                                                                            | WebKit's source: it sends arrow keys. For "more" that is Up, or for a drawer from the side Right (Left on a device in a right-to-left language). So "more" makes some drawers smaller: at the top, at the right edge, and at the left edge on a right-to-left device (#530) |
+| VoiceOver on iOS: a double tap on the handle goes to the next size                                                                             | WebKit's source: it presses the element                                                                                                                                                                                                                                     |
+| TalkBack: whether a swipe changes the size                                                                                                     | Not known. Chromium sends keys only behind a flag. Without it, a slider that isn't an `<input>` doesn't move                                                                                                                                                                |
+| TalkBack: a double tap on the handle goes to the next size                                                                                     | Not known, expected: it is a click                                                                                                                                                                                                                                          |
+| VoiceOver and TalkBack go from element to element without moving focus, so they can reach content below the screen and the drawer doesn't grow | How they work. The way out is the handle, which is first in the drawer                                                                                                                                                                                                      |
+| Android's back closes the drawer                                                                                                               | Dialog's spec                                                                                                                                                                                                                                                               |
+| Pull to refresh stays off                                                                                                                      | A drag prevents the touch. For scrolling content, how `overscroll-behavior` is specified                                                                                                                                                                                    |
+| The keyboard on iOS and Android                                                                                                                | `trackViewport`, tested with a stub only                                                                                                                                                                                                                                    |
+| iOS 26 shows the page below Safari's toolbar, so a closing drawer may show there                                                               | UI SDK's source: it moves a closed sheet 120 px further                                                                                                                                                                                                                     |
+| How smooth a drag is on an iPhone                                                                                                              | UI SDK's source: 60 frames a second                                                                                                                                                                                                                                         |
 
 The close button and Escape don't depend on any of these.
 
 ## Changes outside this spec
 
-| Change                                                                                                                                                             | Cost for those who don't use a drawer |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------- |
-| Dialog, internal only: a way to close with the reason `drag`                                                                                                       | A few bytes                           |
-| Press: nothing. It already ends on a `dragstart`, which Drawer sends to what the finger pressed (probed with a UniAria button)                                     | None                                  |
-| Motion spec, if question 3 is (a): "UniAria has no default motion; only `@uniaria/styles` does." gets "except Drawer's spring, which finishes what a finger began" | None                                  |
-| ToastRegion's check for text under a mouse moves to `dom/`, for both                                                                                               | None                                  |
-| Change details: `drag`, `focus`, `press` and `step` also cover a drawer                                                                                            | None                                  |
+| Change                                                                                                                         | Cost for those who don't use a drawer |
+| ------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------- |
+| Dialog, internal only: a way to close with the reason `drag`                                                                   | A few bytes                           |
+| Press: nothing. It already ends on a `dragstart`, which Drawer sends to what the finger pressed (probed with a UniAria button) | None                                  |
+| Motion spec: its rule about default motion names Drawer's spring as the one exception                                          | None                                  |
+| ToastRegion's check for text under a mouse moves to `dom/`, for both                                                           | None                                  |
+| Change details: `drag`, `focus`, `press` and `step` also cover a drawer                                                        | None                                  |
 
 The dragging itself is a module that knows nothing of Dialog, so a later step can use it on
 Popover. It stays internal until then.
@@ -503,35 +500,34 @@ What it shares with ToastRegion's swipe and `createSwipeActions`:
 | Swipe from the edge to open  | no                           | no                                    | yes                      | no                       | no                 |
 | Another form on wide screens | the same element             | another component                     | not compared             | not compared             | `mobileType`       |
 
-## Open questions
+## Resolved questions
 
-For @tenphi. Each has a recommendation (⭐):
+Decided by @tenphi on 2026-12-24, all as recommended (✅):
 
 1. **A component of its own, or props on Dialog?**
-   - ⭐ (a) Its own, `drawer` and `<uni-drawer>`.
+   - ✅ (a) Its own, `drawer` and `<uni-drawer>`.
    - (b) Props on Dialog.
    - Why (a): with (b), every page with a Dialog loads the dragging too, over 4.5 kB more on
      21.8.
 2. **A drawer that leaves the page usable, such as a sheet over a map?**
-   - ⭐ (a) Later, as a step of its own, built on Popover.
+   - ✅ (a) Later, as a step of its own, built on Popover.
    - (b) In the first version.
    - (c) Never.
    - Why (a): the browser's modal dialog always blocks the page, so this needs another base, and
      its own rules for Tab and for a press on the page.
 3. **Who moves the drawer?**
-   - ⭐ (a) UniAria, with a spring by default. You can change it or turn it off.
+   - ✅ (a) UniAria, with a spring by default. You can change it or turn it off.
    - (b) Your CSS, from a variable, as a swiped toast.
-   - Why it is a question: the Motion spec says that UniAria has no default motion. This would be
-     the first.
+   - Why it was a question: the Motion spec said that UniAria has no default motion. This is the first.
    - Why (a): with (b), a flick stops and starts again, every app has to write the motion itself, and the variable that is fast enough is registered for the whole page ([Why not a CSS variable](#why-not-a-css-variable)).
 4. **What is the handle for a screen reader?**
-   - ⭐ (a) A slider, as Splitter's. A tap still goes to the next size.
+   - ✅ (a) A slider, as Splitter's. A tap still goes to the next size.
    - (b) A button that goes to the next size, as UI SDK.
    - (c) Nothing, only a bar to drag.
    - Why (a): both screen readers say the new size by themselves. With (b), the first press said
      nothing new. (c) leaves people who can't drag without a way to change the size.
 5. **Swiping from the screen's edge to open it?**
-   - ⭐ (a) No.
+   - ✅ (a) No.
    - (b) Yes, as Base UI.
    - Why (a): phones use the side edges to go back and the bottom edge to go home. A button opens it,
      and an app can call `open()` from a gesture of its own.
