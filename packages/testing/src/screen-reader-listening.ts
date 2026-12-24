@@ -11,6 +11,8 @@
  *   stops what NVDA is saying, and takes over a second each time.
  * - **VoiceOver** only gives its last phrase, whenever asked. It is asked
  *   when a scenario wants to hear it, and may give what it said before.
+ *   After a key Guidepup asks it, and `askWithoutPauses()` makes it ask all
+ *   the time.
  */
 
 /** What this needs of Guidepup's VoiceOver. */
@@ -48,6 +50,27 @@ export function hearNvda(
     }
     return emit.call(this, type, ...details);
   };
+}
+
+/** What this needs of the constants in Guidepup's VoiceOver folder. */
+export interface VoiceOverPace {
+  APPROX_WORDS_PER_SECOND: number;
+}
+
+/**
+ * Makes Guidepup ask VoiceOver for its last phrase all the time after a key,
+ * by its own (private) constants. By itself it stops asking for as long as
+ * each phrase takes to say, up to a second. But VoiceOver's last phrase is the
+ * newest one it was given, not the one it is saying: three came within 220 ms,
+ * so the log missed any but the first and the last (#550).
+ */
+export function askWithoutPauses(pace: VoiceOverPace): void {
+  if (typeof pace.APPROX_WORDS_PER_SECOND !== 'number') {
+    throw new Error(
+      '[@uniaria/testing] Guidepup has no APPROX_WORDS_PER_SECOND any more: look at how its VoiceOverClient.js waits between two questions.',
+    );
+  }
+  pace.APPROX_WORDS_PER_SECOND = Infinity;
 }
 
 /** Something listening heard, once the log had `at` entries. */

@@ -1,13 +1,16 @@
 import { EventEmitter } from 'node:events';
+import { createRequire } from 'node:module';
 
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
+  askWithoutPauses,
   hearNvda,
   inOrder,
   listenToNvda,
   listenToVoiceOver,
 } from './screen-reader-listening';
+import type { VoiceOverPace } from './screen-reader-listening';
 
 describe('hearNvda', () => {
   /** Guidepup's client: it emits what NVDA says from inside the class. */
@@ -45,6 +48,59 @@ describe('hearNvda', () => {
       'Undo available, press F8',
     ]);
     expect(await listening.heard()).toEqual([]);
+  });
+});
+
+describe('askWithoutPauses', () => {
+  const file = (name: string): unknown =>
+    createRequire(import.meta.url)(
+      `@guidepup/guidepup/lib/macOS/VoiceOver/${name}.js`,
+    );
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('makes Guidepup’s own client record phrases that follow fast', async () => {
+    vi.useFakeTimers();
+    // Guidepup's client, with a VoiceOver that gets a phrase every 110 ms, as
+    // measured on macOS.
+    const said = [
+      'Search commands',
+      'Change theme, 3 options',
+      'Light (1 of 3)',
+    ];
+    let from = 0;
+    const answer = () =>
+      Promise.resolve(said[Math.floor((Date.now() - from) / 110)] ?? said[2]!);
+    Object.assign(file('lastSpokenPhrase') as object, {
+      lastSpokenPhrase: answer,
+    });
+    Object.assign(file('itemText') as object, { itemText: answer });
+    const { VoiceOverClient } = file('VoiceOverClient') as {
+      VoiceOverClient: new () => {
+        enqueueAndTap(
+          action: () => void,
+          options: { capture: true },
+        ): Promise<{ spokenPhrase: string }>;
+      };
+    };
+    askWithoutPauses(file('constants') as VoiceOverPace);
+    const recording = new VoiceOverClient().enqueueAndTap(
+      () => {
+        from = Date.now();
+      },
+      { capture: true },
+    );
+    await vi.advanceTimersByTimeAsync(10_000);
+    const { spokenPhrase } = await recording;
+    expect(spokenPhrase).toBe(said.join('. '));
+  });
+
+  it('says so when Guidepup no longer has what it changes', () => {
+    expect(() => askWithoutPauses({} as VoiceOverPace)).toThrow(
+      /APPROX_WORDS_PER_SECOND/,
+    );
   });
 });
 
