@@ -48,6 +48,7 @@ import {
   commandListDialogConformance,
   commandListPopoverConformance,
 } from './command-list/overlay.conformance';
+import { commandPaletteConformance } from './command-palette/command-palette.conformance';
 import { dialogConformance } from './dialog/dialog.conformance';
 import { dialogItemsConformance } from './dialog/items.conformance';
 import { disclosureConformance } from './disclosure/disclosure.conformance';
@@ -119,6 +120,7 @@ export {
   commandListDialogConformance,
   commandListHighlightConformance,
   commandListPopoverConformance,
+  commandPaletteConformance,
   dialogConformance,
   dialogItemsConformance,
   disclosureConformance,
@@ -190,6 +192,10 @@ export type {
   CommandListProps,
   CommandListState,
 } from './command-list/types';
+export type {
+  CommandPaletteProps,
+  CommandPaletteState,
+} from './command-palette/types';
 export type {
   DialogDismissEvent,
   DialogProps,
@@ -408,4 +414,6 @@ export const suites = [
   commandListHighlightConformance,
   commandListDialogConformance,
   commandListPopoverConformance,
+  // Step 2: CommandPalette (phase 49).
+  commandPaletteConformance,
 ];

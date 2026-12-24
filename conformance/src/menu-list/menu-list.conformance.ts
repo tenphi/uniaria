@@ -24,6 +24,7 @@ import { defineConformance, h } from '@uniaria/testing';
 import type { Mounted, TemplateNode } from '@uniaria/testing';
 import { expect } from 'vitest';
 
+import { onPlatform } from '../calendar/fixtures';
 import {
   ACTION_KEYS,
   ACTIONS,
@@ -219,6 +220,28 @@ export const menuListConformance = defineConformance<
           false,
         );
       },
+      PHASE,
+    );
+
+    scenario(
+      "on a Mac, a shortcut's keys are said as a Mac's (#517)",
+      ({ mount }) =>
+        onPlatform('MacIntel', async () => {
+          const items: MenuItem[] = [
+            { key: 'copy', textValue: 'Copy', shortcut: 'mod+c' },
+          ];
+          const mounted = await mount({
+            template: list({ items }),
+            props: { items, ...NAMED },
+          });
+          const copy = item(mounted, 'copy');
+          await expect
+            .poll(() => copy.getAttribute('aria-keyshortcuts'))
+            .toBe('Meta+C');
+          await expect
+            .poll(() => referencedText(copy, 'aria-describedby'))
+            .toBe('Command C');
+        }),
       PHASE,
     );
 
