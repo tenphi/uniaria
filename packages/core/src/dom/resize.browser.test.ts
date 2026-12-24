@@ -317,6 +317,16 @@ describe('createResize placement and handles', () => {
       // The top edge can go up 20 px.
       'aria-valuemax': '80',
     });
+    // Not as they move, for VoiceOver's "more" (#530): the bottom edge doesn't
+    // say it is vertical, and the left one does.
+    expect(sliderOf(handle('a', 's'))).toMatchObject({
+      'aria-orientation': null,
+      'aria-valuenow': '60',
+    });
+    expect(sliderOf(handle('a', 'w'))).toMatchObject({
+      'aria-orientation': 'vertical',
+      'aria-valuenow': '100',
+    });
     // A corner has no orientation; its value is the width.
     expect(sliderOf(handle('a', 'se'))).toMatchObject({
       'aria-orientation': null,
@@ -831,6 +841,35 @@ describe('createResize with the keyboard', () => {
     expect(changes).toHaveLength(3);
     // The focused slider speaks for itself.
     expect(messages).toEqual([]);
+  });
+
+  it('takes the keys VoiceOver sends for "more" and "less" on each edge', () => {
+    const { handle, api } = mount();
+    const size = () => {
+      const { width, height } = api.resize.box('a')!;
+      return [width, height];
+    };
+    // WebKit goes by what the handle says of itself (#530).
+    for (const [edge, wider, higher] of [
+      ['n', 0, 1],
+      ['e', 1, 0],
+      ['s', 0, 1],
+      ['w', 1, 0],
+    ] as const) {
+      const node = handle('a', edge);
+      const isVertical = node.getAttribute('aria-orientation') === 'vertical';
+      const [more, less] = isVertical
+        ? ['ArrowUp', 'ArrowDown']
+        : ['ArrowRight', 'ArrowLeft'];
+      const [width, height] = size() as [number, number];
+      expect(key(node, more!).defaultPrevented, edge).toBe(true);
+      expect(size(), `${edge}: more`).toEqual([width + wider, height + higher]);
+      key(node, less!);
+      expect(size(), `${edge}: less`).toEqual([width, height]);
+    }
+    // The other two edges leave the other arrows alone.
+    expect(key(handle('a', 'n'), 'ArrowRight').defaultPrevented).toBe(false);
+    expect(key(handle('a', 'e'), 'ArrowDown').defaultPrevented).toBe(false);
   });
 
   it('moves a corner on both axes, keeping the opposite edges', () => {

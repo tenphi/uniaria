@@ -133,9 +133,11 @@
 
 [data-uni="drawer"]:where(:is([data-exiting], [data-open])) { overflow: auto; display: flex; gap: calc(1.5 * var(--uni-gap)); flex-flow: column; }
 
-[data-uni="drawer"]:where(:is([data-side="bottom"], [data-side="top"])) { inline-size: min(100dvw, 40rem); min-inline-size: initial; max-inline-size: initial; block-size: fit-content; min-block-size: initial; max-block-size: calc(100dvh - calc(4 * var(--uni-gap))); }
+[data-uni="drawer"]:where(:is([data-side="bottom"], [data-side="top"])) { inline-size: min(100dvw, 40rem); min-inline-size: initial; max-inline-size: initial; }
 
-[data-uni="drawer"]:where([data-side="bottom"]) { margin: auto auto 0 auto; border-radius: calc(var(--uni-radius) + calc(0.5 * var(--uni-gap))) calc(var(--uni-radius) + calc(0.5 * var(--uni-gap))) 0 0; }
+[data-uni="drawer"]:where([data-side="bottom"]:not([data-keyboard])) { block-size: fit-content; min-block-size: initial; max-block-size: calc(100dvh - var(--keyboard-inset, 0px) - calc(4 * var(--uni-gap))); }
+
+[data-uni="drawer"]:where([data-side="bottom"]) { margin: auto auto 0 auto; border-radius: calc(var(--uni-radius) + calc(0.5 * var(--uni-gap))) calc(var(--uni-radius) + calc(0.5 * var(--uni-gap))) 0 0; inset: auto 0 var(--keyboard-inset, 0px) 0; }
 
 @media (prefers-contrast: more) {
   [data-uni="drawer"] { border: var(--uni-border-width) solid var(--uni-border-color); }
@@ -177,9 +179,11 @@
   [data-uni="drawer"] [data-element="Handle"]:where(:not([data-uni="drawer"] [data-uni]:not([data-uni="drawer"]) *)):where([data-focus-visible]) { outline: var(--uni-outline-width) solid highlight; outline-offset: calc(calc(-1.5 * var(--uni-outline-width))); }
 }
 
-[data-uni="drawer"]:where(:is([data-side="end"], [data-side="start"])) { inline-size: 22.5rem; min-inline-size: initial; max-inline-size: calc(100dvw - calc(6 * var(--uni-gap))); block-size: auto; min-block-size: 100dvh; max-block-size: 100dvh; border-radius: 0px; }
+[data-uni="drawer"]:where(:is([data-side="end"], [data-side="start"])) { inline-size: 22.5rem; min-inline-size: initial; max-inline-size: calc(100dvw - calc(6 * var(--uni-gap))); border-radius: 0px; block-size: auto; min-block-size: 100dvh; max-block-size: 100dvh; }
 
-[data-uni="drawer"]:where([data-side="top"]) { margin: 0 auto auto auto; border-radius: 0 0 calc(var(--uni-radius) + calc(0.5 * var(--uni-gap))) calc(var(--uni-radius) + calc(0.5 * var(--uni-gap))); }
+[data-uni="drawer"]:where([data-keyboard][data-side="bottom"]) { block-size: fit-content; min-block-size: initial; max-block-size: calc(var(--visual-viewport-height, 100dvh) - calc(4 * var(--uni-gap))); }
+
+[data-uni="drawer"]:where([data-side="top"]) { margin: 0 auto auto auto; border-radius: 0 0 calc(var(--uni-radius) + calc(0.5 * var(--uni-gap))) calc(var(--uni-radius) + calc(0.5 * var(--uni-gap))); block-size: fit-content; min-block-size: initial; max-block-size: calc(100dvh - calc(4 * var(--uni-gap))); }
 
 [data-uni="drawer"]:where([data-side="end"]) { margin-inline: auto 0; }
 

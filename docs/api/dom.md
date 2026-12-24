@@ -1314,7 +1314,9 @@ window might have all eight, a dashboard widget only `se`.
   one another person deleted, stays gone. A drag ends a press you passed to
   `itemProps()` without pressing, as the browser's own drag does.
 - **Keyboard.** Arrows on a focused handle move its edges a step, with
-  Shift a large step; an edge handle answers along its own axis. On an edge
+  Shift a large step; an edge handle answers along its own axis. On `s`,
+  ArrowRight and ArrowLeft make the box larger and smaller too, and on `w`
+  ArrowUp and ArrowDown do (see Screen readers). On an edge
   handle, Home and End take the box to its smallest and largest size, and
   Page Up and Page Down move the edge a large step: up and down for `n` and
   `s`, growing and shrinking for `e` and `w`. Alt with an arrow on the box
@@ -1330,7 +1332,10 @@ window might have all eight, a dashboard widget only `se`.
   and `s`), its text the size. Render each as an empty element with an
   `aria-label`, like "Bottom right corner", not a `<button>`, which can't be
   a slider. The value follows the saved box, not the draft, so a drag is
-  heard once. A move, a drawn box and a call from code are announced: "Mail
+  heard once. `aria-orientation` isn't always the way an edge moves: `s` has
+  none, and `w` says it is vertical. Safari turns VoiceOver's "more" into
+  ArrowUp for a vertical slider and into ArrowRight for any other, which
+  would make the box smaller there. A move, a drawn box and a call from code are announced: "Mail
   moved to 120, 40.", "Mail resized to 240 by 160.".
 - **Touch.** Handles, and boxes that move, get `touch-action: none` inline
   unless they have an inline value. `resizeCursors` lists the cursor that
@@ -3743,7 +3748,11 @@ returned cleanup runs, which removes them:
 .sheet {
   position: fixed;
   bottom: var(--keyboard-inset, 0px);
-  max-height: calc(var(--visual-viewport-height, 100dvh) - 2rem);
+  max-height: calc(100dvh - var(--keyboard-inset, 0px) - 2rem);
+}
+/* Only with a keyboard: zooming in makes this height smaller too. */
+.sheet[data-keyboard] {
+  max-height: calc(var(--visual-viewport-height) - 2rem);
 }
 ```
 
