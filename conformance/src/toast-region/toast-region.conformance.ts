@@ -85,6 +85,19 @@ function isInTopLayer(element: Element): boolean {
 /** Long enough for an announcement to reach its live region and be heard. */
 const settle = () => pause(500);
 
+/** What is in the document's live regions, read already or not. */
+const liveText = () =>
+  Array.from(
+    document.querySelectorAll('[aria-live]'),
+    (live) => live.textContent,
+  ).join(' ');
+
+/** Fades the dialog out, so focus comes back a moment after it closes. */
+const FADE = `
+  .sc-dialog { transition: opacity 200ms }
+  .sc-dialog[data-exiting] { opacity: 0 }
+`;
+
 /**
  * Makes the page look hidden, as another tab does, until the returned
  * function shows it again.
@@ -110,19 +123,34 @@ function hidePage(): () => void {
   };
 }
 
+interface DialogOptions {
+  readonly hasRegion?: boolean;
+  readonly rootClass?: string;
+  /** What comes before the page, as a stylesheet. */
+  readonly head?: readonly TemplateNode[];
+  /** Hears the dialog ask to open or close. */
+  readonly onOpenChange?: (isOpen: unknown) => void;
+}
+
 /**
  * The page with a dialog "Settings", which holds a region of its own for
  * the same queue unless `hasRegion` is off.
  */
 function withDialog(
   queue: ToastQueue,
-  { hasRegion = true, rootClass = '' } = {},
+  {
+    hasRegion = true,
+    rootClass = '',
+    head = [],
+    onOpenChange = () => undefined,
+  }: DialogOptions = {},
 ): TemplateNode[] {
   return [
+    ...head,
     ...page({ rootClass }),
     nested(
       'dialog',
-      {},
+      { onOpenChange },
       h('button', { part: 'trigger' }, 'Settings'),
       h(
         'dialog',
@@ -146,7 +174,7 @@ interface DialogSetup extends Setup {
 
 async function setUpDialog(
   { mount, create }: Context,
-  options?: { readonly hasRegion?: boolean; readonly rootClass?: string },
+  options?: DialogOptions,
 ): Promise<DialogSetup> {
   const queue = create<ToastQueue>('createToastQueue');
   const mounted = await mount({
@@ -1415,6 +1443,30 @@ export const toastRegionConformance = defineConformance<
     );
 
     scenario(
+      'a toast that was read is in no live region once a dialog opens or closes, or NVDA reads it again (#266)',
+      async (context) => {
+        const setup = await setUpDialog(context);
+        const { queue, dialog, trigger } = setup;
+        const { id } = await put(setup, { title: 'Saved' });
+        await expect.poll(liveText).toContain('Saved');
+        await context.pointer.click(trigger);
+        await expect.poll(() => placeOf(setup, id)).toBe('dialog');
+        await settle();
+        expect(liveText()).not.toContain('Saved');
+
+        queue.add({ title: 'Sent' });
+        await expect.poll(liveText).toContain('Sent');
+        await context.pointer.click(
+          dialog.querySelector(partSelector('dialog', 'close'))!,
+        );
+        await expect.poll(() => placeOf(setup, id)).toBe('page');
+        await settle();
+        expect(liveText()).not.toContain('Sent');
+      },
+      PHASE,
+    );
+
+    scenario(
       'without a region in the dialog, a toast is read and waits in the page',
       async (context) => {
         const setup = await setUpDialog(context, { hasRegion: false });
@@ -1680,6 +1732,42 @@ export const toastRegionConformance = defineConformance<
         expect.soft(await screenReader.spoken()).toMatch(heard.action);
         await screenReader.press('Tab');
         expect.soft(await screenReader.spoken()).toMatch(heard.close);
+      },
+      { ...PHASE, needs: ['screenReader'] },
+    );
+
+    scenario(
+      'reads a toast sent as a dialog fades out, each time (#266)',
+      async (context) => {
+        const { screenReader } = context;
+        let send = (): void => undefined;
+        const { mounted, queue, dialog, trigger } = await setUpDialog(context, {
+          head: [h('style', null, FADE)],
+          onOpenChange: (isOpen) => {
+            if (!isOpen) send();
+          },
+        });
+        const close = dialog.querySelector<HTMLElement>(
+          partSelector('dialog', 'close'),
+        )!;
+        let title = '';
+        send = () => queue.add({ title });
+        await screenReader.startFrom(byId(mounted, 'field'));
+        for (const number of [1, 2, 3]) {
+          title = `Saved ${number}`;
+          trigger.focus();
+          await screenReader.press('Enter');
+          await expect.poll(() => dialog.matches(':modal')).toBe(true);
+          close.focus();
+          await screenReader.press('Enter');
+          let spoken = '';
+          await expect
+            .poll(async () => (spoken += await screenReader.spoken()), {
+              timeout: 10_000,
+            })
+            .toContain(title);
+          expect(document.activeElement).toBe(trigger);
+        }
       },
       { ...PHASE, needs: ['screenReader'] },
     );
