@@ -1,0 +1,24 @@
+<form id="verify">
+  <uni-one-time-code-field id="code" submit-on-complete>
+    <div data-uni="one-time-code-field">
+      <label data-element="Label">Security code</label>
+      <div data-element="Wrapper">
+        <span data-element="Slot" data-key="0"></span>
+        <span data-element="Slot" data-key="1"></span>
+        <span data-element="Slot" data-key="2"></span>
+        <span data-element="Slot" data-key="3"></span>
+        <span data-element="Slot" data-key="4"></span>
+        <span data-element="Slot" data-key="5"></span>
+        <input
+          data-element="Input"
+          name="code"
+          autocomplete="one-time-code"
+          inputmode="numeric"
+        />
+      </div>
+      <p data-element="Description">Try 482-915. It is sent once it is full.</p>
+      <p data-element="Error">That code is wrong.</p>
+    </div>
+  </uni-one-time-code-field>
+  <p id="log" role="status"></p>
+</form>

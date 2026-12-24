@@ -56,14 +56,14 @@ visible label, leave the `label` part out and use `labelledBy`.
 
 ## Anatomy
 
-| Part                          | Element             | Attributes UniAria owns                                                                                                                                                           | Notes                                                                    |
-| ----------------------------- | ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
-| root                          | any; usually `div`  | state attributes                                                                                                                                                                  | Around the others.                                                       |
-| label                         | `label`             | Field's                                                                                                                                                                           |                                                                          |
-| wrapper                       | any; usually `div`  | `dir="ltr"` (unless it has one), state attributes                                                                                                                                 | The box around the input and the slots. Give it `position: relative`.    |
-| input                         | `input`             | Field's and TextInput's, `autocomplete="one-time-code"`, `inputmode`, `autocapitalize`, `autocorrect`, `spellcheck`, and the inline styles of [Hiding the text](#hiding-the-text) | Lies over the slots. Your own `autocomplete` or `inputmode` wins.        |
-| slot                          | any; usually `span` | `aria-hidden="true"`, state attributes; **element-owned content**: its character                                                                                                  | An item part. Its key is its index, from `"0"`. Render `length` of them. |
-| description, error, errorText | any                 | Field's                                                                                                                                                                           | Optional.                                                                |
+| Part                          | Element             | Attributes UniAria owns                                                                                                                                                           | Notes                                                                                        |
+| ----------------------------- | ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| root                          | any; usually `div`  | state attributes                                                                                                                                                                  | Around the others.                                                                           |
+| label                         | `label`             | Field's                                                                                                                                                                           |                                                                                              |
+| wrapper                       | any; usually `div`  | `dir="ltr"` (unless it has one), state attributes                                                                                                                                 | The box around the input and the slots. Give it `position: relative`.                        |
+| input                         | `input`             | Field's and TextInput's, `autocomplete="one-time-code"`, `inputmode`, `autocapitalize`, `autocorrect`, `spellcheck`, and the inline styles of [Hiding the text](#hiding-the-text) | Lies over the slots. Your own `autocomplete` or `inputmode`, written after the spread, wins. |
+| slot                          | any; usually `span` | `aria-hidden="true"`, state attributes; **element-owned content**: its character                                                                                                  | An item part. Its key is its index, from `"0"`. Render `length` of them.                     |
+| description, error, errorText | any                 | Field's                                                                                                                                                                           | Optional.                                                                                    |
 
 A separator between slots is your own markup, with `aria-hidden="true"`.
 
@@ -81,8 +81,16 @@ Field's (`name`, `isRequired`, `isInvalid`, `validate`, …), `isDisabled`,
 
 `inputmode` is `numeric` for digits, else `text`.
 
+Decided by the coordinating session, delegated by @tenphi on 2026-12-24:
+
+- **A value from props** is read as a pasted code is: without spaces and dashes, only
+  characters the field takes, at most `length` of them. It is shown and in the public
+  state so, with no event.
+- **`characters` changed later** is not a promise. Mount a second field instead.
+
 There is no prop for a hidden code: give the input `type="password"`, and the slots
-show "•". Both readers then keep the digits to themselves. That is for a PIN: whether a
+show "•". The slots follow a `type` that changes later, as with a "Show code" button
+(decided by the coordinating session, as above). Both readers then keep the digits to themselves. That is for a PIN: whether a
 phone still offers a code from a message there is not tested.
 
 ## Events
@@ -221,8 +229,15 @@ about them comes from the sources it names, and from UI SDK's code.
 
 ## The rest
 
-- **Server HTML:** the slots with the default code. Before JavaScript the input
-  already takes text.
+- **Server HTML:** the input lies over empty slots and shows its own text; the slots
+  take it over once the page is interactive. In React and Vue the HTML has the layout,
+  with `color: inherit`, and the hints (`autocomplete`, `inputmode`, `dir` and the like).
+  What hides the text, the caret and the outline comes once live. Decided by the
+  coordinating session, delegated by @tenphi on 2026-12-24: anyone's own CSS gets the
+  final layout from the start, and a phone offers the code before the scripts run.
+- **Custom elements** have only the page's markup until they are defined: the default
+  styles lay the input over the slots, the docs give the same as a snippet, and their
+  markup has `autocomplete="one-time-code"` and `inputmode="numeric"`.
 - **Idle cost:** none. It follows the selection only while focused.
 - **Agent bridge:** kind `otp-input`, UI SDK's name. Actions: `setValue` and `clear`.
   An agent can fill in the code, but never sees it: the bridge already hides every

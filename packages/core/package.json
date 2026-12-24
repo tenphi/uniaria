@@ -98,6 +98,11 @@
       "types": "./dist/number-field/index.d.ts",
       "default": "./dist/number-field/index.js"
     },
+    "./one-time-code-field": {
+      "uniaria-source": "./src/components/one-time-code-field/index.ts",
+      "types": "./dist/one-time-code-field/index.d.ts",
+      "default": "./dist/one-time-code-field/index.js"
+    },
     "./listbox": {
       "uniaria-source": "./src/components/listbox/index.ts",
       "types": "./dist/listbox/index.d.ts",

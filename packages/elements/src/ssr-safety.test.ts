@@ -22,6 +22,8 @@ const entries = {
   '@uniaria/elements/popover': () => import('./popover'),
   '@uniaria/elements/tooltip': () => import('./tooltip'),
   '@uniaria/elements/number-field': () => import('./number-field'),
+  '@uniaria/elements/one-time-code-field': () =>
+    import('./one-time-code-field'),
   '@uniaria/elements/listbox': () => import('./listbox'),
   '@uniaria/elements/select': () => import('./select'),
   '@uniaria/elements/autocomplete': () => import('./autocomplete'),

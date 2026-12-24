@@ -14,6 +14,7 @@ const entries = {
   '@uniaria/react/number-input': () => import('./number-input'),
   '@uniaria/react/text-field': () => import('./text-field'),
   '@uniaria/react/number-field': () => import('./number-field'),
+  '@uniaria/react/one-time-code-field': () => import('./one-time-code-field'),
   '@uniaria/react/checkbox': () => import('./checkbox'),
   '@uniaria/react/checkbox-group': () => import('./checkbox-group'),
   '@uniaria/react/switch': () => import('./switch'),

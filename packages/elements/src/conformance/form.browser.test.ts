@@ -10,6 +10,7 @@ import '../dialog';
 import '../field';
 import '../form';
 import '../number-field';
+import '../one-time-code-field';
 import '../radio';
 import '../radio-group';
 import '../select';
