@@ -39,6 +39,12 @@
  * handle's cursor shows on the whole page while it is hovered or dragged,
  * under any cursor of the consumer's.
  *
+ * Phase 52 (owner, 2026-12-24, #530): a vertical handle doesn't say that it
+ * is vertical, and Right and Left move it too, by its value. WebKit turns
+ * VoiceOver's "more" into an arrow key: Up for a slider that says it is
+ * vertical, which moves the handle up and makes the panel before smaller,
+ * and Right for any other.
+ *
  * Every scenario passes `panels`, which React needs and the element then
  * takes as set; reading panels from markup is the element's own test.
  *
@@ -78,6 +84,8 @@ const PHASE_39 = { phase: 39 } as const;
 /** The hit area, handles that cross, the page's cursor (owner, #362). */
 const PHASE_41 = { phase: 41 } as const;
 const TOUCH_41 = { phase: 41, needs: ['touch'] } as const;
+/** VoiceOver's "more" on a vertical handle (owner, #530). */
+const PHASE_52 = { phase: 52 } as const;
 
 const EVENTS = ['layoutChange', 'layoutCommit'];
 
@@ -585,15 +593,16 @@ export const splitterConformance = defineConformance<
     );
 
     scenario(
-      'vertical: the handle is a vertical slider and the panels stack',
+      "vertical: the panels stack, and the handle is a slider that doesn't say it is vertical",
       async ({ mount }) => {
         const mounted = await mount({
           template: splitter({ isVertical: true }),
           props: { panels: BOUNDED, orientation: 'vertical' },
         });
-        expect(handle(mounted, 'files').getAttribute('aria-orientation')).toBe(
-          'vertical',
-        );
+        const resizer = handle(mounted, 'files');
+        expect(resizer.getAttribute('role')).toBe('slider');
+        // For VoiceOver's "more" (#530).
+        expect(resizer.hasAttribute('aria-orientation')).toBe(false);
         expect(mounted.part().style.flexDirection).toBe('column');
         for (const element of [
           mounted.part(),
@@ -606,7 +615,7 @@ export const splitterConformance = defineConformance<
           panel(mounted, 'files').getBoundingClientRect().height,
         ).toBeCloseTo(100, 0);
       },
-      PHASE_39,
+      PHASE_52,
     );
 
     scenario(
@@ -867,23 +876,59 @@ export const splitterConformance = defineConformance<
     );
 
     scenario(
-      'vertical: Down and Up move the handle; Left and Right do nothing',
+      'vertical: Down and Up move the handle, and Right and Left too, by its value',
       async ({ mount, keyboard }) => {
         const mounted = await mount({
           template: splitter({ isVertical: true }),
           props: { panels: TWO, orientation: 'vertical' },
         });
         handle(mounted, 'files').focus();
-        await keyboard.press('ArrowDown');
-        expectLayout(mounted.state().layout, { files: 51, editor: 49 });
+        const keys = watchKeys(mounted);
+        try {
+          await keyboard.press('ArrowDown');
+          expectLayout(mounted.state().layout, { files: 51, editor: 49 });
+          await keyboard.press('ArrowUp');
+          await keyboard.press('ArrowUp');
+          expectLayout(mounted.state().layout, { files: 49, editor: 51 });
+          await keyboard.press('ArrowRight');
+          await keyboard.press('ArrowRight');
+          expectLayout(mounted.state().layout, { files: 51, editor: 49 });
+          await keyboard.press('ArrowLeft');
+          expectLayout(mounted.state().layout, { files: 50, editor: 50 });
+          expect(keys.prevented).toEqual({
+            ArrowDown: true,
+            ArrowUp: true,
+            ArrowRight: true,
+            ArrowLeft: true,
+          });
+        } finally {
+          keys.stop();
+        }
+        await keyboard.down('Shift');
         await keyboard.press('ArrowRight');
+        await keyboard.up('Shift');
+        expectLayout(mounted.state().layout, { files: 60, editor: 40 });
+      },
+      PHASE_52,
+    );
+
+    scenario(
+      'vertical, right to left: Left grows the panel before; Down and Up stay',
+      async ({ mount, keyboard }) => {
+        const mounted = await mount({
+          template: splitter({ isVertical: true, root: { dir: 'rtl' } }),
+          props: { panels: TWO, orientation: 'vertical' },
+        });
+        handle(mounted, 'files').focus();
         await keyboard.press('ArrowLeft');
         expectLayout(mounted.state().layout, { files: 51, editor: 49 });
-        await keyboard.press('ArrowUp');
-        await keyboard.press('ArrowUp');
+        await keyboard.press('ArrowRight');
+        await keyboard.press('ArrowRight');
         expectLayout(mounted.state().layout, { files: 49, editor: 51 });
+        await keyboard.press('ArrowDown');
+        expectLayout(mounted.state().layout, { files: 50, editor: 50 });
       },
-      PHASE,
+      PHASE_52,
     );
 
     scenario(
