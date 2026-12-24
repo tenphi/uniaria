@@ -101,8 +101,14 @@ interface Layout {
   readonly stops: readonly Stop[];
   /** The screen along the axis, in px. */
   readonly screen: number;
-  /** Whether it stands at the right edge, where Arrow Left makes it larger. */
-  readonly isAtRight: boolean;
+  /**
+   * Whether Up and Down go by the value though it moves sideways, and the
+   * handle says that it is vertical. VoiceOver's "more" is then Up. For a
+   * horizontal slider it is Right, or Left on a device in a right-to-left
+   * language, which would make some drawers smaller (#530). So all but the one
+   * at the left edge of a left-to-right page.
+   */
+  readonly hasUpAndDown: boolean;
 }
 
 /** What the handle says as a slider: shares of the screen, in percent. */
@@ -110,7 +116,8 @@ export interface SheetSlider {
   readonly now: number;
   readonly min: number;
   readonly max: number;
-  readonly isAtRight: boolean;
+  /** Whether it says that it is vertical, though it moves sideways. */
+  readonly hasUpAndDown: boolean;
 }
 
 export interface Sheet {
@@ -533,18 +540,18 @@ export function createSheet(
       }
     }
     found.sort((one, other) => one.size - other.size);
-    const isAtRight = !axis.isUpright && axis.sign > 0;
+    const hasUpAndDown = !axis.isUpright && (axis.sign > 0 || isRtl(element));
     const before = layout.get();
     if (
       before?.screen !== screen ||
-      before.isAtRight !== isAtRight ||
+      before.hasUpAndDown !== hasUpAndDown ||
       before.stops.length !== found.length ||
       before.stops.some(
         ({ point, size }, index) =>
           point !== found[index]!.point || size !== found[index]!.size,
       )
     ) {
-      setLayout({ stops: found, screen, isAtRight });
+      setLayout({ stops: found, screen, hasUpAndDown });
     }
   };
 
@@ -1051,7 +1058,7 @@ export function createSheet(
       now: share(current().size),
       min: share(known.stops[0]!.size),
       max: share(known.stops.at(-1)!.size),
-      isAtRight: known.isAtRight,
+      hasUpAndDown: known.hasUpAndDown,
     };
   };
   const isSlider = () => slider() !== null;
@@ -1067,8 +1074,9 @@ export function createSheet(
       return index - by * axis.sign;
     }
     // By the value, where the arrow VoiceOver sends for "more" would make it
-    // smaller (#530): Up and Down at the right, Right and Left at the top.
-    if (!axis.isUpright) return axis.sign > 0 ? index - by : null;
+    // smaller (#530): Up and Down (`hasUpAndDown`), and Right and Left at the
+    // top.
+    if (!axis.isUpright) return layout.get()?.hasUpAndDown ? index - by : null;
     if (axis.sign > 0) return null;
     return index + (isRtl(root()) ? -by : by);
   };

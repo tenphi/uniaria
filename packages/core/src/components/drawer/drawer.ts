@@ -300,12 +300,12 @@ export const drawer = defineBehavior({
           role: slider ? 'slider' : undefined,
           tabindex: slider ? '0' : undefined,
           // None at the top: VoiceOver's "more" is then Right, which makes
-          // it larger, and not Up, which makes it smaller. At the right it is
-          // the other way round, so it says vertical (#530).
+          // it larger, and not Up, which makes it smaller. Most that move
+          // sideways say vertical, for the other way round (#530).
           'aria-orientation':
             !slider || side === 'top'
               ? undefined
-              : isUpright || slider.isAtRight
+              : isUpright || slider.hasUpAndDown
                 ? 'vertical'
                 : 'horizontal',
           'aria-valuemin': slider?.min.toString(),

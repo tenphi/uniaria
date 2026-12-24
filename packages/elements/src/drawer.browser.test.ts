@@ -5,7 +5,15 @@
  * the attributes.
  */
 
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from 'vitest';
 import { commands, page, userEvent } from 'vitest/browser';
 import { pointer, releaseInput } from '@uniaria/testing/browser';
 
@@ -586,6 +594,28 @@ describe('snap points', () => {
     host.setAttribute('snap-points', 'full');
     await expect.poll(() => document.activeElement).toBe(root);
     expect(handle().hasAttribute('data-focus-visible')).toBe(false);
+  });
+
+  it('leaves Up and Down alone at the left edge of a left-to-right page', async () => {
+    mount('side="start" snap-points="100px full"');
+    host.open();
+    const size = () =>
+      Math.round(root.getBoundingClientRect().right) +
+      root.getAnimations().length;
+    await expect.poll(size, { timeout: 5000 }).toBe(100);
+    expect(handle().getAttribute('aria-orientation')).toBe('horizontal');
+    handle().focus();
+    const taken: string[] = [];
+    const note = (event: KeyboardEvent) => {
+      if (event.defaultPrevented) taken.push(event.key);
+    };
+    window.addEventListener('keydown', note);
+    onTestFinished(() => window.removeEventListener('keydown', note));
+    await userEvent.keyboard('{ArrowUp}{ArrowDown}');
+    expect(host.snapPoint).toBe('100px');
+    await userEvent.keyboard('{ArrowRight}');
+    expect(host.snapPoint).toBe('full');
+    expect(taken).toEqual(['ArrowRight']);
   });
 
   it('passes one on a flick', async () => {
