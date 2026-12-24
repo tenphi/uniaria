@@ -109,15 +109,36 @@ function registerProgress(view: Window & typeof globalThis): void {
   }
 }
 
-/** Whether `element` can scroll the way a finger moves by `by` px. */
-function canScroll(element: Element, isUpright: boolean, by: number): boolean {
-  if (isUpright) {
-    const max = element.scrollHeight - element.clientHeight;
-    return by > 0 ? element.scrollTop > 0.5 : element.scrollTop < max - 1;
-  }
-  const max = element.scrollWidth - element.clientWidth;
-  const left = element.scrollLeft + (isRtl(element) ? max : 0);
-  return by > 0 ? left > 0.5 : left < max - 1;
+/** An area that scrolls along the axis, inside the sheet or the sheet itself. */
+interface Scroller {
+  readonly element: Element;
+  /**
+   * It starts at its end and scrolls from 0 down to a negative offset, as a
+   * chat laid out with `column-reverse`, or a row in a right-to-left page.
+   */
+  readonly isReversed: boolean;
+}
+
+function isReversed(element: Element, isUpright: boolean): boolean {
+  const { display, flexDirection } = getComputedStyle(element);
+  const isFlexReversed = (direction: string) =>
+    display.endsWith('flex') && flexDirection === direction;
+  return isUpright
+    ? isFlexReversed('column-reverse')
+    : isFlexReversed('row-reverse') !== isRtl(element);
+}
+
+/** Whether it can scroll the way a finger moves by `by` px. */
+function canScroll(
+  { element, isReversed }: Scroller,
+  isUpright: boolean,
+  by: number,
+): boolean {
+  const [offset, max] = isUpright
+    ? [element.scrollTop, element.scrollHeight - element.clientHeight]
+    : [element.scrollLeft, element.scrollWidth - element.clientWidth];
+  const at = offset + (isReversed ? max : 0);
+  return by > 0 ? at > 0.5 : at < max - 1;
 }
 
 function isScroller(element: Element, isUpright: boolean): boolean {
@@ -146,6 +167,23 @@ function pathTo(target: Element, root: Element): Element[] {
     path.push(node);
   }
   return path;
+}
+
+/**
+ * Whether a point is in the sheet's box. Presses and touches on the backdrop
+ * are on the dialog as well, outside it.
+ */
+function isInside(
+  element: Element,
+  { clientX, clientY }: { clientX: number; clientY: number },
+): boolean {
+  const box = element.getBoundingClientRect();
+  return (
+    clientX >= box.left &&
+    clientX <= box.right &&
+    clientY >= box.top &&
+    clientY <= box.bottom
+  );
 }
 
 /** Whether `target` is in a popup or a dialog opened over the sheet. */
@@ -179,6 +217,8 @@ interface Gesture {
   readonly startY: number;
   /** Who has the finger, once its first move decided. */
   owner?: 'sheet' | 'content' | 'other';
+  /** What scrolls under the finger, read once, at its first move. */
+  scrollers?: readonly Scroller[];
   /** Where the finger was along the axis at the last move. */
   last: number;
   /** Where along the axis the sheet began to follow it. */
@@ -203,6 +243,8 @@ export function createSheet(
   let answer: ReturnType<typeof setTimeout> | undefined;
   /** It has been put somewhere since it was shown. */
   let isPlaced = false;
+  /** Forgets the finger on it, whatever it does next. */
+  let dropFinger: (() => void) | undefined;
 
   const root = () => partElement(ctx, part);
   const isSheet = () => options.side() !== 'none';
@@ -256,17 +298,20 @@ export function createSheet(
     reach = Math.max(0, distance);
   };
 
-  /** Follows the pointer: `moved` px toward the edge since the drag began. */
+  /**
+   * Follows the pointer: `moved` px toward the edge since the drag began. It
+   * resists past its place, and toward the edge when no drag may close it, but
+   * only from where it was caught, so it never jumps under the finger.
+   */
   const follow = (moved: number, time: number) => {
     const wanted = origin + moved;
     tracker.add(time, wanted);
-    const isPast = wanted < 0 || !options.isDismissable();
+    const nearest = Math.min(0, origin);
+    const farthest = options.isDismissable() ? Infinity : Math.max(0, origin);
+    const allowed = Math.min(farthest, Math.max(nearest, wanted));
+    const past = wanted - allowed;
     spring?.set(
-      valuesOf(
-        isPast
-          ? Math.sign(wanted) * rubberBand(Math.abs(wanted), ...BAND)
-          : wanted,
-      ),
+      valuesOf(allowed + Math.sign(past) * rubberBand(Math.abs(past), ...BAND)),
     );
   };
 
@@ -279,6 +324,13 @@ export function createSheet(
     dragging.set(true);
   };
 
+  /** Sends it out of sight, as large as it is by now. */
+  const leave = (speed?: number) => {
+    const element = root();
+    if (element) measure(element);
+    glide(reach, speed);
+  };
+
   /** Lets go of it at `speed`; `event` is what let go. */
   const release = (speed: number, event: Event, mayClose = true) => {
     dragging.set(false);
@@ -287,7 +339,7 @@ export function createSheet(
       glide(0, speed);
       return;
     }
-    glide(reach, speed);
+    leave(speed);
     if (!options.onDismiss(event)) {
       glide(0);
       return;
@@ -304,28 +356,34 @@ export function createSheet(
     glide(0);
   };
 
-  /** Who gets a finger that moved by `by` px along the axis. */
+  /** Whether what is under the finger can't scroll on, so the sheet moves. */
+  const isAtStart = ({ scrollers = [] }: Gesture, by: number) =>
+    by * axis.sign > 0 &&
+    !scrollers.some((each) => canScroll(each, axis.isUpright, by));
+
+  /** Who gets a finger whose first move is `by` px along the axis. */
   const ownerOf = (gesture: Gesture, by: number): Gesture['owner'] => {
     if (gesture.isOnHandle) return 'sheet';
     const element = root()!;
     const path = pathTo(gesture.target, element);
+    const { isUpright } = axis;
     if (
       path.some(
         (node) =>
-          !allowsPan(getComputedStyle(node).touchAction, axis.isUpright) ||
+          !allowsPan(getComputedStyle(node).touchAction, isUpright) ||
           node.matches('input[type="range"]'),
       ) ||
       isSelecting(gesture.target)
     ) {
       return 'other';
     }
-    const scrollers = [...path, element].filter((node) =>
-      isScroller(node, axis.isUpright),
-    );
-    if (scrollers.length === 0) return 'sheet';
-    const isTowardEdge = by * axis.sign > 0;
-    return isTowardEdge &&
-      !scrollers.some((node) => canScroll(node, axis.isUpright, by))
+    gesture.scrollers = [...path, element]
+      .filter((node) => isScroller(node, isUpright))
+      .map((node) => ({
+        element: node,
+        isReversed: isReversed(node, isUpright),
+      }));
+    return gesture.scrollers.length === 0 || isAtStart(gesture, by)
       ? 'sheet'
       : 'content';
   };
@@ -342,16 +400,7 @@ export function createSheet(
       const element = root();
       const target = event.target as Element;
       if (!element || event.defaultPrevented) return false;
-      // A press on the backdrop is on the dialog too, outside its box.
-      const box = element.getBoundingClientRect();
-      if (
-        event.clientX < box.left ||
-        event.clientX > box.right ||
-        event.clientY < box.top ||
-        event.clientY > box.bottom
-      ) {
-        return false;
-      }
+      if (!isInside(element, event)) return false;
       if (partElement(ctx, options.handle)?.contains(target)) return true;
       const path = pathTo(target, element);
       return (
@@ -394,6 +443,11 @@ export function createSheet(
         (touch) => touch.identifier === gesture?.id,
       );
 
+    dropFinger = () => {
+      gesture = null;
+      isHeld = false;
+    };
+
     const onStart = (event: TouchEvent) => {
       if (event.touches.length > 1) {
         // Two fingers are the browser's, to zoom.
@@ -406,7 +460,7 @@ export function createSheet(
       }
       const touch = event.changedTouches[0];
       const target = event.target as Element;
-      if (!touch || !canDrag()) return;
+      if (!touch || !canDrag() || !isInside(element, touch)) return;
       const isOnHandle =
         partElement(ctx, options.handle)?.contains(target) ?? false;
       // A finger moves a zoomed page around, except from the handle.
@@ -444,7 +498,7 @@ export function createSheet(
       } else if (gesture.owner === 'content') {
         const by = at - gesture.last;
         // The content is back at its start: the drawer goes on from here.
-        if (by !== 0 && ownerOf(gesture, by) === 'sheet') {
+        if (by !== 0 && isAtStart(gesture, by)) {
           gesture.owner = 'sheet';
           gesture.from = at;
           ctx.batch(begin);
@@ -493,7 +547,9 @@ export function createSheet(
       element.removeEventListener('touchmove', onMove);
       element.removeEventListener('touchend', onEnd);
       element.removeEventListener('touchcancel', onEnd);
-      if (gesture?.owner === 'sheet') dragging.set(false);
+      dropFinger?.();
+      dropFinger = undefined;
+      dragging.set(false);
     };
   };
 
@@ -558,20 +614,34 @@ export function createSheet(
     () => options.isShown() && isSheet(),
   );
 
+  /** Ends a drag that something other than its pointer ended. */
+  const endDrag = () => {
+    dropFinger?.();
+    drag.cancel();
+    dragging.set(false);
+  };
   ctx.watch(options.isOpen, (isOpen) => {
     clearTimeout(answer);
     if (!spring) return;
-    if (isOpen) glide(0);
-    else if (goal !== reach || dragging.get()) {
-      dragging.set(false);
-      drag.cancel();
-      glide(reach);
+    if (isOpen) {
+      glide(0);
+      return;
     }
+    const wasDragging = dragging.get();
+    endDrag();
+    // A swipe that closed it is on its way already.
+    if (goal !== reach || wasDragging) leave();
+  });
+  ctx.watch(options.isDragDisabled, (isDisabled) => {
+    if (!isDisabled || !spring || !options.isOpen()) return;
+    const isMoved = dragging.get();
+    endDrag();
+    if (isMoved || offset() !== goal) glide(goal);
   });
   ctx.watch(options.side, () => {
+    endDrag();
     const element = root();
     if (!spring || !element || !isSheet()) return;
-    drag.cancel();
     spring.set({ x: 0, y: 0 });
     measure(element);
     spring.set(valuesOf(0));

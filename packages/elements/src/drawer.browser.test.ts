@@ -6,11 +6,34 @@
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { commands } from 'vitest/browser';
+import type {} from '@uniaria/testing/browser';
 
 import './drawer';
 import type { UniDrawerElement } from './drawer';
 
-const hasTouch = typeof Touch === 'function';
+/** What the drawer reads of a finger. */
+interface Finger {
+  readonly identifier: number;
+  readonly clientX: number;
+  readonly clientY: number;
+}
+
+/**
+ * A touch event made of a plain one, since Firefox and WebKit on a computer
+ * have no touch events a page can make.
+ */
+function touchEvent(
+  type: string,
+  touches: readonly Finger[],
+  changedTouches: readonly Finger[],
+): Event {
+  return Object.assign(new Event(type, { bubbles: true, cancelable: true }), {
+    touches,
+    changedTouches,
+  });
+}
+
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 let host: UniDrawerElement;
@@ -49,26 +72,26 @@ async function open(): Promise<void> {
   await rests();
 }
 
-/** Fingers on the handle, `y` px down from its centre. */
+/** Where on the screen the first finger landed. */
+let landed = 0;
+
+/** Fingers on the handle, `y` px down from where the first one landed. */
 function touch(type: string, ys: readonly number[], changed = 0): Event {
   const target = root.querySelector('[data-element="Handle"]')!;
-  const box = target.getBoundingClientRect();
-  const all = ys.map(
-    (y, identifier) =>
-      new Touch({
-        identifier,
-        target,
-        clientX: 100 + identifier * 50,
-        clientY: box.top + 10 + y - shift(),
-      }),
-  );
+  if (type === 'touchstart' && changed === 0) {
+    landed = target.getBoundingClientRect().top + 10;
+  }
+  const all = ys.map((y, identifier) => ({
+    identifier,
+    clientX: 100 + identifier * 50,
+    clientY: landed + y,
+  }));
   const isOver = type === 'touchend' || type === 'touchcancel';
-  const event = new TouchEvent(type, {
-    bubbles: true,
-    cancelable: true,
-    touches: isOver ? all.filter((_, index) => index !== changed) : all,
-    changedTouches: [all[changed]!],
-  });
+  const event = touchEvent(
+    type,
+    isOver ? all.filter((_, index) => index !== changed) : all,
+    [all[changed]!],
+  );
   target.dispatchEvent(event);
   return event;
 }
@@ -87,7 +110,7 @@ afterEach(() => {
   document.body.replaceChildren();
 });
 
-describe.runIf(hasTouch)('letting go', () => {
+describe('letting go', () => {
   it('closes on a flick, before half its size', async () => {
     await open();
     const reasons: unknown[] = [];
@@ -151,7 +174,7 @@ describe.runIf(hasTouch)('letting go', () => {
   });
 });
 
-describe.runIf(hasTouch)('gestures that are no drag', () => {
+describe('gestures that are no drag', () => {
   it('lets go when a second finger lands, and never closes for it', async () => {
     await open();
     await drag([100, 200, 260]);
@@ -168,18 +191,8 @@ describe.runIf(hasTouch)('gestures that are no drag', () => {
     vi.spyOn(window.visualViewport!, 'scale', 'get').mockReturnValue(2);
     const text = root.querySelector('#text')!;
     const send = (target: Element, type: string, y: number) => {
-      const finger = new Touch({
-        identifier: 0,
-        target,
-        clientX: 50,
-        clientY: y,
-      });
-      const event = new TouchEvent(type, {
-        bubbles: true,
-        cancelable: true,
-        touches: [finger],
-        changedTouches: [finger],
-      });
+      const fingers = [{ identifier: 0, clientX: 50, clientY: y }];
+      const event = touchEvent(type, fingers, fingers);
       target.dispatchEvent(event);
       return event.defaultPrevented;
     };
@@ -205,19 +218,9 @@ async function swipe(target: Element, by = 60): Promise<boolean> {
   const x = box.left + box.width / 2;
   const from = box.top + box.height / 2;
   const send = (type: string, y: number) => {
-    const finger = new Touch({
-      identifier: 0,
-      target,
-      clientX: x,
-      clientY: from + y,
-    });
+    const fingers = [{ identifier: 0, clientX: x, clientY: from + y }];
     target.dispatchEvent(
-      new TouchEvent(type, {
-        bubbles: true,
-        cancelable: true,
-        touches: type === 'touchend' ? [] : [finger],
-        changedTouches: [finger],
-      }),
+      touchEvent(type, type === 'touchend' ? [] : fingers, fingers),
     );
   };
   send('touchstart', 0);
@@ -232,7 +235,7 @@ async function swipe(target: Element, by = 60): Promise<boolean> {
   return hasMoved;
 }
 
-describe.runIf(hasTouch)('who gets the finger', () => {
+describe('who gets the finger', () => {
   it('leaves it to a native range, and to selected text', async () => {
     mount('', '<input type="range" id="range" /><p id="text">Some text</p>');
     await open();
@@ -307,6 +310,139 @@ it('leaves a mouse press that something inside has taken', async () => {
   expect(press()).toBe(0);
 });
 
+/** How far the drawer's top edge is above the bottom of the screen. */
+const inView = () =>
+  document.documentElement.clientHeight - root.getBoundingClientRect().top;
+
+describe('a drawer that changes while it is open', () => {
+  it('leaves the screen whole after it grew', async () => {
+    await open();
+    root.style.height = '600px';
+    let left = Infinity;
+    const watch = () => {
+      if (!root.open) return;
+      left = Math.min(left, inView());
+      requestAnimationFrame(watch);
+    };
+    host.close();
+    watch();
+    await expect.poll(() => root.open, { timeout: 5000 }).toBe(false);
+    expect(left).toBeLessThan(20);
+  });
+
+  it('closes by a drag past half of what it grew to', async () => {
+    await open();
+    root.style.height = '600px';
+    await drag([60, 120, 200]);
+    await wait(60);
+    touch('touchend', [200]);
+    await rests();
+    expect(root.open).toBe(true);
+  });
+});
+
+describe('a drag that something else ends', () => {
+  it('glides out when the app closes it, whatever the finger does', async () => {
+    await open();
+    host.spring = { response: 1, dampingRatio: 1 };
+    await drag([50, 108]);
+    host.close();
+    await wait(30);
+    const at = shift();
+    touch('touchmove', [120]);
+    expect(root.hasAttribute('data-dragging')).toBe(false);
+    expect(shift()).toBeLessThan(at + 40);
+    await wait(100);
+    expect(root.open).toBe(true);
+    touch('touchend', [120]);
+    await expect.poll(() => root.open, { timeout: 5000 }).toBe(false);
+  });
+
+  it('goes back when dragging is turned off', async () => {
+    await open();
+    await drag([50, 108]);
+    host.isDragDisabled = true;
+    await wait(16);
+    touch('touchmove', [150]);
+    expect(root.hasAttribute('data-dragging')).toBe(false);
+    await rests();
+    touch('touchend', [150]);
+    expect(root.open).toBe(true);
+  });
+
+  it('is at its place when its side changes', async () => {
+    await open();
+    await drag([50, 108]);
+    host.side = 'end';
+    await wait(16);
+    touch('touchmove', [150]);
+    expect(root.hasAttribute('data-dragging')).toBe(false);
+    expect(getComputedStyle(root).translate).toMatch(/^(none|0px)/);
+    expect(shift()).toBe(0);
+  });
+});
+
+describe('caught where it may not stay', () => {
+  it('follows from there when it can not be dismissed', async () => {
+    mount('dismissable="false"');
+    host.spring = { response: 2, dampingRatio: 1 };
+    host.open();
+    await expect.poll(() => root.open).toBe(true);
+    await expect.poll(shift).toBeLessThan(250);
+    touch('touchstart', [0]);
+    const caught = shift();
+    await wait(16);
+    touch('touchmove', [-28]);
+    expect(shift()).toBeCloseTo(caught - 20, 0);
+    // Toward the edge it resists, from where it was caught.
+    touch('touchmove', [58]);
+    expect(shift()).toBeGreaterThan(caught);
+    expect(shift()).toBeLessThan(caught + 30);
+  });
+});
+
+it('scrolls a chat laid out from the bottom up', async () => {
+  mount(
+    '',
+    `<div id="chat" style="display: flex; flex-direction: column-reverse; height: 120px; overflow-y: auto">
+         <div style="flex: none; height: 500px"></div>
+       </div>`,
+  );
+  await open();
+  const chat = root.querySelector('#chat')!;
+  expect(chat.scrollTop).toBe(0);
+  expect(await swipe(chat)).toBe(false);
+  chat.scrollTop = chat.clientHeight - chat.scrollHeight;
+  expect(await swipe(chat)).toBe(true);
+});
+
+it('leaves a finger on the backdrop alone, and the page still', async () => {
+  if (!(await commands.uniTouchSupported())) return;
+  document.body.insertAdjacentHTML(
+    'beforeend',
+    '<div style="height: 3000px"></div><i id="spot" style="position: fixed; left: 150px; width: 2px; height: 2px"></i>',
+  );
+  await open();
+  const spot = document.querySelector<HTMLElement>('#spot')!;
+  const to = async (phase: 'touchStart' | 'touchMove', y: number) => {
+    spot.style.top = `${y}px`;
+    await commands.uniTouch(phase, '#spot');
+  };
+  for (const by of [15, -15]) {
+    await to('touchStart', 150);
+    for (let step = 1; step <= 6; step++)
+      await to('touchMove', 150 + step * by);
+    expect(shift()).toBe(0);
+    expect(root.hasAttribute('data-dragging')).toBe(false);
+    await commands.uniTouch('touchEnd');
+  }
+  expect(scrollY).toBe(0);
+  expect(root.open).toBe(true);
+  await to('touchStart', 150);
+  await commands.uniTouch('touchEnd');
+  await expect.poll(() => root.open, { timeout: 5000 }).toBe(false);
+});
+
 describe('reduced motion', () => {
   beforeEach(() => {
     const { matchMedia } = window;
@@ -327,20 +463,17 @@ describe('reduced motion', () => {
     await expect.poll(() => root.open).toBe(false);
   });
 
-  it.runIf(hasTouch)(
-    'waits 600 ms for an owner that never answers, then goes back',
-    async () => {
-      host.isOpen = true;
-      await expect.poll(() => root.open).toBe(true);
-      await drag([100, 200, 250]);
-      await wait(60);
-      touch('touchend', [250]);
-      await wait(400);
-      expect(shift()).toBeGreaterThan(200);
-      await expect.poll(shift).toBe(0);
-      expect(root.open).toBe(true);
-    },
-  );
+  it('waits 600 ms for an owner that never answers, then goes back', async () => {
+    host.isOpen = true;
+    await expect.poll(() => root.open).toBe(true);
+    await drag([100, 200, 250]);
+    await wait(60);
+    touch('touchend', [250]);
+    await wait(400);
+    expect(shift()).toBeGreaterThan(200);
+    await expect.poll(shift).toBe(0);
+    expect(root.open).toBe(true);
+  });
 });
 
 it('takes a new spring while it is open', async () => {

@@ -10,6 +10,7 @@
  * assistive technology: ARIA allows no name on an element without a role.
  */
 
+import { mergeHandlers } from '../../dom';
 import type { DomPartProps } from '../../dom';
 import type { SpringOptions } from '../../motion';
 import type { ChangeDetails, PartProps } from '../../runtime';
@@ -155,7 +156,10 @@ export const drawer = defineBehavior({
       trigger: withState(parts.trigger),
       triggerFrame: withState(parts.triggerFrame),
       triggerExtras: withState(parts.triggerExtras),
-      root: { ...withState(root), on: { ...root.on, ...api.sheet.handlers } },
+      root: {
+        ...withState(root),
+        on: mergeHandlers(root.on ?? {}, api.sheet.handlers),
+      },
       handle: {
         attrs: {
           'aria-hidden': 'true',
