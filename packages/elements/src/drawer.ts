@@ -2,7 +2,8 @@
  * `@uniaria/elements/drawer` — registers `<uni-drawer>` on import. It wraps the
  * trigger and the `<dialog>`, as `<uni-dialog>` does. `side` is the edge it
  * comes from (`bottom` without one, `none` for a plain dialog), and
- * `drag-disabled` turns off dragging.
+ * `drag-disabled` turns off dragging. `snap-points` are the sizes it rests at,
+ * with spaces between: `50% full`. Name its handle then: it is a slider.
  *
  * ```html
  * <uni-drawer>

@@ -64,11 +64,11 @@ Later, as a step of its own: a drawer that leaves the page usable ([question 2](
 
 ## Anatomy
 
-| Part                                             | Element                           | Attributes UniAria owns                                                                                                                                                  | Notes                                                                                                                                                                                         |
-| ------------------------------------------------ | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| root                                             | `dialog`                          | Dialog's; state attributes; `translate` inline                                                                                                                           | Your CSS puts it at its edge and gives it a size.                                                                                                                                             |
-| handle                                           | any but a `button`; usually `div` | with one size: `aria-hidden="true"`; with more: `role="slider"`, `tabindex="0"`, `aria-orientation`, `aria-valuemin`, `aria-valuemax`, `aria-valuenow`, `aria-valuetext` | Optional. The bar to drag. Its name is yours: `aria-label="Size"`. Keep it empty: a slider hides its children from a screen reader. The title goes beside it, and a drag can start there too. |
-| trigger and its parts, title, description, close | Dialog's                          | Dialog's                                                                                                                                                                 | Dialog's.                                                                                                                                                                                     |
+| Part                                             | Element                           | Attributes UniAria owns                                                                                                                                                                   | Notes                                                                                                                                                                                         |
+| ------------------------------------------------ | --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| root                                             | `dialog`                          | Dialog's; state attributes; `translate` inline                                                                                                                                            | Your CSS puts it at its edge and gives it a size.                                                                                                                                             |
+| handle                                           | any but a `button`; usually `div` | with one size: `aria-hidden="true"`; with more: `role="slider"`, `tabindex="0"`, `aria-orientation` (not at the top), `aria-valuemin`, `aria-valuemax`, `aria-valuenow`, `aria-valuetext` | Optional. The bar to drag. Its name is yours: `aria-label="Size"`. Keep it empty: a slider hides its children from a screen reader. The title goes beside it, and a drag can start there too. |
+| trigger and its parts, title, description, close | Dialog's                          | Dialog's                                                                                                                                                                                  | Dialog's.                                                                                                                                                                                     |
 
 Give every drawer a `close` button. A swipe, the backdrop and Escape are not
 enough for a person who uses a switch or a screen reader.
@@ -97,7 +97,7 @@ On the element, `snap-points="50% full"` is a list with spaces between.
 
 - **`openChange`** and **`dismiss`**: Dialog's. A swipe closes with the reason
   `drag`, as a toast's.
-- **`snapPointChange`** with the snap point. Reasons: `drag`, `press` (a tap on the
+- **`snapPointChange`** with the snap point, never `null`. Reasons: `drag`, `press` (a tap on the
   handle), `step` (its keys), `focus`, `reset` and `action`.
 - **Actions:** Dialog's `open()`, `close()` and `openForResult()`. To change the
   size from code, control `snapPoint`.
@@ -264,13 +264,17 @@ A snap point is how far the drawer reaches from the screen's edge, along its axi
   size.
 - **Two that come out equal** are one for a drag and the handle. The current value stays if
   it is one of them. Else the first in the list is reported.
-- **A value that isn't in the list** counts as the first, with a warning in development.
+- **A value that isn't in the list** counts as the first, with a warning in development. When the
+  current one leaves the list, `snapPointChange` isn't sent (#547).
 - **When the content or the screen changes size,** the drawer keeps its snap point and is
   measured again, and moves there at once. During a drag it stays under the finger, and the
   new sizes count from the release.
 - **It starts over.** Once closed and out of sight, `snapPoint` goes back to its default, as a
   Command palette does. A controlled one is asked for through `snapPointChange`, with the
-  reason `reset`.
+  reason `reset`: for its default, else for the first in the list. Nothing is asked when it is
+  there already.
+- **A controlled one waits for its owner** after a key or a tap on the handle. Only a drag moves
+  the drawer ahead, and it comes back as in [The release](#the-release).
 
 ### What is below the screen
 
@@ -285,9 +289,27 @@ So:
 
 - **Focus that lands past the edge grows the drawer,** to the smallest snap point that
   shows it, else to the largest. Reason `focus`.
-- **`--drawer-hidden-size`** is how much is past the edge, in px. It changes when the drawer
-  settles, not on every frame. As `padding-bottom` of the scrolling content, it brings the last
-  rows into view (probed with the wheel). The default styles do this.
+  Focus from a press waits until it is let go. Otherwise what is pressed moves away from
+  the pointer and gets no click (probed on a button that the edge cuts).
+- **`--drawer-hidden-size`** is how much is past the edge, in px, without the gap between the two.
+  It changes when the drawer settles, not on every frame. For a drawer at the bottom, an `::after`
+  of that height on the content that scrolls brings the last rows into view. The default styles do
+  this:
+
+  ```css
+  .content::after {
+    content: '';
+    display: block;
+    height: var(--drawer-hidden-size, 0px);
+    margin-bottom: calc(-1 * var(--drawer-hidden-size, 0px));
+  }
+  ```
+
+  - **Not `padding-bottom`,** as this spec said first: a drawer as high as its content grows by the
+    padding, so more is hidden, so the padding grows. Probed in Chromium: from 326 px up to its
+    maximum, with a `ResizeObserver` loop. The negative margin keeps the `::after` out of the
+    content's height.
+  - **In a flex column or a grid with a `gap`,** `margin-top` takes that gap back.
 
 ## The handle
 
@@ -302,9 +324,13 @@ slider, as Splitter's is.
 | A tap or a click                   | The next larger one, and from the largest to the smallest.                                            |
 
 - **Arrows follow the screen, not the value,** as Splitter's do. So Arrow Down makes a drawer at the
-  top larger, and Arrow Left one at the right edge. The other two arrows do nothing. Seen from the
-  slider pattern, Arrow Up in a drawer at the top lowers the value
-  ([Deviations](#deviations-from-the-wai-aria-pattern)).
+  top larger, and Arrow Left one at the right edge. Seen from the slider pattern, Arrow Up in a
+  drawer at the top lowers the value ([Deviations](#deviations-from-the-wai-aria-pattern)).
+- **The other two arrows** do nothing, except at the top. There Arrow Right makes it larger and Arrow
+  Left smaller, the other way round in a right-to-left page (owner, 2026-12-24, #530).
+- **At the top the slider has no `aria-orientation`.** VoiceOver's "more" is Arrow Up on a vertical
+  slider, which would make this drawer smaller, and Arrow Right on one that doesn't say. The value
+  `undefined` is no way out: VoiceOver calls it a "circular slider".
 - **Its value** is the share of the screen the drawer covers, in whole percent, and its text
   is `getSnapPointText`.
 - **With one snap point,** or when all come out equal, there is nothing to set: no role and no tab stop. It is a bar to drag, with `aria-hidden="true"`, since ARIA allows no name on an element without a role. That goes as soon as it is a slider. If it has focus when it stops being one, focus moves to the drawer.
@@ -359,6 +385,7 @@ trigger. Android's back closes it, as Escape does. The handle's keys are above.
 | `data-dragging`                                    | every part | A finger or a mouse moves it.                              |
 | `data-snap-point`                                  | every part | Step 2. The current one, as written: `50%`.                |
 | `data-drag-disabled`                               | every part | `isDragDisabled`.                                          |
+| `data-focus-visible`                               | handle     | Step 2. Focused by a keyboard or assistive technology.     |
 | `--drawer-progress`                                | root       | 0 to 1, how far it is out ([The backdrop](#the-backdrop)). |
 | `--drawer-hidden-size`                             | root       | Step 2. How much is past the edge, in px.                  |
 | `--keyboard-inset` and the others, `data-keyboard` | root       | Step 3. `trackViewport`'s.                                 |
@@ -400,7 +427,7 @@ has to live in your state.
 
 - **Server HTML** is a closed `<dialog>`, as Dialog's. The handle has no role until the drawer
   is measured, since a slider needs a value.
-- **The element:** attributes `side`, `snap-points`, `default-snap-point`, `drag-disabled` and
+- **The element:** attributes `side`, `snap-points` (so the prop takes such a string too), `default-snap-point`, `drag-disabled` and
   Dialog's. `spring` and `getSnapPointText` are properties.
 - **Closed, it costs what a closed Dialog does:** no listeners, no measuring, no variables.
 - **Size.** React's Dialog is 21.8 kB. With the pieces Drawer reuses it is 26.3 kB, before
@@ -438,6 +465,7 @@ The test page named the handle "Height".
 ## Deviations from the WAI-ARIA pattern
 
 - **Arrows follow the screen, not the value,** as Splitter's. In a drawer at the bottom both are the same.
+- **At the top the handle doesn't say that it is vertical** (#530).
 - **A slider with uneven steps.** Its arrows go from snap point to snap point, not by a fixed
   amount. The value it says is always true.
 
@@ -446,21 +474,21 @@ The test page named the handle "Height".
 Only Chromium on a computer, with emulated touches, and VoiceOver on macOS and NVDA on Windows
 were used. These need a real phone. Each has its source:
 
-| Claim or question                                                                                                                              | What it rests on                                                                                                                                                                                                                                                            |
-| ---------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| iOS Safari decides from the first `touchmove` who gets the gesture                                                                             | UI SDK's source, and a W3C mailing list post from 2011                                                                                                                                                                                                                      |
-| iOS Safari sends touch events while it scrolls, so a pull can go on into the drawer                                                            | UI SDK's source                                                                                                                                                                                                                                                             |
-| VoiceOver's two-finger scrub closes the drawer                                                                                                 | WebKit's source: it sends the page an Escape key                                                                                                                                                                                                                            |
-| VoiceOver on iOS: a swipe up or down on the handle changes the size                                                                            | WebKit's source: it sends arrow keys. For "more" that is Up, or for a drawer from the side Right (Left on a device in a right-to-left language). So "more" makes some drawers smaller: at the top, at the right edge, and at the left edge on a right-to-left device (#530) |
-| VoiceOver on iOS: a double tap on the handle goes to the next size                                                                             | WebKit's source: it presses the element                                                                                                                                                                                                                                     |
-| TalkBack: whether a swipe changes the size                                                                                                     | Not known. Chromium sends keys only behind a flag. Without it, a slider that isn't an `<input>` doesn't move                                                                                                                                                                |
-| TalkBack: a double tap on the handle goes to the next size                                                                                     | Not known, expected: it is a click                                                                                                                                                                                                                                          |
-| VoiceOver and TalkBack go from element to element without moving focus, so they can reach content below the screen and the drawer doesn't grow | How they work. The way out is the handle, which is first in the drawer                                                                                                                                                                                                      |
-| Android's back closes the drawer                                                                                                               | Dialog's spec                                                                                                                                                                                                                                                               |
-| Pull to refresh stays off                                                                                                                      | A drag prevents the touch. For scrolling content, how `overscroll-behavior` is specified                                                                                                                                                                                    |
-| The keyboard on iOS and Android                                                                                                                | `trackViewport`, tested with a stub only                                                                                                                                                                                                                                    |
-| iOS 26 shows the page below Safari's toolbar, so a closing drawer may show there                                                               | UI SDK's source: it moves a closed sheet 120 px further                                                                                                                                                                                                                     |
-| How smooth a drag is on an iPhone                                                                                                              | UI SDK's source: 60 frames a second                                                                                                                                                                                                                                         |
+| Claim or question                                                                                                                              | What it rests on                                                                                                                                                                                                                                                              |
+| ---------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| iOS Safari decides from the first `touchmove` who gets the gesture                                                                             | UI SDK's source, and a W3C mailing list post from 2011                                                                                                                                                                                                                        |
+| iOS Safari sends touch events while it scrolls, so a pull can go on into the drawer                                                            | UI SDK's source                                                                                                                                                                                                                                                               |
+| VoiceOver's two-finger scrub closes the drawer                                                                                                 | WebKit's source: it sends the page an Escape key                                                                                                                                                                                                                              |
+| VoiceOver on iOS: a swipe up or down on the handle changes the size                                                                            | WebKit's source: it sends arrow keys. For "more" that is Up, or for a drawer at the top or from the side Right (Left on a device in a right-to-left language). So "more" makes some drawers smaller: at the right edge, and at the left edge on a right-to-left device (#530) |
+| VoiceOver on iOS: a double tap on the handle goes to the next size                                                                             | WebKit's source: it presses the element                                                                                                                                                                                                                                       |
+| TalkBack: whether a swipe changes the size                                                                                                     | Not known. Chromium sends keys only behind a flag. Without it, a slider that isn't an `<input>` doesn't move                                                                                                                                                                  |
+| TalkBack: a double tap on the handle goes to the next size                                                                                     | Not known, expected: it is a click                                                                                                                                                                                                                                            |
+| VoiceOver and TalkBack go from element to element without moving focus, so they can reach content below the screen and the drawer doesn't grow | How they work. The way out is the handle, which is first in the drawer                                                                                                                                                                                                        |
+| Android's back closes the drawer                                                                                                               | Dialog's spec                                                                                                                                                                                                                                                                 |
+| Pull to refresh stays off                                                                                                                      | A drag prevents the touch. For scrolling content, how `overscroll-behavior` is specified                                                                                                                                                                                      |
+| The keyboard on iOS and Android                                                                                                                | `trackViewport`, tested with a stub only                                                                                                                                                                                                                                      |
+| iOS 26 shows the page below Safari's toolbar, so a closing drawer may show there                                                               | UI SDK's source: it moves a closed sheet 120 px further                                                                                                                                                                                                                       |
+| How smooth a drag is on an iPhone                                                                                                              | UI SDK's source: 60 frames a second                                                                                                                                                                                                                                           |
 
 The close button and Escape don't depend on any of these.
 

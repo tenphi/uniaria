@@ -6,8 +6,8 @@
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { commands } from 'vitest/browser';
-import type {} from '@uniaria/testing/browser';
+import { commands, userEvent } from 'vitest/browser';
+import { pointer, releaseInput } from '@uniaria/testing/browser';
 
 import './drawer';
 import type { UniDrawerElement } from './drawer';
@@ -105,7 +105,8 @@ async function drag(ys: readonly number[]): Promise<void> {
 }
 
 beforeEach(() => mount());
-afterEach(() => {
+afterEach(async () => {
+  await releaseInput();
   vi.restoreAllMocks();
   document.body.replaceChildren();
 });
@@ -539,5 +540,284 @@ describe('what it writes', () => {
     expect(root.dataset.side).toBe('end');
     host.setAttribute('side', 'none');
     expect(root.dataset.side).toBeUndefined();
+  });
+});
+
+describe('snap points', () => {
+  const handle = () =>
+    root.querySelector<HTMLElement>('[data-element="Handle"]')!;
+  /** How much of it is on the screen. */
+  const seen = () => window.innerHeight - root.getBoundingClientRect().top;
+  const restsAt = (size: number) =>
+    expect
+      .poll(
+        () => Math.round(Math.abs(seen() - size)) + root.getAnimations().length,
+        { timeout: 5000 },
+      )
+      .toBe(0);
+  let changes: unknown[] = [];
+
+  async function openAt(size: number, attributes: string, content = '') {
+    mount(attributes, content);
+    changes = [];
+    host.addEventListener('snappointchange', (event) => {
+      const { detail, reason } = event as CustomEvent & { reason: string };
+      changes.push([detail, reason]);
+    });
+    host.open();
+    await restsAt(size);
+  }
+
+  it('reads its attributes', async () => {
+    await openAt(
+      200,
+      'snap-points="100px  200px full" default-snap-point="200px"',
+    );
+    expect(host.snapPoint).toBe('200px');
+    expect(root.dataset.snapPoint).toBe('200px');
+    expect(handle().getAttribute('role')).toBe('slider');
+  });
+
+  it('shows its focus after a key', async () => {
+    await openAt(100, 'snap-points="100px full"');
+    await userEvent.tab();
+    expect(document.activeElement).toBe(handle());
+    expect(handle().hasAttribute('data-focus-visible')).toBe(true);
+    host.setAttribute('snap-points', 'full');
+    await expect.poll(() => document.activeElement).toBe(root);
+    expect(handle().hasAttribute('data-focus-visible')).toBe(false);
+  });
+
+  it('passes one on a flick', async () => {
+    await openAt(100, 'snap-points="100px 200px full"');
+    await drag([-15, -40, -70, -95]);
+    touch('touchend', [-95]);
+    await restsAt(300);
+    expect(changes).toEqual([['full', 'drag']]);
+  });
+
+  it('goes to the nearest when a second finger lands, never closed', async () => {
+    await openAt(100, 'snap-points="100px full"');
+    await drag([40, 70, 90]);
+    touch('touchstart', [90, 90], 1);
+    await restsAt(100);
+    expect(root.open).toBe(true);
+  });
+
+  it('says what changed it', async () => {
+    await openAt(
+      100,
+      'snap-points="100px 200px full"',
+      '<div style="height: 180px"></div><button id="low">Low</button>',
+    );
+    handle().click();
+    await restsAt(200);
+    handle().dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Home', bubbles: true }),
+    );
+    await restsAt(100);
+    root.querySelector<HTMLElement>('#low')!.focus();
+    await restsAt(300);
+    host.close();
+    await expect.poll(() => root.open, { timeout: 5000 }).toBe(false);
+    await expect
+      .poll(() => changes)
+      .toEqual([
+        ['200px', 'press'],
+        ['100px', 'step'],
+        ['full', 'focus'],
+        ['100px', 'reset'],
+      ]);
+  });
+
+  it('grows for a pressed button the edge cuts only once it is let go', async () => {
+    await openAt(
+      100,
+      'snap-points="100px full"',
+      '<button id="cut" style="position: absolute; top: 75px; height: 40px">Apply</button>',
+    );
+    const cut = root.querySelector<HTMLElement>('#cut')!;
+    let clicks = 0;
+    cut.addEventListener('click', () => clicks++);
+    await pointer.down(cut);
+    await wait(150);
+    expect(seen()).toBeCloseTo(100, 0);
+    await pointer.up();
+    expect(clicks).toBe(1);
+    // Safari focuses no button that is pressed.
+    if (document.activeElement === cut) await restsAt(300);
+  });
+
+  it('reports the first of two that come out equal', async () => {
+    await openAt(100, 'snap-points="100px 400px full"');
+    handle().click();
+    await restsAt(300);
+    expect(changes).toEqual([['400px', 'press']]);
+    expect(host.snapPoint).toBe('400px');
+  });
+
+  it('keeps the current one when another comes out equal', async () => {
+    await openAt(
+      300,
+      'snap-points="400px full 100px" default-snap-point="full"',
+    );
+    handle().dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'End', bubbles: true }),
+    );
+    expect(host.snapPoint).toBe('full');
+    expect(changes).toEqual([]);
+  });
+
+  it('waits for the owner of a controlled one after a tap', async () => {
+    mount('snap-points="100px full"');
+    host.snapPoint = '100px';
+    host.open();
+    await restsAt(100);
+    handle().click();
+    let highest = 0;
+    for (let index = 0; index < 40; index++) {
+      highest = Math.max(highest, seen());
+      await wait(20);
+    }
+    expect(highest).toBeCloseTo(100, 0);
+  });
+
+  it('goes back at once when the change is cancelled', async () => {
+    await openAt(100, 'snap-points="100px full"');
+    host.addEventListener('snappointchange', (event) => event.preventDefault());
+    await drag([-60, -120, -180]);
+    await wait(60);
+    touch('touchend', [-180]);
+    await restsAt(100);
+    expect(host.snapPoint).toBe('100px');
+  });
+
+  it('stays under the finger when it grows, and is let go by its new size', async () => {
+    await openAt(100, 'snap-points="100px full"');
+    await drag([-60, -128]);
+    const held = seen();
+    expect(held).toBeCloseTo(220, 0);
+    root.style.height = '600px';
+    await expect.poll(seen).toBeCloseTo(held, 0);
+    touch('touchmove', [-130]);
+    expect(seen()).toBeCloseTo(held + 2, 0);
+    await wait(60);
+    touch('touchend', [-130]);
+    // Nearer to 100 than to 600. Of 300 px, it would have gone to full.
+    await restsAt(100);
+  });
+
+  it('stays at its size when its padding makes it higher', async () => {
+    mount('snap-points="100px full"');
+    host.open();
+    root.style.height = '';
+    await expect.poll(seen, { timeout: 5000 }).toBeCloseTo(100, 0);
+    const before = root.offsetHeight;
+    root.style.paddingBottom = '60px';
+    expect(root.offsetHeight).toBe(before + 60);
+    await expect.poll(seen).toBeCloseTo(100, 0);
+  });
+
+  it('rests at its size when it is measured on its way', async () => {
+    mount('snap-points="100px full"');
+    // In WebKit an animation's clock runs ahead of what was last drawn.
+    const clock = Object.getOwnPropertyDescriptor(
+      Animation.prototype,
+      'currentTime',
+    )!;
+    vi.spyOn(Animation.prototype, 'currentTime', 'get').mockImplementation(
+      function (this: Animation) {
+        const time = clock.get!.call(this) as number | null;
+        return time && time + 10;
+      },
+    );
+    host.open();
+    await expect.poll(seen).toBeGreaterThan(10);
+    expect(root.getAnimations()).not.toEqual([]);
+    window.dispatchEvent(new Event('resize'));
+    await restsAt(100);
+  });
+
+  it('can bring its last rows into view, and stays as high as its content', async () => {
+    mount(
+      'snap-points="100px full"',
+      `<style>
+        #list::after {
+          content: '';
+          display: block;
+          height: var(--drawer-hidden-size, 0px);
+          margin-bottom: calc(-1 * var(--drawer-hidden-size, 0px));
+        }
+      </style>
+      <div id="list"><div style="height: 200px"></div><p id="last" style="margin: 0; height: 20px">Last</p></div>`,
+    );
+    root.style.height = 'auto';
+    root.style.overflow = 'auto';
+    // The button would come after the list.
+    root.querySelector('[data-element="Close"]')!.remove();
+    host.open();
+    const own = root.offsetHeight;
+    await restsAt(100);
+    const hidden = () =>
+      Number.parseFloat(root.style.getPropertyValue('--drawer-hidden-size'));
+    await expect.poll(hidden).toBeCloseTo(own - 100, 0);
+    await wait(100);
+    expect(root.offsetHeight).toBe(own);
+    root.scrollTop = 10_000;
+    const last = root.querySelector('#last')!.getBoundingClientRect();
+    expect(last.bottom).toBeLessThanOrEqual(window.innerHeight + 1);
+  });
+
+  it('opens at the first of a list that changed while it was closed', async () => {
+    await openAt(100, 'snap-points="100px 200px"');
+    handle().click();
+    await restsAt(200);
+    host.close();
+    await expect.poll(() => root.open, { timeout: 5000 }).toBe(false);
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    host.setAttribute('snap-points', '200px 100px');
+    host.open();
+    await restsAt(200);
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it('counts a unit it does not know as full, and says so', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    await openAt(300, 'snap-points="50vh 100px"');
+    expect(warn.mock.calls.flat().join(' ')).toContain(
+      '"50vh" is no snap point',
+    );
+  });
+
+  it('warns when the current one leaves the list, and asks for nothing', async () => {
+    await openAt(100, 'snap-points="100px 200px full"');
+    handle().click();
+    await restsAt(200);
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    host.setAttribute('snap-points', '100px full');
+    await restsAt(100);
+    expect(warn.mock.calls.flat().join(' ')).toContain(
+      `snapPoint "200px" isn't in snapPoints`,
+    );
+    expect(changes).toEqual([['200px', 'press']]);
+  });
+
+  it('warns about one that is not in the list', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    mount('snap-points="100px full" default-snap-point="50%"');
+    expect(warn.mock.calls.flat().join(' ')).toContain(
+      `snapPoint "50%" isn't in snapPoints`,
+    );
+    expect(host.snapPoint).toBe('100px');
+  });
+});
+
+describe('a page in the background', () => {
+  it('closes a drawer that gets no frames', async () => {
+    await open();
+    vi.spyOn(window, 'requestAnimationFrame').mockReturnValue(0);
+    vi.spyOn(document, 'hidden', 'get').mockReturnValue(true);
+    host.close();
+    await expect.poll(() => root.open).toBe(false);
   });
 });

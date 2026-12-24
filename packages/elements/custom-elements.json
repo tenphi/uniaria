@@ -1800,6 +1800,21 @@
               "fieldName": "side"
             },
             {
+              "name": "snap-points",
+              "description": "The sizes it rests at.",
+              "type": {
+                "text": "SnapPoint[]: 'full', '50%', '320px' or '20rem'"
+              },
+              "fieldName": "snapPoints"
+            },
+            {
+              "name": "default-snap-point",
+              "description": "The starting `snapPoint`, while the `snapPoint` property is unset.",
+              "type": { "text": "SnapPoint | null" },
+              "default": "null",
+              "fieldName": "defaultSnapPoint"
+            },
+            {
               "name": "drag-disabled",
               "description": "No finger and no mouse drags it. It still slides in and out.",
               "type": { "text": "boolean" },
@@ -1890,6 +1905,35 @@
             },
             {
               "kind": "field",
+              "name": "snapPoints",
+              "type": {
+                "text": "SnapPoint[]: 'full', '50%', '320px' or '20rem'"
+              },
+              "description": "The sizes it rests at.",
+              "attribute": "snap-points"
+            },
+            {
+              "kind": "field",
+              "name": "snapPoint",
+              "type": { "text": "SnapPoint | null" },
+              "description": "The one it rests at; `null` is the first. Bindable. Reads the current value; setting it controls the value, and `undefined` lets it go."
+            },
+            {
+              "kind": "field",
+              "name": "defaultSnapPoint",
+              "type": { "text": "SnapPoint | null" },
+              "description": "The starting `snapPoint`, while `snapPoint` is unset.",
+              "default": "null",
+              "attribute": "default-snap-point"
+            },
+            {
+              "kind": "field",
+              "name": "getSnapPointText",
+              "type": { "text": "(snapPoint, percent) => string" },
+              "description": "What the handle says."
+            },
+            {
+              "kind": "field",
               "name": "spring",
               "type": {
                 "text": "{ response: number; dampingRatio: number } | null"
@@ -1932,6 +1976,11 @@
               "name": "openchange",
               "type": { "text": "CustomEvent<boolean>" },
               "description": "`detail` is the new `isOpen`, and `reason`, `source` and `event` say why. Cancelable: `preventDefault()` keeps the value."
+            },
+            {
+              "name": "snappointchange",
+              "type": { "text": "CustomEvent<SnapPoint | null>" },
+              "description": "`detail` is the new `snapPoint`, and `reason`, `source` and `event` say why. Cancelable: `preventDefault()` keeps the value."
             },
             {
               "name": "dismiss",
