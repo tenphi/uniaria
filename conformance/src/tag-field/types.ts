@@ -1,10 +1,11 @@
 /**
  * TagField's props and public state, as the approved spec
  * (`packages/core/src/components/tag-field/spec.md`) defines them for its
- * first two steps: free-form tags, and suggestions, whose props come from
- * Autocomplete and Combobox. The option accessors (`getKey`,
- * `getTextValue`, `isItemDisabled`, `getChildren`) are left out: the
- * scenarios use the item shape they read by default.
+ * three steps: free-form tags, suggestions, whose props come from
+ * Autocomplete and Combobox, and the clear button and the create option. The
+ * option accessors (`getKey`, `getTextValue`, `isItemDisabled`,
+ * `getChildren`) are left out: the scenarios use the item shape they read by
+ * default.
  */
 
 import type {
@@ -94,6 +95,9 @@ export interface TagFieldProps extends VirtualizationProps {
   buttonLabel: string;
   optionCountAnnouncement: (count: number) => string;
   listId: string | undefined;
+  // Step 3: clearing and creating.
+  clearLabel: string;
+  createLabel: (text: string) => string;
 }
 
 export interface TagFieldState extends VirtualizationState {

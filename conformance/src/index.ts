@@ -91,6 +91,7 @@ import {
   tagFieldConformance,
   tagFieldFormConformance,
 } from './tag-field/tag-field.conformance';
+import { tagFieldClearingConformance } from './tag-field/clearing.conformance';
 import { tagFieldSuggestionsConformance } from './tag-field/suggestions.conformance';
 import { tagGroupConformance } from './tag-group/tag-group.conformance';
 import { textFieldConformance } from './text-field/text-field.conformance';
@@ -161,6 +162,7 @@ export {
   tabsConformance,
   tagFieldConformance,
   tagFieldFormConformance,
+  tagFieldClearingConformance,
   tagFieldSuggestionsConformance,
   tagGroupConformance,
   textFieldConformance,
@@ -435,4 +437,6 @@ export const suites = [
   // The Progress and Meter spec (phase 57).
   progressConformance,
   meterConformance,
+  // The TagField spec, step 3: clearing and creating (phase 57).
+  tagFieldClearingConformance,
 ];
