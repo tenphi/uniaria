@@ -384,6 +384,8 @@ describe('the built CSS', () => {
       // How far a drawer is out, and how much of it is past the edge.
       '--drawer-progress',
       '--drawer-hidden-size',
+      // How much a phone's keyboard covers (`trackViewport`).
+      '--keyboard-inset',
       '--swipe-y',
       // A toast's place in a stack, which UniAria measures (as above).
       '--toast-index',

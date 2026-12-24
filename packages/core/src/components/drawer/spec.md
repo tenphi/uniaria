@@ -364,12 +364,22 @@ default styles do:
 ```css
 [data-uni='drawer'][data-side='bottom'] {
   bottom: var(--keyboard-inset, 0px);
-  max-height: calc(var(--visual-viewport-height, 100dvh) - 1rem);
+  max-height: calc(100dvh - var(--keyboard-inset, 0px) - 1rem);
 }
 ```
 
-- A percentage counts from what is left above the keyboard.
-- The field grows the drawer if it needs to (reason `focus`), and then scrolls into view.
+- **Not by `--visual-viewport-height`,** as this spec said first: it gets smaller when a person zooms
+  in, and the drawer with it (#552).
+- **Sizes count from the edge the drawer stands on** (#552): the keyboard's top if your CSS lifts it
+  above the keyboard, else the screen's. That goes for `px`, `rem`, a percentage (of what is left
+  above the keyboard), `--drawer-hidden-size` and what the handle says. So `'50%'` still says 50.
+  CSS that doesn't lift it leaves it behind the keyboard, at the same sizes.
+- **Closed** is past the real edge of the screen.
+- **A page that gets smaller itself** (`interactive-widget=resizes-content`) has an inset of 0, and all
+  of it works as without a keyboard.
+- **A field with focus that the keyboard would hide** grows the drawer (reason `focus`), and then
+  scrolls into view.
+- **At the other edges** nothing moves. The variables are there for your CSS.
 
 ## Keyboard and focus
 

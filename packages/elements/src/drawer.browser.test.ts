@@ -6,7 +6,7 @@
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { commands, userEvent } from 'vitest/browser';
+import { commands, page, userEvent } from 'vitest/browser';
 import { pointer, releaseInput } from '@uniaria/testing/browser';
 
 import './drawer';
@@ -810,6 +810,263 @@ describe('snap points', () => {
     );
     expect(host.snapPoint).toBe('100px');
   });
+});
+
+describe('the keyboard on a phone', () => {
+  /** What the browser says is left of the screen; a keyboard takes some. */
+  const left = { height: 0, offsetTop: 0 };
+  const viewport = new EventTarget();
+  const own = Object.getOwnPropertyDescriptor(window, 'visualViewport');
+  const KEYBOARD = 200;
+  const seenAbove = (edge: number) => edge - root.getBoundingClientRect().top;
+  const field = () => root.querySelector<HTMLElement>('#field')!;
+  const rest = (size: () => number, edge: () => number) =>
+    expect
+      .poll(
+        () =>
+          Math.round(Math.abs(seenAbove(edge()) - size())) +
+          root.getAnimations().length,
+        { timeout: 5000 },
+      )
+      .toBe(0);
+  const above = () => window.innerHeight - KEYBOARD;
+
+  function show(next: Partial<typeof left>): void {
+    Object.assign(left, next);
+    viewport.dispatchEvent(new Event('resize'));
+  }
+  const openKeyboard = () => {
+    field().focus();
+    show({ height: above() });
+  };
+
+  beforeEach(() => {
+    Object.assign(left, { height: window.innerHeight, offsetTop: 0 });
+    Object.defineProperties(viewport, {
+      width: { get: () => window.innerWidth, configurable: true },
+      height: { get: () => left.height, configurable: true },
+      offsetTop: { get: () => left.offsetTop, configurable: true },
+      offsetLeft: { value: 0, configurable: true },
+      scale: { value: 1, configurable: true },
+    });
+    Object.defineProperty(window, 'visualViewport', {
+      value: viewport,
+      configurable: true,
+    });
+    const { matchMedia } = window;
+    vi.spyOn(window, 'matchMedia').mockImplementation((query) => {
+      const list = matchMedia.call(window, query);
+      return query === '(pointer: coarse)'
+        ? (Object.create(list, { matches: { value: true } }) as MediaQueryList)
+        : list;
+    });
+  });
+  afterEach(() => {
+    Object.defineProperty(window, 'visualViewport', own!);
+  });
+
+  function mountLifted(
+    attributes: string,
+    bottom = 'var(--keyboard-inset, 0px)',
+  ) {
+    mount(
+      attributes,
+      '<input id="field" aria-label="Name" style="position: absolute; top: 40px; left: 0">',
+    );
+    root.style.bottom = bottom;
+  }
+
+  it('says how much is hidden behind it, without the gap above it', async () => {
+    mountLifted(
+      'snap-points="100px full"',
+      'calc(var(--keyboard-inset, 0px) + 8px)',
+    );
+    host.open();
+    await rest(
+      () => 100,
+      () => window.innerHeight,
+    );
+    openKeyboard();
+    await rest(() => 100, above);
+    await expect
+      .poll(() => root.style.getPropertyValue('--drawer-hidden-size'))
+      .toBe('200px');
+  });
+
+  it('goes past the edge of the screen when it closes with it open', async () => {
+    mountLifted('snap-points="100px full"');
+    host.open();
+    await rest(
+      () => 100,
+      () => window.innerHeight,
+    );
+    openKeyboard();
+    await rest(() => 100, above);
+    host.close();
+    const [glide] = root.getAnimations();
+    glide!.currentTime = Number(glide!.effect!.getComputedTiming().endTime) - 1;
+    expect(root.getBoundingClientRect().top).toBeGreaterThan(
+      window.innerHeight - 1,
+    );
+  });
+
+  it('counts from its top while iOS has panned the page', async () => {
+    mountLifted('snap-points="100px 50% full"');
+    host.open();
+    await rest(
+      () => 100,
+      () => window.innerHeight,
+    );
+    openKeyboard();
+    show({ offsetTop: 80 });
+    expect(root.style.getPropertyValue('--keyboard-inset')).toBe(
+      `${KEYBOARD - 80}px`,
+    );
+    await rest(
+      () => 100,
+      () => above() + 80,
+    );
+  });
+
+  it('works as without one where the page gets smaller itself', async () => {
+    const { innerWidth, innerHeight } = window;
+    mountLifted('snap-points="30% full"');
+    host.open();
+    await rest(
+      () => window.innerHeight * 0.3,
+      () => window.innerHeight,
+    );
+    field().focus();
+    try {
+      await page.viewport(innerWidth, innerHeight - KEYBOARD);
+      show({ height: window.innerHeight });
+      expect(root.style.getPropertyValue('--keyboard-inset')).toBe('0px');
+      await rest(
+        () => window.innerHeight * 0.3,
+        () => window.innerHeight,
+      );
+    } finally {
+      await page.viewport(innerWidth, innerHeight);
+    }
+  });
+
+  it('stays under a finger when it opens, and goes to its size after', async () => {
+    mountLifted('snap-points="100px full" default-snap-point="full"');
+    host.open();
+    await rest(
+      () => 300,
+      () => window.innerHeight,
+    );
+    await drag([20, 68]);
+    const top = root.getBoundingClientRect().top;
+    openKeyboard();
+    expect(root.getBoundingClientRect().top).toBeCloseTo(top, 0);
+    await wait(60);
+    touch('touchmove', [-140]);
+    await wait(60);
+    touch('touchend', [-140]);
+    await rest(() => 300, above);
+  });
+
+  it('rests above it when it opens while the drawer comes in', async () => {
+    mountLifted('snap-points="100px full"');
+    host.spring = { response: 1, dampingRatio: 1 };
+    host.open();
+    await expect.poll(() => seenAbove(window.innerHeight)).toBeGreaterThan(5);
+    openKeyboard();
+    await rest(() => 100, above);
+  });
+
+  it('grows for a pressed field only once it is let go', async () => {
+    mountLifted('snap-points="100px full"');
+    field().style.top = '60px';
+    field().style.height = '60px';
+    host.open();
+    await rest(
+      () => 100,
+      () => window.innerHeight,
+    );
+    await pointer.down(field());
+    show({ height: above() });
+    await wait(150);
+    expect(host.snapPoint).toBe('100px');
+    await pointer.up();
+    await rest(() => 300, above);
+    expect(document.activeElement).toBe(field());
+  });
+
+  /** With a field that shows at half of the screen, but not above a keyboard. */
+  async function openAtHalf() {
+    mountLifted('snap-points="50% full"');
+    root.style.height = `${Math.round(window.innerHeight * 0.6)}px`;
+    field().style.top = `${Math.round(window.innerHeight / 2 - 40)}px`;
+    const asked: unknown[] = [];
+    host.addEventListener('snappointchange', (event) => {
+      const { detail, reason } = event as CustomEvent & { reason: string };
+      asked.push([detail, reason]);
+    });
+    return asked;
+  }
+  /** Glides in, as on a phone that reports each step. */
+  async function glideIn() {
+    field().focus();
+    for (const share of [0.2, 0.4, 0.6, 0.8, 1]) {
+      show({ height: window.innerHeight - KEYBOARD * share });
+      await wait(20);
+    }
+  }
+
+  it('asks an owner that never answers once, however often the keyboard reports', async () => {
+    const asked = await openAtHalf();
+    host.snapPoint = '50%';
+    host.open();
+    await rest(
+      () => window.innerHeight / 2,
+      () => window.innerHeight,
+    );
+    await glideIn();
+    await rest(() => above() / 2, above);
+    expect(asked).toEqual([['full', 'focus']]);
+  });
+
+  it('stays as large as the keyboard made it once that closes', async () => {
+    const asked = await openAtHalf();
+    host.open();
+    await rest(
+      () => window.innerHeight / 2,
+      () => window.innerHeight,
+    );
+    await glideIn();
+    const full = root.offsetHeight;
+    await rest(() => full, above);
+    show({ height: window.innerHeight });
+    await rest(
+      () => full,
+      () => window.innerHeight,
+    );
+    expect(asked).toEqual([['full', 'focus']]);
+  });
+
+  it.each(['top', 'start', 'end'])(
+    'only tells the CSS of it at the %s',
+    async (side) => {
+      mountLifted(`side="${side}" snap-points="full 100px"`, 'auto');
+      root.style.inset = side === 'top' ? '0 auto auto 0' : '0 0 auto auto';
+      if (side === 'start') root.style.inset = '0 auto auto 0';
+      host.open();
+      await expect
+        .poll(() => root.open && root.getAnimations().length, { timeout: 5000 })
+        .toBe(0);
+      const before = root.getBoundingClientRect();
+      openKeyboard();
+      expect(root.style.getPropertyValue('--keyboard-inset')).toBe(
+        `${KEYBOARD}px`,
+      );
+      await wait(100);
+      const after = root.getBoundingClientRect();
+      expect([after.left, after.top]).toEqual([before.left, before.top]);
+    },
+  );
 });
 
 describe('a page in the background', () => {

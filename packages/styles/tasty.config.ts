@@ -25,6 +25,7 @@ export default {
     '$anchor-width',
     '$available-width',
     '$available-height',
+    '$keyboard-inset',
     // A slider's places, which UniAria writes on its root and thumbs.
     '$slider-start',
     '$slider-end',

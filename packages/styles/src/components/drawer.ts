@@ -32,9 +32,13 @@ export const drawerStyles: Styles = {
   },
   blockSize: {
     '': 'initial fit-content (100dvh - 8x)',
-    'side=bottom | side=top': 'initial fit-content (100dvh - 4x)',
+    'side=bottom': 'initial fit-content (100dvh - ($keyboard-inset, 0px) - 4x)',
+    'side=top': 'initial fit-content (100dvh - 4x)',
     'side=start | side=end': '100dvh 100dvh',
   },
+  // Above a phone's keyboard, which UniAria measures. Not by the visual
+  // viewport's height, which gets smaller when a person zooms in.
+  inset: { '': false, 'side=bottom': 'auto 0 ($keyboard-inset, 0px) 0' },
   margin: {
     '': 'auto',
     'side=bottom': 'auto auto 0 auto',
