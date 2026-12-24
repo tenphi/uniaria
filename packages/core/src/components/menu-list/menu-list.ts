@@ -53,14 +53,12 @@
 import { createListCollection, defaultAccessors } from '../../collections';
 import type { DefaultItem, ListCollection } from '../../collections';
 import {
-  ariaKeyshortcuts,
   changeOf,
   createFieldsetDisabled,
   createFocusWithin,
   createItemHover,
   createPending,
   createRovingFocus,
-  createTextDescriptions,
   followItems,
   holdsFocusable,
   isComposing,
@@ -69,7 +67,6 @@ import {
   openLink,
   partEffect,
   partElement,
-  shortcutLabel,
   warn,
 } from '../../dom';
 import type {
@@ -84,6 +81,7 @@ import type { ItemPartProps, PartProps } from '../../runtime';
 import { bindable, defineBehavior, event, itemId, prop } from '../../runtime';
 import { collectionItems, toKeys } from '../agent';
 import { keysOf } from '../listbox/keys';
+import { createItemNames } from './items';
 
 export type MenuSelectionMode = 'none' | 'single' | 'multiple';
 
@@ -150,10 +148,6 @@ const defaultGetSelectionMode = (group: never): MenuSelectionMode | undefined =>
   (group as DefaultMenuItem).selectionMode;
 
 const flag = (isOn: boolean): string | undefined => (isOn ? '' : undefined);
-
-/** Ids joined for an `aria-*` reference; `undefined` when there are none. */
-const references = (...ids: (string | undefined)[]): string | undefined =>
-  ids.filter(Boolean).join(' ') || undefined;
 
 /** What each item is, read once per collection and mode. */
 interface ItemKinds {
@@ -594,34 +588,7 @@ export const menuList = defineBehavior({
     // Every item follows it, from a prop or a fieldset.
     ctx.watch(isDisabled, () => ctx.invalidateItems());
 
-    // The shortcuts' spoken labels, one hidden description each (Resolved
-    // questions 11).
-    const spokenShortcuts = ctx.memo(
-      () => [kinds()] as const,
-      ({ shortcuts }) => {
-        const view = rootElement()?.ownerDocument.defaultView ?? undefined;
-        const isApple = view ? undefined : false;
-        return new Map(
-          [...shortcuts].map(([key, shortcut]) => [
-            key,
-            {
-              keys: ariaKeyshortcuts(
-                shortcut,
-                isApple === undefined ? {} : { isApple },
-              ),
-              label: shortcutLabel(
-                shortcut,
-                isApple === undefined ? {} : { isApple },
-              ),
-            },
-          ]),
-        );
-      },
-    );
-    const shortcutDescriptions = createTextDescriptions(ctx, {
-      part: 'root',
-      texts: () => [...spokenShortcuts().values()].map(({ label }) => label),
-    });
+    const names = createItemNames(ctx, 'root', () => kinds().shortcuts);
 
     // Each change an item shows names its keys (see the module notes).
     ctx.watch(focusWithin.isFocusVisible, () => {
@@ -630,14 +597,6 @@ export const menuList = defineBehavior({
     });
     followItems(ctx, value);
     followItems(ctx, pending.keys);
-    ctx.watch(
-      () =>
-        [...spokenShortcuts().values()]
-          .map(({ label }) => shortcutDescriptions.id(label) ?? '')
-          .join(' '),
-      () => ctx.invalidateItems(),
-    );
-
     // The empty part describes the list while it is empty, once rendered.
     const hasEmpty = ctx.state(false);
     partEffect(ctx, 'empty', () => {
@@ -691,8 +650,7 @@ export const menuList = defineBehavior({
       checked,
       kindOf,
       hrefOf: (key: string) => kinds().hrefs.get(key),
-      shortcutOf: (key: string) => spokenShortcuts().get(key),
-      shortcutDescriptionId: (label: string) => shortcutDescriptions.id(label),
+      names,
       /** Whether any item is checkable: the agent reports `value` only then. */
       isSelectable: () => kinds().isSelectable,
       isEnabled,
@@ -711,16 +669,6 @@ export const menuList = defineBehavior({
       hasEmpty: () => hasEmpty.get(),
       base: () => ctx.ids.root,
       itemHandlers,
-      isRendered: (part: string, key: string) =>
-        ctx.itemElement(part, key) !== null,
-      /**
-       * Item extras describe their item while rendered, unless the consumer
-       * hid them: a reference reads hidden content (accname, step 2A).
-       */
-      isDescribedByExtras(key: string) {
-        const extras = ctx.itemElement('itemExtras', key) as Element | null;
-        return extras !== null && extras.getAttribute('aria-hidden') !== 'true';
-      },
       /** Where focus goes when the list next takes it (Menu's open). */
       setTabStop: (key: string | null) => roving.setTabStop(key),
       /** Hears every item that runs (Menu's closing). */
@@ -817,45 +765,14 @@ export const menuList = defineBehavior({
   connectItem({ api }, part, key) {
     const base = api.base();
     const isListDisabled = api.isDisabled();
-    const common = { 'data-disabled': flag(isListDisabled) };
-    switch (part) {
-      case 'itemLabel':
-      case 'itemDescription':
-      case 'itemExtras':
-      case 'groupLabel':
-        return {
-          attrs: {
-            id: itemId(base, part, key),
-            role: part === 'groupLabel' ? 'presentation' : undefined,
-            ...common,
-          },
-        };
-      case 'itemShortcut':
-        return {
-          attrs: {
-            id: itemId(base, part, key),
-            'aria-hidden': 'true',
-            ...common,
-          },
-        };
-      case 'group':
-        return {
-          attrs: {
-            role: 'group',
-            'aria-labelledby': api.isRendered('groupLabel', key)
-              ? itemId(base, 'groupLabel', key)
-              : undefined,
-            ...common,
-          },
-        };
-    }
+    const attrs = api.names.partAttrs(base, part, key, isListDisabled);
+    if (attrs) return { attrs };
     const kind = api.kindOf(key);
     const isDisabled = !api.isEnabled(key);
     const isPending = api.isItemPending(key);
     const isCheckable = kind === 'checkbox' || kind === 'radio';
     const isChecked = isCheckable && api.checked().has(key);
     const isFocused = api.roving.focusedKey() === key;
-    const shortcut = api.shortcutOf(key);
     const href = api.hrefOf(key);
     const result: DomItemPartProps = {
       attrs: {
@@ -871,19 +788,7 @@ export const menuList = defineBehavior({
         // A pending item keeps focus and says it is busy (Pending actions).
         'aria-disabled': isDisabled || isPending ? 'true' : undefined,
         'aria-busy': isPending ? 'true' : undefined,
-        'aria-labelledby': api.isRendered('itemLabel', key)
-          ? itemId(base, 'itemLabel', key)
-          : undefined,
-        'aria-describedby': references(
-          api.isRendered('itemDescription', key)
-            ? itemId(base, 'itemDescription', key)
-            : undefined,
-          api.isDescribedByExtras(key)
-            ? itemId(base, 'itemExtras', key)
-            : undefined,
-          shortcut ? api.shortcutDescriptionId(shortcut.label) : undefined,
-        ),
-        'aria-keyshortcuts': shortcut?.keys || undefined,
+        ...api.names.attrs(base, key),
         // Only a link's: a disabled link has none, so nothing opens it.
         ...(kind === 'link' ? { href: isDisabled ? undefined : href } : {}),
         'data-selected': flag(isChecked),
@@ -894,7 +799,6 @@ export const menuList = defineBehavior({
         'data-hovered': flag(!isDisabled && api.hoveredKey() === key),
         'data-pressed': flag(api.pressedKey() === key),
         'data-pending': flag(isPending),
-        ...common,
         'data-disabled': flag(isDisabled),
       },
       on: api.itemHandlers,
