@@ -8,7 +8,8 @@
  * rules, or `shouldCloseOnSelect`; links; Escape, Tab and presses outside,
  * which reach nothing else unless `shouldBlockOutsidePress` lets them
  * through; long press mode; hover; the actions; focus returned a task
- * later, unless an action moved it; public state, render counts, spoken
+ * later, unless an action moved it, also in its own handler while the menu
+ * is open; public state, render counts, spoken
  * output and the agent bridge. MenuList's suite covers the list on its own.
  *
  * Phase 17. Every scenario here is skipped until the implementation raises
@@ -24,7 +25,12 @@
 
 import { createAgent } from '@uniaria/core/agent';
 import { defineConformance, h } from '@uniaria/testing';
-import type { KeyboardInput, Mounted, TemplateNode } from '@uniaria/testing';
+import type {
+  KeyboardInput,
+  Mounted,
+  PointerInput,
+  TemplateNode,
+} from '@uniaria/testing';
 import { expect } from 'vitest';
 
 import {
@@ -49,6 +55,11 @@ import type { ItemMarkupOptions } from './fixtures';
 import type { MenuItem, MenuProps, MenuState } from './types';
 
 type MountedMenu = Mounted<MenuProps, MenuState>;
+
+interface Inputs {
+  readonly keyboard: KeyboardInput;
+  readonly pointer: PointerInput;
+}
 
 const PHASE = { phase: 17 } as const;
 /** Scenarios phase 17's implementation fails, written with step 2. */
@@ -771,6 +782,45 @@ export const menuConformance = defineConformance<MenuProps, MenuState>(
         },
         PHASE,
       );
+
+      for (const [how, choose] of [
+        [
+          'a key',
+          (_mounted: MountedMenu, { keyboard }: Inputs) =>
+            keyboard.press('Enter'),
+        ],
+        [
+          'a press',
+          (mounted: MountedMenu, { pointer }: Inputs) =>
+            pointer.click(item(mounted, 'rename')),
+        ],
+      ] as const) {
+        scenario(
+          `an action's own handler moves focus to a field after ${how}: it stays there and the menu closes`,
+          async ({ mount, keyboard, pointer }) => {
+            // The menu is still open while the handler runs (#524).
+            const mounted = await mount({
+              template: menu(),
+              props: {
+                items: ACTIONS,
+                onAction: () => byId(mounted, 'after').focus(),
+              },
+              events: EVENTS,
+            });
+            await openWith(mounted, keyboard);
+            await expect.poll(() => focused(mounted)).toBe('rename');
+            await choose(mounted, { keyboard, pointer });
+            await expect.poll(() => actions(mounted)).toEqual(['rename']);
+            await closed(mounted);
+            // Past the task in which a menu returns focus.
+            await pause(100);
+            expect(activeElement(mounted)).toBe(byId(mounted, 'after'));
+            expect(opens(mounted)).toEqual([true, false]);
+            expect(dismissals(mounted)).toEqual([]);
+          },
+          PHASE,
+        );
+      }
     });
 
     group('links', () => {
