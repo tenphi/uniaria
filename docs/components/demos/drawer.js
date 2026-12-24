@@ -7,3 +7,7 @@ document.getElementById('side').addEventListener('change', (event) => {
 filters.addEventListener('dismiss', (event) => {
   log.textContent = `dismiss: ${event.detail.reason}`;
 });
+filters.addEventListener('snappointchange', (event) => {
+  if (event.reason === 'reset') return;
+  log.textContent = `snapPointChange: ${event.detail} (${event.reason})`;
+});

@@ -18,7 +18,7 @@ import { dialogStyles } from './dialog';
  * fades with `--drawer-progress`, under a finger too. Under reduced motion it
  * doesn't move and fades instead. The handle is a 36 by 4 pixel bar in a
  * taller area to drag, along the edge that faces the page; a drawer from the
- * side has none, and drags from anywhere.
+ * side drags from anywhere, and has one, upright, only as a slider.
  *
  * Typed `Styles`, as Dialog's.
  */
@@ -85,10 +85,30 @@ export const drawerStyles: Styles = {
     },
   },
 
+  // Room to scroll the last rows above the screen's edge at a small snap
+  // point. The negative margin keeps it out of the drawer's own height, which
+  // would grow with it otherwise, and takes back the column's gap.
+  '&::after': {
+    content: '""',
+    hide: { '': true, 'side=bottom': false },
+    display: 'block',
+    flexShrink: 0,
+    blockSize: '($drawer-hidden-size, 0px)',
+    margin: '-1.5x 0 (-1 * ($drawer-hidden-size, 0px)) 0',
+  },
+
   Handle: {
-    hide: { '': true, 'side=bottom | side=top': false },
+    // From the side a drawer drags from anywhere, so the handle shows only
+    // as a slider, for the keyboard and a tap.
+    hide: {
+      '': true,
+      'side=bottom | side=top | @own([role="slider"])': false,
+    },
     display: 'grid',
-    placeItems: 'center',
+    alignItems: 'center',
+    // From the side, the bar is where the drawer always shows.
+    justifyItems: { '': 'center', 'side=start': 'end', 'side=end': 'start' },
+    inlinePadding: '1.5x',
     flexShrink: 0,
     blockSize: '3x',
     // Along the edge that faces the page.
@@ -97,12 +117,18 @@ export const drawerStyles: Styles = {
       '': '-1.5x -1.5x 0 -1.5x',
       'side=top': '0 -1.5x -1.5x -1.5x',
     },
+    radius: '1r',
     cursor: { '': 'grab', dragging: 'grabbing', 'drag-disabled': 'default' },
+    outline: {
+      '': '0 #clear',
+      '@own(focus-visible)': '1ow #uni-accent-outline / (-1.5ow)',
+      '@own(focus-visible) & @uni-forced-colors': '1ow Highlight / (-1.5ow)',
+    },
 
     '&::before': {
       content: '""',
-      inlineSize: '4.5x',
-      blockSize: '.5x',
+      inlineSize: { '': '4.5x', 'side=start | side=end': '.5x' },
+      blockSize: { '': '.5x', 'side=start | side=end': '2x' },
       radius: 'round',
       fill: {
         '': '#uni-text-soft',

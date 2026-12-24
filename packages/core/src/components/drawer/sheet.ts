@@ -5,7 +5,8 @@
  * whether it shows and is open, and hears when a drag asks to close it.
  *
  * - **It writes `translate`,** measured in px toward the edge: 0 at the place
- *   the consumer's CSS gives it, `reach` where nothing of it shows.
+ *   the consumer's CSS gives it, `out` where nothing of it shows, and between
+ *   them its stops, one for each snap point (Snap points).
  *   `--drawer-progress` goes with it, registered where the browser can, so
  *   writing it doesn't restyle everything inside.
  * - **A finger is followed with touch events.** Once the browser scrolls, it
@@ -14,6 +15,8 @@
  *   listeners are on the sheet only, and only while it shows.
  * - **A mouse and a pen** are `createDrag`'s.
  * - **Who gets the finger** is decided by its first move (`ownerOf()`).
+ * - **With two or more stops** its handle is a slider (`slider()`), and focus
+ *   that lands past the screen's edge asks for a stop that shows it.
  */
 
 import {
@@ -33,6 +36,7 @@ import {
 } from '../../gesture/gesture';
 import { createSpring } from '../../motion';
 import type { ElementSpring, SpringOptions } from '../../motion';
+import { isDevelopmentMode, warn } from '../../dom';
 
 /** The edge a sheet comes from; `none` for no edge: it isn't a sheet then. */
 export type SheetSide = 'bottom' | 'top' | 'start' | 'end' | 'none';
@@ -51,6 +55,10 @@ const BAND = [24, 1.9] as const;
 const ANSWER = 600;
 
 const PROGRESS = '--drawer-progress';
+const HIDDEN = '--drawer-hidden-size';
+
+/** Why a sheet asks for another snap point. */
+export type SnapReason = 'drag' | 'press' | 'step' | 'focus';
 
 export interface SheetOptions {
   readonly part: string;
@@ -66,12 +74,44 @@ export interface SheetOptions {
   isDismissable(): boolean;
   /** A drag asks to close it; `false` when the change was cancelled. */
   onDismiss(event: Event): boolean;
+  /** Where it can rest, as written; at least one. */
+  snapPoints(): readonly string[];
+  /** The one it rests at, from that list. */
+  snapPoint(): string;
+  /** Asks for another one; `false` when the change was cancelled. */
+  onSnap(point: string, reason: SnapReason, event: Event): boolean;
+}
+
+/** A size it can rest at. */
+interface Stop {
+  /** The first snap point that comes out at this size. */
+  readonly point: string;
+  /** How far it reaches from the screen's edge, in px. */
+  readonly size: number;
+}
+
+/** What the last measure found. */
+interface Layout {
+  /** By size, the smallest first. */
+  readonly stops: readonly Stop[];
+  /** The screen along the axis, in px. */
+  readonly screen: number;
+}
+
+/** What the handle says as a slider: shares of the screen, in percent. */
+export interface SheetSlider {
+  readonly now: number;
+  readonly min: number;
+  readonly max: number;
 }
 
 export interface Sheet {
   isDragging(): boolean;
+  /** The handle's values, or `null` with fewer than two sizes to choose. */
+  slider(): SheetSlider | null;
   /** For the sheet's part (`mergeHandlers()`). */
   readonly handlers: NonNullable<DomPartProps['on']>;
+  readonly handleHandlers: NonNullable<DomPartProps['on']>;
 }
 
 interface Axis {
@@ -89,6 +129,9 @@ const axisOf = (side: SheetSide, element: Element): Axis => {
     sign: (side === 'end') === isRtl(element) ? -1 : 1,
   };
 };
+
+/** Sizes a layout can't tell apart. */
+const isSame = (one: number, other: number) => Math.abs(one - other) < 0.5;
 
 /** Windows whose document has the progress variable registered. */
 const registered = new WeakSet<Window>();
@@ -237,12 +280,19 @@ export function createSheet(
   const tracker = createVelocityTracker();
   let spring: ElementSpring | null = null;
   let axis: Axis = { isUpright: true, sign: 1 };
-  /** How far it goes to be out of sight. */
+  const layout = ctx.state<Layout | null>(null);
+  /** From the screen's edge to its far side, at the place its CSS gives it. */
   let reach = 0;
-  /** Where it is going: 0 or `reach`. */
+  /** How far it goes to be out of sight: a handle may hang over its box. */
+  let out = 0;
+  /** What of `reach` is the gap between it and the edge. */
+  let gap = 0;
+  /** Where it is going: a stop's offset, or `out`. */
   let goal = 0;
   /** Where it was as a drag began. */
   let origin = 0;
+  /** How far the pointer has moved it since, in px toward the edge. */
+  let pulled = 0;
   let answer: ReturnType<typeof setTimeout> | undefined;
   /** It has been put somewhere since it was shown. */
   let isPlaced = false;
@@ -256,34 +306,129 @@ export function createSheet(
   const canGlide = (element: Element) =>
     options.spring() !== null && !prefersReducedMotion(element);
 
-  const valuesOf = (offset: number) => ({
-    [axis.isUpright ? 'y' : 'x']: offset * axis.sign,
-    [PROGRESS]: reach ? Math.min(1, Math.max(0, 1 - offset / reach)) : 1,
-  });
+  const stops = () => layout.get()?.stops ?? [];
+  /** What `point` comes out at, in px; never larger than the sheet. */
+  const sizeOf = (point: string, screen: number, element: Element): number => {
+    const amount = Number.parseFloat(point);
+    if (point === 'full' || !(amount >= 0)) {
+      if (isDevelopmentMode && point !== 'full') {
+        warn(
+          `drawer: "${point}" is no snap point. Use 'full', or a size such as ` +
+            "'50%', '320px' or '20rem'.",
+        );
+      }
+      return reach;
+    }
+    const unit = point.endsWith('%')
+      ? screen / 100
+      : point.endsWith('rem')
+        ? Number.parseFloat(
+            getComputedStyle(element.ownerDocument.documentElement).fontSize,
+          )
+        : 1;
+    return Math.min(reach, amount * unit);
+  };
+  /** The stop of the snap point it rests at. */
+  const current = (): Stop => {
+    const point = options.snapPoint();
+    const element = root();
+    const known = layout.get();
+    if (!known || !element) return { point, size: reach };
+    const size = sizeOf(point, known.screen, element);
+    return (
+      known.stops.find((stop) => isSame(stop.size, size)) ?? { point, size }
+    );
+  };
+  const offsetOf = (stop: Stop) => reach - stop.size;
+  /** Where it rests while it is open. */
+  const home = () => offsetOf(current());
+  /** The offset of its largest stop. */
+  const top = () => {
+    const largest = stops().at(-1);
+    return largest ? offsetOf(largest) : 0;
+  };
+  const valuesOf = (offset: number) => {
+    const way = out - top();
+    return {
+      [axis.isUpright ? 'y' : 'x']: offset * axis.sign,
+      [PROGRESS]: way > 0 ? Math.min(1, Math.max(0, (out - offset) / way)) : 1,
+    };
+  };
   const offset = () =>
     (spring?.value(axis.isUpright ? 'y' : 'x') ?? 0) * axis.sign;
+
+  /** Writes how much of it is past the edge, for the consumer's CSS. */
+  const writeHidden = () => {
+    const element = root();
+    if (!element || !spring) return;
+    const hidden = Math.max(0, Math.round(goal - gap));
+    // Nothing reads it with one size, and it restyles what is inside.
+    if (hidden || element.style.getPropertyValue(HIDDEN)) {
+      element.style.setProperty(HIDDEN, `${hidden}px`);
+    }
+  };
+
+  /** Puts it at `next`, with no move. */
+  const place = (next: number) => {
+    goal = next;
+    spring?.set(valuesOf(next));
+    writeHidden();
+  };
 
   /** Sends it to `next`, on at `speed` px/ms toward the edge if it has one. */
   const glide = (next: number, speed?: number) => {
     const element = root();
     if (!spring || !element) return;
-    goal = next;
-    if (canGlide(element)) {
-      spring.to(
-        valuesOf(next),
-        speed === undefined
-          ? {}
-          : {
-              velocity: {
-                [axis.isUpright ? 'y' : 'x']: speed * axis.sign,
-                [PROGRESS]: reach ? -speed / reach : 0,
-              },
-            },
-      );
-    } else if (next === 0) {
-      spring.set(valuesOf(0));
+    if (!canGlide(element)) {
+      place(next);
+      return;
     }
-    // Else it closes where it is, and the consumer's CSS fades it.
+    goal = next;
+    const way = out - top();
+    spring.to(
+      valuesOf(next),
+      speed === undefined
+        ? {}
+        : {
+            velocity: {
+              [axis.isUpright ? 'y' : 'x']: speed * axis.sign,
+              [PROGRESS]: way > 0 ? -speed / way : 0,
+            },
+          },
+    );
+    void spring.settled.then(() => {
+      if (goal === next && options.isOpen() && !dragging.get()) writeHidden();
+    });
+  };
+
+  /** Where nothing shows of an element that ends at `box`. */
+  const distanceOf = (
+    box: DOMRect,
+    away: number,
+    width: number,
+    height: number,
+  ) =>
+    axis.isUpright
+      ? axis.sign > 0
+        ? height - box.top + away
+        : box.bottom - away
+      : axis.sign > 0
+        ? width - box.left + away
+        : box.right - away;
+
+  const setLayout = (next: Layout | null) => {
+    const handle = partElement(ctx, options.handle);
+    // With one size the handle loses its tab stop, and focus would be nowhere.
+    if (
+      (next?.stops.length ?? 0) < 2 &&
+      stops().length > 1 &&
+      options.isShown() &&
+      handle &&
+      handle.ownerDocument.activeElement === handle
+    ) {
+      root()?.focus({ preventScroll: true });
+    }
+    layout.set(next);
   };
 
   const measure = (element: HTMLElement) => {
@@ -291,26 +436,67 @@ export function createSheet(
     const box = element.getBoundingClientRect();
     const { clientWidth, clientHeight } = element.ownerDocument.documentElement;
     const away = offset() * axis.sign;
-    const distance = axis.isUpright
-      ? axis.sign > 0
-        ? clientHeight - box.top + away
-        : box.bottom - away
-      : axis.sign > 0
-        ? clientWidth - box.left + away
-        : box.right - away;
-    reach = Math.max(0, distance);
+    reach = Math.max(0, distanceOf(box, away, clientWidth, clientHeight));
+    gap = Math.max(0, reach - (axis.isUpright ? box.height : box.width));
+    const handle = partElement(ctx, options.handle);
+    out = handle?.getClientRects().length
+      ? Math.max(
+          reach,
+          distanceOf(
+            handle.getBoundingClientRect(),
+            away,
+            clientWidth,
+            clientHeight,
+          ),
+        )
+      : reach;
+    const screen = axis.isUpright ? clientHeight : clientWidth;
+    const found: Stop[] = [];
+    for (const point of options.snapPoints()) {
+      const size = sizeOf(point, screen, element);
+      if (!found.some((stop) => isSame(stop.size, size))) {
+        found.push({ point, size });
+      }
+    }
+    found.sort((one, other) => one.size - other.size);
+    const before = layout.get();
+    if (
+      before?.screen !== screen ||
+      before.stops.length !== found.length ||
+      before.stops.some(
+        ({ point, size }, index) =>
+          point !== found[index]!.point || size !== found[index]!.size,
+      )
+    ) {
+      setLayout({ stops: found, screen });
+    }
   };
 
   /**
+   * Asks for `stop`; `false` when the change was cancelled. An owner may
+   * take it later, or never.
+   */
+  const ask = (stop: Stop, reason: SnapReason, event: Event): boolean =>
+    isSame(stop.size, current().size) ||
+    options.onSnap(stop.point, reason, event);
+
+  /**
    * Follows the pointer: `moved` px toward the edge since the drag began. It
-   * resists past its place, and toward the edge when no drag may close it, but
+   * resists past its largest size, and below its smallest when no drag may close it, but
    * only from where it was caught, so it never jumps under the finger.
    */
   const follow = (moved: number, time: number) => {
-    const wanted = origin + moved;
-    tracker.add(time, wanted);
-    const nearest = Math.min(0, origin);
-    const farthest = options.isDismissable() ? Infinity : Math.max(0, origin);
+    pulled = moved;
+    tracker.add(time, moved);
+    pull();
+  };
+  const pull = () => {
+    const wanted = origin + pulled;
+    const nearest = Math.min(top(), origin);
+    const smallest = stops()[0];
+    const farthest = options.isDismissable()
+      ? Infinity
+      : Math.max(smallest ? offsetOf(smallest) : 0, origin);
     const allowed = Math.min(farthest, Math.max(nearest, wanted));
     const past = wanted - allowed;
     spring?.set(
@@ -323,6 +509,7 @@ export function createSheet(
     const element = root();
     if (element) measure(element);
     origin = offset();
+    pulled = 0;
     tracker.reset();
     dragging.set(true);
   };
@@ -330,39 +517,59 @@ export function createSheet(
   /** Sends it out of sight, as large as it is by now. */
   const leave = (speed?: number) => {
     const element = root();
-    if (element) measure(element);
-    glide(reach, speed);
+    if (!element) return;
+    measure(element);
+    if (canGlide(element)) glide(out, speed);
+    // Else it closes where it is, and the consumer's CSS fades it.
+    else goal = out;
+  };
+
+  /** Puts it back if its owner hasn't answered in time. */
+  const awaitAnswer = () => {
+    answer = setTimeout(() => {
+      if (options.isOpen()) ctx.batch(() => glide(home()));
+    }, ANSWER);
   };
 
   /** Lets go of it at `speed`; `event` is what let go. */
   const release = (speed: number, event: Event, mayClose = true) => {
     dragging.set(false);
+    const element = root();
+    // It may have grown under the finger.
+    if (element) measure(element);
     const rest = offset() + projectDistance(speed, THROW);
-    if (!mayClose || !options.isDismissable() || rest < reach / 2) {
-      glide(0, speed);
+    const far = (stop: Stop) => Math.abs(offsetOf(stop) - rest);
+    const nearest = stops().reduce(
+      (best, stop) => (far(stop) < far(best) ? stop : best),
+      current(),
+    );
+    if (
+      mayClose &&
+      options.isDismissable() &&
+      Math.abs(out - rest) <= far(nearest)
+    ) {
+      leave(speed);
+      if (options.onDismiss(event)) awaitAnswer();
+      else glide(home());
       return;
     }
-    leave(speed);
-    if (!options.onDismiss(event)) {
-      glide(0);
-      return;
-    }
-    // A late owner answers while it glides; one that doesn't gets it back.
-    answer = setTimeout(() => {
-      if (options.isOpen()) ctx.batch(() => glide(0));
-    }, ANSWER);
+    glide(offsetOf(nearest), speed);
+    if (!ask(nearest, 'drag', event)) glide(home());
+    else if (home() !== goal) awaitAnswer();
   };
 
   /** Puts it back where the drag began. */
   const putBack = () => {
     dragging.set(false);
-    glide(0);
+    glide(home());
   };
 
   /** Whether what is under the finger can't scroll on, so the sheet moves. */
   const isAtStart = ({ scrollers = [] }: Gesture, by: number) =>
-    by * axis.sign > 0 &&
-    !scrollers.some((each) => canScroll(each, axis.isUpright, by));
+    // Below its largest size it grows before its content scrolls.
+    goal > top() + 0.5 ||
+    (by * axis.sign > 0 &&
+      !scrollers.some((each) => canScroll(each, axis.isUpright, by)));
 
   /** Who gets a finger whose first move is `by` px along the axis. */
   const ownerOf = (gesture: Gesture, by: number): Gesture['owner'] => {
@@ -577,10 +784,10 @@ export function createSheet(
       });
       measure(element);
       if (isPlaced) {
-        spring.set(valuesOf(0));
+        place(home());
       } else {
-        spring.set(valuesOf(canGlide(element) ? reach : 0));
-        glide(0);
+        if (canGlide(element)) spring.set(valuesOf(out));
+        glide(home());
       }
       isPlaced = true;
       const stopTouch = followTouch(element);
@@ -589,6 +796,8 @@ export function createSheet(
         clearTimeout(answer);
         spring?.cancel();
         spring = null;
+        setLayout(null);
+        style.removeProperty(HIDDEN);
         if (!hasOwnOverscroll) style.removeProperty('overscroll-behavior');
       };
     },
@@ -617,6 +826,123 @@ export function createSheet(
     () => options.isShown() && isSheet(),
   );
 
+  partEffect(
+    ctx,
+    part,
+    (element) => {
+      const view = element.ownerDocument.defaultView!;
+      const onResize = () =>
+        ctx.batch(() => {
+          if (!spring || !options.isOpen()) return;
+          const isResting = offset() === goal;
+          const before = reach;
+          measure(element);
+          if (dragging.get()) {
+            // It stays under the finger, and the release goes by its new size.
+            origin += reach - before;
+            pull();
+            return;
+          }
+          const next = home();
+          if (isSame(next, goal)) return;
+          if (isResting) place(next);
+          else glide(next);
+        });
+      const observer = new view.ResizeObserver(onResize);
+      // With its padding: a content box doesn't change with it.
+      observer.observe(element, { box: 'border-box' });
+      view.addEventListener('resize', onResize);
+      const onFocusIn = (event: FocusEvent) => {
+        const target = event.target as Element;
+        if (stops().length < 2 || !options.isOpen() || target === element) {
+          return;
+        }
+        if (partElement(ctx, options.handle)?.contains(target)) return;
+        const needed = depthOf(target, element);
+        if (needed <= current().size + 0.5) return;
+        const all = stops();
+        const stop =
+          all.find(({ size }) => size + 0.5 >= needed) ?? all.at(-1)!;
+        ctx.batch(() => ask(stop, 'focus', event));
+      };
+      element.addEventListener('focusin', onFocusIn);
+      return () => {
+        observer.disconnect();
+        view.removeEventListener('resize', onResize);
+        element.removeEventListener('focusin', onFocusIn);
+      };
+    },
+    () => options.isShown() && isSheet(),
+  );
+  /**
+   * How far into the sheet `target` goes, from its far side: the size that
+   * shows it. What scrolls shows it somewhere inside itself.
+   */
+  const depthOf = (target: Element, element: Element): number => {
+    const start = element.getBoundingClientRect();
+    const depth = (node: Element) => {
+      const box = node.getBoundingClientRect();
+      if (axis.isUpright) {
+        return axis.sign > 0 ? box.bottom - start.top : start.bottom - box.top;
+      }
+      return axis.sign > 0 ? box.right - start.left : start.right - box.left;
+    };
+    return Math.min(
+      depth(target),
+      ...pathTo(target, element)
+        .slice(1)
+        .filter((node) => isScroller(node, axis.isUpright))
+        .map(depth),
+    );
+  };
+
+  const slider = (): SheetSlider | null => {
+    const known = layout.get();
+    if (!known || known.stops.length < 2) return null;
+    const share = (size: number) => Math.round((size / known.screen) * 100);
+    return {
+      now: share(current().size),
+      min: share(known.stops[0]!.size),
+      max: share(known.stops.at(-1)!.size),
+    };
+  };
+  const isSlider = () => slider() !== null;
+  /** Where in the list of stops `key` goes from `index`, or `null`. */
+  const stepOf = (key: string, index: number): number | null => {
+    if (key === 'Home') return 0;
+    if (key === 'End') return stops().length - 1;
+    const isAcross = key === 'ArrowLeft' || key === 'ArrowRight';
+    if (!isAcross && key !== 'ArrowUp' && key !== 'ArrowDown') return null;
+    const by = key === 'ArrowRight' || key === 'ArrowDown' ? 1 : -1;
+    if (isAcross !== axis.isUpright) {
+      // The sheet's far side moves the way the arrow points.
+      return index - by * axis.sign;
+    }
+    // At the top, where Up is VoiceOver's "more" and would make it smaller:
+    // Right and Left go by the value (#530).
+    if (!axis.isUpright || axis.sign > 0) return null;
+    return index + (isRtl(root()) ? -by : by);
+  };
+  const handleHandlers: NonNullable<DomPartProps['on']> = {
+    keydown(event: KeyboardEvent) {
+      if (event.defaultPrevented || !isSlider() || !options.isOpen()) return;
+      if (event.altKey || event.ctrlKey || event.metaKey) return;
+      const index = stops().indexOf(current());
+      const next = stepOf(event.key, index);
+      if (next === null) return;
+      event.preventDefault();
+      const stop = stops()[next];
+      if (stop && !dragging.get()) ctx.batch(() => ask(stop, 'step', event));
+    },
+    // A drag prevents the click of its release.
+    click(event: MouseEvent) {
+      if (event.defaultPrevented || !isSlider() || !options.isOpen()) return;
+      const all = stops();
+      const stop = all[all.indexOf(current()) + 1] ?? all[0]!;
+      ctx.batch(() => ask(stop, 'press', event));
+    },
+  };
+
   /** Ends a drag that something other than its pointer ended. */
   const endDrag = () => {
     dropFinger?.();
@@ -627,14 +953,24 @@ export function createSheet(
     clearTimeout(answer);
     if (!spring) return;
     if (isOpen) {
-      glide(0);
+      glide(home());
       return;
     }
     const wasDragging = dragging.get();
     endDrag();
     // A swipe that closed it is on its way already.
-    if (goal !== reach || wasDragging) leave();
+    if (goal !== out || wasDragging) leave();
   });
+  /** Goes where it should rest by now. */
+  const goHome = () => {
+    const element = root();
+    if (!spring || !element || !options.isOpen() || dragging.get()) return;
+    clearTimeout(answer);
+    measure(element);
+    if (!isSame(home(), goal)) glide(home());
+  };
+  ctx.watch(options.snapPoint, goHome);
+  ctx.watch(() => options.snapPoints().join(' '), goHome);
   ctx.watch(options.isDragDisabled, (isDisabled) => {
     if (!isDisabled || !spring || !options.isOpen()) return;
     const isMoved = dragging.get();
@@ -647,9 +983,13 @@ export function createSheet(
     if (!spring || !element || !isSheet()) return;
     spring.set({ x: 0, y: 0 });
     measure(element);
-    spring.set(valuesOf(0));
-    goal = 0;
+    place(home());
   });
 
-  return { isDragging: () => dragging.get(), handlers: drag.handlers };
+  return {
+    isDragging: () => dragging.get(),
+    slider,
+    handlers: drag.handlers,
+    handleHandlers,
+  };
 }

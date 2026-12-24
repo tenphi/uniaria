@@ -12,6 +12,7 @@ export type {
   DrawerDismissEvent,
   DrawerDismissReason,
   DrawerSide,
+  SnapPoint,
 } from './drawer';
 
 export type DrawerProps = PropsOf<typeof drawer>;
