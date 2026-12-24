@@ -113,15 +113,16 @@ export function createDescendantHold(
 
 /**
  * Says how many options match, politely (Live announcements). `count` is
- * their number, `NO_COUNT` or `LOADING_COUNT`; `isFirstSaid` says whether a
- * count is said when there was `NO_COUNT` before it. `sayAgain()` says it
- * though it is the same, for another list.
+ * their number, `NO_COUNT` or `LOADING_COUNT`; `isSaid` says whether a count
+ * is said, from the one before it: asked as it would be, so a list that opens
+ * just before focus arrives is counted. `sayAgain()` says it though it is the
+ * same, for another list.
  */
 export function createCountAnnouncement(
   ctx: InteractionContext,
   count: () => number,
   announcement: () => (count: number) => string,
-  isFirstSaid: () => boolean,
+  isSaid: (previous: number) => boolean,
 ): { sayAgain(): void } {
   // While loading it waits (`LOADING_COUNT`), and once the load ends it is
   // said even unchanged, since it answers what was typed (#126). It is
@@ -135,8 +136,11 @@ export function createCountAnnouncement(
     clearTimeout(countTimer);
     const document = partElement(ctx, 'input')?.ownerDocument;
     if (count < 0 || !document) return;
-    if (previous === NO_COUNT && !isFirstSaid()) return;
     countTimer = setTimeout(() => {
+      // Asked only now, never at the change: focus itself can open the list
+      // (`popupTrigger: 'focus'`), and an app may open it, then focus the
+      // input. At the change, focus isn't in the field yet.
+      if (!isSaid(previous)) return;
       clearAnnouncer('polite', document);
       announce(announcement()(count), {
         politeness: 'polite',

@@ -59,7 +59,8 @@ group }) => …)` in `conformance/src/<name>/`. They name the component by
   lowercase (`pressstart`) and the React and Vue prop is `onPressStart`.
 - **Rows.** `rows(({ keys, sections, toasts }) => …)` renders from the
   component's state, as a virtualized list's or a toast region's consumer
-  does.
+  does. The elements adapter replaces everything beside it in the same
+  parent, so render a neighbour inside the callback, with a `data-key`.
 - **`create(name, …args)`** calls a function that ships beside a component
   (`createToastQueue`). The adapter's test file hands it over:
   `runComponent(toastRegion, [], { createToastQueue })`.
@@ -71,6 +72,21 @@ group }) => …)` in `conformance/src/<name>/`. They name the component by
   markers (`partSelector()`: the root by `data-uni`, a part outside it by
   `data-uni-part`, others by `data-element` inside the root) and fails
   loudly unless exactly one matches.
+- **Keep what a scenario presses within 414 px.** That is the test page's
+  width, and a press beyond it reaches nothing, which looks like a bug in the
+  component.
+- **Act through the real screen reader with a key.** VoiceOver is heard only
+  after a key pressed through it, so a scripted `click()` seems silent there,
+  though NVDA hears it: focus the element and press Space.
+- **Hear a button through the component's event** (`press`, `openChange`), not
+  a `click` listener. UniAria prevents the click a real Enter or Space would
+  cause, so none comes from the keyboard or VoiceOver, while NVDA in browse
+  mode sends one.
+- **Run the real screen readers before the pull request exists.** Push the
+  scenarios and the code to the branch as commits of their own, start the
+  workflow, then push the scenarios alone and open their pull request. The
+  run keeps the commit it started on, and the separation check reads a whole
+  diff only on a pull request.
 - **Phases.** A scenario declares the roadmap phase whose features it needs
   (`{ phase: 2 }`); an adapter run declares the phase it has reached
   (`runConformance(adapter, suites, { phase: 1 })`) and later scenarios are

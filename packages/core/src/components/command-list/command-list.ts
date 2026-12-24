@@ -767,7 +767,7 @@ export const commandList = defineBehavior({
           ? sayPage(name, matching)
           : [name, say(matching)].filter(Boolean).join(', ');
       },
-      () => false,
+      (previous) => previous !== NO_COUNT,
     );
     ctx.watch(pages.open, () => {
       isPageNew = focusWithin.isFocusWithin();

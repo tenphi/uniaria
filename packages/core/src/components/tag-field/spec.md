@@ -652,7 +652,8 @@ in Combobox.
   announcement. The consumer's changes say nothing (Resolved questions 9).
 - **Refusals**: [Refusals](#refusals).
 - **The option count** (step 2): Autocomplete's, from
-  `optionCountAnnouncement`.
+  `optionCountAnnouncement`. Only while focus is in the field: the input, a
+  tag, a button or the list (#576).
 
 ## Forms
 

@@ -410,6 +410,12 @@ Changed on 2026-10-24 (owner), the composition spec (`../composition.md`,
 Autocomplete's Live announcements): the announcement is Autocomplete's, in
 popup mode, as written here.
 
+Changed on 2026-12-24 (#576; decided by the coordinating session, delegated by
+@tenphi): the count is said only while focus is in the field, as the list
+opens and as it changes. Coming into the field says none, and neither does
+`open()` while nobody is there (composition spec, Autocomplete's Live
+announcements).
+
 Changed on 2026-12-06 (owner, #126): no count while `isLoading`, and the
 count once it ends while the list shows (composition spec, Autocomplete's
 Loading).
