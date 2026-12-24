@@ -15,6 +15,10 @@ paths:
 
 - Conformance scenarios are the oracle. An agent never edits a scenario to
   make an implementation pass.
+- Every change to `conformance/` needs the owner's approval, with one
+  exception (owner, 2026-12-24): new scenarios for a bug, which follow from
+  the approved spec and fail without the fix. Add them with every fix a
+  scenario can catch, without asking. To change or remove a scenario, ask.
 - Scenarios and implementation never change in the same commit or pull
   request. `scripts/check-conformance-separation.mjs` fails any commit pushed
   to `main` (and any pull request) that touches both `conformance/` and

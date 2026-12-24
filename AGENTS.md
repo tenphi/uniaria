@@ -108,7 +108,7 @@ uniaria/
 │   ├── elements/
 │   ├── testing/
 │   └── styles/                     Optional default styles; spec.md there
-├── conformance/                    Scenarios; owner approval required (see Conformance)
+├── conformance/                    Scenarios; changed only as Conformance allows
 ├── apps/docs/                      The documentation site (Cookbook); see Documentation
 ├── apps/agent-benchmark/           UI SDK's agent benchmark screen, built with the elements
 ├── apps/agent-eval/                Agents build with only the uniaria-build skill; tests judge them
@@ -247,7 +247,8 @@ reaches the core through `ctx.env`. Framework imports never appear in
 Before any of these, stop and ask the owner in the conversation:
 
 - Starting a component without an approved spec.
-- Any change to `conformance/`.
+- Any change to `conformance/`, except new scenarios for a bug
+  (Conformance).
 - Changing the runtime contract (`defineBehavior`, bindables, store, part
   props) or the custom-element contract.
 - Adding a dependency not in the approved list.

@@ -85,8 +85,9 @@ focus movement, events, public state, render counts and spoken output.
 
 An agent never edits a scenario to make an implementation pass. Scenarios
 come from an approved spec, and every change to `conformance/` needs the
-owner's approval. If a scenario looks wrong, stop and describe the problem to
-the owner; don't work around it.
+owner's approval, except new scenarios for a bug, which fail without the fix.
+If a scenario looks wrong, stop and describe the problem to the owner; don't
+work around it.
 
 ### The separation check
 

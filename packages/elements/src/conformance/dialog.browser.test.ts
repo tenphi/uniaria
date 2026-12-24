@@ -4,6 +4,7 @@ import '../calendar';
 import '../command-list';
 import '../date-picker';
 import '../dialog';
+import '../menu';
 import { runComponent } from '../conformance-run';
 
 runComponent('dialog');

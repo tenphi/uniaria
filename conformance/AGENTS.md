@@ -3,7 +3,9 @@
 Read the root [AGENTS.md](../AGENTS.md) first. This folder is the oracle every
 adapter is judged by, so it has the strictest rules in the repo:
 
-- **Every change needs the owner's approval.** Scenarios come from an approved
+- **Every change needs the owner's approval,** except new scenarios for a
+  bug (owner, 2026-12-24): they follow from the approved spec and fail
+  without the fix. Add those without asking. Scenarios come from an approved
   component spec and land in commits with no implementation changes. CI fails
   any commit or pull request that touches both; only the owner's
   `conformance-approved` label on a pull request overrides it.

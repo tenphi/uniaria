@@ -74,8 +74,9 @@ commits of their own:
 - `conformance/src/index.ts` exports the suite and adds it to `suites`, which
   every adapter's conformance run reads.
 
-Every change under `conformance/` needs the owner's approval, and no commit
-or pull request changes both `conformance/` and implementation under
+Every change under `conformance/` needs the owner's approval, except new
+scenarios for a bug, which fail without the fix. No commit or pull request
+changes both `conformance/` and implementation under
 `packages/*/src/`. Scenarios never import a definition or an adapter. See
 [Testing](./testing.md#conformance) for the mount contract, phases and the
 checks CI runs.
@@ -187,7 +188,7 @@ decision it implements.
 Before any of these, stop and ask the owner in the conversation:
 
 - Starting a component without an approved spec.
-- Any change to `conformance/`.
+- Any change to `conformance/`, except new scenarios for a bug.
 - Changing the runtime contract (`defineBehavior`, bindables, the store,
   part props) or the custom-element contract.
 - Adding a dependency that isn't on the approved list.

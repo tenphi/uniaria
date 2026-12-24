@@ -4,7 +4,8 @@ import { calendar } from '@uniaria/core/calendar';
 import { commandList } from '@uniaria/core/command-list';
 import { datePicker } from '@uniaria/core/date-picker';
 import { dialog } from '@uniaria/core/dialog';
+import { menu } from '@uniaria/core/menu';
 
 import { runComponent } from '../conformance-run';
 
-runComponent(dialog, [calendar, commandList, datePicker]);
+runComponent(dialog, [calendar, commandList, datePicker, menu]);
