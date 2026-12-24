@@ -23,7 +23,10 @@ const REACHED = 50;
  * adds its component here. Raise `REACHED` and drop the entries once no
  * scenario below them is waiting.
  */
-const AHEAD: ReadonlyMap<string, number> = new Map([['splitter', 52]]);
+const AHEAD: ReadonlyMap<string, number> = new Map([
+  ['drawer', 51],
+  ['splitter', 52],
+]);
 
 /**
  * Runs every suite of a definition's component, in roadmap order. `nested`

@@ -89,8 +89,9 @@ paths:
   Tree spec), TagGroup (owner, 2026-12-07, the TagGroup spec, #318),
   Calendar (owner, 2026-12-23, the Calendar spec), DateInput and TimeInput (owner,
   2026-12-23, the Dates spec), CommandList (Field and TextInput over a menu's
-  items; owner, 2026-12-24, the CommandPalette spec) and CommandPalette (CommandList and
-  Dialog).
+  items; owner, 2026-12-24, the CommandPalette spec), CommandPalette (CommandList and
+  Dialog) and Drawer (Dialog and a sheet that moves it; owner, 2026-12-24, the
+  Drawer spec).
   Fields are Field around a control, with a form value: TextField (Field
   and TextInput), NumberField (Field and NumberInput), DateField (Field and DateInput), TimeField (Field and TimeInput), DatePicker (Field,
   DateInput, Calendar and Popover; owner, 2026-12-23), Select, Combobox,

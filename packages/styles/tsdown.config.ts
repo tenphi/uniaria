@@ -23,6 +23,7 @@ export default defineConfig({
     autocomplete: 'src/components/autocomplete.ts',
     combobox: 'src/components/combobox.ts',
     dialog: 'src/components/dialog.ts',
+    drawer: 'src/components/drawer.ts',
     popover: 'src/components/popover.ts',
     tooltip: 'src/components/tooltip.ts',
     tabs: 'src/components/tabs.ts',

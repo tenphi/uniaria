@@ -92,6 +92,11 @@
       "types": "./dist/dialog.d.ts",
       "default": "./dist/dialog.js"
     },
+    "./drawer": {
+      "uniaria-source": "./src/components/drawer.ts",
+      "types": "./dist/drawer.d.ts",
+      "default": "./dist/drawer.js"
+    },
     "./popover": {
       "uniaria-source": "./src/components/popover.ts",
       "types": "./dist/popover.d.ts",

@@ -3,7 +3,7 @@
  * palette costs, and the server's HTML.
  */
 
-import { keyboard, releaseInput } from '@uniaria/testing/browser';
+import { keyboard, pointer, releaseInput } from '@uniaria/testing/browser';
 import { StrictMode, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot, hydrateRoot } from 'react-dom/client';
@@ -289,6 +289,9 @@ it('changes nothing while it is closed and the page is used', async () => {
   );
   const page = document.querySelector<HTMLInputElement>('#page')!;
   page.focus();
+  // The mouse rests where the trigger appears, and the browser may report
+  // that hover late: a change, but not one of a page in use.
+  await pointer.move(page);
   await new Promise((resolve) => setTimeout(resolve, 50));
   let changes = 0;
   const stop = handle.instance.subscribe(() => changes++);

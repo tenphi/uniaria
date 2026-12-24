@@ -110,8 +110,9 @@ A component that reads none of them renders once. Dragging renders nothing.
 
 **One mover: UniAria writes `translate` on the root.** While a finger drags, it
 writes it once a frame. Every other move is the spring: opening, `close()`,
-Escape, the backdrop, the handle, a new snap point. So any move can be caught by a
-finger and turned around at the speed it has.
+Escape, the backdrop, the handle, a new snap point. So any move of an open drawer can be
+caught by a finger and turned around at the speed it has. Once a close is accepted, the drawer
+is closed, for the page too, and nothing catches it on its way out.
 
 - **The spring's defaults** are UI SDK's, which it fitted to recordings of iOS
   sheets.
@@ -178,17 +179,18 @@ with touch events, and a mouse or a pen with `createDrag`.
 
 **Who gets the finger is decided once, from its first move:**
 
-| The finger starts                                                                                         | It moves                              | Who gets it                                                          |
-| --------------------------------------------------------------------------------------------------------- | ------------------------------------- | -------------------------------------------------------------------- |
-| on the handle                                                                                             | along the drawer's axis               | the drawer, always                                                   |
-| anywhere                                                                                                  | more across the axis than along it    | the browser: a row that scrolls sideways works                       |
-| where nothing scrolls along the axis                                                                      | along the axis                        | the drawer                                                           |
-| on content that scrolls, below the largest snap point                                                     | along the axis                        | the drawer, so it grows before its content scrolls                   |
-| on content that scrolls, at the largest snap point                                                        | toward the edge, content at its start | the drawer                                                           |
-| the same                                                                                                  | any other way                         | the content. Pulled back to its start, the drawer goes on from there |
-| on something that keeps touches for itself: its `touch-action` doesn't let the browser pan along the axis | any way                               | that element                                                         |
-| on selected text, in the field with focus, or on an `input type="range"`                                  | along the axis                        | that element                                                         |
-| in a popup opened from the drawer                                                                         | any way                               | the popup                                                            |
+| The finger starts                                                                                         | It moves                              | Who gets it                                                            |
+| --------------------------------------------------------------------------------------------------------- | ------------------------------------- | ---------------------------------------------------------------------- |
+| on the handle                                                                                             | along the drawer's axis               | the drawer, always                                                     |
+| anywhere                                                                                                  | more across the axis than along it    | the browser: a row that scrolls sideways works                         |
+| where nothing scrolls along the axis                                                                      | along the axis                        | the drawer                                                             |
+| on content that scrolls, below the largest snap point                                                     | along the axis                        | the drawer, so it grows before its content scrolls                     |
+| on content that scrolls, at the largest snap point                                                        | toward the edge, content at its start | the drawer                                                             |
+| the same                                                                                                  | any other way                         | the content. Pulled back to its start, the drawer goes on from there   |
+| on something that keeps touches for itself: its `touch-action` doesn't let the browser pan along the axis | any way                               | that element                                                           |
+| on selected text, in the field with focus, or on an `input type="range"`                                  | along the axis                        | that element                                                           |
+| in a popup opened from the drawer                                                                         | any way                               | the popup                                                              |
+| on the backdrop                                                                                           | any way                               | nobody: neither the drawer nor the page moves. A tap closes the drawer |
 
 - **Nested scroll areas:** the nearest one that can still scroll counts.
 - **`touch-action` is the one sign,** read from the finger's element up to the drawer. Splitter,

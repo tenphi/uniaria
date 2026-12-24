@@ -209,7 +209,7 @@ export const dialog = defineBehavior({
       value = '',
       event?: unknown,
     ) => {
-      if (!isOpen.get()) return;
+      if (!isOpen.get()) return false;
       returnValue = value;
       const request = { reason, returnValue: value };
       closing = request;
@@ -231,6 +231,7 @@ export const dialog = defineBehavior({
       });
       // Refused: no reason for a later close.
       if (isCanceled && closing === request) forget();
+      return !isCanceled;
     };
     /**
      * Drops a close request still open: one its change callback refused, or
@@ -498,6 +499,12 @@ export const dialog = defineBehavior({
         open(change);
         if (root) keyOrigin = focusOrigin(root.ownerDocument);
       },
+      /**
+       * A drawer's drag asks to close it (Drawer spec); `false` when the
+       * change was cancelled. Dialog itself never reports `drag`.
+       */
+      dismissByDrag: (dragEvent: Event) =>
+        requestClose('drag' as DialogDismissReason, '', dragEvent),
       open: () => open(),
       /**
        * Asks to open the dialog, and returns a promise that settles with

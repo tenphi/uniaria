@@ -161,7 +161,13 @@ describe('createPress: longPressDescription', () => {
 
   it('follows a text that arrives while the user is on a keyboard', async () => {
     const { button, setProps } = mount(trigger, { description: '' });
+    // The test before this one focuses its button, and in WebKit the scroll
+    // that causes comes a frame later, with a move from a resting pointer:
+    // the key has to come after it (#431).
+    await new Promise(requestAnimationFrame);
+    await new Promise(requestAnimationFrame);
     await userEvent.keyboard('{ArrowDown}');
+    expect(modalityTrackerFor(button)!.get()).toBe('keyboard');
     setProps({ description: 'Hold to open the menu' });
     await settled().toBe(1);
     expect(descriptionOf(button)).toBeNull();

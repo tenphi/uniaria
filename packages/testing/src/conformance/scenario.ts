@@ -108,7 +108,10 @@ export interface ScreenReaderInput {
   /**
    * What the screen reader holds for the element with keyboard focus: NVDA
    * reads it again (NVDA+Tab), VoiceOver gives its cursor's item text. A
-   * check that holds when the speech on arrival is cut short.
+   * check that holds when the speech on arrival is cut short. VoiceOver's
+   * item is the one of the last key: when focus moves later, as after a
+   * dialog's exit animation, it stays the old one, though VoiceOver says the
+   * new one. Check `spoken()` then.
    */
   readFocus(): Promise<string>;
   /**

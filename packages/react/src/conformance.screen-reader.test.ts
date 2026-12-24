@@ -18,6 +18,7 @@ import { datePicker } from '@uniaria/core/date-picker';
 import { dialog } from '@uniaria/core/dialog';
 import { disclosure } from '@uniaria/core/disclosure';
 import { disclosureGroup } from '@uniaria/core/disclosure-group';
+import { drawer } from '@uniaria/core/drawer';
 import { field } from '@uniaria/core/field';
 import { fieldset } from '@uniaria/core/fieldset';
 import { form } from '@uniaria/core/form';
@@ -60,6 +61,7 @@ registerDefinitions([
   timeField,
   datePicker,
   dialog,
+  drawer,
   disclosure,
   disclosureGroup,
   field,

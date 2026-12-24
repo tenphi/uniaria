@@ -1148,8 +1148,9 @@ describe('createPress long press events', () => {
       expect(clicks).toEqual([]);
     }
     log.length = 0;
-    await input.uniKeyDown('Space');
-    await input.uniKeyUp('Space');
+    // One command, so no round trip through this page sits between the key's
+    // down and up: on a loaded runner one can last as long as a hold (#443).
+    await userEvent.keyboard('[Space]');
     await expect.poll(() => log.at(-1)).toBe('press keyboard');
   });
 

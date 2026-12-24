@@ -112,6 +112,9 @@ with its element `<uni-command-list>`: a search field over a list of commands,
 and CommandPalette, the same in a dialog with a shortcut, with its element
 `<uni-command-palette>`, built in the spec's three steps (the list, the dialog
 around it, pages).
+Drawer joined on 2026-12-24 (owner, the Drawer spec), a control with its
+element `<uni-drawer>`: a Dialog that comes from an edge and drags, the first
+of the spec's three steps (dragging, snap points, the phone's keyboard).
 
 Button also covers navigation (link mode with `href`); there is no separate
 Link component. Field plus a text control is `<Name>Field` (TextField,

@@ -16,6 +16,7 @@ export default defineConfig({
     radio: 'src/radio.ts',
     'radio-group': 'src/radio-group.ts',
     dialog: 'src/dialog.ts',
+    drawer: 'src/drawer.ts',
     popover: 'src/popover.ts',
     tooltip: 'src/tooltip.ts',
     'number-field': 'src/number-field.ts',

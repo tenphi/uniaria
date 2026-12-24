@@ -18,6 +18,7 @@ import '@uniaria/elements/date-field';
 import '@uniaria/elements/time-field';
 import '@uniaria/elements/date-picker';
 import '@uniaria/elements/dialog';
+import '@uniaria/elements/drawer';
 import '@uniaria/elements/disclosure';
 import '@uniaria/elements/disclosure-group';
 import '@uniaria/elements/field';
@@ -1404,6 +1405,20 @@ const GALLERIES: readonly Gallery[] = [
           <button data-element="Close">Cancel</button>
         </dialog>
       </uni-dialog>`,
+    layout: 'page',
+  },
+  {
+    name: 'drawer',
+    html: `
+      <uni-drawer default-open>
+        <button data-uni-part="drawer-trigger">Filters</button>
+        <dialog data-uni="drawer">
+          <div data-element="Handle"></div>
+          <h2 data-element="Title">Filters</h2>
+          <p data-element="Description">Show what is in stock.</p>
+          <button data-element="Close">Done</button>
+        </dialog>
+      </uni-drawer>`,
     layout: 'page',
   },
   {

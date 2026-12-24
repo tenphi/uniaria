@@ -12,6 +12,7 @@ import './checkbox';
 import './combobox';
 import './command-list';
 import './dialog';
+import './drawer';
 import './listbox';
 import './menu';
 import './popover';
@@ -358,6 +359,42 @@ describe('checkPattern on UniAria elements', () => {
     // The trigger names no dialog, as in the APG's examples, so the check
     // can't tell where focus returns: Escape gives it back to the trigger.
     expect(document.activeElement).toBe(root.querySelector('button'));
+  });
+
+  it('dialog, closing with an animation', async () => {
+    const root = render(`
+      <style>
+        .fades { transition: opacity 200ms }
+        .fades[data-exiting] { opacity: 0 }
+      </style>
+      <uni-dialog>
+        <button data-uni-part="dialog-trigger">Delete file…</button>
+        <dialog data-uni="dialog" class="fades">
+          <h2 data-element="Title">Delete “report.pdf”?</h2>
+          <button data-element="Close">Cancel</button>
+        </dialog>
+      </uni-dialog>`);
+    await settle();
+    root.querySelector('uni-dialog')!.open();
+    await settle();
+    await checkPattern(root, 'dialog');
+    expect(document.activeElement).toBe(root.querySelector('button'));
+  });
+
+  it('drawer, opened, as a dialog', async () => {
+    const root = render(`
+      <uni-drawer>
+        <button data-uni-part="drawer-trigger">Filters</button>
+        <dialog data-uni="drawer">
+          <div data-element="Handle"></div>
+          <h2 data-element="Title">Filters</h2>
+          <button data-element="Close">Done</button>
+        </dialog>
+      </uni-drawer>`);
+    await settle();
+    root.querySelector('uni-drawer')!.open();
+    await settle();
+    await checkPattern(root, 'dialog');
   });
 
   it('combobox', async () => {
