@@ -131,6 +131,10 @@ const storage = useMeter({
 | `track`     | any; usually `div`  | Optional. The bar's background.                                                                                                                          |
 | `fill`      | any; usually `div`  | Optional, inside `track`. Its width is yours to draw from `--meter-value`.                                                                               |
 
+Keep buttons and links out of the root. A screen reader takes what is inside a
+meter as part of its picture, so a control there would take focus without being
+read as one.
+
 A part keeps an `id` you give it, and everything that refers to the part
 follows it (see [Ids](../guide/accessibility.md#ids)).
 

@@ -48,16 +48,18 @@ export function Upload(props: { file: File }) {
   }
 
   return (
-    <div {...progress.parts.root}>
-      <span {...progress.parts.label}>{props.file.name}</span>
-      <span {...progress.parts.valueText} />
-      <div {...progress.parts.track}>
-        <div {...progress.parts.fill} />
+    <>
+      <div {...progress.parts.root}>
+        <span {...progress.parts.label}>{props.file.name}</span>
+        <span {...progress.parts.valueText} />
+        <div {...progress.parts.track}>
+          <div {...progress.parts.fill} />
+        </div>
       </div>
       <button type="button" onClick={send}>
         Upload
       </button>
-    </div>
+    </>
   );
 }
 ```
@@ -91,8 +93,8 @@ function send() {
     <div v-bind="progress.parts.track">
       <div v-bind="progress.parts.fill" />
     </div>
-    <button type="button" @click="send">Upload</button>
   </div>
+  <button type="button" @click="send">Upload</button>
 </template>
 ```
 
@@ -149,7 +151,7 @@ for less motion:
 ### The text
 
 The text is a percentage in the page's language: "37%" in English, "37 %" in
-German. Write your own with `getValueText`:
+German. It says "100%" only once the value is complete: 99.6 is "99%". Write your own with `getValueText`:
 
 ```tsx
 const progress = useProgress({
@@ -183,6 +185,10 @@ step.
 | `valueText` | any; usually `span` | Optional. UniAria writes the value's text into it, and `aria-hidden="true"`, since the root already says it. Leave it empty.                                      |
 | `track`     | any; usually `div`  | Optional. The bar's background.                                                                                                                                   |
 | `fill`      | any; usually `div`  | Optional, inside `track`. Its width is yours to draw from `--progress-value`.                                                                                     |
+
+Keep buttons and links out of the root. A screen reader takes what is inside a
+progress bar as part of its picture, so a control there would take focus without being
+read as one.
 
 A part keeps an `id` you give it, and everything that refers to the part
 follows it (see [Ids](../guide/accessibility.md#ids)).

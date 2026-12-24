@@ -16,12 +16,15 @@ import { percentOf } from '../slider/values';
 import type { ValueFormatContext } from '../value-format';
 import { createValueFormat } from '../value-format';
 
-/** What `getValueText` gets beside the value. */
-export interface GaugeTextDetails {
+/**
+ * What `getValueText` gets beside the value. `Value` is `number` for a Meter,
+ * which always has one.
+ */
+export interface GaugeTextDetails<Value extends number | null = number | null> {
   /** The value as `formatOptions` and the language write it: `37%`; empty for an unknown amount. */
   readonly formatted: string;
   /** Its share of the range, 0 to 100; `null` for an unknown amount. */
-  readonly percent: number | null;
+  readonly percent: Value;
   readonly minValue: number;
   readonly maxValue: number;
 }
@@ -29,7 +32,7 @@ export interface GaugeTextDetails {
 /** The value's text, `3 of 12 files`, in place of the formatted value. */
 export type GaugeText<Value extends number | null> = (
   value: Value,
-  details: GaugeTextDetails,
+  details: GaugeTextDetails<Value>,
 ) => string;
 
 export const GAUGE_PARTS = [
@@ -71,7 +74,7 @@ type GaugeContext = ValueFormatContext &
 export interface GaugeOptions<Value> {
   readonly value: Bindable<Value>;
   readonly getValueText: () =>
-    ((value: never, details: GaugeTextDetails) => string) | undefined;
+    ((value: never, details: never) => string) | undefined;
   /** Meter has a value at all times: its minimum without one. */
   readonly hasUnknown: boolean;
 }
@@ -107,15 +110,27 @@ export function createGauge<Value>(
     locale: props.locale,
     formatOptions: props.formatOptions,
   });
+  const isComplete = () => max() > min() && value() === max();
+  /**
+   * The share of the range as a percentage. Progress says "100%" only once it
+   * is complete, so one that rounds up to it is rounded down (99.6 is 99%).
+   */
+  const formatShare = (share: number): string => {
+    const format = formatter();
+    const text = format.format(share / 100);
+    if (!hasUnknown || isComplete() || text !== format.format(1)) return text;
+    const parts = 10 ** (format.resolvedOptions().maximumFractionDigits ?? 0);
+    return format.format(Math.floor(share * parts) / parts / 100);
+  };
   const valueText = (): string => {
     const current = value();
     const share = percent();
     const formatted =
       current === null || share === null
         ? ''
-        : formatter().format(
-            props.formatOptions().style === 'percent' ? share / 100 : current,
-          );
+        : props.formatOptions().style === 'percent'
+          ? formatShare(share)
+          : formatter().format(current);
     const write = getValueText() as GaugeText<number | null> | undefined;
     return write
       ? write(current, {
@@ -139,7 +154,7 @@ export function createGauge<Value>(
     value,
     percent,
     valueText,
-    isComplete: () => max() > min() && value() === max(),
+    isComplete,
     setValue: (next: Value) => {
       own.set(next, changeOf('action'));
     },

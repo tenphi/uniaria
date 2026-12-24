@@ -61,6 +61,9 @@ The same for both:
 | track     | any                | state attributes                                                                                                 | Optional.                                              |
 | fill      | any                | state attributes                                                                                                 | Optional, inside the track.                            |
 
+**No controls inside the root.** ARIA makes the children of a `progressbar` and a `meter`
+presentational, so a button there would take focus and have no role.
+
 ## Props
 
 | Prop          | Type                                        | Default                | Bindable | Change event  | Notes                                                                           |
@@ -73,6 +76,8 @@ The same for both:
 | getValueText  | `(value, details) => string`                | the formatted value    | no       | —             | Property only. `details`: `formatted`, `percent`, `minValue`, `maxValue`.       |
 | labelledBy    | `string`                                    | —                      | no       | —             | Field's.                                                                        |
 
+- **Progress says "100%" only once it is complete.** 99.6 of 100 is "99%", since that is
+  the moment people look at an upload. A Meter at 99.6 rounds to "100%".
 - A value that isn't a number counts as `null`, and as `minValue` in Meter.
 - `getValueText` gets `null` for an unknown amount too, so it can say "Waiting".
   Without it, an unknown amount has no text.
