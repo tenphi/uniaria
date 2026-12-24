@@ -1685,6 +1685,12 @@ export const tagField = defineBehavior({
       }
       ctx.emit('focusChange', isFocusWithin);
     };
+    // Typed and left before the page hydrated: no blur adds it.
+    ctx.effect(() => {
+      if (search.api.takeLeft() && props.shouldCommitOnBlur()) {
+        commitText(changeOf('commit'), true);
+      }
+    });
 
     // Form reset: the values go back to their default, the text to
     // `defaultInputValue`, and a refusal clears (Forms). Composed with its

@@ -59,6 +59,7 @@ import {
   watchLanguage,
 } from '../../dom';
 import type { DomHandlers, DomPartProps, DragDetail } from '../../dom';
+import { isEdited } from '../../dom/edited';
 import { focusedElementIn, focusFromPress } from '../../dom/focusable';
 import { onFormReset } from '../../dom/form-reset';
 import { createPendingCommit } from '../../dom/pending-commit';
@@ -437,6 +438,25 @@ export const slider = defineBehavior({
       // What didn't take, read-only or controlled, goes back on the element.
       writeInputs();
     };
+
+    // An input moved before the instance started, in a page the server
+    // rendered, or restored by the browser: read once, before the binder
+    // writes the value over it, and counts as an adjustment (#518).
+    let isNew = true;
+    ctx.effect(() => {
+      if (!isNew) return;
+      isNew = false;
+      if (isLocked()) return;
+      let next = values();
+      let moved: HTMLInputElement | undefined;
+      values().forEach((_value, index) => {
+        const input = inputElement(index);
+        if (!input || !isEdited(input)) return;
+        next = moveThumb(next, index, Number(input.value), range());
+        moved = input;
+      });
+      if (moved) changeNow(next, () => changeOf('input', undefined, moved));
+    });
 
     // The pointer: one drag on the track, from a press on a thumb, which
     // keeps its offset, or on the track, which moves the nearest thumb.
