@@ -36,6 +36,7 @@ import {
   menuTriggerLabelStyles,
   menuTriggerStyles,
 } from './menu';
+import { commandListStyles } from './command-list';
 import { menuListStyles } from './menu-list';
 import { numberFieldStyles } from './number-field';
 import {
@@ -124,6 +125,7 @@ export const COMPONENTS = {
   disclosure: { styles: disclosureStyles },
   'disclosure-group': { styles: disclosureGroupStyles },
   'menu-list': { styles: menuListStyles },
+  'command-list': { styles: commandListStyles },
   menu: {
     styles: menuStyles,
     outside: {

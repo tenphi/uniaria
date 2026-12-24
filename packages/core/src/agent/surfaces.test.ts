@@ -10,6 +10,7 @@ import { field } from '../components/field/field';
 import { form } from '../components/form/form';
 import { listbox } from '../components/listbox/listbox';
 import { menu } from '../components/menu/menu';
+import { commandList } from '../components/command-list/command-list';
 import { menuList } from '../components/menu-list/menu-list';
 import { numberField } from '../components/number-field/number-field';
 import { numberInput } from '../components/number-input/number-input';
@@ -112,6 +113,7 @@ describe('each surface declares the protocol the spec lists', () => {
     // `value` only while a group is selectable.
     [menuList, 'menu', [], ['activate']],
     [menu, 'menu', ['open'], ['setOpen', 'activate']],
+    [commandList, 'command-list', [], ['activate']],
     // `value` and `multiple` only while tags are selectable, and each
     // action only while it applies (`isShown`).
     [tagGroup, 'tag-group', [], ['setValue', 'clear', 'remove']],

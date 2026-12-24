@@ -67,6 +67,7 @@ import { bindable, defineBehavior, event, itemId, prop } from '../../runtime';
 import { collectionItems, listValue, toKeys } from '../agent';
 import { labelControl, labellingProps } from '../field/labelling';
 import { keysOf } from './keys';
+import { pageByElements } from './page';
 import type { OptionTooltipSource } from '../tooltip/link';
 import { linkOptionTooltip, optionTooltipLink } from '../tooltip/link';
 import {
@@ -129,32 +130,6 @@ export function optionTooltipSource(
 
 type Orientation = 'vertical' | 'horizontal';
 type SelectionMode = 'single' | 'multiple';
-
-/** The nearest box that scrolls `element` along the list's axis. */
-function scrollerOf(
-  element: HTMLElement,
-  isVertical: boolean,
-): HTMLElement | null {
-  const view = element.ownerDocument.defaultView;
-  for (
-    let node = element.parentElement;
-    node && view;
-    node = node.parentElement
-  ) {
-    const style = view.getComputedStyle(node);
-    const overflow = isVertical ? style.overflowY : style.overflowX;
-    const scrolls = isVertical
-      ? node.scrollHeight > node.clientHeight
-      : node.scrollWidth > node.clientWidth;
-    if (scrolls && /auto|scroll|overlay/.test(overflow)) return node;
-  }
-  const page = element.ownerDocument.scrollingElement as HTMLElement | null;
-  if (!page) return null;
-  const scrolls = isVertical
-    ? page.scrollHeight > page.clientHeight
-    : page.scrollWidth > page.clientWidth;
-  return scrolls ? page : null;
-}
 
 export const listbox = defineBehavior({
   name: 'listbox',
@@ -454,32 +429,14 @@ export const listbox = defineBehavior({
       const paged = virtual.pageFrom(key, step);
       if (paged !== undefined) return paged;
       const list = collection();
-      const element = optionElement(key);
-      const isAlong = isVertical();
-      const scroller = element ? scrollerOf(element, isAlong) : null;
-      if (!element || !scroller) return step > 0 ? list.last() : list.first();
-      const page = isAlong ? scroller.clientHeight : scroller.clientWidth;
-      const from = element.getBoundingClientRect();
-      let target: string | null = null;
-      for (
-        let at = step > 0 ? list.next(key) : list.previous(key);
-        at !== null;
-        at = step > 0 ? list.next(at) : list.previous(at)
-      ) {
-        const rect = optionElement(at)?.getBoundingClientRect();
-        if (!rect) continue;
-        const distance =
-          step > 0
-            ? isAlong
-              ? rect.bottom - from.bottom
-              : rect.right - from.right
-            : isAlong
-              ? from.top - rect.top
-              : from.left - rect.left;
-        if (target !== null && distance > page) break;
-        target = at;
-      }
-      return target ?? key;
+      return pageByElements(
+        key,
+        step,
+        isVertical(),
+        optionElement,
+        (at) => (step > 0 ? list.next(at) : list.previous(at)),
+        () => (step > 0 ? list.last() : list.first()),
+      );
     };
 
     const typeahead = createTypeahead();

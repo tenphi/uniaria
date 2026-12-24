@@ -1,6 +1,7 @@
 /** Dialog's conformance suites against the custom-elements adapter. */
 
 import '../calendar';
+import '../command-list';
 import '../date-picker';
 import '../dialog';
 import '../menu';

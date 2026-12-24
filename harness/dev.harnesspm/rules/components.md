@@ -107,6 +107,9 @@ TimeInput came with the second step of the same spec, which gave DateField a
 time too. DatePicker joined on 2026-12-23 (owner, the Dates and DatePicker
 specs), a field with its element `<uni-date-picker>`, built in the spec's two
 steps (one date, then ranges, times, a clear button and presets).
+CommandList joined on 2026-12-24 (owner, the CommandPalette spec), a control
+with its element `<uni-command-list>`: a search field over a list of commands,
+the first of the spec's three steps (the list, the dialog around it, pages).
 
 Button also covers navigation (link mode with `href`); there is no separate
 Link component. Field plus a text control is `<Name>Field` (TextField,

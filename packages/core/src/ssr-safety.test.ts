@@ -41,6 +41,7 @@ const entries = {
   '@uniaria/core/toolbar': () => import('./components/toolbar/index'),
   '@uniaria/core/menu-list': () => import('./components/menu-list/index'),
   '@uniaria/core/menu': () => import('./components/menu/index'),
+  '@uniaria/core/command-list': () => import('./components/command-list/index'),
   '@uniaria/core/tag-group': () => import('./components/tag-group/index'),
   '@uniaria/core/toast-region': () => import('./components/toast-region/index'),
   '@uniaria/core/calendar': () => import('./components/calendar/index'),

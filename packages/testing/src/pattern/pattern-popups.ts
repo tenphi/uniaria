@@ -110,9 +110,18 @@ async function hasClosedOnEscape(
   return true;
 }
 
+/** A field that types, and so drives a menu instead of opening it. */
+const TEXT_FIELD =
+  'input, textarea, [role=textbox], [role=searchbox], [contenteditable]';
+
 /**
  * Menu: an open menu and its button, items with their states, arrows that
  * may wrap, Home and End where they don't, typeahead, Escape and Enter.
+ *
+ * A menu can be driven from a text field that controls it, as a command
+ * palette's is (ARIA, `aria-activedescendant` on a textbox): the arrows move
+ * the field's active descendant. The rest is the field's: typing filters,
+ * Home and End move the caret, and the menu is no popup to close.
  */
 export async function menu(context: PatternContext): Promise<void> {
   const popup = findWidget(context, ['menu']);
@@ -124,7 +133,9 @@ export async function menu(context: PatternContext): Promise<void> {
     return;
   }
   context.watch(popup);
-  const trigger = triggerOf(popup);
+  const controller = triggerOf(popup);
+  const field = controller?.matches(TEXT_FIELD) ? controller : undefined;
+  const trigger = field ? undefined : controller;
   if (trigger) {
     context.watch(trigger);
     if (
@@ -177,6 +188,7 @@ export async function menu(context: PatternContext): Promise<void> {
   const active = context.active();
   if (
     !popup.contains(active) &&
+    active !== field &&
     !active?.hasAttribute('aria-activedescendant')
   ) {
     context.problem(
@@ -187,16 +199,29 @@ export async function menu(context: PatternContext): Promise<void> {
   }
   if (!items.length) return;
   const arrows = arrowsFor(orientationOf(context, popup), isRtl(popup));
+  // The field may name the item it highlights only after a while, so a screen
+  // reader can say the field first: an arrow names one at once.
+  if (field && !currentItem(context, composite)) {
+    await context.press(arrows.next);
+    if (!currentItem(context, composite)) {
+      context.problem(
+        field,
+        `should name an item in aria-activedescendant after ${arrows.next}; it controls ${describeElement(popup)} (ARIA).`,
+      );
+      return;
+    }
+  }
   const start =
     currentItem(context, composite) ??
     (await expectStep(context, composite, arrows.next, true, undefined));
   await checkNavigation(context, composite, {
     next: [arrows.next],
     previous: [arrows.previous],
-    homeEnd: 'unless-wrapping',
+    homeEnd: field ? 'never' : 'unless-wrapping',
   });
-  await checkTypeahead(context, composite, arrows);
+  if (!field) await checkTypeahead(context, composite, arrows);
   await returnTo(context, composite, start, arrows);
+  if (field) return;
   const hasClosed = await hasClosedOnEscape(
     context,
     popup,

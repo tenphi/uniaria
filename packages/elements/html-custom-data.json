@@ -2569,6 +2569,110 @@
       ]
     },
     {
+      "name": "uni-command-list",
+      "description": {
+        "kind": "markdown",
+        "value": "A search field over a list of commands. The best match is always highlighted, so Enter runs it."
+      },
+      "attributes": [
+        {
+          "name": "disabled-keys",
+          "description": {
+            "kind": "markdown",
+            "value": "Disabled commands, by key."
+          }
+        },
+        {
+          "name": "filter",
+          "description": {
+            "kind": "markdown",
+            "value": "How the text filters."
+          }
+        },
+        {
+          "name": "locale",
+          "description": {
+            "kind": "markdown",
+            "value": "The language it filters in."
+          }
+        },
+        {
+          "name": "loading",
+          "description": {
+            "kind": "markdown",
+            "value": "New commands are on their way."
+          },
+          "valueSet": "v"
+        },
+        {
+          "name": "loading-delay",
+          "description": {
+            "kind": "markdown",
+            "value": "Milliseconds a load runs before `data-loading` shows."
+          }
+        },
+        {
+          "name": "pending-announcement",
+          "description": {
+            "kind": "markdown",
+            "value": "What they hear once a command has been pending for a second. `''` says nothing."
+          }
+        },
+        {
+          "name": "focus-wrap",
+          "description": {
+            "kind": "markdown",
+            "value": "The arrows go from the last command to the first and back. `focus-wrap=\"false\"` stops them."
+          },
+          "valueSet": "v"
+        },
+        {
+          "name": "disabled",
+          "description": {
+            "kind": "markdown",
+            "value": "Disables the field and every command."
+          },
+          "valueSet": "v"
+        },
+        {
+          "name": "labelled-by",
+          "description": {
+            "kind": "markdown",
+            "value": "Ids of elements that name the field and the list, besides the label."
+          }
+        },
+        {
+          "name": "item-size",
+          "description": { "kind": "markdown", "value": "Sets `itemSize`." }
+        },
+        {
+          "name": "measure-items",
+          "description": {
+            "kind": "markdown",
+            "value": "Sets `shouldMeasureItems`."
+          },
+          "valueSet": "v"
+        },
+        {
+          "name": "overscan",
+          "description": { "kind": "markdown", "value": "Sets `overscan`." }
+        },
+        {
+          "name": "initial-item-count",
+          "description": {
+            "kind": "markdown",
+            "value": "Sets `initialItemCount`."
+          }
+        }
+      ],
+      "references": [
+        {
+          "name": "UniAria",
+          "url": "https://uniaria.tenphi.me/components/command-list/"
+        }
+      ]
+    },
+    {
       "name": "uni-tag-group",
       "description": {
         "kind": "markdown",
@@ -4430,6 +4534,13 @@
           }
         },
         {
+          "name": "command-list",
+          "description": {
+            "kind": "markdown",
+            "value": "- The root of `<uni-command-list>`: Optional."
+          }
+        },
+        {
           "name": "date-field",
           "description": {
             "kind": "markdown",
@@ -4906,7 +5017,7 @@
           "name": "Empty",
           "description": {
             "kind": "markdown",
-            "value": "- `empty` of `<uni-listbox>`: Optional.\n- `empty` of `<uni-select>`: Optional, inside the popover and outside the list: your \"No items\" text, hidden while there are options.\n- `empty` of `<uni-autocomplete>`: Optional.\n- `empty` of `<uni-combobox>`: Optional, inside the popover and outside the list.\n- `empty` of `<uni-menu-list>`: Optional.\n- `empty` of `<uni-menu>`: Optional, as on MenuList.\n- `empty` of `<uni-tag-group>`: Optional.\n- `empty` of `<uni-tag-field>`: Optional, inside the popover and outside the list.\n- `empty` of `<uni-tree>`: Optional."
+            "value": "- `empty` of `<uni-listbox>`: Optional.\n- `empty` of `<uni-select>`: Optional, inside the popover and outside the list: your \"No items\" text, hidden while there are options.\n- `empty` of `<uni-autocomplete>`: Optional.\n- `empty` of `<uni-combobox>`: Optional, inside the popover and outside the list.\n- `empty` of `<uni-menu-list>`: Optional.\n- `empty` of `<uni-menu>`: Optional, as on MenuList.\n- `empty` of `<uni-command-list>`: Optional.\n- `empty` of `<uni-tag-group>`: Optional.\n- `empty` of `<uni-tag-field>`: Optional, inside the popover and outside the list.\n- `empty` of `<uni-tree>`: Optional."
           }
         },
         {
@@ -4976,14 +5087,14 @@
           "name": "Group",
           "description": {
             "kind": "markdown",
-            "value": "- `group` of `<uni-listbox>`, an item: give it a `data-key`: One per section.\n- `group` of `<uni-select>`, an item: give it a `data-key`.\n- `group` of `<uni-autocomplete>`, an item: give it a `data-key`.\n- `group` of `<uni-combobox>`, an item: give it a `data-key`.\n- `group` of `<uni-menu-list>`, an item: give it a `data-key`: One per item with children: `role=\"group\"`, named by its label.\n- `group` of `<uni-menu>`, an item: give it a `data-key`: MenuList's item parts, inside the list.\n- `group` of `<uni-tag-field>`, an item: give it a `data-key`."
+            "value": "- `group` of `<uni-listbox>`, an item: give it a `data-key`: One per section.\n- `group` of `<uni-select>`, an item: give it a `data-key`.\n- `group` of `<uni-autocomplete>`, an item: give it a `data-key`.\n- `group` of `<uni-combobox>`, an item: give it a `data-key`.\n- `group` of `<uni-menu-list>`, an item: give it a `data-key`: One per item with children: `role=\"group\"`, named by its label.\n- `group` of `<uni-menu>`, an item: give it a `data-key`: MenuList's item parts, inside the list.\n- `group` of `<uni-command-list>`, an item: give it a `data-key`: One per item with children: `role=\"group\"`, named by its label.\n- `group` of `<uni-tag-field>`, an item: give it a `data-key`."
           }
         },
         {
           "name": "GroupLabel",
           "description": {
             "kind": "markdown",
-            "value": "- `groupLabel` of `<uni-listbox>`, an item: give it a `data-key`: Names the group.\n- `groupLabel` of `<uni-select>`, an item: give it a `data-key`.\n- `groupLabel` of `<uni-autocomplete>`, an item: give it a `data-key`.\n- `groupLabel` of `<uni-combobox>`, an item: give it a `data-key`.\n- `groupLabel` of `<uni-menu-list>`, an item: give it a `data-key`: Names the group, with `role=\"presentation\"`, so a screen reader doesn't read it again as text after the group's name.\n- `groupLabel` of `<uni-menu>`, an item: give it a `data-key`: MenuList's item parts, inside the list.\n- `groupLabel` of `<uni-tag-field>`, an item: give it a `data-key`."
+            "value": "- `groupLabel` of `<uni-listbox>`, an item: give it a `data-key`: Names the group.\n- `groupLabel` of `<uni-select>`, an item: give it a `data-key`.\n- `groupLabel` of `<uni-autocomplete>`, an item: give it a `data-key`.\n- `groupLabel` of `<uni-combobox>`, an item: give it a `data-key`.\n- `groupLabel` of `<uni-menu-list>`, an item: give it a `data-key`: Names the group, with `role=\"presentation\"`, so a screen reader doesn't read it again as text after the group's name.\n- `groupLabel` of `<uni-menu>`, an item: give it a `data-key`: MenuList's item parts, inside the list.\n- `groupLabel` of `<uni-command-list>`, an item: give it a `data-key`: Names the group.\n- `groupLabel` of `<uni-tag-field>`, an item: give it a `data-key`."
           }
         },
         {
@@ -5053,14 +5164,14 @@
           "name": "Input",
           "description": {
             "kind": "markdown",
-            "value": "- `input` of `<uni-text-field>`: UniAria writes Field's `id` (unless it has one), `aria-labelledby`, `aria-describedby`, `aria-invalid` and `aria-required`, plus `disabled`, `readonly` and the `value` property.\n- `input` of `<uni-checkbox>`: Required.\n- `input` of `<uni-number-field>`: UniAria writes Field's `id` (unless it has one), `aria-labelledby`, `aria-describedby`, `aria-invalid` and `aria-required`, plus `type=\"text\"`, `inputmode`, `autocomplete=\"off\"`, `autocorrect=\"off\"`, `spellcheck=\"false\"`, `aria-roledescription`, `disabled`, `readonly` and the `value` property (the text).\n- `input` of `<uni-autocomplete>`: The text.\n- `input` of `<uni-combobox>`: The text.\n- `input` of `<uni-slider>`: Inside `thumb`.\n- `input` of `<uni-tag-field>`: The text being typed, never the value: it has no `name`.\n- `input` of `<uni-radio>`: Required.\n- `input` of `<uni-switch>`: Required."
+            "value": "- `input` of `<uni-text-field>`: UniAria writes Field's `id` (unless it has one), `aria-labelledby`, `aria-describedby`, `aria-invalid` and `aria-required`, plus `disabled`, `readonly` and the `value` property.\n- `input` of `<uni-checkbox>`: Required.\n- `input` of `<uni-number-field>`: UniAria writes Field's `id` (unless it has one), `aria-labelledby`, `aria-describedby`, `aria-invalid` and `aria-required`, plus `type=\"text\"`, `inputmode`, `autocomplete=\"off\"`, `autocorrect=\"off\"`, `spellcheck=\"false\"`, `aria-roledescription`, `disabled`, `readonly` and the `value` property (the text).\n- `input` of `<uni-autocomplete>`: The text.\n- `input` of `<uni-combobox>`: The text.\n- `input` of `<uni-slider>`: Inside `thumb`.\n- `input` of `<uni-command-list>`: The search field.\n- `input` of `<uni-tag-field>`: The text being typed, never the value: it has no `name`.\n- `input` of `<uni-radio>`: Required.\n- `input` of `<uni-switch>`: Required."
           }
         },
         {
           "name": "Item",
           "description": {
             "kind": "markdown",
-            "value": "- `item` of `<uni-menu-list>`, an item: give it a `data-key`: One per item that isn't a group.\n- `item` of `<uni-menu>`, an item: give it a `data-key`: MenuList's item parts, inside the list.\n- `item` of `<uni-tree>`, an item: give it a `data-key`: One per row, branches included, each a direct child of the root."
+            "value": "- `item` of `<uni-menu-list>`, an item: give it a `data-key`: One per item that isn't a group.\n- `item` of `<uni-menu>`, an item: give it a `data-key`: MenuList's item parts, inside the list.\n- `item` of `<uni-command-list>`, an item: give it a `data-key`: One per command: `role=\"menuitem\"`.\n- `item` of `<uni-tree>`, an item: give it a `data-key`: One per row, branches included, each a direct child of the root."
           }
         },
         {
@@ -5074,28 +5185,35 @@
           "name": "ItemDescription",
           "description": {
             "kind": "markdown",
-            "value": "- `itemDescription` of `<uni-menu-list>`, an item: give it a `data-key`: Optional.\n- `itemDescription` of `<uni-menu>`, an item: give it a `data-key`: MenuList's item parts, inside the list.\n- `itemDescription` of `<uni-tree>`, an item: give it a `data-key`: Optional."
+            "value": "- `itemDescription` of `<uni-menu-list>`, an item: give it a `data-key`: Optional.\n- `itemDescription` of `<uni-menu>`, an item: give it a `data-key`: MenuList's item parts, inside the list.\n- `itemDescription` of `<uni-command-list>`, an item: give it a `data-key`: Optional.\n- `itemDescription` of `<uni-tree>`, an item: give it a `data-key`: Optional."
           }
         },
         {
           "name": "ItemExtras",
           "description": {
             "kind": "markdown",
-            "value": "- `itemExtras` of `<uni-menu-list>`, an item: give it a `data-key`: Optional.\n- `itemExtras` of `<uni-menu>`, an item: give it a `data-key`: MenuList's item parts, inside the list.\n- `itemExtras` of `<uni-tree>`, an item: give it a `data-key`: Optional."
+            "value": "- `itemExtras` of `<uni-menu-list>`, an item: give it a `data-key`: Optional.\n- `itemExtras` of `<uni-menu>`, an item: give it a `data-key`: MenuList's item parts, inside the list.\n- `itemExtras` of `<uni-command-list>`, an item: give it a `data-key`: Optional.\n- `itemExtras` of `<uni-tree>`, an item: give it a `data-key`: Optional."
           }
         },
         {
           "name": "ItemLabel",
           "description": {
             "kind": "markdown",
-            "value": "- `itemLabel` of `<uni-menu-list>`, an item: give it a `data-key`: Optional.\n- `itemLabel` of `<uni-menu>`, an item: give it a `data-key`: MenuList's item parts, inside the list.\n- `itemLabel` of `<uni-tree>`, an item: give it a `data-key`: Optional."
+            "value": "- `itemLabel` of `<uni-menu-list>`, an item: give it a `data-key`: Optional.\n- `itemLabel` of `<uni-menu>`, an item: give it a `data-key`: MenuList's item parts, inside the list.\n- `itemLabel` of `<uni-command-list>`, an item: give it a `data-key`: Optional.\n- `itemLabel` of `<uni-tree>`, an item: give it a `data-key`: Optional."
           }
         },
         {
           "name": "ItemShortcut",
           "description": {
             "kind": "markdown",
-            "value": "- `itemShortcut` of `<uni-menu-list>`, an item: give it a `data-key`: Optional.\n- `itemShortcut` of `<uni-menu>`, an item: give it a `data-key`: MenuList's item parts, inside the list."
+            "value": "- `itemShortcut` of `<uni-menu-list>`, an item: give it a `data-key`: Optional.\n- `itemShortcut` of `<uni-menu>`, an item: give it a `data-key`: MenuList's item parts, inside the list.\n- `itemShortcut` of `<uni-command-list>`, an item: give it a `data-key`: Optional."
+          }
+        },
+        {
+          "name": "ItemText",
+          "description": {
+            "kind": "markdown",
+            "value": "- `itemText` of `<uni-command-list>`, an item: give it a `data-key`: Optional."
           }
         },
         {
@@ -5109,7 +5227,7 @@
           "name": "Label",
           "description": {
             "kind": "markdown",
-            "value": "- `label` of `<uni-button>`: Optional.\n- `label` of `<uni-toggle-button>`: Optional.\n- `label` of `<uni-field>`: You own the content.\n- `label` of `<uni-text-field>`: As Field's label.\n- `label` of `<uni-checkbox>`: Names the checkbox.\n- `label` of `<uni-checkbox-group>`: Names the group.\n- `label` of `<uni-number-field>`: As Field's label.\n- `label` of `<uni-listbox>`: Optional.\n- `label` of `<uni-select>`: Names the trigger and the list.\n- `label` of `<uni-autocomplete>`: Names the input and the list.\n- `label` of `<uni-combobox>`: Names the input and the list.\n- `label` of `<uni-tabs>`: Optional.\n- `label` of `<uni-slider>`: Names the group and the thumbs.\n- `label` of `<uni-tag-group>`: Optional.\n- `label` of `<uni-calendar>`: Optional.\n- `label` of `<uni-date-field>`: Names the group.\n- `label` of `<uni-time-field>`.\n- `label` of `<uni-date-picker>`: Names the group and the dialog.\n- `label` of `<uni-tag-field>`: Names the input, and through it the tags, their remove buttons and the list.\n- `label` of `<uni-radio>`: Names the radio.\n- `label` of `<uni-radio-group>`: Names the group.\n- `label` of `<uni-switch>`: Names the switch."
+            "value": "- `label` of `<uni-button>`: Optional.\n- `label` of `<uni-toggle-button>`: Optional.\n- `label` of `<uni-field>`: You own the content.\n- `label` of `<uni-text-field>`: As Field's label.\n- `label` of `<uni-checkbox>`: Names the checkbox.\n- `label` of `<uni-checkbox-group>`: Names the group.\n- `label` of `<uni-number-field>`: As Field's label.\n- `label` of `<uni-listbox>`: Optional.\n- `label` of `<uni-select>`: Names the trigger and the list.\n- `label` of `<uni-autocomplete>`: Names the input and the list.\n- `label` of `<uni-combobox>`: Names the input and the list.\n- `label` of `<uni-tabs>`: Optional.\n- `label` of `<uni-slider>`: Names the group and the thumbs.\n- `label` of `<uni-command-list>`: Optional.\n- `label` of `<uni-tag-group>`: Optional.\n- `label` of `<uni-calendar>`: Optional.\n- `label` of `<uni-date-field>`: Names the group.\n- `label` of `<uni-time-field>`.\n- `label` of `<uni-date-picker>`: Names the group and the dialog.\n- `label` of `<uni-tag-field>`: Names the input, and through it the tags, their remove buttons and the list.\n- `label` of `<uni-radio>`: Names the radio.\n- `label` of `<uni-radio-group>`: Names the group.\n- `label` of `<uni-switch>`: Names the switch."
           }
         },
         {
@@ -5123,7 +5241,7 @@
           "name": "List",
           "description": {
             "kind": "markdown",
-            "value": "- `list` of `<uni-listbox>`: Holds the options and groups.\n- `list` of `<uni-select>`: Inside the popover.\n- `list` of `<uni-autocomplete>`: Always shown.\n- `list` of `<uni-combobox>`: Inside the popover.\n- `list` of `<uni-tabs>`: Holds the tabs, and nothing else that takes focus.\n- `list` of `<uni-menu>`: MenuList's root: `role=\"menu\"`, named by the trigger.\n- `list` of `<uni-tag-group>`: Holds the tags: `role=\"grid\"`, or `group` while empty.\n- `list` of `<uni-tag-field>`: With suggestions, inside the popover."
+            "value": "- `list` of `<uni-listbox>`: Holds the options and groups.\n- `list` of `<uni-select>`: Inside the popover.\n- `list` of `<uni-autocomplete>`: Always shown.\n- `list` of `<uni-combobox>`: Inside the popover.\n- `list` of `<uni-tabs>`: Holds the tabs, and nothing else that takes focus.\n- `list` of `<uni-menu>`: MenuList's root: `role=\"menu\"`, named by the trigger.\n- `list` of `<uni-command-list>`: `role=\"menu\"`, named like the field.\n- `list` of `<uni-tag-group>`: Holds the tags: `role=\"grid\"`, or `group` while empty.\n- `list` of `<uni-tag-field>`: With suggestions, inside the popover."
           }
         },
         {
@@ -5221,7 +5339,7 @@
           "name": "Scroller",
           "description": {
             "kind": "markdown",
-            "value": "- `scroller` of `<uni-listbox>`: Only when virtualized: the box that scrolls, around the list.\n- `scroller` of `<uni-select>`: Only when virtualized: the box that scrolls, around the list.\n- `scroller` of `<uni-autocomplete>`: Only when virtualized: the box that scrolls, around the list.\n- `scroller` of `<uni-combobox>`: Only when virtualized: the box that scrolls, around the list.\n- `scroller` of `<uni-tag-field>`: Only when the options are virtualized: the box that scrolls, around the list."
+            "value": "- `scroller` of `<uni-listbox>`: Only when virtualized: the box that scrolls, around the list.\n- `scroller` of `<uni-select>`: Only when virtualized: the box that scrolls, around the list.\n- `scroller` of `<uni-autocomplete>`: Only when virtualized: the box that scrolls, around the list.\n- `scroller` of `<uni-combobox>`: Only when virtualized: the box that scrolls, around the list.\n- `scroller` of `<uni-command-list>`: Optional.\n- `scroller` of `<uni-tag-field>`: Only when the options are virtualized: the box that scrolls, around the list."
           }
         },
         {
@@ -5417,7 +5535,7 @@
           "name": "Wrapper",
           "description": {
             "kind": "markdown",
-            "value": "- `wrapper` of `<uni-text-field>`: Optional.\n- `wrapper` of `<uni-checkbox>`: Optional.\n- `wrapper` of `<uni-number-field>`: Optional.\n- `wrapper` of `<uni-autocomplete>`: Optional.\n- `wrapper` of `<uni-combobox>`: Optional.\n- `wrapper` of `<uni-date-field>`: The box around the segments.\n- `wrapper` of `<uni-time-field>`.\n- `wrapper` of `<uni-date-picker>`: The box around the segments and the button.\n- `wrapper` of `<uni-tag-field>`: Optional.\n- `wrapper` of `<uni-radio>`: Optional.\n- `wrapper` of `<uni-switch>`: Optional."
+            "value": "- `wrapper` of `<uni-text-field>`: Optional.\n- `wrapper` of `<uni-checkbox>`: Optional.\n- `wrapper` of `<uni-number-field>`: Optional.\n- `wrapper` of `<uni-autocomplete>`: Optional.\n- `wrapper` of `<uni-combobox>`: Optional.\n- `wrapper` of `<uni-command-list>`: Optional.\n- `wrapper` of `<uni-date-field>`: The box around the segments.\n- `wrapper` of `<uni-time-field>`.\n- `wrapper` of `<uni-date-picker>`: The box around the segments and the button.\n- `wrapper` of `<uni-tag-field>`: Optional.\n- `wrapper` of `<uni-radio>`: Optional.\n- `wrapper` of `<uni-switch>`: Optional."
           }
         },
         {

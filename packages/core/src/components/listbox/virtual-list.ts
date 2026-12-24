@@ -98,7 +98,16 @@ const NONE: readonly string[] = [];
 const isSame = (a: readonly string[], b: readonly string[]): boolean =>
   a.length === b.length && a.every((key, index) => key === b[index]);
 
-export function createVirtualList(ctx: Context, options: VirtualListOptions) {
+/**
+ * `name` is the component's, for warnings, and `item` its item part:
+ * CommandList's commands are laid out as Listbox's options are.
+ */
+export function createVirtualList(
+  ctx: Context,
+  options: VirtualListOptions,
+  name = 'listbox',
+  item = 'option',
+) {
   const { collection } = options;
 
   const rows = ctx.memo(
@@ -132,10 +141,10 @@ export function createVirtualList(ctx: Context, options: VirtualListOptions) {
   );
 
   const virtual = createVirtualizer(ctx, {
-    name: 'listbox',
+    name,
     virtualizer: options.virtualizer,
     scroller: 'scroller',
-    items: ['option', 'groupLabel'],
+    items: [item, 'groupLabel'],
     keys: () => rows().keys,
     itemSize: options.itemSize,
     shouldMeasureItems: options.shouldMeasureItems,
@@ -244,17 +253,18 @@ export function createVirtualList(ctx: Context, options: VirtualListOptions) {
     /**
      * Page Up and Page Down by geometry (Keyboard): the farthest option
      * within one view's length of `key`; `undefined` without a view.
+     * `next` is the option one step on, by default the next enabled one.
      */
-    pageFrom(key: string, step: 1 | -1): string | null | undefined {
+    pageFrom(
+      key: string,
+      step: 1 | -1,
+      next = (at: string): string | null =>
+        step > 0 ? collection().next(at) : collection().previous(at),
+    ): string | null | undefined {
       const page = virtual.viewSize();
       if (page === 0 || !rows().indexOf.has(key)) return undefined;
-      const list = collection();
       let target: string | null = null;
-      for (
-        let at = step > 0 ? list.next(key) : list.previous(key);
-        at !== null;
-        at = step > 0 ? list.next(at) : list.previous(at)
-      ) {
+      for (let at = next(key); at !== null; at = next(at)) {
         const distance =
           step > 0
             ? virtual.endOf(at) - virtual.endOf(key)

@@ -19,6 +19,7 @@ import { timeField } from '@uniaria/core/time-field';
 import { datePicker } from '@uniaria/core/date-picker';
 import { checkbox } from '@uniaria/core/checkbox';
 import { combobox } from '@uniaria/core/combobox';
+import { commandList } from '@uniaria/core/command-list';
 import { disclosure } from '@uniaria/core/disclosure';
 import { menu } from '@uniaria/core/menu';
 import { numberField } from '@uniaria/core/number-field';
@@ -183,6 +184,28 @@ const CASES: Record<string, Case> = {
       ['a character', press('b'), 1],
       ['ArrowDown', press('ArrowDown'), 1],
       ['Enter', press('Enter'), 1],
+    ],
+  },
+  'command-list': {
+    definition: commandList,
+    props: { items: FRUITS },
+    render: (parts, item) => (
+      <div {...parts.root}>
+        <label {...parts.label}>Fruit</label>
+        <input {...parts.input} />
+        <div {...parts.list}>{options(item, 'item')}</div>
+      </div>
+    ),
+    steps: [
+      ['click', click('input'), 1],
+      // On an empty field Escape only shows the focus. In a text field F2
+      // doesn't, and a key that also acts would tell the component twice.
+      ['show focus', press('Escape'), 1],
+      ['a character', press('b'), 1],
+      ['ArrowDown', press('ArrowDown'), 0],
+      ['Escape', press('Escape'), 1],
+      ['ArrowDown again', press('ArrowDown'), 1],
+      ['Enter', press('Enter'), 0],
     ],
   },
   menu: {

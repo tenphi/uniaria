@@ -82,7 +82,8 @@ A page from the server can be used before its scripts load. In React and Vue,
 UniAria keeps what a person did in a native control by then, and calls your
 change callback once, as if they had done it after hydration:
 
-- text typed into a text field, a number field, a combo box or a tag field;
+- text typed into a text field, a number field, a combo box, a tag field or a
+  command list;
 - a checkbox or a switch turned on or off, and a radio picked;
 - a slider moved with the keyboard.
 

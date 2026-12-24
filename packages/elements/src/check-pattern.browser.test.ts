@@ -10,6 +10,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import './checkbox';
 import './combobox';
+import './command-list';
 import './dialog';
 import './listbox';
 import './menu';
@@ -487,6 +488,24 @@ describe('checkPattern on UniAria elements', () => {
     await settle();
     root.querySelector('uni-menu')!.open();
     await settle();
+    await checkPattern(root, 'menu');
+  });
+
+  it('command list, a menu its search field drives', async () => {
+    const root = render(`
+      <uni-command-list disabled-keys='["print"]'>
+        <div data-uni="command-list">
+          <label data-element="Label">Search commands</label>
+          <input data-element="Input" type="search" />
+          <div data-element="List">
+            <div data-element="Item" data-key="new">New file</div>
+            <div data-element="Item" data-key="print">Print</div>
+            <a data-element="Item" data-key="docs" data-href="#docs">Docs</a>
+          </div>
+        </div>
+      </uni-command-list>`);
+    await settle();
+    root.querySelector('input')!.focus();
     await checkPattern(root, 'menu');
   });
 

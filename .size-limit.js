@@ -58,6 +58,7 @@ const COMPONENTS = {
   toolbar: 'toolbar',
   'menu-list': 'menuList',
   menu: 'menu',
+  'command-list': 'commandList',
   'tag-group': 'tagGroup',
   'toast-region': 'toastRegion',
   calendar: 'calendar',

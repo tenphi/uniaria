@@ -655,6 +655,30 @@ describe('widgets that follow their pattern pass', () => {
     expect(root.querySelector<HTMLElement>('[role=menu]')!.hidden).toBe(false);
   });
 
+  it('a menu that a search field drives', async () => {
+    const root = render(`<div>
+      <input type="search" aria-label="Search commands" aria-controls="commands">
+      <div role="menu" id="commands" aria-label="Commands">
+        <div role="menuitem" id="new">New</div>
+        <div role="menuitem" id="open" aria-disabled="true">Open</div>
+        <div role="menuitem" id="save">Save</div>
+      </div></div>`);
+    const input = root.querySelector('input')!;
+    const ids = ['new', 'open', 'save'];
+    let at = 0;
+    input.addEventListener('keydown', (event) => {
+      const step = { ArrowDown: 1, ArrowUp: -1 }[event.key];
+      if (step === undefined) return;
+      event.preventDefault();
+      at = (at + step + ids.length) % ids.length;
+      input.setAttribute('aria-activedescendant', ids[at]!);
+    });
+    input.focus();
+    await checkPattern(root, 'menu');
+    expect(document.activeElement).toBe(input);
+    expect(input.value).toBe('');
+  });
+
   it('a menu whose arrows wrap, without Home and End', async () => {
     const actions: string[] = [];
     await checkPattern(menuButton(actions, { hasHomeEnd: false }), 'menu');
@@ -891,6 +915,18 @@ describe('broken widgets fail with every problem in one error', () => {
     expect(await problemsOf(root, 'radio-group')).toBe(
       'checkPattern found 1 problem with the radio-group pattern:\n' +
         '- div[role=radio] "Medium": takes Tab, but with no radio checked, the first, div[role=radio] "Small", should (APG radio group).',
+    );
+  });
+
+  it('a menu whose field names no item', async () => {
+    const root = render(`<div>
+      <input type="search" aria-label="Search commands" aria-controls="commands">
+      <div role="menu" id="commands" aria-label="Commands">
+        <div role="menuitem">New</div>
+      </div></div>`);
+    root.querySelector('input')!.focus();
+    expect(await problemsOf(root, 'menu')).toContain(
+      'should name an item in aria-activedescendant after ArrowDown',
     );
   });
 

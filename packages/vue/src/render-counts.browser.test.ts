@@ -13,6 +13,7 @@ import { dateField } from '@uniaria/core/date-field';
 import { timeField } from '@uniaria/core/time-field';
 import { datePicker } from '@uniaria/core/date-picker';
 import { combobox } from '@uniaria/core/combobox';
+import { commandList } from '@uniaria/core/command-list';
 import { disclosure } from '@uniaria/core/disclosure';
 import { select } from '@uniaria/core/select';
 import { textField } from '@uniaria/core/text-field';
@@ -48,9 +49,9 @@ interface Case {
   ])[];
 }
 
-const options = (item: Item) =>
+const options = (item: Item, part = 'option') =>
   FRUITS.map(({ key, textValue }) =>
-    h('div', { key, ...item('option', key) }, textValue),
+    h('div', { key, ...item(part, key) }, textValue),
   );
 const click = (selector: string) => (root: HTMLElement) =>
   pointer.click(root.querySelector(selector)!);
@@ -128,6 +129,27 @@ const CASES: Record<string, Case> = {
       ['a character', press('b'), 1],
       ['ArrowDown', press('ArrowDown'), 1],
       ['Enter', press('Enter'), 1],
+    ],
+  },
+  'command-list': {
+    definition: commandList,
+    props: { items: FRUITS },
+    render: (parts, item) =>
+      h('div', parts.root, [
+        h('label', parts.label, 'Fruit'),
+        h('input', parts.input),
+        h('div', parts.list, options(item, 'item')),
+      ]),
+    steps: [
+      ['click', click('input'), 1],
+      // On an empty field Escape only shows the focus. In a text field F2
+      // doesn't, and a key that also acts would tell the component twice.
+      ['show focus', press('Escape'), 1],
+      ['a character', press('b'), 1],
+      ['ArrowDown', press('ArrowDown'), 0],
+      ['Escape', press('Escape'), 1],
+      ['ArrowDown again', press('ArrowDown'), 1],
+      ['Enter', press('Enter'), 0],
     ],
   },
   disclosure: {

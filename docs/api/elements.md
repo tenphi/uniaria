@@ -66,6 +66,7 @@ a `<uni-number-field>` without a label part is the number input.
 | `@uniaria/elements/toolbar`        | `<uni-toolbar>`        | `UniToolbar`       |
 | `@uniaria/elements/menu-list`      | `<uni-menu-list>`      | `UniMenuList`      |
 | `@uniaria/elements/menu`           | `<uni-menu>`           | `UniMenu`          |
+| `@uniaria/elements/command-list`   | `<uni-command-list>`   | `UniCommandList`   |
 | `@uniaria/elements/tag-group`      | `<uni-tag-group>`      | `UniTagGroup`      |
 | `@uniaria/elements/tag-field`      | `<uni-tag-field>`      | `UniTagField`      |
 | `@uniaria/elements/tree`           | `<uni-tree>`           | `UniTree`          |
