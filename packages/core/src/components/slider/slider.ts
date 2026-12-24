@@ -865,6 +865,9 @@ export const slider = defineBehavior({
         typeof value === 'number' || Array.isArray(value)
           ? (value as SliderValue)
           : undefined,
+      // Without a default it shows its minimum, so its form holds that: a
+      // required slider nobody moved isn't empty.
+      markupDefault: () => range().min,
       kind: 'text',
       defaultTrigger: 'change',
       isFocusWithin: focusWithin.isFocusWithin,
