@@ -170,19 +170,22 @@ function pathTo(target: Element, root: Element): Element[] {
 }
 
 /**
- * Whether a point is in the sheet's box. Presses and touches on the backdrop
- * are on the dialog as well, outside it.
+ * Whether a press or a touch is on the backdrop: it is on the dialog itself
+ * then, outside its box. A part that hangs over the edge, as a handle above
+ * the panel, is not the backdrop.
  */
-function isInside(
+function isOnBackdrop(
   element: Element,
+  target: EventTarget | null,
   { clientX, clientY }: { clientX: number; clientY: number },
 ): boolean {
+  if (target !== element) return false;
   const box = element.getBoundingClientRect();
   return (
-    clientX >= box.left &&
-    clientX <= box.right &&
-    clientY >= box.top &&
-    clientY <= box.bottom
+    clientX < box.left ||
+    clientX > box.right ||
+    clientY < box.top ||
+    clientY > box.bottom
   );
 }
 
@@ -400,7 +403,7 @@ export function createSheet(
       const element = root();
       const target = event.target as Element;
       if (!element || event.defaultPrevented) return false;
-      if (!isInside(element, event)) return false;
+      if (isOnBackdrop(element, target, event)) return false;
       if (partElement(ctx, options.handle)?.contains(target)) return true;
       const path = pathTo(target, element);
       return (
@@ -460,7 +463,7 @@ export function createSheet(
       }
       const touch = event.changedTouches[0];
       const target = event.target as Element;
-      if (!touch || !canDrag() || !isInside(element, touch)) return;
+      if (!touch || !canDrag() || isOnBackdrop(element, target, touch)) return;
       const isOnHandle =
         partElement(ctx, options.handle)?.contains(target) ?? false;
       // A finger moves a zoomed page around, except from the handle.

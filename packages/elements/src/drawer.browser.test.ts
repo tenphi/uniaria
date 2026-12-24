@@ -416,6 +416,36 @@ it('scrolls a chat laid out from the bottom up', async () => {
   expect(await swipe(chat)).toBe(true);
 });
 
+it('drags by a handle that hangs outside its box, with a finger and a mouse', async () => {
+  const handle = root.querySelector<HTMLElement>('[data-element="Handle"]')!;
+  handle.style.cssText =
+    'position: absolute; top: -24px; width: 100px; height: 20px';
+  await open();
+  expect(await swipe(handle, 80)).toBe(true);
+
+  const box = handle.getBoundingClientRect();
+  const send = (type: string, y: number) =>
+    handle.dispatchEvent(
+      new PointerEvent(type, {
+        bubbles: true,
+        cancelable: true,
+        pointerId: 1,
+        pointerType: 'mouse',
+        isPrimary: true,
+        button: type === 'pointermove' ? -1 : 0,
+        buttons: type === 'pointerup' ? 0 : 1,
+        clientX: box.left + 50,
+        clientY: box.top + 10 + y,
+      }),
+    );
+  send('pointerdown', 0);
+  send('pointermove', 80);
+  expect(shift()).toBeGreaterThan(60);
+  await wait(60);
+  send('pointerup', 80);
+  await rests();
+});
+
 it('leaves a finger on the backdrop alone, and the page still', async () => {
   if (!(await commands.uniTouchSupported())) return;
   document.body.insertAdjacentHTML(

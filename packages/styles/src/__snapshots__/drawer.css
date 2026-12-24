@@ -25,7 +25,11 @@
   [data-uni="drawer"] [data-element="Close"]:where(:not([data-uni="drawer"] [data-uni]:not([data-uni="drawer"]) *)):where(:not([data-variant="danger"]):not([data-variant="primary"]):not([data-variant="quiet"]):not(:disabled, [data-disabled])) { border: var(--uni-border-width) solid var(--uni-border-color); color: var(--uni-text-color); --current-color: var(--uni-text-color); }
 }
 
-[data-uni="drawer"] [data-element="Handle"]:where(:not([data-uni="drawer"] [data-uni]:not([data-uni="drawer"]) *))::before { content: ""; inline-size: calc(4.5 * var(--uni-gap)); min-inline-size: initial; max-inline-size: initial; block-size: calc(0.5 * var(--uni-gap)); min-block-size: initial; max-block-size: initial; border-radius: 9999rem; background-color: var(--uni-text-soft-color); }
+[data-uni="drawer"] [data-element="Handle"]:where(:not([data-uni="drawer"] [data-uni]:not([data-uni="drawer"]) *))::before { content: ""; inline-size: calc(4.5 * var(--uni-gap)); min-inline-size: initial; max-inline-size: initial; block-size: calc(0.5 * var(--uni-gap)); min-block-size: initial; max-block-size: initial; border-radius: 9999rem; }
+
+@media (not (forced-colors: active)) {
+  [data-uni="drawer"] [data-element="Handle"]:where(:not([data-uni="drawer"] [data-uni]:not([data-uni="drawer"]) *))::before { background-color: var(--uni-text-soft-color); }
+}
 
 [data-uni="drawer"]:where(:not([data-side="bottom"]):not([data-side="top"])) [data-element="Handle"]:where(:not([data-uni="drawer"] [data-uni]:not([data-uni="drawer"]) *)) { display: none; }
 
@@ -83,6 +87,10 @@
   [data-uni="drawer"] [data-element="Close"]:where(:not([data-uni="drawer"] [data-uni]:not([data-uni="drawer"]) *)):where(:not(:disabled, [data-disabled])[data-variant="quiet"]) { color: currentcolor; }
 }
 
+@media (forced-colors: active) {
+  [data-uni="drawer"]:where(:not([data-drag-disabled])) [data-element="Handle"]:where(:not([data-uni="drawer"] [data-uni]:not([data-uni="drawer"]) *))::before { background-color: canvastext; }
+}
+
 [data-uni="drawer"]:where(:is([data-side="bottom"], [data-side="top"])) [data-element="Handle"]:where(:not([data-uni="drawer"] [data-uni]:not([data-uni="drawer"]) *)) { display: grid; }
 
 [data-uni="drawer"]:where([data-side="top"]) [data-element="Handle"]:where(:not([data-uni="drawer"] [data-uni]:not([data-uni="drawer"]) *)) { order: 1; margin: 0 calc(-1.5 * var(--uni-gap)) calc(-1.5 * var(--uni-gap)) calc(-1.5 * var(--uni-gap)); }
@@ -127,6 +135,10 @@
 
 @media (not (forced-colors: active)) {
   [data-uni="drawer"] [data-element="Close"]:where(:not([data-uni="drawer"] [data-uni]:not([data-uni="drawer"]) *)):where(:not(:disabled, [data-disabled])[data-variant="primary"]) { color: var(--uni-accent-fill-text-color); --current-color: var(--uni-accent-fill-text-color); }
+}
+
+@media (forced-colors: active) {
+  [data-uni="drawer"]:where([data-drag-disabled]) [data-element="Handle"]:where(:not([data-uni="drawer"] [data-uni]:not([data-uni="drawer"]) *))::before { background-color: graytext; }
 }
 
 [data-uni="drawer"]:where([data-drag-disabled]) [data-element="Handle"]:where(:not([data-uni="drawer"] [data-uni]:not([data-uni="drawer"]) *)) { cursor: default; }

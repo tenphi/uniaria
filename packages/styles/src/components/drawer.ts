@@ -104,7 +104,12 @@ export const drawerStyles: Styles = {
       inlineSize: '4.5x',
       blockSize: '.5x',
       radius: 'round',
-      fill: '#uni-text-soft',
+      fill: {
+        '': '#uni-text-soft',
+        // Forced colors drop a fill, and the bar is nothing else.
+        '@uni-forced-colors': 'CanvasText',
+        '@uni-forced-colors & drag-disabled': 'GrayText',
+      },
     },
   },
 };
