@@ -1072,6 +1072,121 @@ export const comboboxConformance = defineConformance<
     );
 
     scenario(
+      'a press on the button from outside the field opens the list and says its count once',
+      async ({ mount, pointer, listen }) => {
+        const mounted = await mount({
+          template: fruit(),
+          props: { items: FRUIT },
+        });
+        byId(mounted, 'before').focus();
+        const heard = await listen();
+        await pointer.click(mounted.part('button'));
+        await expect.poll(heard).toEqual(['polite: 4 options available']);
+        await pause(200);
+        expect(await heard()).toHaveLength(1);
+      },
+      UNATTENDED,
+    );
+
+    scenario(
+      'touch: a tap on the button from outside the field opens the list and says its count once',
+      async ({ mount, touch, listen }) => {
+        const mounted = await mount({
+          template: fruit(),
+          props: { items: FRUIT },
+        });
+        byId(mounted, 'before').focus();
+        const heard = await listen();
+        await touch.tap(mounted.part('button'));
+        await expect.poll(heard).toEqual(['polite: 4 options available']);
+        await pause(200);
+        expect(await heard()).toHaveLength(1);
+      },
+      { ...UNATTENDED, needs: ['touch'] },
+    );
+
+    scenario(
+      "a screen reader's click on the button from outside the field opens the list and says its count once",
+      async ({ mount, listen }) => {
+        const mounted = await mount({
+          template: fruit(),
+          props: { items: FRUIT },
+        });
+        byId(mounted, 'before').focus();
+        const heard = await listen();
+        mounted.part('button').click();
+        await expect.poll(heard).toEqual(['polite: 4 options available']);
+        await pause(200);
+        expect(await heard()).toHaveLength(1);
+      },
+      UNATTENDED,
+    );
+
+    scenario(
+      'open() says no count while nobody is in the field, nor does focus that comes later; focus that comes with it does',
+      async ({ mount, listen }) => {
+        const mounted = await mount({
+          template: fruit(),
+          props: { items: FRUIT },
+        });
+        const heard = await listen();
+        await mounted.call('open');
+        await expect.poll(() => isOpen(mounted)).toBe(true);
+        await pause(200);
+        input(mounted).focus();
+        await pause(200);
+        expect(await heard()).toEqual([]);
+        await mounted.call('close');
+        await closed(mounted);
+        byId(mounted, 'before').focus();
+        // An app's own button: it opens the list, then focuses the input.
+        void mounted.call('open');
+        input(mounted).focus();
+        await expect.poll(heard).toEqual(['polite: 4 options available']);
+      },
+      UNATTENDED,
+    );
+
+    scenario(
+      "with popoverTrigger 'focus', focus opens the list and says its count once",
+      async ({ mount, keyboard, listen }) => {
+        const mounted = await mount({
+          template: fruit(),
+          props: { items: FRUIT, popoverTrigger: 'focus' },
+        });
+        byId(mounted, 'before').focus();
+        const heard = await listen();
+        await keyboard.tab();
+        await expect.poll(() => isOpen(mounted)).toBe(true);
+        await expect.poll(heard).toEqual(['polite: 4 options available']);
+        await pause(200);
+        expect(await heard()).toHaveLength(1);
+      },
+      UNATTENDED,
+    );
+
+    scenario(
+      'a load that ends while a person waits in the field says the count, though it is the same',
+      async ({ mount, keyboard, listen }) => {
+        const mounted = await mount({
+          template: fruit(),
+          props: { items: FRUIT },
+        });
+        input(mounted).focus();
+        await keyboard.press('ArrowDown');
+        await expect.poll(() => isOpen(mounted)).toBe(true);
+        await pause(200);
+        const heard = await listen();
+        await mounted.setProps({ isLoading: true });
+        await pause(100);
+        expect(await heard()).toEqual([]);
+        await mounted.setProps({ isLoading: false });
+        await expect.poll(heard).toEqual(['polite: 4 options available']);
+      },
+      UNATTENDED,
+    );
+
+    scenario(
       'options that arrive while a person waits in the field are counted, however the list opened',
       async ({ mount, listen }) => {
         const mounted = await mount({
