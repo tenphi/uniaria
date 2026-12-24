@@ -101,6 +101,8 @@ interface Layout {
   readonly stops: readonly Stop[];
   /** The screen along the axis, in px. */
   readonly screen: number;
+  /** Whether it stands at the right edge, where Arrow Left makes it larger. */
+  readonly isAtRight: boolean;
 }
 
 /** What the handle says as a slider: shares of the screen, in percent. */
@@ -108,6 +110,7 @@ export interface SheetSlider {
   readonly now: number;
   readonly min: number;
   readonly max: number;
+  readonly isAtRight: boolean;
 }
 
 export interface Sheet {
@@ -530,16 +533,18 @@ export function createSheet(
       }
     }
     found.sort((one, other) => one.size - other.size);
+    const isAtRight = !axis.isUpright && axis.sign > 0;
     const before = layout.get();
     if (
       before?.screen !== screen ||
+      before.isAtRight !== isAtRight ||
       before.stops.length !== found.length ||
       before.stops.some(
         ({ point, size }, index) =>
           point !== found[index]!.point || size !== found[index]!.size,
       )
     ) {
-      setLayout({ stops: found, screen });
+      setLayout({ stops: found, screen, isAtRight });
     }
   };
 
@@ -1046,6 +1051,7 @@ export function createSheet(
       now: share(current().size),
       min: share(known.stops[0]!.size),
       max: share(known.stops.at(-1)!.size),
+      isAtRight: known.isAtRight,
     };
   };
   const isSlider = () => slider() !== null;
@@ -1060,9 +1066,10 @@ export function createSheet(
       // The sheet's far side moves the way the arrow points.
       return index - by * axis.sign;
     }
-    // At the top, where Up is VoiceOver's "more" and would make it smaller:
-    // Right and Left go by the value (#530).
-    if (!axis.isUpright || axis.sign > 0) return null;
+    // By the value, where the arrow VoiceOver sends for "more" would make it
+    // smaller (#530): Up and Down at the right, Right and Left at the top.
+    if (!axis.isUpright) return axis.sign > 0 ? index - by : null;
+    if (axis.sign > 0) return null;
     return index + (isRtl(root()) ? -by : by);
   };
   const handleHandlers: NonNullable<DomPartProps['on']> = {

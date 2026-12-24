@@ -30,7 +30,10 @@
  *   `drag`, unless `boxes()` lost the box mid-drag; Escape puts the box
  *   back. `draw()` pulls a new box out of a press on empty space.
  * - **Keyboard.** Arrows on a focused handle move its edges a `step()`,
- *   Shift a `largeStep()`; an edge handle answers along its own axis only.
+ *   Shift a `largeStep()`; an edge handle answers along its own axis only,
+ *   but for two: Right and Left on the bottom edge, and Up and Down on the
+ *   left one, make the box larger and smaller, for VoiceOver (see
+ *   `ORIENTATIONS`).
  *   On an edge handle, Home and End take the box to its smallest and
  *   largest size, as on a slider, and Page Up and Page Down move the edge
  *   a `largeStep()`. Alt with an arrow on the box moves it, as on
@@ -308,6 +311,19 @@ const ARROWS: Readonly<Record<string, readonly [number, number]>> = {
   ArrowDown: [0, 1],
   ArrowLeft: [-1, 0],
   ArrowRight: [1, 0],
+};
+
+/**
+ * Which way an edge handle says it moves. WebKit turns VoiceOver's "more"
+ * into an arrow key: Up for a slider that says it is vertical, Right for any
+ * other. The bottom edge doesn't say it, and the left one says it though it
+ * moves sideways, or "more" would make the box smaller (owner, 2026-12-24,
+ * #530).
+ */
+const ORIENTATIONS: Partial<Record<ResizeHandle, 'horizontal' | 'vertical'>> = {
+  n: 'vertical',
+  e: 'horizontal',
+  w: 'vertical',
 };
 
 /** The keys an edge handle takes besides the arrows. */
@@ -842,10 +858,13 @@ export function createResize(
     }
     const direction = ARROWS[event.key];
     if (!direction) return null;
-    const [x, y] = direction;
-    // An edge handle moves along its own axis only.
-    if ((x && (north || south) && isEdge) || (y && (west || east) && isEdge)) {
-      return null;
+    let [x, y] = direction;
+    if (isEdge) {
+      // By the size, for VoiceOver's "more" (`ORIENTATIONS`).
+      if (handle === 's' && x) [x, y] = [0, x];
+      else if (handle === 'w' && y) [x, y] = [y, 0];
+      // The others move along their own axis only.
+      else if (north || south ? x : y) return null;
     }
     const by = event.shiftKey ? largeStep() : step();
     return settle(key, from, handle, x * by, y * by);
@@ -999,11 +1018,7 @@ export function createResize(
           tabindex: '0',
           'aria-roledescription':
             options.roleDescription?.() ?? 'resize handle',
-          'aria-orientation': isVertical
-            ? 'vertical'
-            : handle === 'e' || handle === 'w'
-              ? 'horizontal'
-              : undefined,
+          'aria-orientation': ORIENTATIONS[handle],
           'aria-valuenow': String(size(box)),
           'aria-valuemin': String(size(toward(-Infinity))),
           'aria-valuemax': Number.isFinite(largest)

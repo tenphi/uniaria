@@ -367,10 +367,10 @@ Item parts repeat once per panel and are keyed by the panel's key: in React
 and Vue you pass it to `getItemProps(part, key)`, on the element each part
 carries it as `data-key`.
 
-| Part     | Element            | Notes                                                                                                                                                                                                                                                                                 |
-| -------- | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `panel`  | any, usually `div` | One per panel. Gets an `id`, `flex-grow`, `flex-shrink`, `flex-basis`, `min-width: 0` and `min-height: 0` inline, and `inert` while collapsed to 0. Its content, and scrolling it, are yours.                                                                                         |
-| `handle` | any, usually `div` | Between two panels, keyed by the panel before. Gets `role="slider"`, `tabindex="0"`, `aria-orientation` (horizontal only), `aria-controls` (the panel before), `aria-valuenow`, `aria-valuemin`, `aria-valuemax`, `aria-valuetext`, `aria-disabled`, and `touch-action: none` inline. |
+| Part     | Element            | Notes                                                                                                                                                                                                                                                                                            |
+| -------- | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `panel`  | any, usually `div` | One per panel. Gets an `id`, `flex-grow`, `flex-shrink`, `flex-basis`, `min-width: 0` and `min-height: 0` inline, and `inert` while collapsed to 0. Its content, and scrolling it, are yours.                                                                                                    |
+| `handle` | any, usually `div` | Between two panels, keyed by the panel before. Gets `role="slider"`, `tabindex="0"`, `aria-orientation` (not in a vertical splitter), `aria-controls` (the panel before), `aria-valuenow`, `aria-valuemin`, `aria-valuemax`, `aria-valuetext`, `aria-disabled`, and `touch-action: none` inline. |
 
 Name each handle with `aria-label` or `aria-labelledby`, usually the name of
 the panel before it. Panel ids are made from the root's id and the key
@@ -530,16 +530,16 @@ A disabled handle has no hit area and no cursor.
 
 On a handle. In a vertical splitter, ArrowDown and ArrowUp move it too.
 
-| Key                   | Behavior                                                                                                                                 |
-| --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| Tab                   | The handles are tab stops, in document order.                                                                                            |
-| ArrowRight, ArrowLeft | One `step`: the panel before grows, or shrinks, and the one after gives or takes the space. In a right-to-left page, ArrowLeft grows it. |
-| ArrowDown, ArrowUp    | Horizontal: not handled. Vertical: ArrowDown grows the panel before, and ArrowUp shrinks it.                                             |
-| Shift with an arrow   | One `pageStep`.                                                                                                                          |
-| Home                  | The panel before goes to its smallest: its minimum, or collapsed if it can collapse.                                                     |
-| End                   | The panel before goes to its largest.                                                                                                    |
-| Enter                 | Collapses the panel before, or puts it back; when only the panel after can collapse, that one.                                           |
-| Escape                | During a drag with the pointer: puts back the layout the drag started from.                                                              |
+| Key                   | Behavior                                                                                                                                                                       |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Tab                   | The handles are tab stops, in document order.                                                                                                                                  |
+| ArrowRight, ArrowLeft | One `step`: the panel before grows, or shrinks, and the one after gives or takes the space. In a right-to-left page, ArrowLeft grows it.                                       |
+| ArrowDown, ArrowUp    | Horizontal: not handled, except in a right-to-left page, where ArrowUp grows the panel before, and ArrowDown shrinks it. Vertical: ArrowDown grows it, and ArrowUp shrinks it. |
+| Shift with an arrow   | One `pageStep`.                                                                                                                                                                |
+| Home                  | The panel before goes to its smallest: its minimum, or collapsed if it can collapse.                                                                                           |
+| End                   | The panel before goes to its largest.                                                                                                                                          |
+| Enter                 | Collapses the panel before, or puts it back; when only the panel after can collapse, that one.                                                                                 |
+| Escape                | During a drag with the pointer: puts back the layout the drag started from.                                                                                                    |
 
 Keys with Alt, Control or Meta are left to the browser and the system, so
 Alt with ArrowLeft still goes back. A held key repeats, reports each move and
@@ -565,6 +565,10 @@ on to the next panel on that side, so one handle can push several panels.
 - **A vertical handle** has no `aria-orientation`, and ArrowRight and
   ArrowLeft move it too. Safari turns VoiceOver's "more" into ArrowUp for a
   slider that says it is vertical, which would make the panel before smaller.
+- **In a right-to-left page** a horizontal handle has
+  `aria-orientation="vertical"`, and ArrowUp and ArrowDown move it too. For
+  any other slider "more" is ArrowRight, which would make the panel before
+  smaller there. VoiceOver says "vertical slider".
 - **Values.** `aria-valuenow` is the size of the panel before, and
   `aria-valuemin` and `aria-valuemax` the smallest and largest it can get by
   that handle, each rounded to a whole percent. `aria-valuetext` is the size
