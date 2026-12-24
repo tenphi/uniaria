@@ -87,6 +87,7 @@ import type {
 import { addLongPress } from '../../dom/press';
 import { containingScopeOf } from '../../dom/focus-scope';
 import { pinToPoint } from '../../dom/position';
+import { awaitReturn, noteReturn } from '../../dom/return-focus';
 import type {
   ActionDetails,
   ChangeDetails,
@@ -343,9 +344,10 @@ export const menu = defineBehavior({
             );
           },
           // Menu's action is MenuList's: what it waits for keeps the item
-          // pending (Pending actions).
+          // pending (Pending actions). The menu is still open, and lets go
+          // of focus that the action moves to a field (Focus).
           onAction: (key: string, details: ActionDetails) =>
-            ctx.emit('action', key, details),
+            letFocusLeave(() => ctx.emit('action', key, details)),
         },
       ),
       { parts: { root: 'list' } },
@@ -357,6 +359,12 @@ export const menu = defineBehavior({
     }
     const itemElementOf = (key: string) =>
       ctx.itemElement('item', key) as HTMLElement | null;
+    /** Runs what may move focus out of this menu and those it opened from. */
+    const letFocusLeave = <Result>(run: () => Result): Result =>
+      layer.api.letFocusLeave(() => {
+        const parent = parentMenu();
+        return parent ? parent.letFocusLeave(run) : run();
+      });
 
     /** Where focus goes when the menu opens: from the opening key. */
     let openEdge: 'first' | 'last' = 'first';
@@ -484,7 +492,10 @@ export const menu = defineBehavior({
       const returnTo = returnElement();
       const popup = popupElement();
       if (!returnTo || !popup) return;
-      if (!props.shouldRestoreFocus() || closeReason === 'scroll') return;
+      if (!props.shouldRestoreFocus()) return;
+      // For what an item's action opened (Focus).
+      noteReturn(popup, [returnTo]);
+      if (closeReason === 'scroll') return;
       // The menu it sits in closed: focus goes where that one's goes.
       if (closeReason === 'parent') return;
       const parent = parentMenu();
@@ -494,7 +505,9 @@ export const menu = defineBehavior({
         return active === null || active === doc.body || popup.contains(active);
       };
       if (!isLost()) return;
+      const stopAwaiting = awaitReturn(popup);
       doc.defaultView?.setTimeout(() => {
+        stopAwaiting();
         if (isOpen.get() || !returnTo.isConnected || !isLost()) return;
         if (parent && !parent.isOpen()) return;
         restoreFocus(returnTo);
@@ -1194,6 +1207,7 @@ export const menu = defineBehavior({
       close: () => close(),
       // The `menu` link (`MenuLinkApi`), for its submenus.
       isOpen: () => isOpen.get(),
+      letFocusLeave,
       itemIdOf: (key: string) => list.api.itemId(key),
       itemElementOf,
       itemKeyAround(node: Node | null): string | null {

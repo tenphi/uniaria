@@ -23,11 +23,11 @@ import {
   isTopLayer,
   partEffect,
   partElement,
-  restoreFocus,
   warn,
 } from '../../dom';
 import type { DomPartProps, PressEvent } from '../../dom';
 import { settleEscape } from '../../dom/layers';
+import { focusOrigin, noteReturn, returnFocus } from '../../dom/return-focus';
 import type { ChangeOptions, PartProps } from '../../runtime';
 import {
   bindable,
@@ -318,7 +318,7 @@ export const dialog = defineBehavior({
         const element = root as HTMLDialogElement;
         if (typeof element.showModal !== 'function') return;
         const document = element.ownerDocument;
-        const before = document.activeElement as HTMLElement | null;
+        const before = focusOrigin(document);
         // A dialog opened from inside another returns focus there at last.
         const below = before?.closest('dialog');
         let isClosedByBrowser = false;
@@ -408,22 +408,20 @@ export const dialog = defineBehavior({
           if (element.open) element.close(returnValue);
           // The trigger, else where focus was, else the dialog below
           // (Resolved questions 6).
-          const restore = () => {
-            for (const target of [triggerElement, before, below]) {
-              if (!target?.isConnected || !isFocusable(target)) continue;
-              restoreFocus(target);
-              if (document.activeElement === target) return;
-            }
-          };
-          if (props.shouldRestoreFocus() && !isHandedOff) {
+          const targets = [triggerElement, before, below];
+          if (props.shouldRestoreFocus()) {
+            // For what an action in it opened (Focus).
+            noteReturn(element, targets);
             // On stop, once the other cleanups have ended the focus scope,
             // unless it started again meanwhile (React's Strict Mode).
-            if (isStopping) {
+            if (isHandedOff) {
+              // Nothing to return.
+            } else if (isStopping) {
               queueMicrotask(() => {
-                if (!element.open) restore();
+                if (!element.open) returnFocus(targets);
               });
             } else {
-              restore();
+              returnFocus(targets);
             }
           }
           if (isRemoved) requestClose('browser');

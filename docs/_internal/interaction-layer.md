@@ -1375,6 +1375,14 @@ These are decided; follow them rather than the catalogue.
   it; `isRestoringFocus(element)` reads it in a `focus` listener, so a
   tooltip doesn't open for focus coming back to its trigger. Dialog, Popover
   and focus scopes restore through it.
+- **Where focus returns once its origin has closed** (`dom/return-focus.ts`,
+  #523). A dialog that a menu item, or another dialog's button, opened
+  remembers an element that is hidden by the time it closes. So an overlay
+  notes on its root where it returns focus (`noteReturn()`), and
+  `returnFocus(targets)` follows the note of the closed overlay around a
+  target that can't take focus. `awaitReturn(root)` and `focusOrigin(doc)`
+  cover a menu that returns focus a task later: what opens in between takes
+  the menu as where focus was. Dialog, Popover and Menu use it.
 - **Leaving view** (`dom/in-view.ts`). `isInView(element)` and
   `watchLeavingView(ctx, read, onLeave)`, an `IntersectionObserver` on the
   element `read()` returns: a popover or tooltip closes once its trigger has
