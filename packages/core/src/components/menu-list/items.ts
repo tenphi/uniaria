@@ -32,9 +32,11 @@ export function createItemNames(
 ) {
   // The shortcuts' spoken labels, one hidden description each.
   const spoken = ctx.memo(
-    () => [shortcuts()] as const,
-    (all) => {
-      const options = partElement(ctx, list) ? {} : { isApple: false };
+    // The first render and the server know no platform, so they name the
+    // keys as other platforms do; once the list attaches, as this one does.
+    () => [shortcuts(), !partElement(ctx, list)] as const,
+    (all, isUnattached) => {
+      const options = isUnattached ? { isApple: false } : {};
       return new Map(
         [...all].map(([key, shortcut]) => [
           key,
