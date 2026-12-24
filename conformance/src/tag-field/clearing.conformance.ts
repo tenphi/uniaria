@@ -912,6 +912,50 @@ export const tagFieldClearingConformance = defineConformance<
     );
 
     scenario(
+      'focus moving from the input to the clear button says no count again',
+      async ({ mount, keyboard, listen }) => {
+        const mounted = await mount({
+          template: recipients({ tags: [ANA], hasList: true }),
+          props: { ...CREATING, defaultValue: [ANA] },
+        });
+        input(mounted).focus();
+        const heard = await listen();
+        await keyboard.press('ArrowDown');
+        await expect
+          .poll(() => heardOf(heard, 'available'))
+          .toEqual(['polite: 4 options available']);
+        clear(mounted).focus();
+        await pause(200);
+        expect(isOpen(mounted)).toBe(true);
+        input(mounted).focus();
+        await pause(200);
+        expect(await heardOf(heard, 'available')).toHaveLength(1);
+      },
+      UNATTENDED,
+    );
+
+    scenario(
+      'focus moving from a tag to the input says the count once, as the list opens',
+      async ({ mount, keyboard, pointer, listen }) => {
+        const mounted = await mount({
+          template: recipients({ tags: [ANA], hasList: true }),
+          props: { ...CREATING, defaultValue: [ANA] },
+        });
+        input(mounted).focus();
+        await keyboard.press('Backspace');
+        expect(active(mounted)).not.toBe(input(mounted));
+        const heard = await listen();
+        await pointer.click(mounted.part('button'));
+        await expect
+          .poll(() => heardOf(heard, 'available'))
+          .toEqual(['polite: 4 options available']);
+        await pause(200);
+        expect(await heardOf(heard, 'available')).toHaveLength(1);
+      },
+      UNATTENDED,
+    );
+
+    scenario(
       'without a create part the count and the arrows stop at the options',
       async ({ mount, keyboard, listen }) => {
         const mounted = await mount({
