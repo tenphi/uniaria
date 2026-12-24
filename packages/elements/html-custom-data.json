@@ -3447,14 +3447,22 @@
       "name": "uni-date-picker",
       "description": {
         "kind": "markdown",
-        "value": "A date typed in segments, or picked from a calendar that a button opens, with limits, unavailable dates and form support."
+        "value": "A date or a range typed in segments, or picked from a calendar that a button opens, with times, presets, limits, unavailable dates and form support."
       },
       "attributes": [
+        {
+          "name": "selection-mode",
+          "description": {
+            "kind": "markdown",
+            "value": "One date, or a range."
+          },
+          "values": [{ "name": "single" }, { "name": "range" }]
+        },
         {
           "name": "default-value",
           "description": {
             "kind": "markdown",
-            "value": "The starting `value`, while the `value` property is unset."
+            "value": "A date, or a range's pair (JSON in the attribute). Changes come from `valueChange`."
           }
         },
         {
@@ -3480,6 +3488,21 @@
             "value": "A pick closes the calendar."
           },
           "valueSet": "v"
+        },
+        {
+          "name": "granularity",
+          "description": { "kind": "markdown", "value": "Sets `granularity`." }
+        },
+        {
+          "name": "hour-cycle",
+          "description": { "kind": "markdown", "value": "Sets `hourCycle`." }
+        },
+        {
+          "name": "default-time",
+          "description": {
+            "kind": "markdown",
+            "value": "The time a picked day gets while none is typed. A pair for a range (JSON in the attribute)."
+          }
         },
         {
           "name": "min-value",
@@ -3508,6 +3531,27 @@
           }
         },
         {
+          "name": "start-label",
+          "description": {
+            "kind": "markdown",
+            "value": "The names of a range's two groups of segments."
+          }
+        },
+        {
+          "name": "end-label",
+          "description": {
+            "kind": "markdown",
+            "value": "The names of a range's two groups of segments."
+          }
+        },
+        {
+          "name": "clear-label",
+          "description": {
+            "kind": "markdown",
+            "value": "The clear button's name."
+          }
+        },
+        {
           "name": "empty-label",
           "description": { "kind": "markdown", "value": "Sets `emptyLabel`." }
         },
@@ -3530,6 +3574,22 @@
           "description": {
             "kind": "markdown",
             "value": "Sets `shouldPageByMonth`."
+          },
+          "valueSet": "v"
+        },
+        {
+          "name": "min-days",
+          "description": { "kind": "markdown", "value": "Sets `minDays`." }
+        },
+        {
+          "name": "max-days",
+          "description": { "kind": "markdown", "value": "Sets `maxDays`." }
+        },
+        {
+          "name": "allows-unavailable-in-range",
+          "description": {
+            "kind": "markdown",
+            "value": "Sets `allowsUnavailableInRange`."
           },
           "valueSet": "v"
         },
@@ -3591,6 +3651,13 @@
         {
           "name": "year-label",
           "description": { "kind": "markdown", "value": "Sets `yearLabel`." }
+        },
+        {
+          "name": "range-end-prompt",
+          "description": {
+            "kind": "markdown",
+            "value": "Sets `rangeEndPrompt`."
+          }
         },
         {
           "name": "selected-label",
@@ -4901,7 +4968,7 @@
           "name": "Clear",
           "description": {
             "kind": "markdown",
-            "value": "- `clear` of `<uni-text-field>`: Optional, usually inside the wrapper."
+            "value": "- `clear` of `<uni-text-field>`: Optional, usually inside the wrapper.\n- `clear` of `<uni-date-picker>`: Optional."
           }
         },
         {
@@ -4954,10 +5021,17 @@
           }
         },
         {
+          "name": "EndHiddenInput",
+          "description": {
+            "kind": "markdown",
+            "value": "- `endHiddenInput` of `<uni-date-picker>`: Optional."
+          }
+        },
+        {
           "name": "EndInput",
           "description": {
             "kind": "markdown",
-            "value": "- `endInput` of `<uni-slider>`: Inside `endThumb`."
+            "value": "- `endInput` of `<uni-slider>`: Inside `endThumb`.\n- `endInput` of `<uni-date-picker>`: One per date, around its segments alone."
           }
         },
         {
@@ -5248,6 +5322,13 @@
           }
         },
         {
+          "name": "Preset",
+          "description": {
+            "kind": "markdown",
+            "value": "- `preset` of `<uni-date-picker>`, an item: give it a `data-key`: Optional."
+          }
+        },
+        {
           "name": "Previous",
           "description": {
             "kind": "markdown",
@@ -5293,7 +5374,7 @@
           "name": "StartInput",
           "description": {
             "kind": "markdown",
-            "value": "- `startInput` of `<uni-date-picker>`: Always render it, around the segments alone."
+            "value": "- `startInput` of `<uni-date-picker>`: One per date, around its segments alone."
           }
         },
         {

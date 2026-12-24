@@ -23,6 +23,7 @@
  */
 
 import { canonicalLocale } from '../../collections';
+import type { ISODate } from '../../collections/dates';
 import {
   announce,
   changeOf,
@@ -117,7 +118,7 @@ const flag = (isOn: boolean): string | undefined => (isOn ? '' : undefined);
 const references = (...ids: (string | undefined)[]): string | undefined =>
   ids.filter(Boolean).join(' ') || undefined;
 
-const PLACE_KEYS = Array.from({ length: PLACES }, (_, index) => String(index));
+const PLACE_INDEXES = Array.from({ length: PLACES }, (_, index) => index);
 
 /** What DateInput and TimeInput both take. */
 export const segmentProps = {
@@ -159,6 +160,26 @@ export interface ControlOptions {
   isUnavailable?(value: string): boolean;
 }
 
+/**
+ * What a field of several controls on one instance tells each of them
+ * (DatePicker's start and end): the segments of all are one row.
+ */
+export interface JoinOptions {
+  /** The key of this one's first place: the end of a range counts on. */
+  first(): number;
+  /** How many keys are its own, the rest being another's. */
+  places(): number;
+  /**
+   * Moves focus on past its last place, or back before its first; `false`
+   * when nothing is there.
+   */
+  onLeave(direction: 1 | -1): boolean;
+  /** Every segment of the field, which counts as one text input. */
+  segments(): readonly HTMLInputElement[];
+  /** The day an empty segment starts at; the clock's without it. */
+  today?(): ISODate;
+}
+
 export type SegmentsApi = ReturnType<typeof setupSegments>;
 
 export function setupSegments(
@@ -166,13 +187,18 @@ export function setupSegments(
   { name: definition, model, isUnavailable }: ControlOptions,
 ) {
   const { props } = ctx;
+  let joined: JoinOptions | undefined;
+  // A key counts from the field's first place, an index from this one's.
+  const keyOf = (index: number) => String(index + (joined?.first() ?? 0));
+  const indexOf = (key: string) => Number(key) - (joined?.first() ?? 0);
+  const isOwn = (index: number) =>
+    index >= 0 && index < (joined?.places() ?? PLACES);
   const segmentElement = (index: number) =>
-    (ctx.itemElement('segment', String(index)) as HTMLInputElement | null) ??
-    null;
+    isOwn(index)
+      ? ((ctx.itemElement('segment', keyOf(index)) as HTMLInputElement) ?? null)
+      : null;
   const segmentElements = () =>
-    PLACE_KEYS.map((key) => segmentElement(Number(key))).filter(
-      (element) => element !== null,
-    );
+    PLACE_INDEXES.map(segmentElement).filter((element) => element !== null);
   /** The box, or its first segment where there is none. */
   const inputElement = (): HTMLElement | null =>
     partElement(ctx, 'root') ?? segmentElement(0);
@@ -370,7 +396,7 @@ export function setupSegments(
   ctx.watch(current, (value) => {
     if (value === known) return;
     known = value;
-    const answered = asked.indexOf(value);
+    const answered = asked.findIndex((each) => inSegments(each) === value);
     if (answered < 0) {
       stopAsking();
       draft.set(null);
@@ -381,13 +407,19 @@ export function setupSegments(
     settleDraft();
   });
 
+  /** A value as `current()` has it. */
+  const inSegments = (value: string | null) => valueOf(fieldsOf(value));
+  /** What was asked for last, while its answer is awaited. */
+  const latest = (): string | null | undefined =>
+    owed ? undefined : asked.at(-1);
+
   /** Asks for the value the segments make now, if it is another one. */
   const ask = (change: ChangeOptions) => {
     const value = valueOf(fields());
     // February 31 waits: the month or the year may be typed next.
     if (value === null && isWhole(fields(), names().types)) return;
-    const latest = asked.length > 0 ? asked.at(-1)! : current();
-    if (value === latest) return isOverdue ? goBack() : settleDraft();
+    const last = asked.length > 0 ? inSegments(asked.at(-1)!) : current();
+    if (value === last) return isOverdue ? goBack() : settleDraft();
     if (value === current()) {
       owed = change;
       return;
@@ -504,6 +536,8 @@ export function setupSegments(
     let index = from;
     let news: string | undefined;
     let period: 0 | 1 | undefined;
+    /** The last segment has all its digits: a range goes on to its end. */
+    let isFull = false;
     const chars = [...text.normalize('NFKC')];
     for (const [at, char] of chars.entries()) {
       const place = typeAt(index);
@@ -566,7 +600,10 @@ export function setupSegments(
       if (numberIn('dayPeriod') !== numberIn('dayPeriod', before)) {
         news = spokenOf(place);
       }
-      if (!hasPlace(index + 1)) break;
+      if (!hasPlace(index + 1)) {
+        isFull = true;
+        break;
+      }
       index++;
       advancedTo = index;
     }
@@ -576,6 +613,10 @@ export function setupSegments(
       // script ran: nothing follows it, and focus isn't ours to move.
       advancedTo = null;
       finish(change, true);
+      return;
+    }
+    if (isFull && joined?.onLeave(1)) {
+      if (index === from) say(index, news);
       return;
     }
     if (index === from) {
@@ -605,7 +646,9 @@ export function setupSegments(
     const value = numberIn(place);
     const text = typingIn(place) ?? (value === null ? '' : String(value));
     if (text === '') {
-      if (isDigit && index > 0) focusPlace(index - 1);
+      if (!isDigit) return;
+      if (index > 0) focusPlace(index - 1);
+      else joined?.onLeave(-1);
       return;
     }
     const rest = isDigit && place !== 'dayPeriod' ? text.slice(0, -1) : '';
@@ -642,7 +685,15 @@ export function setupSegments(
     } else {
       const [direction, isPage] = STEPS[event.key]!;
       const delta = direction * (isPage ? model.pageOf(place) : 1);
-      next = model.step(before, place, delta, cycle, min(), max());
+      next = model.step(
+        before,
+        place,
+        delta,
+        cycle,
+        min(),
+        max(),
+        joined?.today?.(),
+      );
     }
     edit(next, null, changeOf('step', event));
     selectAgain(index);
@@ -704,7 +755,7 @@ export function setupSegments(
     const before = textOf(place);
     const { value: text } = element;
     if (text === before) return;
-    ctx.invalidateItems([String(index)]);
+    ctx.invalidateItems([keyOf(index)]);
     if (!isEditable()) return;
     const change = changeOf('input', event, element);
     if (text === '') remove(index, false, change);
@@ -741,7 +792,8 @@ export function setupSegments(
 
   ctx.itemEffect('segment', (key, raw) => {
     const element = raw as HTMLInputElement;
-    const index = Number(key);
+    const index = indexOf(key);
+    if (!isOwn(index)) return;
     const view = element.ownerDocument.defaultView;
     if (view) isOnIOS.set(isIOS(view));
     // Focus and digits from before the page's script ran: in the order the
@@ -778,17 +830,20 @@ export function setupSegments(
     if (event.key === 'Enter') {
       // The form submits after this key, so the date is taken first.
       if (isEditable()) finish(changeOf('commit', event), true);
-      ctx.afterFlush(() => submitImplicitly(event, segmentElements()));
+      ctx.afterFlush(() =>
+        submitImplicitly(event, joined?.segments() ?? segmentElements()),
+      );
       return;
     }
     if (event.shiftKey) return;
-    const index = Number(key);
+    const index = indexOf(key);
     switch (event.key) {
       case 'ArrowLeft':
       case 'ArrowRight': {
         const isForward =
           (event.key === 'ArrowRight') !== isRtl(event.target as Element);
-        focusPlace(index + (isForward ? 1 : -1));
+        const to = index + (isForward ? 1 : -1);
+        if (!focusPlace(to)) joined?.onLeave(isForward ? 1 : -1);
         break;
       }
       case 'ArrowUp':
@@ -823,7 +878,7 @@ export function setupSegments(
       focusin(event, key) {
         advancedTo = null;
         letters = '';
-        focusedPlace.set(Number(key));
+        focusedPlace.set(indexOf(key));
         selectText(event.target as HTMLInputElement);
       },
       // WebKit drops a selection that was pressed on after `click`, unless
@@ -844,21 +899,21 @@ export function setupSegments(
         // focus leaves: there, each one counts at once.
         if (isHeldNow && !(view && isAndroid(view))) return;
         isHeld = isHeldNow;
-        adopt(Number(key), event);
+        adopt(indexOf(key), event);
         isHeld = false;
       },
-      compositionend: (event, key) => adopt(Number(key), event),
+      compositionend: (event, key) => adopt(indexOf(key), event),
       paste(event, key) {
         event.preventDefault();
         const text = event.clipboardData?.getData('text/plain');
-        if (text && isEditable()) paste(Number(key), text, event);
+        if (text && isEditable()) paste(indexOf(key), text, event);
       },
       copy(event) {
         copy(event);
       },
       cut(event, key) {
         if (copy(event) && isEditable()) {
-          remove(Number(key), false, changeOf('input', event));
+          remove(indexOf(key), false, changeOf('input', event));
         }
       },
     },
@@ -890,14 +945,14 @@ export function setupSegments(
     return segmentElement(Math.max(empty, 0)) ?? segmentElement(0);
   };
 
+  /** Why a value can't be accepted. */
+  const problemOf = (value: string): DateProblem | null =>
+    model.outside(value, min(), max()) ??
+    (isUnavailable?.(value) ? 'unavailable' : null);
   const problem = (): DateProblem | null => {
     if (isUnfinished()) return 'badInput';
     const value = committed();
-    if (value === null) return null;
-    return (
-      model.outside(value, min(), max()) ??
-      (isUnavailable?.(value) ? 'unavailable' : null)
-    );
+    return value === null ? null : problemOf(value);
   };
   const isInvalid = () => {
     const found = problem();
@@ -960,6 +1015,9 @@ export function setupSegments(
     min,
     max,
     problem,
+    problemOf,
+    isValue: (value: unknown): value is string =>
+      typeof value === 'string' && model.isValue(value, props.granularity()),
     segments,
     isPartial,
     names,
@@ -973,8 +1031,67 @@ export function setupSegments(
       stopAsking();
       draft.set(null);
     },
+    latest,
+    /**
+     * Waits for a value the composer reported for it: a pick's or a
+     * preset's. An edit of the other end builds on it meanwhile. The segments
+     * show the value there is, or with `isShown` the one awaited.
+     */
+    expect(value: string | null, isShown = false) {
+      const next = inSegments(value);
+      const last = latest();
+      owed = null;
+      if (next !== (last === undefined ? current() : inSegments(last))) {
+        asked.push(value);
+      }
+      // There already, so the draft that shows it stays.
+      if (next === current()) known = next;
+      clearTimeout(timer);
+      if (asked.length > 0) timer = setTimeout(() => ctx.batch(giveUp), WAIT);
+      if (!isShown) draft.set(null);
+      else if (valueOf(fields()) !== next) {
+        draft.set({
+          fields: fieldsOf(value),
+          typing: null,
+          cycle: names().cycle,
+        });
+      }
+    },
     /** Takes what is typed, as leaving does: before a form reads it. */
     settle: (event: Event) => finish(changeOf('commit', event), true),
+    /** Joins it to the others of its field: a composer's `setup()` calls it. */
+    join: (options: JoinOptions) => void (joined = options),
+    /** Focuses its first segment, or its last one that is shown. */
+    focusEdge(direction: 1 | -1): boolean {
+      const { length } = names().types;
+      return focusPlace(direction > 0 ? 0 : length - 1);
+    },
+    /**
+     * Fills in a day that was picked, and keeps the time that was typed.
+     * `time` fills its empty parts. The hour and AM/PM go together: with one
+     * of them typed, the other stays empty, since AM and PM are never
+     * guessed (DatePicker spec). Returns the value they make now, which the
+     * composer reports, then expects.
+     */
+    fillDay(day: ISODate, time: string): string | null {
+      const { cycle, types } = names();
+      const next: Record<string, number | null | undefined> = {
+        ...finished(),
+        ...model.fieldsOf(day, cycle),
+      };
+      if (types.includes('hour')) {
+        const given = model.fieldsOf(`${day}T${time}`, cycle);
+        const isHourEmpty = next.hour == null && next.dayPeriod == null;
+        for (const type of ['hour', 'minute', 'second', 'dayPeriod'] as const) {
+          const isPair = type === 'hour' || type === 'dayPeriod';
+          if (isPair ? isHourEmpty : next[type] == null) {
+            next[type] = given[type];
+          }
+        }
+      }
+      draft.set({ fields: next as Fields, typing: null, cycle });
+      return valueOf(next as Fields);
+    },
     /** Writes the segments again: the native reset put back their text. */
     writeAgain: () => ctx.invalidateItems(),
     /** Sets the value as a person would: the agent bridge's path. */
@@ -988,8 +1105,8 @@ export function setupSegments(
       return true;
     },
     segment(key: string) {
-      const index = Number(key);
-      const place = typeAt(index);
+      const index = indexOf(key);
+      const place = isOwn(index) ? typeAt(index) : undefined;
       if (!place) return null;
       const isHere = focusedPlace.get() === index;
       return {

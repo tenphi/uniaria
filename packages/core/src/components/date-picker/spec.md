@@ -21,7 +21,7 @@ types the date, or picks it. It holds one date, a range, or a date with a time.
 - **Level:** a field.
 
 Built last (Dates spec, step 5), in this order: one date, then ranges, then the
-clear button and presets. One date is built. "Settled while building" marks the
+clear button and presets. All are built. "Settled while building" marks the
 details added on 2026-12-23, with the implementation.
 
 Not part of DatePicker:
@@ -102,6 +102,10 @@ const presets = [
 ];
 ```
 
+It has `addDays`, `addMonths`, `startOfWeek`, `startOfMonth`, `endOfMonth` and
+`isISODate` (settled while building). `startOfWeek` takes the first day of the week,
+since it can't know the page's language.
+
 ## Opening
 
 There are two ways, and the first is the default:
@@ -148,6 +152,31 @@ Settled while building:
 
 Settled while building:
 
+- **A range's row of segments** is one: a full start goes on to the end, and Backspace
+  and the arrows go back. A press beside the segments goes to the nearer date.
+- **The calendar shows only a range a person could pick there:** whole and in order.
+  Half of one shows as no selection.
+- **Which date is invalid:** the one that breaks a rule of its own. For a range in
+  reverse, too long, too short, or over an unavailable day, both. A missing date is
+  invalid once a form asks.
+- **`minDays` and `maxDays` count days,** with a time too: two times on one day are one
+  day.
+- **A picked day and a time typed halfway.** The minutes are filled in from
+  `defaultTime`. The hour goes with AM or PM: with one of them typed, the other stays
+  empty, and there is no value yet, since AM and PM are never guessed.
+- **A preset without a time** gets `defaultTime`, and is checked with it. One a person
+  couldn't pick is disabled. A preset closes the picker with a time too, since nothing
+  is left to type. `shouldCloseOnSelect: false` keeps it open.
+- **A preset for no date** is `null`, or a pair of two `null`s. It empties the picker as
+  Clear does, with the reason `option`, and is pressed while there is no value. A
+  function that returns `undefined`, and a pair with one date, are disabled and never
+  pressed.
+- **A consumer that answers late** loses nothing. While one date is asked for and not
+  stored yet, a change of the other builds on it, whether it was typed, picked, cleared
+  or a preset's. After about a second without an answer, or when the change is
+  prevented, it builds on the value again.
+- **The first end of a range is dropped** by Escape, clear, a preset, and as the picker
+  closes. The value stays.
 - **The date that is there already** closes it too, and reports no value.
 - **A pick closes it whatever the consumer answers,** as in Select: the segments and
   the button show the value there is. A controlled `isOpen` stays open until the
@@ -219,6 +248,15 @@ element ([run](https://github.com/tenphi/uniaria/actions/runs/51445670267)):
 | Enter opens the calendar  | "Due date dialog Tuesday, December 15, 2026, selected 15 column 3, row 13 – 19 December 2026 table 7 columns, 6 rows" | "Due date, dialog. December 2026, table. Tuesday, December 15, 2026, selected, …"                |
 | Arrow Right               | "Wednesday, December 16, 2026 16 column 4, row 13 – 19"                                                               | "Wednesday, December 16, 2026, column 4"                                                         |
 | Enter picks the day       | "Choose date, Wednesday, December 16, 2026 dialog pop up collapsed button Due date group"                             | "Due date, grouping. Choose date, Wednesday, December 16, 2026, button, collapsed, opens dialog" |
+
+A range, the same day ([run](https://github.com/tenphi/uniaria/actions/runs/51456501347)):
+
+| What happens               | VoiceOver                                                                                                    | NVDA                                                                                                                |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------- |
+| Tab into the start         | "12 – December month stepper Start date group"                                                               | "Trip, grouping. Start date, grouping. month, spin button, editable, selected 12"                                   |
+| Tab on to the end          | "12 – December month stepper End date group"                                                                 | "End date, grouping. month, spin button, editable, selected 12"                                                     |
+| Enter picks the first date | "Choose the end date"                                                                                        | "Choose the end date. Tuesday, December 15, 2026, selected"                                                         |
+| Enter picks the second     | "Choose date, Tuesday, December 15 – Wednesday, December 16, 2026 dialog pop up collapsed button Trip group" | "Trip, grouping, Choose date, Tuesday, December 15 – Wednesday, December 16, 2026, button, collapsed, opens dialog" |
 
 Both say the group with the button, so the button's own name doesn't need the label.
 iOS wasn't tried.

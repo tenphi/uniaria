@@ -144,6 +144,12 @@ export function lastDayOf(month: ISOMonth): ISODate {
   return toDate(year, index, daysInMonth(year, index));
 }
 
+/** The first day of a date's month. */
+export const startOfMonth = (date: ISODate): ISODate => `${monthOf(date)}-01`;
+
+/** The last day of a date's month. */
+export const endOfMonth = (date: ISODate): ISODate => lastDayOf(monthOf(date));
+
 /** The day of the week, 0 for Sunday. */
 export const weekdayOf = (date: ISODate): number =>
   new Date(dateToTime(date)).getUTCDay();

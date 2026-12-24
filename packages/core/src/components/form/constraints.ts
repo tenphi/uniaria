@@ -28,7 +28,10 @@ const CONSTRAINTS = [
 ] as const;
 
 /** Failures a detached control can report, in the order checked. */
-const DETACHED: readonly Exclude<MessageKey, 'unavailable'>[] = [
+const DETACHED: readonly Exclude<
+  MessageKey,
+  'unavailable' | 'rangeReversed'
+>[] = [
   'typeMismatch',
   'patternMismatch',
   'rangeUnderflow',

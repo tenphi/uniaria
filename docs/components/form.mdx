@@ -204,8 +204,9 @@ form.validationMessages = {
 ```
 
 The keys are `valueMissing`, `badInput`, `patternMismatch`, `typeMismatch`,
-`rangeUnderflow`, `rangeOverflow`, `stepMismatch`, `tooShort`, `tooLong` and
-`unavailable`, a date that can't be picked ([DateField](./date-field.mdx)).
+`rangeUnderflow`, `rangeOverflow`, `stepMismatch`, `tooShort`, `tooLong`,
+`unavailable`, a date that can't be picked ([DateField](./date-field.mdx)), and
+`rangeReversed`, an end before its start ([DatePicker](./date-picker.mdx#a-range)).
 A browser's messages are in the browser's language and differ between
 engines, so set them for a translated app. For `tooShort` and `tooLong` the
 browser gives none, and the English defaults are "Use at least `min`

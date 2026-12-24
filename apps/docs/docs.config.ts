@@ -140,6 +140,7 @@ export default defineDocsConfig({
               '/api/agent',
               '/api/history',
               '/api/async-options',
+              '/api/dates',
               '/api/gesture',
               '/api/motion',
               '/api/preferences',

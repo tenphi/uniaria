@@ -9,7 +9,13 @@ import type { PropsOf, StateOf } from '../../runtime';
 import type { datePicker } from './date-picker';
 
 export { datePicker } from './date-picker';
-export type { DatePickerValue } from './date-picker';
+export type {
+  DatePickerProblem,
+  DatePickerSelectionMode,
+  DatePickerValue,
+  DatePickerValueOf,
+  DatePreset,
+} from './date-picker';
 export type {
   DateProblem,
   DateSegment,

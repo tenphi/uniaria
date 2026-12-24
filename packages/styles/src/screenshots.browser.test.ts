@@ -937,23 +937,34 @@ const calendar = (attributes: string, hasMessages = false) => `
     </div>
   </uni-calendar>`;
 
+const DATE_RANGE = `selection-mode="range" default-value='["2026-12-08","2026-12-21"]'`;
+
 const datePicker = (
   attributes: string,
-  { label = 'Due date', messages = '' } = {},
-) => `
+  { label = 'Due date', messages = '', places: count = 3, presets = '' } = {},
+) => {
+  const isRange = attributes.includes('selection-mode="range"');
+  const segments = (from: number) =>
+    places(count, (index) => {
+      const key = from + index;
+      return `<input data-element="Segment" data-key="${key}" /><span data-element="Separator" data-key="${key}"></span>`;
+    });
+  return `
   <uni-date-picker ${attributes.includes('locale') ? '' : `locale="en-US"`} today="2026-12-23" ${attributes}>
     <div data-uni="date-picker">
       <span data-element="Label">${label}</span>
       <div data-element="Wrapper">
-        <span data-element="StartInput">${places(
-          3,
-          (key) =>
-            `<input data-element="Segment" data-key="${key}" /><span data-element="Separator" data-key="${key}"></span>`,
-        )}</span>
+        <span data-element="StartInput">${segments(0)}</span>
+        ${
+          isRange
+            ? `<span aria-hidden="true">–</span><span data-element="EndInput">${segments(count > 3 ? 7 : 3)}</span>`
+            : ''
+        }${isRange || count > 3 ? '<button data-element="Clear">×</button>' : ''}
         <button data-element="Trigger"></button>
       </div>
       ${messages}
       <div data-element="Popover">
+        ${presets && `<div style="display: flex; gap: 0.25rem">${presets}</div>`}
         <div data-element="Calendar">
           <button data-element="Previous">‹</button>
           <h2 data-element="Heading"></h2>
@@ -963,6 +974,7 @@ const datePicker = (
       </div>
     </div>
   </uni-date-picker>`;
+};
 
 /** Two months side by side, with the selects, and one with a range. */
 const calendarRange = (attributes: string, months = 1) => `
@@ -1515,6 +1527,49 @@ const GALLERIES: readonly Gallery[] = [
     layout: 'popup',
   },
   {
+    name: 'date-picker-range',
+    html: [
+      datePicker(DATE_RANGE, { label: 'Focused' }),
+      datePicker('selection-mode="range"', { label: 'Empty' }),
+      datePicker(
+        `selection-mode="range" default-value='["2026-12-20","2026-12-10"]'`,
+        {
+          label: 'Invalid',
+          messages: '<p data-element="Error">Pick an end after the start.</p>',
+        },
+      ),
+      datePicker(`${DATE_RANGE} disabled`, { label: 'Disabled' }),
+      datePicker('default-value="2026-12-23T14:30" granularity="minute"', {
+        label: 'With a time',
+        places: 6,
+      }),
+      `<div dir="rtl">${datePicker(`${DATE_RANGE} locale="he"`, { label: 'עברית' })}</div>`,
+    ].join(''),
+    columns: 2,
+    isFocused: true,
+  },
+  {
+    name: 'date-picker-presets',
+    html: datePicker(
+      `${DATE_RANGE} default-open max-value="2026-12-31" data-presets='${JSON.stringify(
+        [
+          { key: 'chosen', value: ['2026-12-08', '2026-12-21'] },
+          { key: 'month', value: ['2026-12-01', '2026-12-31'] },
+          { key: 'late', value: ['2027-01-01', '2027-01-31'] },
+        ],
+      )}'`,
+      {
+        presets: ['chosen', 'month', 'late']
+          .map(
+            (key) =>
+              `<button data-element="Preset" data-key="${key}">${key}</button>`,
+          )
+          .join(''),
+      },
+    ),
+    layout: 'popup',
+  },
+  {
     name: 'calendar',
     html: [
       calendar('default-value="2026-12-10"'),
@@ -1783,6 +1838,12 @@ describe.skipIf(!isReference)('screenshots', () => {
           Array.isArray(refused) && refused.includes(tag)
             ? 'Not a fruit.'
             : null;
+      }
+      // A date picker's presets, which are a property alone.
+      for (const host of content.querySelectorAll<
+        HTMLElement & { presets: unknown }
+      >('[data-presets]')) {
+        host.presets = JSON.parse(host.dataset.presets ?? '[]');
       }
       page.container.replaceChildren(content);
       if (gallery.toasts) showToasts(gallery.toasts);

@@ -158,8 +158,8 @@ implementation with the docs, the styles and the three adapters.
    year selects. Built.
 3. **DateField.** Built.
 4. **TimeField**, and a date with a time. Built.
-5. **DatePicker:** one date, built; then a range, a date with a time, a clear
-   button and presets.
+5. **DatePicker:** one date, then a range, a date with a time, a clear button and
+   presets. Built.
 
 Later, each with a spec change of its own:
 

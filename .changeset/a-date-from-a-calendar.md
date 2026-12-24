@@ -13,4 +13,4 @@
 - **In a form,** it is one field: focus in the calendar hasn't left it.
 - **Closed, its 42 days aren't worked out.** They are written as it opens.
 
-Use `useDatePicker` in React and Vue, or `<uni-date-picker>`. The default look is `@uniaria/styles/css/date-picker.css` or `datePickerStyles`. Ranges, times, a clear button and presets come next.
+Use `useDatePicker` in React and Vue, or `<uni-date-picker>`. The default look is `@uniaria/styles/css/date-picker.css` or `datePickerStyles`.

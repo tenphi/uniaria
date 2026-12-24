@@ -8724,15 +8724,24 @@
         {
           "kind": "class",
           "name": "UniDatePicker",
-          "description": "A date typed in segments, or picked from a calendar that a button opens, with limits, unavailable dates and form support.",
+          "description": "A date or a range typed in segments, or picked from a calendar that a button opens, with times, presets, limits, unavailable dates and form support.",
           "customElement": true,
           "tagName": "uni-date-picker",
           "superclass": { "name": "HTMLElement" },
           "attributes": [
             {
+              "name": "selection-mode",
+              "description": "One date, or a range.",
+              "type": { "text": "'single' | 'range'" },
+              "default": "\"single\"",
+              "fieldName": "selectionMode"
+            },
+            {
               "name": "default-value",
-              "description": "The starting `value`, while the `value` property is unset.",
-              "type": { "text": "string" },
+              "description": "A date, or a range's pair (JSON in the attribute). Changes come from `valueChange`.",
+              "type": {
+                "text": "string | readonly [string | null, string | null] | null"
+              },
               "default": "null",
               "fieldName": "defaultValue"
             },
@@ -8754,8 +8763,27 @@
               "name": "close-on-select",
               "description": "A pick closes the calendar.",
               "type": { "text": "boolean" },
-              "default": "true",
               "fieldName": "shouldCloseOnSelect"
+            },
+            {
+              "name": "granularity",
+              "description": "Sets `granularity`.",
+              "type": { "text": "string" },
+              "default": "\"day\"",
+              "fieldName": "granularity"
+            },
+            {
+              "name": "hour-cycle",
+              "description": "Sets `hourCycle`.",
+              "type": { "text": "number" },
+              "fieldName": "hourCycle"
+            },
+            {
+              "name": "default-time",
+              "description": "The time a picked day gets while none is typed. A pair for a range (JSON in the attribute).",
+              "type": { "text": "string | readonly [string, string]" },
+              "default": "\"00:00\"",
+              "fieldName": "defaultTime"
             },
             {
               "name": "min-value",
@@ -8789,6 +8817,27 @@
               "fieldName": "buttonLabel"
             },
             {
+              "name": "start-label",
+              "description": "The names of a range's two groups of segments.",
+              "type": { "text": "string" },
+              "default": "\"Start date\"",
+              "fieldName": "startLabel"
+            },
+            {
+              "name": "end-label",
+              "description": "The names of a range's two groups of segments.",
+              "type": { "text": "string" },
+              "default": "\"End date\"",
+              "fieldName": "endLabel"
+            },
+            {
+              "name": "clear-label",
+              "description": "The clear button's name.",
+              "type": { "text": "string" },
+              "default": "\"Clear\"",
+              "fieldName": "clearLabel"
+            },
+            {
               "name": "empty-label",
               "description": "Sets `emptyLabel`.",
               "type": { "text": "string" },
@@ -8814,6 +8863,25 @@
               "type": { "text": "boolean" },
               "default": "false",
               "fieldName": "shouldPageByMonth"
+            },
+            {
+              "name": "min-days",
+              "description": "Sets `minDays`.",
+              "type": { "text": "number" },
+              "fieldName": "minDays"
+            },
+            {
+              "name": "max-days",
+              "description": "Sets `maxDays`.",
+              "type": { "text": "number" },
+              "fieldName": "maxDays"
+            },
+            {
+              "name": "allows-unavailable-in-range",
+              "description": "Sets `allowsUnavailableInRange`.",
+              "type": { "text": "boolean" },
+              "default": "false",
+              "fieldName": "allowsUnavailableInRange"
             },
             {
               "name": "allows-empty",
@@ -8888,6 +8956,13 @@
               "type": { "text": "string" },
               "default": "\"Year\"",
               "fieldName": "yearLabel"
+            },
+            {
+              "name": "range-end-prompt",
+              "description": "Sets `rangeEndPrompt`.",
+              "type": { "text": "string" },
+              "default": "\"Choose the end date\"",
+              "fieldName": "rangeEndPrompt"
             },
             {
               "name": "selected-label",
@@ -8997,15 +9072,27 @@
           "members": [
             {
               "kind": "field",
+              "name": "selectionMode",
+              "type": { "text": "'single' | 'range'" },
+              "description": "One date, or a range.",
+              "default": "\"single\"",
+              "attribute": "selection-mode"
+            },
+            {
+              "kind": "field",
               "name": "value",
-              "type": { "text": "string" },
-              "description": "The current `value`. Reads the current value; setting it controls the value, and `undefined` lets it go."
+              "type": {
+                "text": "string | readonly [string | null, string | null] | null"
+              },
+              "description": "A date, or a range's pair (JSON in the attribute). Changes come from `valueChange`. Reads the current value; setting it controls the value, and `undefined` lets it go."
             },
             {
               "kind": "field",
               "name": "defaultValue",
-              "type": { "text": "string" },
-              "description": "The starting `value`, while `value` is unset.",
+              "type": {
+                "text": "string | readonly [string | null, string | null] | null"
+              },
+              "description": "A date, or a range's pair (JSON in the attribute). Changes come from `valueChange`.",
               "default": "null",
               "attribute": "default-value"
             },
@@ -9036,8 +9123,37 @@
               "name": "shouldCloseOnSelect",
               "type": { "text": "boolean" },
               "description": "A pick closes the calendar.",
-              "default": "true",
               "attribute": "close-on-select"
+            },
+            {
+              "kind": "field",
+              "name": "granularity",
+              "type": { "text": "string" },
+              "description": "The `granularity` prop.",
+              "default": "\"day\"",
+              "attribute": "granularity"
+            },
+            {
+              "kind": "field",
+              "name": "hourCycle",
+              "type": { "text": "number" },
+              "description": "The `hourCycle` prop.",
+              "attribute": "hour-cycle"
+            },
+            {
+              "kind": "field",
+              "name": "defaultTime",
+              "type": { "text": "string | readonly [string, string]" },
+              "description": "The time a picked day gets while none is typed. A pair for a range (JSON in the attribute).",
+              "default": "\"00:00\"",
+              "attribute": "default-time"
+            },
+            {
+              "kind": "field",
+              "name": "presets",
+              "type": { "text": "readonly DatePreset[]" },
+              "description": "Presets.",
+              "default": "[]"
             },
             {
               "kind": "field",
@@ -9074,6 +9190,30 @@
               "description": "The button's name. The date follows it.",
               "default": "\"Choose date\"",
               "attribute": "button-label"
+            },
+            {
+              "kind": "field",
+              "name": "startLabel",
+              "type": { "text": "string" },
+              "description": "The names of a range's two groups of segments.",
+              "default": "\"Start date\"",
+              "attribute": "start-label"
+            },
+            {
+              "kind": "field",
+              "name": "endLabel",
+              "type": { "text": "string" },
+              "description": "The names of a range's two groups of segments.",
+              "default": "\"End date\"",
+              "attribute": "end-label"
+            },
+            {
+              "kind": "field",
+              "name": "clearLabel",
+              "type": { "text": "string" },
+              "description": "The clear button's name.",
+              "default": "\"Clear\"",
+              "attribute": "clear-label"
             },
             {
               "kind": "field",
@@ -9123,6 +9263,28 @@
               "description": "The `shouldPageByMonth` prop.",
               "default": "false",
               "attribute": "page-by-month"
+            },
+            {
+              "kind": "field",
+              "name": "minDays",
+              "type": { "text": "number" },
+              "description": "The `minDays` prop.",
+              "attribute": "min-days"
+            },
+            {
+              "kind": "field",
+              "name": "maxDays",
+              "type": { "text": "number" },
+              "description": "The `maxDays` prop.",
+              "attribute": "max-days"
+            },
+            {
+              "kind": "field",
+              "name": "allowsUnavailableInRange",
+              "type": { "text": "boolean" },
+              "description": "The `allowsUnavailableInRange` prop.",
+              "default": "false",
+              "attribute": "allows-unavailable-in-range"
             },
             {
               "kind": "field",
@@ -9208,6 +9370,14 @@
               "description": "The `yearLabel` prop.",
               "default": "\"Year\"",
               "attribute": "year-label"
+            },
+            {
+              "kind": "field",
+              "name": "rangeEndPrompt",
+              "type": { "text": "string" },
+              "description": "The `rangeEndPrompt` prop.",
+              "default": "\"Choose the end date\"",
+              "attribute": "range-end-prompt"
             },
             {
               "kind": "field",
@@ -9373,6 +9543,11 @@
             },
             {
               "kind": "method",
+              "name": "clear",
+              "description": "The `clear` action, as `instance.actions.clear()`."
+            },
+            {
+              "kind": "method",
               "name": "previous",
               "description": "The `previous` action, as `instance.actions.previous()`."
             },
@@ -9390,8 +9565,10 @@
           "events": [
             {
               "name": "valuechange",
-              "type": { "text": "CustomEvent<string>" },
-              "description": "A day is picked, or typing makes another date or none. `detail` is the new `value`, and `reason`, `source` and `event` say why. Cancelable: `preventDefault()` keeps the value."
+              "type": {
+                "text": "CustomEvent<string | readonly [string | null, string | null] | null>"
+              },
+              "description": "A day or a range is picked, or typing makes another date or none. `detail` is the new `value`, and `reason`, `source` and `event` say why. Cancelable: `preventDefault()` keeps the value."
             },
             {
               "name": "openchange",

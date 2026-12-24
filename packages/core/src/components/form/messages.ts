@@ -18,7 +18,9 @@ export type MessageKey =
   | 'tooShort'
   | 'tooLong'
   /** A date that can't be picked: a date field's `unavailableDates`. */
-  | 'unavailable';
+  | 'unavailable'
+  /** A date picker's range that starts after it ends. */
+  | 'rangeReversed';
 
 /** What a message function gets. */
 export interface MessageContext {
