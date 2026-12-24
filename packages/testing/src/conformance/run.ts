@@ -101,6 +101,27 @@ async function settleAnnouncer(): Promise<void> {
   clearAnnouncer(undefined, document);
 }
 
+/** The longest wait for the frames of a page that renders none (hidden). */
+const FRAMES_TIMEOUT = 3000;
+
+/**
+ * Waits for a page's first frames. WebKit renders a page's first content,
+ * then can hold the next frame back for up to a second on a loaded machine,
+ * while keys and timers go on (#538). An overlay hides in the frame after it
+ * closes, so the first scenarios of such a page saw a closed one stay.
+ */
+async function settleFrames(): Promise<void> {
+  const content = document.body.appendChild(document.createElement('p'));
+  content.textContent = 'Ready';
+  const timeout = new Promise((resolve) => {
+    setTimeout(resolve, FRAMES_TIMEOUT);
+  });
+  for (let count = 0; count < 3; count++) {
+    await Promise.race([new Promise(requestAnimationFrame), timeout]);
+  }
+  content.remove();
+}
+
 function toNodes(
   template: TemplateNode | readonly TemplateNode[],
 ): readonly TemplateNode[] {
@@ -125,6 +146,7 @@ export function runConformance(
     // An earlier file on the same page leaves its pointer behind, and a
     // toast that opens under it stays open.
     beforeAll(() => commands.uniPointerReset());
+    beforeAll(settleFrames);
   }
 
   for (const suite of suites) {
