@@ -495,12 +495,19 @@ export const oneTimeCodeFieldConformance = defineConformance<
         expect(inputOf(mounted).value).toBe('482915');
         expect(details(mounted, 'valueComplete')).toEqual(['482915']);
         await placeCaret(mounted, 0, 6);
-        insert(mounted, 'Your code: 111 222');
+        // Written in equal groups, as many services do.
+        insert(mounted, 'Your code: 111-222. Tell nobody.');
         expect(shown(mounted)).toBe('111222');
-        // A longer number is something else.
-        await placeCaret(mounted, 0, 6);
-        insert(mounted, 'Order 4829157 is on its way');
-        expect(shown(mounted)).toBe('111222');
+        // These are other numbers.
+        for (const text of [
+          'Order 4829157 is on its way',
+          'Order 12 3456 is on its way',
+          'Step 2 482915',
+        ]) {
+          await placeCaret(mounted, 0, 6);
+          insert(mounted, text);
+          expect(shown(mounted), text).toBe('111222');
+        }
         expect(details(mounted, 'valueChange')).toEqual(['482915', '111222']);
       },
       REVIEWED,
@@ -1274,12 +1281,21 @@ export const oneTimeCodeFieldConformance = defineConformance<
     scenario(
       'a real screen reader says each digit and nothing more, then the error',
       async ({ mount, screenReader }) => {
+        const holder: { mounted?: MountedCode } = {};
         const mounted = await mount({
           template: page(
             h('input', { id: 'field', 'aria-label': 'Name' }),
             code(),
           ),
+          props: {
+            // As an app that checks the code answers: right after a key, the
+            // only time a test hears VoiceOver.
+            onValueComplete: () => {
+              void holder.mounted?.setProps({ isInvalid: true });
+            },
+          },
         });
+        holder.mounted = mounted;
         await screenReader.startFrom(
           mounted.container.querySelector<HTMLElement>('#field')!,
         );
@@ -1296,8 +1312,6 @@ export const oneTimeCodeFieldConformance = defineConformance<
         expect(moved).toMatch(/8/);
         expect(moved).not.toMatch(/selected/i);
         await screenReader.type('2915');
-        await screenReader.spoken();
-        await mounted.setProps({ isInvalid: true });
         let said = '';
         await expect
           .poll(async () => (said += await screenReader.spoken()), {
