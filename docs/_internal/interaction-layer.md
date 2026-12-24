@@ -415,8 +415,8 @@ window's `pageshow` listeners in the order they were added, capture or not
 (measured). A value that changed since the start wins. The browser saves no
 control with `autocomplete="off"` and no hidden input (measured, #586). With a
 real Back in an iframe (measured on CI), Firefox puts the values back before
-the page's first script, which #518 covers, and Playwright's WebKit puts none
-back.
+the page's first script, which #518 covers, and only to controls in the page's
+HTML, not to those a script made. Playwright's WebKit puts none back.
 
 The selection indicator (2026-12-08, #362) is UI SDK's `bindIndicator` as
 `createIndicator`: the selected item's box, measured against the list's

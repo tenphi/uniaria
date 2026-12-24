@@ -335,9 +335,10 @@ it('a page that really loads: the text is there once it is shown', async () => {
 });
 
 /**
- * A real Back. Each engine has its own time for it (measured, #585):
- * Chromium puts the values back by `pageshow`, Firefox before the page's
- * first script, and WebKit, at least in an iframe, not at all.
+ * A real Back, to controls that a script made: these elements come from the
+ * outer page. Chromium puts the values back by `pageshow`, the other two leave
+ * such controls alone (measured on CI, #585). For controls in the page's own
+ * HTML, see `packages/react/src/restored.browser.test.tsx`.
  */
 it('after a real Back, fields hold and send what their controls show', async () => {
   const holder = window as { startFields?: (page: Document) => void };
@@ -394,7 +395,7 @@ it('after a real Back, fields hold and send what their controls show', async () 
   await settle();
   delete holder.startFields;
   const after = fields();
-  if (server.browser !== 'webkit') {
+  if (server.browser === 'chromium') {
     expect(after.shown).toEqual(['hello', true]);
   }
   expect(after.held).toEqual(after.shown);
