@@ -4,15 +4,16 @@
  * native input shown as a slot for each character. Its anatomy, what typing,
  * pasting and deleting make of the code, the caret on the slots, when a code
  * is complete, submitting by itself, a hidden code, what keeps the input
- * invisible, render counts, the agent bridge and spoken output. Field's own
- * linking is Field's suite, the value's rules TextField's. Phase 58.
+ * invisible, render counts, the agent bridge and spoken output, then the field
+ * in UniAria's Form. Field's own linking is Field's suite, the value's rules
+ * TextField's. Phase 58.
  *
  * An input method and the browser's autofill, which Playwright can't drive in
  * every engine, are left to the component's browser tests.
  */
 
 import { createAgent } from '@uniaria/core/agent';
-import { defineConformance, h } from '@uniaria/testing';
+import { defineConformance, h, nested, partSelector } from '@uniaria/testing';
 import type {
   KeyboardInput,
   Mounted,
@@ -21,7 +22,10 @@ import type {
 } from '@uniaria/testing';
 import { expect } from 'vitest';
 
+import type { FormProps, FormState, FormValues } from '../form/types';
 import type { CodeFieldProps, CodeFieldState } from './types';
+
+const COMPONENT = 'one-time-code-field';
 
 type MountedCode = Mounted<CodeFieldProps, CodeFieldState>;
 
@@ -134,7 +138,7 @@ const placeCaret = async (mounted: MountedCode, start: number, end = start) => {
 export const oneTimeCodeFieldConformance = defineConformance<
   CodeFieldProps,
   CodeFieldState
->('one-time-code-field', ({ scenario, group }) => {
+>(COMPONENT, ({ scenario, group }) => {
   group('anatomy', () => {
     scenario(
       'one input for a code from a message, over slots nobody reads',
@@ -213,6 +217,27 @@ export const oneTimeCodeFieldConformance = defineConformance<
     );
 
     scenario(
+      'the parts and one slot say where focus is, from the keyboard or not',
+      async ({ mount, keyboard, pointer }) => {
+        const mounted = await mount({ template: page(code()), events: EVENTS });
+        const on = (attribute: string) =>
+          PARTS.filter((part) => mounted.part(part).hasAttribute(attribute));
+        await keyboard.tab();
+        expect(on('data-focused')).toEqual(PARTS);
+        expect(on('data-focus-visible')).toEqual(PARTS);
+        await expect
+          .poll(() => slotsWith(mounted, 'data-focused'))
+          .toEqual([0]);
+        inputOf(mounted).blur();
+        expect(on('data-focused')).toEqual([]);
+        await pointer.click(mounted.parts('slot')[0]!);
+        expect(on('data-focused')).toEqual(PARTS);
+        expect(details(mounted, 'focusChange')).toEqual([true, false, true]);
+      },
+      PHASE,
+    );
+
+    scenario(
       'every part says that it is filled, complete, disabled and read-only',
       async ({ mount }) => {
         const mounted = await mount({ template: page(code()), props: {} });
@@ -224,11 +249,19 @@ export const oneTimeCodeFieldConformance = defineConformance<
         expect(on('data-complete')).toEqual([]);
         await mounted.setProps({ value: '482915' });
         expect(on('data-complete')).toEqual(PARTS);
+        expect(slotsWith(mounted, 'data-complete')).toHaveLength(6);
         expect(mounted.state().isComplete).toBe(true);
-        await mounted.setProps({ isDisabled: true, isReadOnly: true });
+        await mounted.setProps({ isInvalid: true });
+        expect(slotsWith(mounted, 'data-invalid')).toHaveLength(6);
+        await mounted.setProps({
+          isInvalid: false,
+          isDisabled: true,
+          isReadOnly: true,
+        });
         expect(on('data-disabled')).toEqual(PARTS);
         expect(on('data-readonly')).toEqual(PARTS);
         expect(slotsWith(mounted, 'data-disabled')).toHaveLength(6);
+        expect(slotsWith(mounted, 'data-readonly')).toHaveLength(6);
         expect(inputOf(mounted).disabled).toBe(true);
         expect(inputOf(mounted).readOnly).toBe(true);
       },
@@ -267,7 +300,34 @@ export const oneTimeCodeFieldConformance = defineConformance<
     );
 
     scenario(
-      'takes letters, or what an expression matches',
+      'a refused character keeps the selection it would replace, and the caret',
+      async ({ mount, keyboard }) => {
+        const mounted = await mount({
+          template: page(code()),
+          props: { defaultValue: '482915' },
+          events: EVENTS,
+        });
+        await placeCaret(mounted, 0, 6);
+        await keyboard.press('a');
+        expect(shown(mounted)).toBe('482915');
+        expect(inputOf(mounted).value).toBe('482915');
+        await keyboard.press('End');
+        await keyboard.press('Backspace');
+        await keyboard.press('Backspace');
+        mounted.clearEvents();
+        await placeCaret(mounted, 2);
+        await keyboard.press('a');
+        expect(shown(mounted)).toBe('4829__');
+        expect(caret(mounted)).toBe(2);
+        // The next one goes where the refused one would have.
+        await keyboard.press('7');
+        expect(details(mounted, 'valueChange')).toEqual(['48729']);
+      },
+      PHASE,
+    );
+
+    scenario(
+      'takes letters',
       async ({ mount, keyboard }) => {
         const mounted = await mount({
           template: page(code()),
@@ -276,10 +336,23 @@ export const oneTimeCodeFieldConformance = defineConformance<
         await keyboard.tab();
         await typeText(keyboard, 'a4!B');
         expect(shown(mounted)).toBe('a4B___');
-        await mounted.setProps({ characters: /[0-9a-f]/ });
-        await typeText(keyboard, 'gc');
-        // The capital goes too: the expression doesn't take it.
-        expect(shown(mounted)).toBe('a4c___');
+      },
+      PHASE,
+    );
+
+    scenario(
+      'takes what an expression matches, a global one too',
+      async ({ mount, keyboard }) => {
+        const mounted = await mount({
+          template: page(code()),
+          // `test()` with `g` goes on from the last match.
+          props: { characters: /[0-9a-f]/g },
+        });
+        await keyboard.tab();
+        await typeText(keyboard, 'gcdB');
+        expect(shown(mounted)).toBe('cd____');
+        insert(mounted, '12-ab');
+        expect(shown(mounted)).toBe('cd12ab');
       },
       PHASE,
     );
@@ -290,6 +363,7 @@ export const oneTimeCodeFieldConformance = defineConformance<
         const mounted = await mount({
           template: page(code()),
           props: { defaultValue: '48915' },
+          events: EVENTS,
         });
         await placeCaret(mounted, 2);
         await keyboard.press('2');
@@ -298,9 +372,11 @@ export const oneTimeCodeFieldConformance = defineConformance<
         await keyboard.press('7');
         expect(shown(mounted)).toBe('482715');
         expect(caret(mounted)).toBe(4);
+        mounted.clearEvents();
         await placeCaret(mounted, 6);
         await keyboard.press('3');
         expect(shown(mounted)).toBe('482715');
+        expect(mounted.events).toEqual([]);
       },
       PHASE,
     );
@@ -336,6 +412,10 @@ export const oneTimeCodeFieldConformance = defineConformance<
         await keyboard.press('5');
         expect(shown(mounted)).toBe('48291_');
         expect(inputOf(mounted).value).toBe('48291');
+        await placeCaret(mounted, 2);
+        await keyboard.press('7');
+        expect(shown(mounted)).toBe('48291_');
+        expect(caret(mounted)).toBe(2);
         expect(details(mounted, 'valueComplete')).toEqual([]);
       },
       PHASE,
@@ -373,6 +453,10 @@ export const oneTimeCodeFieldConformance = defineConformance<
         insert(mounted, 'Code 2 of 3: 482915');
         expect(shown(mounted)).toBe('48____');
         expect(inputOf(mounted).value).toBe('48');
+        // Nor does it take what is selected.
+        await placeCaret(mounted, 0, 2);
+        insert(mounted, 'Code 2 of 3: 482915');
+        expect(shown(mounted)).toBe('48____');
         expect(details(mounted, 'valueChange')).toEqual([]);
       },
       PHASE,
@@ -427,6 +511,21 @@ export const oneTimeCodeFieldConformance = defineConformance<
         expect(slotsWith(mounted, 'data-focused')).toEqual([5]);
         inputOf(mounted).blur();
         await expect.poll(() => slotsWith(mounted, 'data-focused')).toEqual([]);
+      },
+      PHASE,
+    );
+
+    scenario(
+      'Tab selects the whole code, on every slot',
+      async ({ mount, keyboard }) => {
+        const mounted = await mount({
+          template: page(code()),
+          props: { defaultValue: '482915' },
+        });
+        await keyboard.tab();
+        await expect
+          .poll(() => slotsWith(mounted, 'data-selected'))
+          .toEqual([0, 1, 2, 3, 4, 5]);
       },
       PHASE,
     );
@@ -542,6 +641,23 @@ export const oneTimeCodeFieldConformance = defineConformance<
     );
 
     scenario(
+      'for a whole code pasted at a caret in a full one',
+      async ({ mount }) => {
+        const mounted = await mount({
+          template: page(code()),
+          props: { defaultValue: '482915' },
+          events: EVENTS,
+        });
+        await placeCaret(mounted, 3);
+        insert(mounted, '111-222');
+        expect(shown(mounted)).toBe('111222');
+        expect(details(mounted, 'valueChange')).toEqual(['111222']);
+        expect(details(mounted, 'valueComplete')).toEqual(['111222']);
+      },
+      PHASE,
+    );
+
+    scenario(
       'not for a value from props or from a reset',
       async ({ mount, keyboard }) => {
         const mounted = await mount({
@@ -647,7 +763,7 @@ export const oneTimeCodeFieldConformance = defineConformance<
         const sent = sentBy(mounted);
         await keyboard.tab();
         await typeText(keyboard, '482915');
-        await expect.poll(() => sent).toEqual(['482915']);
+        // At once: a poll would use up the second Enter waits for.
         await keyboard.press('Enter');
         await settle();
         expect(sent).toEqual(['482915']);
@@ -677,6 +793,101 @@ export const oneTimeCodeFieldConformance = defineConformance<
         await new Promise((resolve) => setTimeout(resolve, 1100));
         await keyboard.press('Enter');
         expect(sent).toEqual(['482915', '482915']);
+      },
+      PHASE,
+    );
+
+    scenario(
+      'comes after valueComplete',
+      async ({ mount, keyboard }) => {
+        const order: string[] = [];
+        const mounted = await mount({
+          template: inForm(),
+          props: {
+            name: 'code',
+            shouldSubmitOnComplete: true,
+            onValueComplete: (value) => order.push(`complete ${value}`),
+          },
+        });
+        mounted.container
+          .querySelector('form')!
+          .addEventListener('submit', (event) => {
+            event.preventDefault();
+            order.push('submit');
+          });
+        await keyboard.tab();
+        await typeText(keyboard, '482915');
+        await expect.poll(() => order).toEqual(['complete 482915', 'submit']);
+      },
+      PHASE,
+    );
+
+    scenario(
+      "runs the form's checks, as any submit does",
+      async ({ mount, keyboard }) => {
+        const mounted = await mount({
+          template: page(
+            h(
+              'form',
+              null,
+              code(),
+              h('input', { id: 'name', required: '', 'aria-label': 'Name' }),
+            ),
+          ),
+          props: { name: 'code', shouldSubmitOnComplete: true },
+        });
+        const sent = sentBy(mounted);
+        await keyboard.tab();
+        await typeText(keyboard, '482915');
+        await settle();
+        expect(sent).toEqual([]);
+      },
+      PHASE,
+    );
+
+    scenario(
+      'a corrected code goes with Enter, and any with the button, at once',
+      async ({ mount, keyboard, pointer }) => {
+        const mounted = await mount({
+          template: inForm(),
+          props: { name: 'code', shouldSubmitOnComplete: true },
+        });
+        const sent = sentBy(mounted);
+        await keyboard.tab();
+        await typeText(keyboard, '482915');
+        await settle();
+        // The button is no habit.
+        await pointer.click(mounted.container.querySelector('button')!);
+        expect(sent).toEqual(['482915', '482915']);
+        await placeCaret(mounted, 0);
+        await keyboard.press('7');
+        await keyboard.press('Enter');
+        expect(sent).toEqual(['482915', '482915', '782915']);
+      },
+      PHASE,
+    );
+
+    scenario(
+      'does nothing outside a form',
+      async ({ mount, keyboard }) => {
+        const errors: unknown[] = [];
+        const onError = (event: ErrorEvent) => errors.push(event.message);
+        window.addEventListener('error', onError);
+        try {
+          const mounted = await mount({
+            template: page(code()),
+            props: { shouldSubmitOnComplete: true },
+            events: EVENTS,
+          });
+          await keyboard.tab();
+          await typeText(keyboard, '482915');
+          await settle();
+          await keyboard.press('Enter');
+          expect(details(mounted, 'valueComplete')).toEqual(['482915']);
+          expect(errors).toEqual([]);
+        } finally {
+          window.removeEventListener('error', onError);
+        }
       },
       PHASE,
     );
@@ -722,20 +933,28 @@ export const oneTimeCodeFieldConformance = defineConformance<
     );
 
     scenario(
-      'an agent never reads a code',
+      'an agent never reads a code, whatever the input asks the browser for',
       async ({ mount }) => {
-        await mount({
-          template: page(code()),
+        const mounted = await mount({
+          template: page(code({ input: { autocomplete: 'off' } })),
           props: { defaultValue: '482915' },
         });
-        const [entry] = createAgent()
-          .snapshot()
-          .filter((each) => each.component === 'otp-input' && !each.offPage);
+        const read = () =>
+          createAgent()
+            .snapshot()
+            .filter((each) => each.component === 'otp-input' && !each.offPage);
+        const [entry] = read();
         expect(entry!.label).toBe('Security code');
         expect(JSON.stringify(entry)).not.toContain('482');
         expect(entry!.actions).toEqual(
           expect.arrayContaining(['setValue', 'clear']),
         );
+        const cleared = await createAgent().act({
+          steps: [{ ref: entry!.ref, action: 'clear' }],
+        });
+        expect(cleared.ok).toBe(true);
+        expect(JSON.stringify(cleared)).not.toContain('482');
+        expect(shown(mounted)).toBe('______');
       },
       PHASE,
     );
@@ -746,22 +965,34 @@ export const oneTimeCodeFieldConformance = defineConformance<
       'covers them and shows nothing of its own',
       async ({ mount }) => {
         const mounted = await mount({
-          template: page(code()),
+          template: page(
+            // A page's own color for the text of every input.
+            h('style', null, 'input { -webkit-text-fill-color: red }'),
+            code(),
+          ),
           props: { defaultValue: '482915' },
         });
         const input = inputOf(mounted);
+        input.focus();
         const style = getComputedStyle(input);
+        const clear = 'rgba(0, 0, 0, 0)';
         expect(style.position).toBe('absolute');
-        expect(style.color).toBe('rgba(0, 0, 0, 0)');
-        expect(style.caretColor).toBe('rgba(0, 0, 0, 0)');
+        expect(style.color).toBe(clear);
+        expect(style.webkitTextFillColor).toBe(clear);
+        expect(style.caretColor).toBe(clear);
+        expect(style.backgroundColor).toBe(clear);
+        expect(style.borderTopWidth).toBe('0px');
+        expect(style.borderInlineStartWidth).toBe('0px');
+        expect(style.outlineStyle).toBe('none');
+        // iOS zooms into a field with smaller text.
         expect(style.fontSize).toBe('16px');
         // iOS offers no paste menu over a field with no opacity.
         expect(style.opacity).toBe('1');
+        const over = input.getBoundingClientRect();
         const box = mounted.part('wrapper').getBoundingClientRect();
-        expect(input.getBoundingClientRect().width).toBeCloseTo(box.width);
-        expect(getComputedStyle(input, '::selection').backgroundColor).toBe(
-          'rgba(0, 0, 0, 0)',
-        );
+        for (const side of ['left', 'top', 'right', 'bottom'] as const) {
+          expect(over[side], side).toBeCloseTo(box[side], 0);
+        }
       },
       PHASE,
     );
@@ -830,6 +1061,141 @@ export const oneTimeCodeFieldConformance = defineConformance<
           .toMatch(/That code is wrong/);
       },
       SCREEN_READER,
+    );
+  });
+});
+
+type MountedForm = Mounted<FormProps, FormState>;
+
+/** The field under the name `code` in UniAria's Form, with a Send button. */
+const signIn = (
+  props: Readonly<Record<string, unknown>> = {},
+): readonly TemplateNode[] => [
+  LAYOUT,
+  h(
+    'form',
+    { part: 'root', 'aria-label': 'Sign in' },
+    nested(
+      COMPONENT,
+      { name: 'code', ...props },
+      h(
+        'div',
+        { part: 'root' },
+        h('label', { part: 'label' }, 'Security code'),
+        h(
+          'div',
+          { part: 'wrapper', class: 'otc-box' },
+          ...Array.from({ length: 6 }, (_, index) =>
+            h('span', {
+              part: 'slot',
+              'data-key': String(index),
+              class: 'otc-slot',
+            }),
+          ),
+          h('input', { part: 'input' }),
+        ),
+        h('p', { part: 'error' }, h('span', { part: 'errorText' })),
+      ),
+    ),
+    h('button', { type: 'submit', id: 'send' }, 'Send'),
+  ),
+];
+
+const codePart = (mounted: MountedForm, name: string) =>
+  mounted.container.querySelector<HTMLElement>(partSelector(COMPONENT, name))!;
+
+const codeShown = (mounted: MountedForm) =>
+  Array.from(
+    mounted.container.querySelectorAll(partSelector(COMPONENT, 'slot')),
+    (slot) => slot.textContent || '_',
+  ).join('');
+
+/** A `handleSubmit` that records what it was called with. */
+const submissions = () => {
+  const calls: FormValues[] = [];
+  return {
+    calls,
+    handleSubmit: (values: FormValues) => void calls.push(values),
+  };
+};
+
+/** OneTimeCodeField in UniAria's Form (spec, Errors and Submitting by itself). */
+export const oneTimeCodeFieldFormConformance = defineConformance<
+  FormProps,
+  FormState
+>('form', ({ scenario, group }) => {
+  group('one-time code field', () => {
+    scenario(
+      'a code that is not full is too short, and is not submitted',
+      async ({ mount, keyboard, pointer }) => {
+        const { calls, handleSubmit } = submissions();
+        const mounted = await mount({
+          template: signIn(),
+          props: { handleSubmit },
+          events: ['submitted', 'submitFailed'],
+        });
+        const send = mounted.container.querySelector<HTMLElement>('#send')!;
+        codePart(mounted, 'input').focus();
+        await typeText(keyboard, '482');
+        await pointer.click(send);
+        await expect.poll(() => mounted.eventNames()).toEqual(['submitFailed']);
+        expect(codePart(mounted, 'errorText').textContent).toBe(
+          'Use at least 6 characters',
+        );
+        await expect
+          .poll(() => document.activeElement)
+          .toBe(codePart(mounted, 'input'));
+        await keyboard.press('End');
+        await typeText(keyboard, '915');
+        await pointer.click(send);
+        await expect.poll(() => calls).toEqual([{ code: '482915' }]);
+      },
+      PHASE,
+    );
+
+    scenario(
+      "the form's setValue fills the slots, and completes nothing",
+      async ({ mount }) => {
+        const { calls, handleSubmit } = submissions();
+        const completed: unknown[] = [];
+        const mounted = await mount({
+          template: signIn({
+            shouldSubmitOnComplete: true,
+            onValueComplete: (value: unknown) => completed.push(value),
+          }),
+          props: { handleSubmit },
+        });
+        await mounted.call('setValue', 'code', '482915');
+        await expect.poll(() => codeShown(mounted)).toBe('482915');
+        await new Promise((resolve) => setTimeout(resolve, 60));
+        expect(completed).toEqual([]);
+        expect(calls).toEqual([]);
+      },
+      PHASE,
+    );
+
+    scenario(
+      'a field still invalid from the last code sends the new one',
+      async ({ mount, keyboard }) => {
+        const { calls, handleSubmit } = submissions();
+        const mounted = await mount({
+          template: signIn({ shouldSubmitOnComplete: true }),
+          props: { handleSubmit },
+        });
+        codePart(mounted, 'input').focus();
+        await typeText(keyboard, '111222');
+        await expect.poll(() => calls).toEqual([{ code: '111222' }]);
+        await mounted.call('setFieldErrors', 'code', ['That code is wrong.']);
+        expect(codePart(mounted, 'errorText').textContent).toBe(
+          'That code is wrong.',
+        );
+        (codePart(mounted, 'input') as HTMLInputElement).select();
+        await typeText(keyboard, '482915');
+        await expect
+          .poll(() => calls)
+          .toEqual([{ code: '111222' }, { code: '482915' }]);
+      },
+      PHASE,
     );
   });
 });
