@@ -15,10 +15,11 @@ Enter. The palette runs the command and closes.
 
 Everything about the commands is on
 [CommandList](./command-list.mdx): the highlight, filtering, links, shortcuts,
-results from a server and pending actions. This page has what the dialog adds.
+results from a server, pending actions and pages. This page has what the dialog adds.
 
 <Preview
   title="A command palette"
+  height="32rem"
   scripts={['/demo/command-palette.js']}
   html={html}
   css={css}
@@ -153,7 +154,8 @@ It closes:
 - **after a command ran.** One that waits keeps it open until it is done, and a
   failed one keeps it open. `shouldCloseOnSelect: false` leaves it open for the
   next command.
-- **on Escape,** one step at a time: the text clears first, then it closes.
+- **on Escape,** one step at a time: the text clears, it goes back a page, then it
+  closes.
 - **from the `close` button, a press outside, the shortcut** and `close()`.
 
 Focus goes back to the trigger. If the shortcut opened the palette, it goes back
@@ -161,8 +163,9 @@ to where it was.
 
 ### Starting over
 
-Once the palette is closed and its exit animation is over, its text goes back to
-the default. If you control `inputValue`, `onInputChange` asks you for it.
+Once the palette is closed and its exit animation is over, its text and its page go
+back to their defaults. If you control them, `onInputChange` and `onPageChange` ask
+you for them.
 
 Opened again before its exit is over, it keeps the text.
 
@@ -200,10 +203,11 @@ shortcut and `close()` report no `dismiss`: nobody dismissed it.
 
 ## Actions
 
-| Action    | What it does |
-| --------- | ------------ |
-| `open()`  | Opens it.    |
-| `close()` | Closes it.   |
+| Action                    | What it does                                                              |
+| ------------------------- | ------------------------------------------------------------------------- |
+| `open()`                  | Opens it.                                                                 |
+| `close()`                 | Closes it.                                                                |
+| `openPage(key)`, `back()` | [CommandList's](./command-list.mdx#actions). They don't open the palette. |
 
 ## State
 
@@ -239,8 +243,8 @@ palette, and Tab stays inside it.
 - **On opening,** a screen reader says the dialog, then the search field, then the
   highlighted command.
 - **Agents.** The [agent bridge](../guide/agents.md) lists it as `command-list`,
-  closed too. `activate` runs a command without opening the palette, and `setOpen`
-  opens it.
+  closed too. `activate` runs a command without opening the palette, or opens the
+  palette on a command's page. `setOpen` opens it.
 
 ## A palette in a popover
 

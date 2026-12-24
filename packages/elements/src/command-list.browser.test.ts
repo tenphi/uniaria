@@ -122,3 +122,89 @@ it('takes text typed before it upgrades', async () => {
   expect(input.value).toBe('docs');
   expect(shown()).toEqual(['docs']);
 });
+
+const command = (key: string, text: string) =>
+  `<div data-element="Item" data-key="${key}">${text}</div>`;
+const page = (key: string, content: string) =>
+  `<div data-element="Page" data-key="${key}">${content}</div>`;
+
+/** A command list with `content` as its list, and which of it shows. */
+async function paged(content: string) {
+  document.body.innerHTML = `
+    <uni-command-list>
+      <div data-uni="command-list">
+        <button data-element="Back">Back</button>
+        <input data-element="Input" aria-label="Search" />
+        <div data-element="List" aria-label="Commands">${content}</div>
+      </div>
+    </uni-command-list>`;
+  await settle();
+  const host = document.querySelector('uni-command-list')!;
+  return {
+    host,
+    list: host.querySelector('[data-element="List"]')!,
+    input: host.querySelector('input')!,
+    shown: () =>
+      [...host.querySelectorAll<HTMLElement>('[data-element="Item"]')]
+        .filter((each) => each.checkVisibility())
+        .map((each) => each.dataset.key),
+  };
+}
+
+it('reads pages from the markup, side by side or inside each other', async () => {
+  const contrast = page('contrast', command('high', 'High'));
+  for (const content of [
+    // Side by side, the nested one before the page its command is on.
+    contrast +
+      command('theme', 'Theme') +
+      page('theme', command('dark', 'Dark') + command('contrast', 'Contrast')),
+    // Inside each other, as the pages nest.
+    command('theme', 'Theme') +
+      page(
+        'theme',
+        command('dark', 'Dark') + command('contrast', 'Contrast') + contrast,
+      ),
+  ]) {
+    const { host, input, shown } = await paged(content);
+    expect(shown()).toEqual(['theme']);
+    input.focus();
+    await keyboard.press('Enter');
+    expect(shown()).toEqual(['dark', 'contrast']);
+    host.openPage('contrast');
+    expect(shown()).toEqual(['high']);
+    expect(host.page).toBe('contrast');
+    await keyboard.press('Backspace');
+    expect(shown()).toEqual(['dark', 'contrast']);
+    host.back();
+    expect(shown()).toEqual(['theme']);
+  }
+});
+
+it('takes a page added to the markup later, and starts on the page its attribute names', async () => {
+  const { host, list, input, shown } = await paged(
+    command('theme', 'Theme') + command('new', 'New file'),
+  );
+  const theme = host.querySelector('[data-key="theme"]')!;
+  expect(theme.hasAttribute('data-page')).toBe(false);
+  list.insertAdjacentHTML('beforeend', page('theme', command('dark', 'Dark')));
+  await expect.poll(() => theme.hasAttribute('data-page')).toBe(true);
+  expect(shown()).toEqual(['theme', 'new']);
+  input.focus();
+  await keyboard.press('Enter');
+  expect(shown()).toEqual(['dark']);
+  host.querySelector('[data-element="Page"]')!.remove();
+  await expect.poll(shown).toEqual(['theme', 'new']);
+  expect(theme.hasAttribute('data-page')).toBe(false);
+
+  document.body.innerHTML = document.body.innerHTML.replace(
+    '<uni-command-list>',
+    '<uni-command-list default-page="theme">',
+  );
+  const started = document.querySelector('uni-command-list')!;
+  started
+    .querySelector('[data-element="List"]')!
+    .insertAdjacentHTML('beforeend', page('theme', command('dark', 'Dark')));
+  await expect
+    .poll(() => started.instance.getState())
+    .toMatchObject({ page: 'theme', pageName: 'Theme' });
+});

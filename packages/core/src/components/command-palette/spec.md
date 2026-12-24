@@ -413,6 +413,25 @@ CommandPalette:
 - **The field takes focus** on opening, whatever comes before it. The consumer's own
   `data-autofocus` wins.
 
+Pages, in both:
+
+- **The page changes first, then the text.** `page` is only asked for, and the text
+  follows once the open page really changed. An owner that refuses keeps both.
+- **Opening a page empties the text,** also the second time. Only the texts of the
+  pages the person came from are kept, for the way back.
+- **A page is open while its command exists.** Else the first page shows and `page` is
+  `null` in the state. It is back with the command.
+- **Keys are unique over all pages.** The first command with a key has it, and
+  development warns.
+- **A command with both a page and an address** opens the page.
+- **The announcement** is the page's name and what `optionCountAnnouncement` says,
+  unless `pageAnnouncement` is given, so one translation does for both.
+- **The list's name** has the page's command text, whether its element is rendered or
+  not.
+- **Back is a Button,** which is most of what pages add to CommandList's bundle.
+- **In the markup,** pages may sit side by side or inside each other, but not in a
+  group.
+
 ## Resolved questions
 
 Decided by @tenphi on 2026-12-24, all as recommended (✅):

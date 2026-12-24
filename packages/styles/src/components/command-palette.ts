@@ -22,6 +22,12 @@ export const commandPaletteStyles: Styles = {
   overflow: 'hidden',
 
   Label: commandListStyles.Label as Styles,
+  Wrapper: {
+    // eslint-disable-next-line tasty/no-style-spread -- the shared box
+    ...(commandListStyles.Wrapper as Styles),
+    flexShrink: 0,
+  },
+  Back: commandListStyles.Back as Styles,
   Input: {
     // eslint-disable-next-line tasty/no-style-spread -- the shared field
     ...(commandListStyles.Input as Styles),

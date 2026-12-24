@@ -6541,6 +6541,13 @@
               "fieldName": "disabledKeys"
             },
             {
+              "name": "default-page",
+              "description": "The key of the command whose page shows. `null` is the first page.",
+              "type": { "text": "string | null" },
+              "default": "null",
+              "fieldName": "defaultPage"
+            },
+            {
               "name": "filter",
               "description": "How the text filters.",
               "type": {
@@ -6674,6 +6681,32 @@
               "name": "getShortcut",
               "type": { "text": "(item: Item) => …" },
               "description": "How to read an item."
+            },
+            {
+              "kind": "field",
+              "name": "getPageItems",
+              "type": { "text": "(item: Item) => readonly Item[] | undefined" },
+              "description": "The commands of the page a command opens. `[]` is an empty page."
+            },
+            {
+              "kind": "field",
+              "name": "page",
+              "type": { "text": "string | null" },
+              "description": "The key of the command whose page shows. `null` is the first page. Reads the current value; setting it controls the value, and `undefined` lets it go."
+            },
+            {
+              "kind": "field",
+              "name": "defaultPage",
+              "type": { "text": "string | null" },
+              "description": "The key of the command whose page shows. `null` is the first page.",
+              "default": "null",
+              "attribute": "default-page"
+            },
+            {
+              "kind": "field",
+              "name": "pageAnnouncement",
+              "type": { "text": "(name: string, count: number) => string" },
+              "description": "What screen readers hear as a page opens. By default its name and `optionCountAnnouncement`."
             },
             {
               "kind": "field",
@@ -6818,18 +6851,33 @@
               "type": { "text": "Instance" },
               "readonly": true,
               "description": "The behavior instance the element drives."
+            },
+            {
+              "kind": "method",
+              "name": "openPage",
+              "description": "The `openPage` action, as `instance.actions.openPage()`."
+            },
+            {
+              "kind": "method",
+              "name": "back",
+              "description": "The `back` action, as `instance.actions.back()`."
             }
           ],
           "events": [
             {
+              "name": "pagechange",
+              "type": { "text": "CustomEvent<string | null>" },
+              "description": "A page opened, or the person went back. `detail` is the new `page`, and `reason`, `source` and `event` say why. Cancelable: `preventDefault()` keeps the value."
+            },
+            {
               "name": "inputchange",
               "type": { "text": "CustomEvent<string>" },
-              "description": "The person typed, or Escape cleared the text. Never for a text you set. `detail` is the new `inputValue`, and `reason`, `source` and `event` say why. Cancelable: `preventDefault()` keeps the value."
+              "description": "The person typed, or Escape cleared the text. Never for a text you set. Also as a page opens or closes. `detail` is the new `inputValue`, and `reason`, `source` and `event` say why. Cancelable: `preventDefault()` keeps the value."
             },
             {
               "name": "action",
               "type": { "text": "CustomEvent" },
-              "description": "A command ran. Not for a link, nor a disabled or pending command. Can make the command pending."
+              "description": "A command ran. Not for a link or a page, nor a disabled or pending command. Can make the command pending."
             },
             {
               "name": "focuschange",
@@ -6881,6 +6929,13 @@
               "type": { "text": "unknown[]" },
               "default": "[]",
               "fieldName": "disabledKeys"
+            },
+            {
+              "name": "default-page",
+              "description": "The starting `page`, while the `page` property is unset.",
+              "type": { "text": "string" },
+              "default": "null",
+              "fieldName": "defaultPage"
             },
             {
               "name": "filter",
@@ -7055,6 +7110,32 @@
               "name": "getShortcut",
               "type": { "text": "object" },
               "description": "The `getShortcut` prop."
+            },
+            {
+              "kind": "field",
+              "name": "getPageItems",
+              "type": { "text": "object" },
+              "description": "The `getPageItems` prop."
+            },
+            {
+              "kind": "field",
+              "name": "page",
+              "type": { "text": "string" },
+              "description": "The current `page`. Reads the current value; setting it controls the value, and `undefined` lets it go."
+            },
+            {
+              "kind": "field",
+              "name": "defaultPage",
+              "type": { "text": "string" },
+              "description": "The starting `page`, while `page` is unset.",
+              "default": "null",
+              "attribute": "default-page"
+            },
+            {
+              "kind": "field",
+              "name": "pageAnnouncement",
+              "type": { "text": "string" },
+              "description": "The `pageAnnouncement` prop."
             },
             {
               "kind": "field",
@@ -7260,9 +7341,24 @@
               "kind": "method",
               "name": "close",
               "description": "The `close` action, as `instance.actions.close()`."
+            },
+            {
+              "kind": "method",
+              "name": "openPage",
+              "description": "The `openPage` action, as `instance.actions.openPage()`."
+            },
+            {
+              "kind": "method",
+              "name": "back",
+              "description": "The `back` action, as `instance.actions.back()`."
             }
           ],
           "events": [
+            {
+              "name": "pagechange",
+              "type": { "text": "CustomEvent<string>" },
+              "description": "`detail` is the new `page`, and `reason`, `source` and `event` say why. Cancelable: `preventDefault()` keeps the value."
+            },
             {
               "name": "inputchange",
               "type": { "text": "CustomEvent<string>" },

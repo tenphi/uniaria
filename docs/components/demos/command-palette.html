@@ -2,7 +2,10 @@
   <button data-uni-part="command-palette-trigger">Search commands…</button>
   <dialog data-uni="command-palette">
     <label data-element="Label">Search commands</label>
-    <input data-element="Input" type="search" placeholder="Try “set”" />
+    <div data-element="Wrapper">
+      <button data-element="Back" aria-label="Back">←</button>
+      <input data-element="Input" type="search" placeholder="Try “set”" />
+    </div>
     <div data-element="List">
       <div data-element="Group" data-key="file">
         <span data-element="GroupLabel" data-key="file">File</span>
@@ -18,7 +21,12 @@
       <div data-element="Group" data-key="go">
         <span data-element="GroupLabel" data-key="go">Go to</span>
         <div data-element="Item" data-key="settings">Settings</div>
+        <div data-element="Item" data-key="theme">Change theme</div>
         <a data-element="Item" data-key="help" data-href="#help">Help</a>
+      </div>
+      <div data-element="Page" data-key="theme">
+        <div data-element="Item" data-key="light">Light</div>
+        <div data-element="Item" data-key="dark">Dark</div>
       </div>
     </div>
     <p data-element="Empty">No commands match.</p>

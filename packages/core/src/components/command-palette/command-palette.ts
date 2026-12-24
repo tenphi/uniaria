@@ -43,6 +43,7 @@ export const commandPalette = defineBehavior({
     'close',
     'label',
     'wrapper',
+    'back',
     'input',
     'scroller',
     'list',
@@ -59,6 +60,7 @@ export const commandPalette = defineBehavior({
     'itemExtras',
     'group',
     'groupLabel',
+    'page',
   ],
   props: {
     ...commandProps,
@@ -72,7 +74,7 @@ export const commandPalette = defineBehavior({
     shouldCloseOnSelect: prop(true, { attribute: 'close-on-select' }),
   },
   // The only members of setup()'s result consumers may call (Actions).
-  actions: ['open', 'close'],
+  actions: ['open', 'close', 'openPage', 'back'],
   events: {
     action: event<string>({ isAction: true }),
     focusChange: event<boolean>(),
@@ -81,7 +83,7 @@ export const commandPalette = defineBehavior({
   },
   setup(ctx) {
     const { props } = ctx;
-    const { isOpen, inputValue } = props;
+    const { isOpen, inputValue, page } = props;
 
     const layer = ctx.use(
       dialog,
@@ -127,6 +129,8 @@ export const commandPalette = defineBehavior({
           'disabledKeys',
           'getHref',
           'getShortcut',
+          'getPageItems',
+          'pageAnnouncement',
           'filter',
           'getKeywords',
           'locale',
@@ -150,6 +154,11 @@ export const commandPalette = defineBehavior({
           },
           onInputChange: (next: string, details: ChangeDetails) =>
             inputValue.set(next, details),
+          get page() {
+            return page.get();
+          },
+          onPageChange: (next: string | null, details: ChangeDetails) =>
+            page.set(next, details),
           // Without a label, the dialog's title names the field and the
           // list too (Anatomy).
           get labelledBy() {
@@ -200,15 +209,15 @@ export const commandPalette = defineBehavior({
 
     const startOver = () => {
       if (layer.api.isShown()) return;
-      list.api.forgetMove();
       const change = changeOf('reset');
+      const text = inputValue.getDefault() ?? '';
+      list.api.forget(page.reset({ change }), text);
       if (!inputValue.isControlled()) {
         inputValue.reset({ change });
         return;
       }
       // The owner is asked. Its answer may come after the palette opened
       // again, so the default text shows at once, as typed text does.
-      const text = inputValue.getDefault() ?? '';
       if (text !== list.api.text()) {
         list.api.editing.api.typeText(text, change);
       }
@@ -269,6 +278,14 @@ export const commandPalette = defineBehavior({
       keyshortcuts,
       open: () => layer.api.open(),
       close: () => layer.api.close(),
+      openPage: list.api.openPage,
+      back: list.api.back,
+      /** An agent's: a command runs without opening the palette, a page does. */
+      activate(key: string): boolean {
+        const hasRun = list.api.activate(key);
+        if (hasRun && list.api.pages.has(key)) layer.api.open();
+        return hasRun;
+      },
     };
   },
   expose({ api }) {
@@ -277,7 +294,8 @@ export const commandPalette = defineBehavior({
   },
   connect({ api }) {
     const { trigger, root, title, description, close } = api.layer.connect();
-    const { label, wrapper, input, scroller, list, empty } = api.list.connect();
+    const { label, wrapper, back, input, scroller, list, empty } =
+      api.list.connect();
     const state = api.list.state();
     return {
       trigger: {
@@ -293,6 +311,7 @@ export const commandPalette = defineBehavior({
           ...root.attrs,
           'data-disabled': flag(state.isDisabled),
           'data-empty': flag(state.isEmpty),
+          'data-page': flag(state.page !== null),
           'data-loading': label.attrs['data-loading'],
         },
       },
@@ -301,6 +320,7 @@ export const commandPalette = defineBehavior({
       close,
       label,
       wrapper,
+      back,
       // Dialog gives it focus on opening (Opening and closing).
       input: { ...input, attrs: { ...input.attrs, 'data-autofocus': '' } },
       scroller,
@@ -313,7 +333,7 @@ export const commandPalette = defineBehavior({
   // opening the palette.
   agent: {
     kind: 'command-list',
-    state: { open: (state) => state.isOpen },
+    state: { open: (state) => state.isOpen, page: (state) => state.page },
     actions: {
       setOpen: {
         args: ['boolean'],
@@ -321,7 +341,7 @@ export const commandPalette = defineBehavior({
       },
       activate: {
         args: ['item'],
-        run: (api, [keys]) => api.list.api.activate(toKeys(keys)[0] ?? ''),
+        run: (api, [keys]) => api.activate(toKeys(keys)[0] ?? ''),
       },
     },
     items: (api) => collectionItems(api.list.api.collection()),

@@ -2583,6 +2583,13 @@
           }
         },
         {
+          "name": "default-page",
+          "description": {
+            "kind": "markdown",
+            "value": "The key of the command whose page shows. `null` is the first page."
+          }
+        },
+        {
           "name": "filter",
           "description": {
             "kind": "markdown",
@@ -2682,6 +2689,13 @@
         {
           "name": "disabled-keys",
           "description": { "kind": "markdown", "value": "Sets `disabledKeys`." }
+        },
+        {
+          "name": "default-page",
+          "description": {
+            "kind": "markdown",
+            "value": "The starting `page`, while the `page` property is unset."
+          }
         },
         {
           "name": "filter",
@@ -5092,6 +5106,13 @@
           }
         },
         {
+          "name": "Back",
+          "description": {
+            "kind": "markdown",
+            "value": "- `back` of `<uni-command-list>`: Optional, for a mouse or a finger.\n- `back` of `<uni-command-palette>`."
+          }
+        },
+        {
           "name": "Button",
           "description": {
             "kind": "markdown",
@@ -5439,6 +5460,13 @@
           "description": {
             "kind": "markdown",
             "value": "- `output` of `<uni-slider>`: Optional."
+          }
+        },
+        {
+          "name": "Page",
+          "description": {
+            "kind": "markdown",
+            "value": "- `page` of `<uni-command-list>`, an item: give it a `data-key`: Optional.\n- `page` of `<uni-command-palette>`, an item: give it a `data-key`."
           }
         },
         {
