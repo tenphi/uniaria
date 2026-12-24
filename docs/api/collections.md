@@ -413,6 +413,19 @@ to the side. `arrowSpatialDirection(key)` turns an arrow key into a
 direction. [`spatialMove`](./dom.md#grids-and-places-on-screen) wraps both
 for roving focus, measuring the items on screen.
 
+## Pagination
+
+```ts
+import { paginationRange } from '@uniaria/core/collections';
+
+paginationRange({ page: 5, pageCount: 10 });
+// [1, 'gap-start', 4, 5, 6, 'gap-end', 10]
+```
+
+`paginationRange()` is the page numbers to show, and where the gaps go. See
+[Pagination](../components/pagination.mdx) for its options, and for what to
+render from it.
+
 ## Reordering
 
 ```ts

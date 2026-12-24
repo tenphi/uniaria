@@ -1,0 +1,30 @@
+/* The page's layout. The buttons' look is @uniaria/styles' default. */
+:root {
+  font:
+    1rem/1.5 system-ui,
+    sans-serif;
+}
+body {
+  margin: 1.5rem;
+  background: var(--uni-surface-color);
+  color: var(--uni-text-color);
+}
+nav,
+#pages {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem;
+}
+/* Every entry as wide, so nothing moves. */
+#pages > * {
+  min-width: 2.75rem;
+  text-align: center;
+}
+#pages button {
+  width: 100%;
+}
+[aria-current='page'] {
+  font-weight: 700;
+  text-decoration: underline;
+}

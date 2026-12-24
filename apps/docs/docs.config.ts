@@ -74,6 +74,7 @@ export default defineDocsConfig({
               '/components/button',
               '/components/toggle-button',
               '/components/toolbar',
+              '/components/pagination',
             ],
           },
           {

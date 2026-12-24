@@ -1,0 +1,220 @@
+---
+title: Pagination
+description: Links or buttons between the pages of a list, made of Button and a helper that says which page numbers to show.
+---
+
+import { Preview, Tab, Tabs } from '@tenphi/cookbook/components';
+
+import css from './demos/pagination.css?raw';
+import html from './demos/pagination.html?raw';
+import javascript from './demos/pagination.js?raw';
+
+A pagination is not a component of its own here. It is a `<nav>` with
+[Buttons](./button.mdx) in it, and `paginationRange()` says which page numbers
+to show. The numbers change with the page, so your app renders them anyway.
+
+There is no WAI-ARIA pattern for it. The current page is marked with
+[`aria-current`](https://www.w3.org/TR/wai-aria-1.2/#aria-current).
+
+<Preview
+  title="Pagination"
+  scripts={['/demo/pagination.js']}
+  html={html}
+  css={css}
+  javascript={javascript}
+/>
+
+## Which pages to show
+
+```ts
+import { paginationRange } from '@uniaria/core/collections';
+
+paginationRange({ page: 5, pageCount: 10 });
+// [1, 'gap-start', 4, 5, 6, 'gap-end', 10]
+```
+
+| Option          | Type     | Default | Description                                                |
+| --------------- | -------- | ------- | ---------------------------------------------------------- |
+| `page`          | `number` | —       | The current page, from 1. Kept within the pages there are. |
+| `pageCount`     | `number` | —       | How many pages there are.                                  |
+| `siblingCount`  | `number` | `1`     | Pages on each side of the current one.                     |
+| `boundaryCount` | `number` | `1`     | Pages always shown at each end.                            |
+
+- **The list has the same length on every page,** so the buttons don't move
+  under the mouse.
+- **A gap that would hide one page** shows that page instead.
+- **Few pages** show in full, and no pages give an empty list.
+- It has no DOM and no state, so it works on the server too.
+
+## Buttons
+
+For pages that your app loads itself:
+
+<Tabs label="Buttons">
+<Tab label="React">
+
+```tsx
+import { paginationRange } from '@uniaria/core/collections';
+import { announce } from '@uniaria/core/dom';
+import { useButton } from '@uniaria/react/button';
+
+export function Pagination(props: {
+  page: number;
+  pageCount: number;
+  onPageChange(page: number): void;
+}) {
+  const { page, pageCount } = props;
+  const goTo = (target: number) => {
+    props.onPageChange(target);
+    announce(`Page ${target} of ${pageCount}`, { politeness: 'polite' });
+  };
+  return (
+    <nav aria-label="Pages of results">
+      <PageButton isDisabled={page <= 1} onPress={() => goTo(page - 1)}>
+        Previous
+      </PageButton>
+      {paginationRange({ page, pageCount }).map((item) =>
+        typeof item === 'number' ? (
+          <PageButton
+            key={item}
+            label={`Page ${item}`}
+            isCurrent={item === page}
+            onPress={() => item !== page && goTo(item)}
+          >
+            {item}
+          </PageButton>
+        ) : (
+          <span key={item} aria-hidden="true">
+            …
+          </span>
+        ),
+      )}
+      <PageButton isDisabled={page >= pageCount} onPress={() => goTo(page + 1)}>
+        Next
+      </PageButton>
+    </nav>
+  );
+}
+
+function PageButton(props: {
+  children: React.ReactNode;
+  label?: string;
+  isCurrent?: boolean;
+  isDisabled?: boolean;
+  onPress(): void;
+}) {
+  const button = useButton({
+    isDisabled: props.isDisabled,
+    isFocusableWhenDisabled: true,
+    onPress: props.onPress,
+  });
+  return (
+    <button
+      {...button.parts.root}
+      aria-label={props.label}
+      aria-current={props.isCurrent ? 'page' : undefined}
+    >
+      {props.children}
+    </button>
+  );
+}
+```
+
+</Tab>
+<Tab label="Vue">
+
+```vue
+<script setup lang="ts">
+import { paginationRange } from '@uniaria/core/collections';
+import { announce } from '@uniaria/core/dom';
+
+// Your button: `useButton()` with `isFocusableWhenDisabled: true`.
+import PageButton from './PageButton.vue';
+
+const props = defineProps<{ page: number; pageCount: number }>();
+const emit = defineEmits<{ 'update:page': [page: number] }>();
+
+function goTo(target: number) {
+  if (target === props.page) return;
+  emit('update:page', target);
+  announce(`Page ${target} of ${props.pageCount}`, { politeness: 'polite' });
+}
+</script>
+
+<template>
+  <nav aria-label="Pages of results">
+    <PageButton :is-disabled="page <= 1" @press="goTo(page - 1)">
+      Previous
+    </PageButton>
+    <template v-for="item in paginationRange({ page, pageCount })" :key="item">
+      <PageButton
+        v-if="typeof item === 'number'"
+        :aria-label="`Page ${item}`"
+        :aria-current="item === page ? 'page' : undefined"
+        @press="goTo(item)"
+      >
+        {{ item }}
+      </PageButton>
+      <span v-else aria-hidden="true">…</span>
+    </template>
+    <PageButton :is-disabled="page >= pageCount" @press="goTo(page + 1)">
+      Next
+    </PageButton>
+  </nav>
+</template>
+```
+
+</Tab>
+</Tabs>
+
+Four things are easy to get wrong:
+
+- **Key each entry by itself,** never by its index. Keyed by index, pressing 5
+  leaves focus on a button that now says 6.
+- **Keep "Next" on the last page.** `isFocusableWhenDisabled` lets it keep focus
+  while it can't be pressed. When it is removed, focus is lost, and the next
+  Enter of a screen reader user may press something else.
+- **Say the new page.** Focus stays on the button, so nothing else does. If your
+  rows load, announce the page once they are there.
+- **Name the `<nav>`,** since a page often has more than one.
+
+## Links
+
+For pages with an address of their own, use links. They work before JavaScript
+loads, open in a new tab, and a search engine follows them:
+
+```html
+<nav aria-label="Pages of results">
+  <a href="/results?page=3" rel="prev">Previous</a>
+  <a href="/results?page=1" aria-label="Page 1">1</a>
+  <span aria-hidden="true">…</span>
+  <a href="/results?page=3" aria-label="Page 3">3</a>
+  <a href="/results?page=4" aria-label="Page 4" aria-current="page">4</a>
+  <a href="/results?page=5" aria-label="Page 5">5</a>
+  <span aria-hidden="true">…</span>
+  <a href="/results?page=10" aria-label="Page 10">10</a>
+  <a href="/results?page=5" rel="next">Next</a>
+</nav>
+```
+
+- **A full page load** announces the new page by its title, so put the page in it:
+  "Results, page 4".
+- **With a client-side router,** announce the page as above.
+- **At an end,** leave the link out on a page that loads in full. In an app, use
+  Button's link mode, which keeps focus: `useButton({ href, isDisabled,
+isFocusableWhenDisabled: true })`.
+- **Let the address change the page, not the click as well.** In React, a "Next"
+  link that also sets the page in `onClick` gets its new address before the
+  browser follows it, and skips a page.
+
+## An unknown total
+
+Some lists don't know how many pages they have. Show "Previous" and "Next" only,
+and disable "Next" when the last answer says there is nothing more. Announce
+"Page 4", without a total.
+
+## The page size
+
+Use a [Select](./select.mdx) or a [RadioGroup](./radio-group.mdx) beside the
+pages. Go back to page 1 when the size changes, since the old page now holds
+other rows.

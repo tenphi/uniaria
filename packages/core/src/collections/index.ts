@@ -32,6 +32,8 @@ export type { CellRange, CellRangeEdge } from './cell-range';
 export type { GridKeyInput, GridLayout, GridMoveOptions } from './grid';
 export { arrowSpatialDirection, nearestInDirection } from './spatial';
 export type { SpatialDirection, SpatialRect } from './spatial';
+export { paginationRange } from './pagination';
+export type { PaginationGap, PaginationRangeOptions } from './pagination';
 export { dropIndex, gridDropIndex, moveKeys } from './reorder';
 export type { ReorderRect } from './reorder';
 export { fitSpan, isSpanFree, spanValueOnGrid, stackSpans } from './spans';
