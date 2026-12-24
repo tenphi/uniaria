@@ -664,6 +664,31 @@ export const tagFieldClearingConformance = defineConformance<
     );
 
     scenario(
+      "a screen reader's click on the button, or ArrowDown, opens the list on it when no option can be highlighted",
+      async ({ mount, keyboard }) => {
+        const mounted = await mount({
+          template: recipients({ hasList: true }),
+          props: {
+            ...CREATING,
+            popoverTrigger: 'manual',
+            disabledKeys: PEOPLE.map((person) => person.key),
+          },
+        });
+        await typeIn(mounted, keyboard, 'zed');
+        expect(isOpen(mounted)).toBe(false);
+        mounted.part('button').click();
+        await expect.poll(() => isOpen(mounted)).toBe(true);
+        await expect.poll(() => highlighted(mounted)).toBe('create');
+        await keyboard.press('Escape');
+        await expect.poll(() => isOpen(mounted)).toBe(false);
+        await keyboard.press('ArrowDown');
+        await expect.poll(() => isOpen(mounted)).toBe(true);
+        await expect.poll(() => highlighted(mounted)).toBe('create');
+      },
+      PHASE,
+    );
+
+    scenario(
       'Enter on it adds the text as typed, not the only option the filter shows; the text leaves and the list stays open',
       async ({ mount, keyboard }) => {
         const mounted = await mount({
