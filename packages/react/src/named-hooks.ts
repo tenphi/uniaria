@@ -56,6 +56,26 @@ export type NamedCollectionHook<D extends AnyDefinition> = <Item = unknown>(
   props?: CollectionProps<BehaviorProps<D>, Item>,
 ) => BehaviorHandle<D>;
 
+/** The callback `F` with `V` as the value it gets. */
+type Reporter<F, V> = F extends (
+  value: never,
+  ...rest: infer Rest
+) => infer Result
+  ? (value: V, ...rest: Rest) => Result
+  : F;
+
+/**
+ * A component's props whose callbacks get the value typed as `V`: the shape
+ * the other props allow, instead of every shape the component knows, so
+ * `onValueChange` takes the setter of plain state (#508). What `value` takes
+ * stays as wide as it is. Types only.
+ */
+export type ReportingProps<P, V> = {
+  [K in keyof P]: K extends 'onValueChange' | 'onValueCommit'
+    ? Reporter<P[K], V>
+    : P[K];
+};
+
 /** A component's state hook: `useButtonState(ui, selector, isEqual?)`. */
 export type NamedStateHook<D extends AnyDefinition> = <T>(
   source: BehaviorHandle<D> | Instance<D>,

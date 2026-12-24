@@ -38,6 +38,10 @@ import {
   datePickerDialogConformance,
   datePickerFormConformance,
 } from './date-picker/date-picker.conformance';
+import {
+  datePickerFullConformance,
+  datePickerFullFormConformance,
+} from './date-picker/date-picker-full.conformance';
 import { dialogConformance } from './dialog/dialog.conformance';
 import { dialogItemsConformance } from './dialog/items.conformance';
 import { disclosureConformance } from './disclosure/disclosure.conformance';
@@ -380,4 +384,7 @@ export const suites = [
   datePickerConformance,
   datePickerFormConformance,
   datePickerDialogConformance,
+  // Ranges, times, the clear button and presets (phase 47), and in a Form.
+  datePickerFullConformance,
+  datePickerFullFormConformance,
 ];

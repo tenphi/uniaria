@@ -4,6 +4,7 @@
  * language, and focus on a day whose month goes away.
  */
 
+import { createAgent } from '@uniaria/core/agent';
 import { keyboard, pointer, releaseInput } from '@uniaria/testing/browser';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -427,29 +428,37 @@ describe('the page', () => {
   });
 
   describe('a controlled month shown late, as after a fetch', () => {
-    /** A calendar whose owner takes a while to show the month asked for. */
+    const focusedDay = () => document.activeElement?.getAttribute('aria-label');
+    /**
+     * A calendar whose owner takes a while to show the month asked for. It
+     * notes the day with focus right before (`before`): by the time a key's
+     * command answers here, a loaded runner may show the month already.
+     */
     const slow = () => {
       const calendar = render(
         'today="2026-12-23" locale="en-US" has-adjacent-days',
       );
+      const before: (string | null | undefined)[] = [];
       calendar.host.month = '2026-12';
       calendar.host.addEventListener('monthchange', (event) => {
         const { detail } = event as UniChangeEvent;
-        setTimeout(() => (calendar.host.month = detail as string), 300);
+        setTimeout(() => {
+          before.push(focusedDay());
+          calendar.host.month = detail as string;
+        }, 300);
       });
       const input = document.createElement('input');
       document.body.append(input);
       const shown = () => expect.poll(calendar.heading).toBe('January 2027');
-      return { ...calendar, input, shown };
+      return { ...calendar, input, shown, before };
     };
-    const focusedDay = () => document.activeElement?.getAttribute('aria-label');
 
     it('takes focus along when it stayed on the day', async () => {
-      const { day, shown } = slow();
+      const { day, shown, before } = slow();
       day('Thursday, December 31, 2026').focus();
       await keyboard.press('ArrowRight');
-      expect(focusedDay()).toBe('Thursday, December 31, 2026');
       await shown();
+      expect(before).toEqual(['Thursday, December 31, 2026']);
       expect(focusedDay()).toBe('Friday, January 1, 2027');
     });
 
@@ -483,5 +492,46 @@ describe('the page', () => {
     expect(document.activeElement?.getAttribute('aria-label')).toBe(
       'Sunday, February 14, 2027',
     );
+  });
+});
+
+describe('an agent', () => {
+  const set = (dates: readonly string[]) =>
+    createAgent().act({
+      steps: [{ ref: 'Departure', action: 'setValue', args: [dates] }],
+    });
+  const HELD =
+    /^Departure \(c\d+\) is already \["2026-12-08","2026-12-11"\], so nothing changed\.$/;
+
+  it.each(['range', 'multiple'])(
+    'may send the dates of a %s that are there already in another order (#509)',
+    async (mode) => {
+      const { host } = render(
+        `today="2026-12-23" locale="en-US" selection-mode="${mode}" default-value='["2026-12-08","2026-12-11"]'`,
+      );
+      const changes = record(host);
+      const same = await set(['2026-12-08', '2026-12-11']);
+      expect(same.steps[0]!.result).toMatch(HELD);
+      const reversed = await set(['2026-12-11', '2026-12-08']);
+      expect(reversed.error).toBeUndefined();
+      expect(reversed.steps[0]!.result).toMatch(HELD);
+      expect(changes).toEqual([]);
+    },
+  );
+
+  it('hears that dates the app refuses did not take, in either order', async () => {
+    const { host } = render('locale="en-US" selection-mode="range"');
+    // Controlled, and the app never takes a change.
+    (host as unknown as { value: unknown }).value = [
+      '2026-12-08',
+      '2026-12-11',
+    ];
+    await settle();
+    for (const dates of [
+      ['2026-12-08', '2026-12-12'],
+      ['2026-12-12', '2026-12-08'],
+    ]) {
+      expect((await set(dates)).error?.message).toMatch(/didn't take/);
+    }
   });
 });

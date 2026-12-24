@@ -8,7 +8,7 @@ import type { PropsOf, StateOf } from '../../runtime';
 import type { slider } from './slider';
 
 export { slider } from './slider';
-export type { SliderValue } from './values';
+export type { SliderValue, SliderValueOf } from './values';
 
 export type SliderProps = PropsOf<typeof slider>;
 export type SliderState = StateOf<typeof slider>;
