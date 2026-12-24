@@ -42,6 +42,8 @@ const ENTRIES = {
   calendar: () => import('./calendar'),
   'date-input': () => import('./date-input'),
   'date-field': () => import('./date-field'),
+  'time-input': () => import('./time-input'),
+  'time-field': () => import('./time-field'),
   'tag-field': () => import('./tag-field'),
   tree: () => import('./tree'),
 };

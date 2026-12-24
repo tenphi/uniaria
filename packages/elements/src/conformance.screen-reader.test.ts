@@ -36,6 +36,7 @@ import './tabs';
 import './tag-field';
 import './tag-group';
 import './text-field';
+import './time-field';
 import './toast-region';
 import './toggle-button';
 import './toolbar';

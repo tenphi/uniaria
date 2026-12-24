@@ -164,7 +164,7 @@ Each component reports these reasons:
 | Slider                          | `value`             | `drag` (a thumb, and Escape back), `press` (the track), `step` (a key), `input` (a phone's screen reader), `reset`, `action`             |
 | Calendar                        | `value`             | `option` (a pick), `drag` (a range), `reset`, `action`, `clear` (an agent's)                                                             |
 | Calendar                        | `month`             | `step` (Previous and Next), `navigation` (a key), `option` (a day of another month, a select), `drag`, `action`                          |
-| DateField                       | `value`             | `input` (typed, deleted or pasted), `step`, `commit` (what was half typed, on leaving or Enter), `reset`, `action`, `clear` (an agent's) |
+| DateField, TimeField            | `value`             | `input` (typed, deleted or pasted), `step`, `commit` (what was half typed, on leaving or Enter), `reset`, `action`, `clear` (an agent's) |
 | Disclosure                      | `isExpanded`        | `trigger`, `browser` (find in page), `action`                                                                                            |
 | DisclosureGroup                 | `value`             | `trigger`, `browser` (find in page), `action`                                                                                            |
 | Field                           | `value`             | `input`, `action`                                                                                                                        |

@@ -27,7 +27,7 @@ One component per task, small commits, in this order:
    `conformance/src/<name>/`, in commits of their own, including
    spoken-output checks with the virtual screen reader. TextInput and
    NumberInput have no suite of their own, nor has DateInput: TextField's,
-   NumberField's and DateField's cover them, and browser tests cover the rest (composition spec).
+   NumberField's, DateField's and TimeField's cover them, and browser tests cover the rest (composition spec).
 3. **Definition.** `packages/core/src/components/<name>/`, iterated until the
    scenarios pass in every adapter. Register the subpath in three places:
    `tsdown.config.ts` entry, `package.json` `exports`, and
@@ -102,8 +102,9 @@ element `<uni-calendar>`: one date, several or a range, from a month or
 several, built in the spec's two steps (dates, then ranges with several
 months). DateField joined on 2026-12-23 (owner, the Dates and DateField
 specs), a field with its element `<uni-date-field>`, and DateInput, the
-control it is built on: dates, in the first of its spec's two steps (dates,
-then times).
+control it is built on. TimeField, with its element `<uni-time-field>`, and
+TimeInput came with the second step of the same spec, which gave DateField a
+time too.
 
 Button also covers navigation (link mode with `href`); there is no separate
 Link component. Field plus a text control is `<Name>Field` (TextField,

@@ -4,6 +4,7 @@ import { calendar } from '@uniaria/core/calendar';
 import { checkbox } from '@uniaria/core/checkbox';
 import { checkboxGroup } from '@uniaria/core/checkbox-group';
 import { dateField } from '@uniaria/core/date-field';
+import { timeField } from '@uniaria/core/time-field';
 import { field } from '@uniaria/core/field';
 import { form } from '@uniaria/core/form';
 import { numberField } from '@uniaria/core/number-field';
@@ -21,6 +22,7 @@ runComponent(form, [
   checkbox,
   checkboxGroup,
   dateField,
+  timeField,
   field,
   numberField,
   radio,

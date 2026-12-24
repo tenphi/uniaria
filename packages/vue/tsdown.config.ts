@@ -40,6 +40,8 @@ export default defineConfig({
     calendar: 'src/calendar.ts',
     'date-input': 'src/date-input.ts',
     'date-field': 'src/date-field.ts',
+    'time-input': 'src/time-input.ts',
+    'time-field': 'src/time-field.ts',
     'tag-field': 'src/tag-field.ts',
     menu: 'src/menu.ts',
     tree: 'src/tree.ts',

@@ -91,6 +91,7 @@ export default defineDocsConfig({
               '/components/slider',
               '/components/calendar',
               '/components/date-field',
+              '/components/time-field',
             ],
           },
           {

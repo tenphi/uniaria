@@ -65,7 +65,9 @@
     "./src/calendar.ts",
     "./dist/calendar.js",
     "./src/date-field.ts",
+    "./src/time-field.ts",
     "./dist/date-field.js",
+    "./dist/time-field.js",
     "./src/tag-field.ts",
     "./dist/tag-field.js",
     "./src/tree.ts",
@@ -216,6 +218,11 @@
       "uniaria-source": "./src/date-field.ts",
       "types": "./dist/date-field.d.ts",
       "default": "./dist/date-field.js"
+    },
+    "./time-field": {
+      "uniaria-source": "./src/time-field.ts",
+      "types": "./dist/time-field.d.ts",
+      "default": "./dist/time-field.js"
     },
     "./tag-field": {
       "uniaria-source": "./src/tag-field.ts",

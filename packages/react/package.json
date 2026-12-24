@@ -190,6 +190,16 @@
       "types": "./dist/date-field.d.ts",
       "default": "./dist/date-field.js"
     },
+    "./time-input": {
+      "uniaria-source": "./src/time-input.ts",
+      "types": "./dist/time-input.d.ts",
+      "default": "./dist/time-input.js"
+    },
+    "./time-field": {
+      "uniaria-source": "./src/time-field.ts",
+      "types": "./dist/time-field.d.ts",
+      "default": "./dist/time-field.js"
+    },
     "./tag-field": {
       "uniaria-source": "./src/tag-field.ts",
       "types": "./dist/tag-field.d.ts",

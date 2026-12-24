@@ -183,6 +183,16 @@
       "types": "./dist/date-field/index.d.ts",
       "default": "./dist/date-field/index.js"
     },
+    "./time-input": {
+      "uniaria-source": "./src/components/time-input/index.ts",
+      "types": "./dist/time-input/index.d.ts",
+      "default": "./dist/time-input/index.js"
+    },
+    "./time-field": {
+      "uniaria-source": "./src/components/time-field/index.ts",
+      "types": "./dist/time-field/index.d.ts",
+      "default": "./dist/time-field/index.js"
+    },
     "./tag-field": {
       "uniaria-source": "./src/components/tag-field/index.ts",
       "types": "./dist/tag-field/index.d.ts",

@@ -15,6 +15,7 @@ import type { AnyDefinition } from '@uniaria/core';
 import { button } from '@uniaria/core/button';
 import { calendar } from '@uniaria/core/calendar';
 import { dateField } from '@uniaria/core/date-field';
+import { timeField } from '@uniaria/core/time-field';
 import { checkbox } from '@uniaria/core/checkbox';
 import { combobox } from '@uniaria/core/combobox';
 import { disclosure } from '@uniaria/core/disclosure';
@@ -290,6 +291,28 @@ const CASES: Record<string, Case> = {
       ['ArrowUp', press('ArrowUp'), 1],
       ['a digit of two', press('1'), 1],
       ['the second, and on to the day', press('2'), 1],
+      ['ArrowRight', press('ArrowRight'), 0],
+    ],
+  },
+  'time-field': {
+    definition: timeField,
+    props: { defaultValue: '11:30', locale: 'en-US' },
+    render: (parts, item) => (
+      <div {...parts.root}>
+        <span {...parts.label}>Starts at</span>
+        <div {...parts.wrapper}>
+          {['0', '1', '2'].map((key) => (
+            <input key={key} {...item('segment', key)} />
+          ))}
+        </div>
+      </div>
+    ),
+    steps: [
+      ['hover', (root) => pointer.move(find(root, 'input')), 0],
+      ['click', click('input'), 1],
+      ['ArrowUp', press('ArrowUp'), 1],
+      ['a digit of two', press('1'), 1],
+      ['the second, and on to the minute', press('2'), 1],
       ['ArrowRight', press('ArrowRight'), 0],
     ],
   },

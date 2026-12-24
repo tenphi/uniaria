@@ -35,7 +35,7 @@ paths: ['/packages/elements/**']
   found), Slider's `output` (the value text), Calendar's `heading`,
   `gridHeading`, `weekday` and `dayNumber` (the names and numbers of a month),
   its `monthSelect` and `yearSelect` (their `<option>`s), and DateField's
-  `separator` (what the language puts between the segments) are the twelve
+  and TimeField's `separator` (what the language puts between the segments) are the twelve
   (Select spec, Resolved questions 10 and 11; the items spec, Resolved
   questions 5; the Form spec, Resolved questions 5; the Slider spec, Anatomy;
   the Dates spec, Fixed places).

@@ -162,6 +162,11 @@
       "types": "./dist/date-field.d.ts",
       "default": "./dist/date-field.js"
     },
+    "./time-field": {
+      "uniaria-source": "./src/components/time-field.ts",
+      "types": "./dist/time-field.d.ts",
+      "default": "./dist/time-field.js"
+    },
     "./tag-field": {
       "uniaria-source": "./src/components/tag-field.ts",
       "types": "./dist/tag-field.d.ts",

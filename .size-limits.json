@@ -42,5 +42,7 @@
   "@uniaria/react/toast-region": 31,
   "@uniaria/react/calendar": 35.5,
   "@uniaria/react/date-field": 27.5,
-  "@uniaria/react/date-input": 21
+  "@uniaria/react/date-input": 21,
+  "@uniaria/react/time-field": 28.5,
+  "@uniaria/react/time-input": 22
 }

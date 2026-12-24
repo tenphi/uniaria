@@ -29,6 +29,7 @@ const COVERED_BY = {
   'text-input': 'text-field',
   'number-input': 'number-field',
   'date-input': 'date-field',
+  'time-input': 'time-field',
 };
 /** Components whose page is another's, though their suites are their own. */
 const PAGE_OF = { ...COVERED_BY, 'disclosure-group': 'disclosure' };

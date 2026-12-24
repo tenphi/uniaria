@@ -1,152 +1,127 @@
 /**
- * What the segments of a date hold, and what typing, stepping and pasting do
- * to them (DateField spec; settled details under its Value and Keyboard).
- * Pure functions on plain data, in the Gregorian calendar and with no
- * language: `./names.ts` has the order, the digits and the names.
+ * What segments hold and how digits fill them, for a date and for a time
+ * (DateField spec; settled details under its Value and Keyboard). Pure
+ * functions on plain data. What is a date's is in `./date-model.ts`, and a
+ * time's in `../time-input/time-model.ts`, so a page with only a TimeField
+ * carries no date math. `./names.ts` has the order, the digits and the names.
  *
- * Modelled on UI SDK's `date-input-model.ts`. A time adds its types to
- * `SegmentType` and their limits, lengths and steps here.
+ * Modelled on UI SDK's `date-input-model.ts`.
  */
 
-import {
-  daysInMonth,
-  isISODate,
-  partsOf,
-  toDate,
-} from '../../collections/dates';
-import type { ISODate } from '../../collections/dates';
+import type { SegmentNames } from './names';
 
-/** Which part of the date a segment holds. */
-export type SegmentType = 'year' | 'month' | 'day';
+/** The smallest part of a value. */
+export type Granularity = 'day' | 'minute' | 'second';
 
-/** The number each segment holds, `null` for an empty one. */
-export type Fields = Readonly<Record<SegmentType, number | null>>;
+/** Which part of the value a segment holds. */
+export type SegmentType =
+  'year' | 'month' | 'day' | 'hour' | 'minute' | 'second' | 'dayPeriod';
 
-export const EMPTY_FIELDS: Fields = { year: null, month: null, day: null };
+/**
+ * The number each segment holds, none for an empty one. With 12 hours, the
+ * hour is the one shown, 1 to 12, and AM is 0 and PM 1.
+ */
+export type Fields = Readonly<Partial<Record<SegmentType, number | null>>>;
+
+export const EMPTY_FIELDS: Fields = {};
+
+export type HourCycle = 12 | 24;
+
+export interface Limits {
+  readonly min: number;
+  readonly max: number;
+}
+
+export type RangeProblem = 'rangeUnderflow' | 'rangeOverflow';
+
+/** What a control asks about the values it edits: a date's, or a time's. */
+export interface SegmentModel {
+  /** How a language writes it. */
+  names(
+    locale: string,
+    granularity: Granularity,
+    hourCycle: HourCycle | undefined,
+  ): SegmentNames;
+  /** Whether text is such a value. A limit may name a day alone. */
+  isValue(text: string, granularity: Granularity, isLimit?: boolean): boolean;
+  /** The segments of a value. */
+  fieldsOf(value: string, cycle: HourCycle): Fields;
+  /** The value the segments make; `null` when they don't make one. */
+  valueOf(fields: Fields, names: SegmentNames): string | null;
+  /** The lowest and highest a segment goes to. */
+  limitsOf(type: SegmentType, fields: Fields, cycle: HourCycle): Limits;
+  /** What Page Up and Page Down add. */
+  pageOf(type: SegmentType): number;
+  /** The segments with typed digits taken, once no more follow. */
+  take(
+    fields: Fields,
+    type: SegmentType,
+    text: string,
+    cycle: HourCycle,
+  ): Fields;
+  /** The segments with one moved by `delta`. The limits say where an empty one starts. */
+  step(
+    fields: Fields,
+    type: SegmentType,
+    delta: number,
+    cycle: HourCycle,
+    min: string | undefined,
+    max: string | undefined,
+  ): Fields;
+  /** The segments of 12 hours as those of 24, or the other way. */
+  recast(fields: Fields, from: HourCycle, to: HourCycle): Fields;
+  /** The segments once focus leaves: a day its month has. */
+  settle(fields: Fields): Fields;
+  /** The segments a pasted text fills; `null` for another text. */
+  parse(text: string, names: SegmentNames): Fields | null;
+  /** The limit a value is outside of. */
+  outside(
+    value: string,
+    min: string | undefined,
+    max: string | undefined,
+  ): RangeProblem | null;
+}
+
+export const isWhole = (
+  fields: Fields,
+  types: readonly SegmentType[],
+): boolean => types.every((type) => typeof fields[type] === 'number');
 
 /** How many digits a segment has when it is finished. */
-export const LENGTHS: Readonly<Record<SegmentType, number>> = {
-  year: 4,
-  month: 2,
-  day: 2,
-};
-
-/** What Page Up and Page Down add. */
-export const PAGE_STEPS: Readonly<Record<SegmentType, number>> = {
-  year: 5,
-  month: 3,
-  day: 7,
-};
-
-const TYPES = Object.keys(LENGTHS) as SegmentType[];
-
-const LOWEST = 1;
-/** The highest number that can be typed: the month may come after the day. */
-const HIGHEST: Readonly<Record<SegmentType, number>> = {
-  year: 9999,
-  month: 12,
-  day: 31,
-};
-
-/** The lowest and highest a segment goes to, a day by its month. */
-export function limitsOf(
-  type: SegmentType,
-  { year, month }: Fields,
-): { readonly min: number; readonly max: number } {
-  return {
-    min: LOWEST,
-    max:
-      type === 'day' && month !== null
-        ? // February 29 may still come while the year is empty.
-          daysInMonth(year ?? 2000, month)
-        : HIGHEST[type],
-  };
-}
-
-export const isWhole = (fields: Fields): boolean =>
-  TYPES.every((type) => fields[type] !== null);
-
-export const isEmpty = (fields: Fields): boolean =>
-  TYPES.every((type) => fields[type] === null);
-
-/** The segments of a date, or empty ones. */
-export function fieldsOf(date: ISODate | null): Fields {
-  if (date === null) return EMPTY_FIELDS;
-  const [year, month, day] = partsOf(date);
-  return { year, month, day };
-}
-
-/** The date the segments make; `null` when one is empty or it isn't one. */
-export function dateOf({ year, month, day }: Fields): ISODate | null {
-  if (year === null || month === null || day === null) return null;
-  const date = toDate(year, month, day);
-  return isISODate(date) ? date : null;
-}
-
-/** With a day its month has: February 31 becomes the month's last day. */
-export function withRealDay(fields: Fields): Fields {
-  const { max } = limitsOf('day', fields);
-  return fields.day !== null && fields.day > max
-    ? { ...fields, day: max }
-    : fields;
-}
+export const lengthOf = (type: SegmentType): number =>
+  type === 'year' ? 4 : 2;
 
 /** One digit more in a segment whose typed digits are `text`. */
 export function typeDigit(
   type: SegmentType,
   text: string,
   digit: number,
+  { min, max }: Limits,
 ): { readonly text: string; readonly isFinished: boolean } {
-  const length = LENGTHS[type];
+  const length = lengthOf(type);
   let next = `${text}${digit}`;
-  // One that doesn't fit starts over, and so do zeros alone: no month is 00.
+  // One that doesn't fit starts over, and so do zeros alone where zero is
+  // nothing: no month is 00.
   if (
     next.length > length ||
-    Number(next) > HIGHEST[type] ||
-    (next.length === length && Number(next) === 0)
+    Number(next) > max ||
+    (min > 0 && next.length === length && Number(next) === 0)
   ) {
     next = String(digit);
   }
   return {
     text: next,
-    isFinished: next.length === length || Number(next) * 10 > HIGHEST[type],
+    isFinished: next.length === length || Number(next) * 10 > max,
   };
 }
 
-/** The year nearest to `today`'s with these last two digits. */
-function nearestYear(digits: number, today: ISODate): number {
-  const [now] = partsOf(today);
-  const start = now - (now % 100) + digits;
-  // The earliest first, so it wins when two are as far.
-  return [start - 100, start, start + 100].reduce((best, year) =>
-    Math.abs(year - now) < Math.abs(best - now) ? year : best,
-  );
-}
-
-/** What typed digits come to once no more follow; `null` for none. */
-export function numberFrom(
-  type: SegmentType,
-  text: string,
-  today: ISODate,
-): number | null {
-  const value = Number(text);
-  if (type === 'year' && text.length <= 2 && (value > 0 || text === '00')) {
-    return nearestYear(value, today);
-  }
-  return value === 0 ? null : value;
-}
-
-/** A segment moved by `delta`, round at its ends; an empty one, `start`. */
-export function stepField(
-  fields: Fields,
-  type: SegmentType,
+/** A number moved by `delta`, round at the ends. */
+export function goRound(
+  value: number,
   delta: number,
-  start: number,
+  { min, max }: Limits,
 ): number {
-  const { min, max } = limitsOf(type, fields);
-  const value = fields[type];
-  if (value === null) return Math.min(start, max);
-  // A day its month doesn't have goes to the end it is past.
+  // One past the end goes to the end it is past.
   if (value > max) return delta > 0 ? min : max;
   const span = max - min + 1;
   return min + ((((value - min + delta) % span) + span) % span);
@@ -172,43 +147,14 @@ const DIRECTION_MARKS = /[\u200e\u200f\u061c\u2066-\u2069]/g;
 export const withoutMarks = (text: string): string =>
   text.replace(DIRECTION_MARKS, '');
 
-/** What may stand between the numbers of a pasted date, in any language. */
-const BETWEEN = /^[\s/.,،\-‐‑–—−]*$/;
-
-/**
- * The date a pasted text holds: an ISO one, whose time is dropped, or three
- * numbers in the order of `types`, the language's, or year first when four
- * digits say so. `separators` are the language's, which may hold words.
- */
-export function parseDate(
-  text: string,
-  types: readonly SegmentType[],
-  separators: readonly string[],
-  today: ISODate,
-): ISODate | null {
+/** A pasted text with plain digits and letters, whatever their form. */
+export function plainText(text: string): string {
   let plain = '';
   for (const char of withoutMarks(text.normalize('NFKC')))
     plain += digitOf(char) ?? char;
-  plain = plain.trim();
-  const iso = /^(\d{4}-\d\d-\d\d)([T ]\d\d:\d\d\S*)?$/.exec(plain)?.[1];
-  if (iso !== undefined) return isISODate(iso) ? iso : null;
-
-  const numbers = plain.match(/\d+/g) ?? [];
-  if (numbers.length !== types.length) return null;
-  const words = separators.flatMap((each) => each.match(/\p{L}+/gu) ?? []);
-  const between = plain
-    .replace(/\d+/g, ' ')
-    .replace(/\p{L}+/gu, (word) => (words.includes(word) ? '' : word));
-  if (!BETWEEN.test(between)) return null;
-
-  const order: readonly SegmentType[] =
-    numbers[0]!.length === 4 ? ['year', 'month', 'day'] : types;
-  const fields = { ...EMPTY_FIELDS };
-  for (const [index, type] of order.entries()) {
-    const number = numbers[index]!;
-    const isLong = number.length > 2;
-    if (type === 'year' ? ![2, 4].includes(number.length) : isLong) return null;
-    fields[type] = numberFrom(type, number, today);
-  }
-  return dateOf(fields);
+  return plain.trim();
 }
+
+/** The words a language puts between the numbers: "г", "klo". */
+export const wordsOf = (separators: readonly string[]): string[] =>
+  separators.flatMap((each) => each.match(/\p{L}+/gu) ?? []);
