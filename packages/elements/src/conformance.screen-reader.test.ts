@@ -34,6 +34,8 @@ import './radio';
 import './radio-group';
 import './select';
 import './slider';
+import './progress';
+import './meter';
 import './splitter';
 import './switch';
 import './tabs';

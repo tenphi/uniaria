@@ -38,6 +38,8 @@ export default defineConfig({
     'menu-list': 'src/menu-list.ts',
     'tag-group': 'src/tag-group.ts',
     'toast-region': 'src/toast-region.ts',
+    progress: 'src/progress.ts',
+    meter: 'src/meter.ts',
     calendar: 'src/calendar.ts',
     'date-input': 'src/date-input.ts',
     'date-field': 'src/date-field.ts',

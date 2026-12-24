@@ -59,6 +59,8 @@ a `<uni-number-field>` without a label part is the number input.
 | `@uniaria/elements/form`            | `<uni-form>`            | `UniForm`           |
 | `@uniaria/elements/tabs`            | `<uni-tabs>`            | `UniTabs`           |
 | `@uniaria/elements/slider`          | `<uni-slider>`          | `UniSlider`         |
+| `@uniaria/elements/progress`        | `<uni-progress>`        | `UniProgress`       |
+| `@uniaria/elements/meter`           | `<uni-meter>`           | `UniMeter`          |
 | `@uniaria/elements/calendar`        | `<uni-calendar>`        | `UniCalendar`       |
 | `@uniaria/elements/date-field`      | `<uni-date-field>`      | `UniDateField`      |
 | `@uniaria/elements/time-field`      | `<uni-time-field>`      | `UniTimeField`      |

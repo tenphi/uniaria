@@ -90,8 +90,9 @@ paths:
   Calendar (owner, 2026-12-23, the Calendar spec), DateInput and TimeInput (owner,
   2026-12-23, the Dates spec), CommandList (Field and TextInput over a menu's
   items; owner, 2026-12-24, the CommandPalette spec), CommandPalette (CommandList and
-  Dialog) and Drawer (Dialog and a sheet that moves it; owner, 2026-12-24, the
-  Drawer spec).
+  Dialog), Drawer (Dialog and a sheet that moves it; owner, 2026-12-24, the
+  Drawer spec), and Progress and Meter (one bar in two roles; owner,
+  2026-12-24, the Progress and Meter spec).
   Fields are Field around a control, with a form value: TextField (Field
   and TextInput), NumberField (Field and NumberInput), DateField (Field and DateInput), TimeField (Field and TimeInput), DatePicker (Field,
   DateInput, Calendar and Popover; owner, 2026-12-23), Select, Combobox,
@@ -128,7 +129,7 @@ paths:
   batch: `instance.actions`, the React and Vue handles' `actions`, and one method per
   action on the custom element (`element.open()`). Only the overlays,
   Autocomplete, CommandList, Form, Field, Splitter, Toolbar, Disclosure, Tree,
-  TagField, Calendar and DatePicker have any:
+  TagField, Calendar, DatePicker, Progress and Meter have any:
   `open` and `close` on Dialog, Popover, Tooltip, Select and Combobox
   (owner, 2026-10-19), on Menu (owner, 2026-12-07, the Menu spec) and on
   CommandPalette (owner, 2026-12-24, the CommandPalette spec);
@@ -144,6 +145,8 @@ paths:
   the Disclosure spec); Tree's `expand(key)`, `collapse(key)`,
   `expandAll()` and `collapseAll()` (owner, 2026-12-07, the Tree spec);
   TagField's `open`, `close` and `clear` (owner, 2026-12-08, #362);
+  Progress's and Meter's `setValue(value)`, which moves the bar without a
+  render (owner, 2026-12-24, the Progress and Meter spec);
   DatePicker's `open` and `close`, with Calendar's (owner, 2026-12-23, the
   DatePicker spec);
   Calendar's `previous()`, `next()` and `showDate(date)` (owner, 2026-12-23,

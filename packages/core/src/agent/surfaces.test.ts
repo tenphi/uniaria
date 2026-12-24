@@ -21,6 +21,8 @@ import { radio } from '../components/radio/radio';
 import { radioGroup } from '../components/radio-group/radio-group';
 import { select } from '../components/select/select';
 import { slider } from '../components/slider/slider';
+import { progress } from '../components/progress/progress';
+import { meter } from '../components/meter/meter';
 import { splitter } from '../components/splitter/splitter';
 import { toggleSwitch } from '../components/switch/switch';
 import { tabs } from '../components/tabs/tabs';
@@ -104,6 +106,8 @@ describe('each surface declares the protocol the spec lists', () => {
     [tooltip, 'tooltip', ['open'], ['setOpen']],
     [tabs, 'tabs', ['value'], ['setValue']],
     [slider, 'slider', ['value', 'min', 'max', 'step'], ['setValue']],
+    [progress, 'progress', ['value', 'min', 'max', 'text'], []],
+    [meter, 'meter', ['value', 'min', 'max', 'text'], []],
     [
       splitter,
       'resizable',

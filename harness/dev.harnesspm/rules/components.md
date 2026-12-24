@@ -115,6 +115,9 @@ around it, pages).
 Drawer joined on 2026-12-24 (owner, the Drawer spec), a control with its
 element `<uni-drawer>`: a Dialog that comes from an edge and drags, built in the
 spec's three steps (dragging, snap points, the phone's keyboard).
+Progress and Meter joined on 2026-12-24 (owner, the Progress and Meter spec),
+controls with their elements `<uni-progress>` and `<uni-meter>`: a bar with a
+value text, which `setValue()` moves without a render.
 
 Button also covers navigation (link mode with `href`); there is no separate
 Link component. Field plus a text control is `<Name>Field` (TextField,

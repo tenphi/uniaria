@@ -1,0 +1,66 @@
+/* progress */
+[data-uni="progress"] [data-element="Label"]:where(:not([data-uni="progress"] [data-uni]:not([data-uni="progress"]) *)) { margin: 0px; font-size: var(--uni-font-size); line-height: var(--uni-line-height); font-weight: 500; grid-column: 1; }
+
+@media (not (forced-colors: active)) {
+  [data-uni="progress"]:where(:not([data-disabled])) [data-element="Label"]:where(:not([data-uni="progress"] [data-uni]:not([data-uni="progress"]) *)) { color: var(--uni-text-color); --current-color: var(--uni-text-color); }
+}
+
+[data-uni="progress"] [data-element="ValueText"]:where(:not([data-uni="progress"] [data-uni]:not([data-uni="progress"]) *)) { grid-column: 2; text-align: end; font-size: var(--uni-font-size); line-height: var(--uni-line-height); font-variant-numeric: tabular-nums; }
+
+@media (not (forced-colors: active)) {
+  [data-uni="progress"] [data-element="ValueText"]:where(:not([data-uni="progress"] [data-uni]:not([data-uni="progress"]) *)) { color: var(--uni-text-soft-color); --current-color: var(--uni-text-soft-color); }
+}
+
+[data-uni="progress"] [data-element="Track"]:where(:not([data-uni="progress"] [data-uni]:not([data-uni="progress"]) *)) { grid-column: 1 / -1; overflow: hidden; block-size: var(--uni-gap); min-block-size: var(--uni-gap); max-block-size: var(--uni-gap); border-radius: 9999rem; }
+
+@media (not (forced-colors: active)) {
+  [data-uni="progress"] [data-element="Track"]:where(:not([data-uni="progress"] [data-uni]:not([data-uni="progress"]) *)) { background-color: var(--uni-border-color); forced-color-adjust: auto; }
+}
+
+[data-uni="progress"] [data-element="Fill"]:where(:not([data-uni="progress"] [data-uni]:not([data-uni="progress"]) *)) { block-size: 100%; min-block-size: initial; max-block-size: initial; border-radius: 9999rem; }
+
+@media (not (forced-colors: active)) {
+  [data-uni="progress"]:where(:not([data-indeterminate])) [data-element="Fill"]:where(:not([data-uni="progress"] [data-uni]:not([data-uni="progress"]) *)) { background-color: var(--uni-accent-fill-color); background-image: none; }
+}
+
+@media (not (prefers-reduced-motion: reduce)) {
+  [data-uni="progress"] [data-element="Fill"]:where(:not([data-uni="progress"] [data-uni]:not([data-uni="progress"]) *)) { transition: inline-size var(--uni-transition); }
+}
+
+[data-uni="progress"]:where(:not([data-indeterminate])) [data-element="Fill"]:where(:not([data-uni="progress"] [data-uni]:not([data-uni="progress"]) *)) { inline-size: var(--progress-value); min-inline-size: initial; max-inline-size: initial; }
+
+[data-uni="progress"] { display: grid; gap: calc(0.5 * var(--uni-gap)) var(--uni-gap); grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; }
+
+@media (not (forced-colors: active)) {
+  [data-uni="progress"]:where([data-disabled]) [data-element="Label"]:where(:not([data-uni="progress"] [data-uni]:not([data-uni="progress"]) *)) { color: var(--uni-disabled-text-color); --current-color: var(--uni-disabled-text-color); }
+}
+
+@media (forced-colors: active) {
+  [data-uni="progress"] [data-element="ValueText"]:where(:not([data-uni="progress"] [data-uni]:not([data-uni="progress"]) *)) { color: CanvasText; --current-color: CanvasText; }
+}
+
+@media (forced-colors: active) {
+  [data-uni="progress"] [data-element="Track"]:where(:not([data-uni="progress"] [data-uni]:not([data-uni="progress"]) *)) { background-color: graytext; forced-color-adjust: none; }
+}
+
+[data-uni="progress"]:where([data-indeterminate]) [data-element="Fill"]:where(:not([data-uni="progress"] [data-uni]:not([data-uni="progress"]) *)) { inline-size: 100%; min-inline-size: initial; max-inline-size: initial; }
+
+@media (forced-colors: active) {
+  [data-uni="progress"]:where(:not([data-disabled])) [data-element="Label"]:where(:not([data-uni="progress"] [data-uni]:not([data-uni="progress"]) *)) { color: CanvasText; --current-color: CanvasText; }
+}
+
+@media (forced-colors: active) {
+  [data-uni="progress"]:where(:not([data-indeterminate])) [data-element="Fill"]:where(:not([data-uni="progress"] [data-uni]:not([data-uni="progress"]) *)) { background-color: highlight; background-image: none; }
+}
+
+@media (forced-colors: active) {
+  [data-uni="progress"]:where([data-disabled]) [data-element="Label"]:where(:not([data-uni="progress"] [data-uni]:not([data-uni="progress"]) *)) { color: GrayText; --current-color: GrayText; }
+}
+
+@media (forced-colors: active) {
+  [data-uni="progress"]:where([data-indeterminate]) [data-element="Fill"]:where(:not([data-uni="progress"] [data-uni]:not([data-uni="progress"]) *)) { background-color: transparent; background-image: repeating-linear-gradient(135deg, highlight 0 var(--uni-gap), transparent var(--uni-gap) calc(2 * var(--uni-gap))); }
+}
+
+@media (not (forced-colors: active)) {
+  [data-uni="progress"]:where([data-indeterminate]) [data-element="Fill"]:where(:not([data-uni="progress"] [data-uni]:not([data-uni="progress"]) *)) { background-color: transparent; background-image: repeating-linear-gradient(135deg, var(--uni-accent-fill-color) 0 var(--uni-gap), transparent var(--uni-gap) calc(2 * var(--uni-gap))); }
+}

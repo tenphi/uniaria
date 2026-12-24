@@ -89,7 +89,7 @@ Base UI and Zag.js, and when one of them fits better, see
 
 UniAria covers Button (with link mode), ToggleButton, Form, Field, Fieldset,
 TextField (inputs and text areas), NumberField, Checkbox, CheckboxGroup,
-Switch, RadioGroup, Slider, Calendar, DateField, TimeField, DatePicker, Splitter, Toolbar, Disclosure, DisclosureGroup,
+Switch, RadioGroup, Slider, Progress, Meter, Calendar, DateField, TimeField, DatePicker, Splitter, Toolbar, Disclosure, DisclosureGroup,
 Dialog, Drawer, Popover, Tooltip, ToastRegion, Listbox, Autocomplete, Select,
 Combobox, Menu (with MenuList, its list on its own), CommandPalette (with CommandList, its list on its own), Tree, TagGroup, TagField
 and Tabs. TextInput, the input inside the text fields, NumberInput, the

@@ -73,6 +73,8 @@ export default defineConfig({
     'command-palette/index': 'src/components/command-palette/index.ts',
     'tag-group/index': 'src/components/tag-group/index.ts',
     'toast-region/index': 'src/components/toast-region/index.ts',
+    'progress/index': 'src/components/progress/index.ts',
+    'meter/index': 'src/components/meter/index.ts',
     'calendar/index': 'src/components/calendar/index.ts',
     'date-input/index': 'src/components/date-input/index.ts',
     'date-field/index': 'src/components/date-field/index.ts',

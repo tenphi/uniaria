@@ -28,6 +28,8 @@ export default defineConfig({
     tooltip: 'src/components/tooltip.ts',
     tabs: 'src/components/tabs.ts',
     slider: 'src/components/slider.ts',
+    progress: 'src/components/progress.ts',
+    meter: 'src/components/meter.ts',
     splitter: 'src/components/splitter.ts',
     toolbar: 'src/components/toolbar.ts',
     disclosure: 'src/components/disclosure.ts',

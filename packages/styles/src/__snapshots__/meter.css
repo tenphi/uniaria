@@ -1,0 +1,54 @@
+/* meter */
+[data-uni="meter"] [data-element="Label"]:where(:not([data-uni="meter"] [data-uni]:not([data-uni="meter"]) *)) { margin: 0px; font-size: var(--uni-font-size); line-height: var(--uni-line-height); font-weight: 500; grid-column: 1; }
+
+@media (not (forced-colors: active)) {
+  [data-uni="meter"]:where(:not([data-disabled])) [data-element="Label"]:where(:not([data-uni="meter"] [data-uni]:not([data-uni="meter"]) *)) { color: var(--uni-text-color); --current-color: var(--uni-text-color); }
+}
+
+[data-uni="meter"] [data-element="ValueText"]:where(:not([data-uni="meter"] [data-uni]:not([data-uni="meter"]) *)) { grid-column: 2; text-align: end; font-size: var(--uni-font-size); line-height: var(--uni-line-height); font-variant-numeric: tabular-nums; }
+
+@media (not (forced-colors: active)) {
+  [data-uni="meter"] [data-element="ValueText"]:where(:not([data-uni="meter"] [data-uni]:not([data-uni="meter"]) *)) { color: var(--uni-text-soft-color); --current-color: var(--uni-text-soft-color); }
+}
+
+[data-uni="meter"] [data-element="Track"]:where(:not([data-uni="meter"] [data-uni]:not([data-uni="meter"]) *)) { grid-column: 1 / -1; overflow: hidden; block-size: var(--uni-gap); min-block-size: var(--uni-gap); max-block-size: var(--uni-gap); border-radius: 9999rem; }
+
+@media (not (forced-colors: active)) {
+  [data-uni="meter"] [data-element="Track"]:where(:not([data-uni="meter"] [data-uni]:not([data-uni="meter"]) *)) { background-color: var(--uni-border-color); forced-color-adjust: auto; }
+}
+
+[data-uni="meter"] [data-element="Fill"]:where(:not([data-uni="meter"] [data-uni]:not([data-uni="meter"]) *)) { block-size: 100%; min-block-size: initial; max-block-size: initial; border-radius: 9999rem; inline-size: var(--meter-value); min-inline-size: initial; max-inline-size: initial; }
+
+@media (not (forced-colors: active)) {
+  [data-uni="meter"] [data-element="Fill"]:where(:not([data-uni="meter"] [data-uni]:not([data-uni="meter"]) *)) { background-color: var(--uni-accent-fill-color); }
+}
+
+@media (not (prefers-reduced-motion: reduce)) {
+  [data-uni="meter"] [data-element="Fill"]:where(:not([data-uni="meter"] [data-uni]:not([data-uni="meter"]) *)) { transition: inline-size var(--uni-transition); }
+}
+
+[data-uni="meter"] { display: grid; gap: calc(0.5 * var(--uni-gap)) var(--uni-gap); grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; }
+
+@media (not (forced-colors: active)) {
+  [data-uni="meter"]:where([data-disabled]) [data-element="Label"]:where(:not([data-uni="meter"] [data-uni]:not([data-uni="meter"]) *)) { color: var(--uni-disabled-text-color); --current-color: var(--uni-disabled-text-color); }
+}
+
+@media (forced-colors: active) {
+  [data-uni="meter"] [data-element="ValueText"]:where(:not([data-uni="meter"] [data-uni]:not([data-uni="meter"]) *)) { color: CanvasText; --current-color: CanvasText; }
+}
+
+@media (forced-colors: active) {
+  [data-uni="meter"] [data-element="Track"]:where(:not([data-uni="meter"] [data-uni]:not([data-uni="meter"]) *)) { background-color: graytext; forced-color-adjust: none; }
+}
+
+@media (forced-colors: active) {
+  [data-uni="meter"] [data-element="Fill"]:where(:not([data-uni="meter"] [data-uni]:not([data-uni="meter"]) *)) { background-color: highlight; }
+}
+
+@media (forced-colors: active) {
+  [data-uni="meter"]:where(:not([data-disabled])) [data-element="Label"]:where(:not([data-uni="meter"] [data-uni]:not([data-uni="meter"]) *)) { color: CanvasText; --current-color: CanvasText; }
+}
+
+@media (forced-colors: active) {
+  [data-uni="meter"]:where([data-disabled]) [data-element="Label"]:where(:not([data-uni="meter"] [data-uni]:not([data-uni="meter"]) *)) { color: GrayText; --current-color: GrayText; }
+}

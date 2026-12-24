@@ -56,10 +56,30 @@ The same for both:
 | Part      | Element            | Attributes UniAria owns                                                                                          | Notes                                                  |
 | --------- | ------------------ | ---------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
 | root      | any; usually `div` | `role`, `aria-valuemin`, `aria-valuemax`, `aria-valuenow`, `aria-valuetext`, `aria-labelledby`, the CSS variable | Around the others.                                     |
-| label     | `span` by default  | `id` (unless it has one)                                                                                         | Optional. Without it, give the root an `aria-label`.   |
+| label     | `span` by default  | `id` (unless it has one), `aria-hidden="true"`                                                                   | Optional. Without it, give the root an `aria-label`.   |
 | valueText | any                | `aria-hidden="true"`; **element-owned content**: the value text                                                  | Optional. The root already says it to a screen reader. |
 | track     | any                | state attributes                                                                                                 | Optional.                                              |
 | fill      | any                | state attributes                                                                                                 | Optional, inside the track.                            |
+
+**No controls inside the root.** ARIA makes the children of a `progressbar` and a `meter`
+presentational, so a button there would take focus and have no role.
+
+**The label is hidden from the reader's own cursor,** and still names the root. Decided by
+the coordinating session, delegated by @tenphi on 2026-12-24, on what both readers say of
+plain HTML ([VoiceOver](https://github.com/tenphi/uniaria/actions/runs/51665369990),
+[NVDA](https://github.com/tenphi/uniaria/actions/runs/51666583725)):
+
+| Markup                              | VoiceOver                                              | NVDA                                      |
+| ----------------------------------- | ------------------------------------------------------ | ----------------------------------------- |
+| A visible label inside the root     | 37% Report.pdf 37% progress indicator                  | progress bar, 37 percent: **no name**     |
+| **The label with `aria-hidden`**    | 37% Report.pdf 37% progress indicator                  | Report.pdf, progress bar, 37 percent      |
+| The role on the track, not the root | Report.pdf. Then 37% Report.pdf 37% progress indicator | Report.pdf. Then progress bar, 37 percent |
+
+- **Why NVDA leaves the name out:** it expects to read a visible label by itself, which it
+  never does inside these roles (`alwaysReportName` in
+  [its source](https://github.com/nvaccess/nvda/blob/master/nvdaHelper/vbufBackends/gecko_ia2/gecko_ia2.cpp)).
+- **Why not the role on the track:** it takes two stops, and VoiceOver says the name twice.
+  Its gain is a button inside the root, and beside the root works too.
 
 ## Props
 
@@ -73,6 +93,8 @@ The same for both:
 | getValueText  | `(value, details) => string`                | the formatted value    | no       | —             | Property only. `details`: `formatted`, `percent`, `minValue`, `maxValue`.       |
 | labelledBy    | `string`                                    | —                      | no       | —             | Field's.                                                                        |
 
+- **Progress says "100%" only once it is complete.** 99.6 of 100 is "99%", since that is
+  the moment people look at an upload. A Meter at 99.6 rounds to "100%".
 - A value that isn't a number counts as `null`, and as `minValue` in Meter.
 - `getValueText` gets `null` for an unknown amount too, so it can say "Waiting".
   Without it, an unknown amount has no text.
@@ -140,31 +162,40 @@ a right-to-left page too.
 
 Heard on plain HTML with this markup (run 1):
 
-| Bar                               | VoiceOver                                     | NVDA                                  |
-| --------------------------------- | --------------------------------------------- | ------------------------------------- |
-| "Text" at 37                      | 37% Text 37% progress indicator               | Text, progress bar, 37 percent        |
-| "Files", "3 of 12 files"          | 3 of 12 files Files 25% progress indicator    | Files, progress bar, 3 of 12 files    |
-| "Unknown", no amount              | Unknown indeterminate progress indicator      | Unknown, busy indicator               |
-| A meter, "3.2 GB of 5 GB"         | 3.2 GB of 5 GB Storage level indicator        | Storage, progress bar, 3.2 GB of 5 GB |
-| A bar that grows, focus elsewhere | nothing heard; the scenarios have to prove it | nothing spoken                        |
+| Bar                               | VoiceOver                                  | NVDA                                  |
+| --------------------------------- | ------------------------------------------ | ------------------------------------- |
+| "Text" at 37                      | 37% Text 37% progress indicator            | Text, progress bar, 37 percent        |
+| "Files", "3 of 12 files"          | 3 of 12 files Files 25% progress indicator | Files, progress bar, 3 of 12 files    |
+| "Unknown", no amount              | Unknown indeterminate progress indicator   | Unknown, busy indicator               |
+| A meter, "3.2 GB of 5 GB"         | 3.2 GB of 5 GB Storage level indicator     | Storage, progress bar, 3.2 GB of 5 GB |
+| A bar that grows, focus elsewhere | nothing                                    | nothing                               |
 
 - NVDA calls a meter a progress bar. It does so for `<meter>` too.
 - VoiceOver adds a percentage of its own.
 - Beeps can't be heard in these runs.
-- **The VoiceOver scenario** starts from an element, lets the bar grow and asks for
-  the speech with no key in between, as ToastRegion's does.
+- **The component says the same,** in the scenarios, with React and with the elements
+  alike:
+  - VoiceOver ([run 3](https://github.com/tenphi/uniaria/actions/runs/51654853406)): "37%
+    Storage 37% progress indicator", "Storage indeterminate progress indicator" and "3.2
+    GB of 5 GB Storage level indicator".
+  - NVDA ([run 5](https://github.com/tenphi/uniaria/actions/runs/51667880274)): "Storage,
+    progress bar, 37 percent", "Storage, busy indicator" and "Storage, progress bar, 3.2
+    GB of 5 GB".
+- **While the bar grew** from 38 to 100 in six steps, with focus elsewhere and no key
+  pressed, neither reader said a word (runs 3 and 5).
 
 ## The rest
 
 - **Keyboard, focus, pointer:** none. Neither takes focus.
-- **Server HTML:** complete, with the text in `locale`, or in English until the page
-  is interactive, as Slider's.
+- **Server HTML:** the value, its text and the variable, with the text in `locale`, or
+  in English until the page is interactive, as Slider's. The reference to the label comes
+  then too, as Field's.
 - **Idle cost:** none. It follows the page's language, as Slider does.
 - **Agent bridge:** kinds `progress` and `meter`. State: `value`, `min`, `max` and
   `text`. No actions: an agent reads the value, and only the app knows it.
 - **Default styles:** a track and a fill. In forced colors the fill is a system
-  color, since backgrounds go away. With reduced motion an unknown amount doesn't
-  move.
+  color, since backgrounds go away. An unknown amount is striped, so
+  it doesn't look complete, and stands still: the default styles have no animations.
 
 ## Deviations from the WAI-ARIA pattern
 

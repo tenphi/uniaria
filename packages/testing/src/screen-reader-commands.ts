@@ -524,10 +524,45 @@ export const uniScreenReaderType: BrowserCommand<[text: string]> = async (
 export const uniScreenReaderReadFocus: BrowserCommand<[]> = () =>
   readFocus(active());
 
+/** Whether the page's focus is where a person types, in the tests' iframe. */
+async function isTyping(context: BrowserCommandContext): Promise<boolean> {
+  const frame = await context.frame();
+  return frame.evaluate(() => {
+    let element = document.activeElement;
+    while (element?.shadowRoot?.activeElement) {
+      element = element.shadowRoot.activeElement;
+    }
+    if (!(element instanceof HTMLElement)) return false;
+    return (
+      element.isContentEditable ||
+      element.matches(
+        'textarea, input:not([type="button"], [type="checkbox"], [type="color"], [type="file"], [type="image"], [type="radio"], [type="range"], [type="reset"], [type="submit"])',
+      )
+    );
+  });
+}
+
+/**
+ * NVDA's own cursor moves only in browse mode. In a text field it is in focus
+ * mode, where its Arrow Down goes to the page and it says "blank". Only from
+ * there: in browse mode NVDA hands the Escape to the page, where it would close
+ * a dialog. What it says of the mode is no part of what the scenario hears.
+ */
+async function leaveFocusMode(current: Running): Promise<void> {
+  const { nvda, NVDAKeyCodeCommands } = current.guidepup;
+  const from = (await nvda.spokenPhraseLog()).length;
+  await nvda.perform(NVDAKeyCodeCommands.exitFocusMode);
+  const { length } = await nvda.spokenPhraseLog();
+  for (let index = from; index < length; index++) current.hidden.add(index);
+}
+
 /** Moves the screen reader's cursor to the next item. */
-export const uniScreenReaderNext: BrowserCommand<[]> = async () => {
+export const uniScreenReaderNext: BrowserCommand<[]> = async (context) => {
   const current = active();
   await stopListening(current);
+  if (current.name === 'nvda' && (await isTyping(context))) {
+    await leaveFocusMode(current);
+  }
   await current.reader.next();
 };
 

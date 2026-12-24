@@ -183,6 +183,16 @@
       "types": "./dist/toast-region/index.d.ts",
       "default": "./dist/toast-region/index.js"
     },
+    "./progress": {
+      "uniaria-source": "./src/components/progress/index.ts",
+      "types": "./dist/progress/index.d.ts",
+      "default": "./dist/progress/index.js"
+    },
+    "./meter": {
+      "uniaria-source": "./src/components/meter/index.ts",
+      "types": "./dist/meter/index.d.ts",
+      "default": "./dist/meter/index.js"
+    },
     "./calendar": {
       "uniaria-source": "./src/components/calendar/index.ts",
       "types": "./dist/calendar/index.d.ts",

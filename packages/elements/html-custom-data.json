@@ -3105,6 +3105,94 @@
       ]
     },
     {
+      "name": "uni-progress",
+      "description": {
+        "kind": "markdown",
+        "value": "How far a task has come, as a bar with a name and a text in the page's language, which fills without rendering your component."
+      },
+      "attributes": [
+        {
+          "name": "default-value",
+          "description": {
+            "kind": "markdown",
+            "value": "How far it is. `null` is an unknown amount. Shown between the bounds."
+          }
+        },
+        {
+          "name": "min-value",
+          "description": { "kind": "markdown", "value": "The lowest value." }
+        },
+        {
+          "name": "max-value",
+          "description": { "kind": "markdown", "value": "The highest value." }
+        },
+        {
+          "name": "locale",
+          "description": {
+            "kind": "markdown",
+            "value": "A BCP 47 tag, such as `de-DE`."
+          }
+        },
+        {
+          "name": "labelled-by",
+          "description": {
+            "kind": "markdown",
+            "value": "More ids that name the root, after the label's."
+          }
+        }
+      ],
+      "references": [
+        {
+          "name": "UniAria",
+          "url": "https://uniaria.tenphi.me/components/progress/"
+        }
+      ]
+    },
+    {
+      "name": "uni-meter",
+      "description": {
+        "kind": "markdown",
+        "value": "A measurement in a known range, such as the storage in use, as a bar with a name and a text in the page's language."
+      },
+      "attributes": [
+        {
+          "name": "default-value",
+          "description": {
+            "kind": "markdown",
+            "value": "The measurement. Shown between the bounds."
+          }
+        },
+        {
+          "name": "min-value",
+          "description": { "kind": "markdown", "value": "The lowest value." }
+        },
+        {
+          "name": "max-value",
+          "description": { "kind": "markdown", "value": "The highest value." }
+        },
+        {
+          "name": "locale",
+          "description": {
+            "kind": "markdown",
+            "value": "A BCP 47 tag, such as `de-DE`."
+          }
+        },
+        {
+          "name": "labelled-by",
+          "description": {
+            "kind": "markdown",
+            "value": "More ids that name the root, after the label's."
+          }
+        }
+      ],
+      "references": [
+        {
+          "name": "UniAria",
+          "url": "https://uniaria.tenphi.me/components/meter/"
+        }
+      ]
+    },
+    {
       "name": "uni-calendar",
       "description": {
         "kind": "markdown",
@@ -4883,6 +4971,13 @@
           }
         },
         {
+          "name": "meter",
+          "description": {
+            "kind": "markdown",
+            "value": "- The root of `<uni-meter>`: Around the other parts."
+          }
+        },
+        {
           "name": "number-field",
           "description": {
             "kind": "markdown",
@@ -4894,6 +4989,13 @@
           "description": {
             "kind": "markdown",
             "value": "- The root of `<uni-popover>`: Hidden while closed."
+          }
+        },
+        {
+          "name": "progress",
+          "description": {
+            "kind": "markdown",
+            "value": "- The root of `<uni-progress>`: Around the other parts."
           }
         },
         {
@@ -5380,7 +5482,7 @@
           "name": "Fill",
           "description": {
             "kind": "markdown",
-            "value": "- `fill` of `<uni-slider>`: Optional."
+            "value": "- `fill` of `<uni-slider>`: Optional.\n- `fill` of `<uni-progress>`: Optional, inside `track`.\n- `fill` of `<uni-meter>`: Optional, inside `track`."
           }
         },
         {
@@ -5548,7 +5650,7 @@
           "name": "Label",
           "description": {
             "kind": "markdown",
-            "value": "- `label` of `<uni-button>`: Optional.\n- `label` of `<uni-toggle-button>`: Optional.\n- `label` of `<uni-field>`: You own the content.\n- `label` of `<uni-text-field>`: As Field's label.\n- `label` of `<uni-checkbox>`: Names the checkbox.\n- `label` of `<uni-checkbox-group>`: Names the group.\n- `label` of `<uni-number-field>`: As Field's label.\n- `label` of `<uni-listbox>`: Optional.\n- `label` of `<uni-select>`: Names the trigger and the list.\n- `label` of `<uni-autocomplete>`: Names the input and the list.\n- `label` of `<uni-combobox>`: Names the input and the list.\n- `label` of `<uni-tabs>`: Optional.\n- `label` of `<uni-slider>`: Names the group and the thumbs.\n- `label` of `<uni-command-list>`: Optional.\n- `label` of `<uni-command-palette>`.\n- `label` of `<uni-tag-group>`: Optional.\n- `label` of `<uni-calendar>`: Optional.\n- `label` of `<uni-date-field>`: Names the group.\n- `label` of `<uni-time-field>`.\n- `label` of `<uni-date-picker>`: Names the group and the dialog.\n- `label` of `<uni-tag-field>`: Names the input, and through it the tags, their remove buttons and the list.\n- `label` of `<uni-radio>`: Names the radio.\n- `label` of `<uni-radio-group>`: Names the group.\n- `label` of `<uni-switch>`: Names the switch."
+            "value": "- `label` of `<uni-button>`: Optional.\n- `label` of `<uni-toggle-button>`: Optional.\n- `label` of `<uni-field>`: You own the content.\n- `label` of `<uni-text-field>`: As Field's label.\n- `label` of `<uni-checkbox>`: Names the checkbox.\n- `label` of `<uni-checkbox-group>`: Names the group.\n- `label` of `<uni-number-field>`: As Field's label.\n- `label` of `<uni-listbox>`: Optional.\n- `label` of `<uni-select>`: Names the trigger and the list.\n- `label` of `<uni-autocomplete>`: Names the input and the list.\n- `label` of `<uni-combobox>`: Names the input and the list.\n- `label` of `<uni-tabs>`: Optional.\n- `label` of `<uni-slider>`: Names the group and the thumbs.\n- `label` of `<uni-command-list>`: Optional.\n- `label` of `<uni-command-palette>`.\n- `label` of `<uni-tag-group>`: Optional.\n- `label` of `<uni-progress>`: Optional.\n- `label` of `<uni-meter>`: Optional.\n- `label` of `<uni-calendar>`: Optional.\n- `label` of `<uni-date-field>`: Names the group.\n- `label` of `<uni-time-field>`.\n- `label` of `<uni-date-picker>`: Names the group and the dialog.\n- `label` of `<uni-tag-field>`: Names the input, and through it the tags, their remove buttons and the list.\n- `label` of `<uni-radio>`: Names the radio.\n- `label` of `<uni-radio-group>`: Names the group.\n- `label` of `<uni-switch>`: Names the switch."
           }
         },
         {
@@ -5814,7 +5916,7 @@
           "name": "Track",
           "description": {
             "kind": "markdown",
-            "value": "- `track` of `<uni-slider>`: What a press lands on."
+            "value": "- `track` of `<uni-slider>`: What a press lands on.\n- `track` of `<uni-progress>`: Optional.\n- `track` of `<uni-meter>`: Optional."
           }
         },
         {
@@ -5843,6 +5945,13 @@
           "description": {
             "kind": "markdown",
             "value": "- `value` of `<uni-select>`: Optional, inside the trigger, left empty: UniAria writes the value text or the placeholder."
+          }
+        },
+        {
+          "name": "ValueText",
+          "description": {
+            "kind": "markdown",
+            "value": "- `valueText` of `<uni-progress>`: Optional.\n- `valueText` of `<uni-meter>`: Optional."
           }
         },
         {

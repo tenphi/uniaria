@@ -96,6 +96,10 @@ export default defineDocsConfig({
             ],
           },
           {
+            label: 'Status',
+            items: ['/components/progress', '/components/meter'],
+          },
+          {
             label: 'Overlays',
             items: [
               '/components/dialog',

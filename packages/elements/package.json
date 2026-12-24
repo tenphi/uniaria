@@ -67,7 +67,11 @@
     "./src/tag-group.ts",
     "./dist/tag-group.js",
     "./src/toast-region.ts",
+    "./src/progress.ts",
+    "./src/meter.ts",
     "./dist/toast-region.js",
+    "./dist/progress.js",
+    "./dist/meter.js",
     "./src/calendar.ts",
     "./dist/calendar.js",
     "./src/date-field.ts",
@@ -231,6 +235,16 @@
       "uniaria-source": "./src/toast-region.ts",
       "types": "./dist/toast-region.d.ts",
       "default": "./dist/toast-region.js"
+    },
+    "./progress": {
+      "uniaria-source": "./src/progress.ts",
+      "types": "./dist/progress.d.ts",
+      "default": "./dist/progress.js"
+    },
+    "./meter": {
+      "uniaria-source": "./src/meter.ts",
+      "types": "./dist/meter.d.ts",
+      "default": "./dist/meter.js"
     },
     "./calendar": {
       "uniaria-source": "./src/calendar.ts",

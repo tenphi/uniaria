@@ -28,6 +28,8 @@ import { radio } from '@uniaria/core/radio';
 import { radioGroup } from '@uniaria/core/radio-group';
 import { select } from '@uniaria/core/select';
 import { slider } from '@uniaria/core/slider';
+import { progress } from '@uniaria/core/progress';
+import { meter } from '@uniaria/core/meter';
 import { splitter } from '@uniaria/core/splitter';
 import { toggleSwitch } from '@uniaria/core/switch';
 import { menu } from '@uniaria/core/menu';
@@ -78,6 +80,8 @@ const DEFINITIONS: Record<
   tooltip,
   tabs,
   slider,
+  progress,
+  meter,
   splitter,
   toolbar,
   disclosure,
@@ -116,6 +120,7 @@ const UNIARIA_STATES = new Set([
   'invalid',
   'required',
   'indeterminate',
+  'complete',
   'open',
   'entering',
   'exiting',
@@ -378,6 +383,9 @@ describe('the built CSS', () => {
       '--slider-start',
       '--slider-end',
       '--slider-position',
+      // How full a bar is (Progress and Meter spec).
+      '--progress-value',
+      '--meter-value',
       // A disclosure panel's height, which UniAria measures (Disclosure spec).
       '--panel-height',
       // How far a toast is swiped, which UniAria writes (ToastRegion spec).

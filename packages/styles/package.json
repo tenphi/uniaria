@@ -117,6 +117,16 @@
       "types": "./dist/slider.d.ts",
       "default": "./dist/slider.js"
     },
+    "./progress": {
+      "uniaria-source": "./src/components/progress.ts",
+      "types": "./dist/progress.d.ts",
+      "default": "./dist/progress.js"
+    },
+    "./meter": {
+      "uniaria-source": "./src/components/meter.ts",
+      "types": "./dist/meter.d.ts",
+      "default": "./dist/meter.js"
+    },
     "./splitter": {
       "uniaria-source": "./src/components/splitter.ts",
       "types": "./dist/splitter.d.ts",

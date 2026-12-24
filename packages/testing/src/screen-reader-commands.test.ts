@@ -63,7 +63,7 @@ describe('with NVDA', () => {
   });
 
   /** Guidepup with its own client, and a script where NVDA would be. */
-  function withNvda(focus: string) {
+  function withNvda(focus: string, isTyping = false) {
     Object.defineProperty(process, 'platform', { value: 'win32' });
     vi.useFakeTimers();
     interface Options {
@@ -115,8 +115,12 @@ describe('with NVDA', () => {
     vi.spyOn(nvda, 'press').mockImplementation((key, options) =>
       run(() => keys.get(key)?.(), options as Options),
     );
+    vi.spyOn(nvda, 'next').mockImplementation((options) =>
+      run(() => keys.get('next')?.(), options as Options),
+    );
     const nothing = () => Promise.resolve();
     const context = {
+      frame: () => Promise.resolve({ evaluate: async () => isTyping }),
       context: { browser: () => null },
       page: {
         title: () => Promise.resolve('UniAria'),
@@ -130,6 +134,7 @@ describe('with NVDA', () => {
     };
     return {
       context,
+      answers,
       says,
       keys,
       soon,
@@ -186,6 +191,33 @@ describe('with NVDA', () => {
     expect(
       await soon(screenReaderCommands.uniScreenReaderSpoken(context)),
     ).toEqual(['6 commands']);
+    await screenReaderCommands.uniScreenReaderStop(context);
+  });
+
+  it('moves its cursor out of a text field, and says nothing of the mode', async () => {
+    const { context, answers, says, keys, soon, start } = withNvda('', true);
+    await start();
+    answers.set(NVDAKeyCodeCommands.exitFocusMode, 'Browse mode');
+    keys.set('next', () => says('Storage, progress bar, 37 percent'));
+    const performed = vi.mocked(nvda.perform);
+    performed.mockClear();
+    await soon(screenReaderCommands.uniScreenReaderNext(context));
+    expect(performed.mock.calls.map(([command]) => command)).toEqual([
+      NVDAKeyCodeCommands.exitFocusMode,
+    ]);
+    expect(
+      await soon(screenReaderCommands.uniScreenReaderSpoken(context)),
+    ).toEqual(['Storage, progress bar, 37 percent']);
+    await screenReaderCommands.uniScreenReaderStop(context);
+  });
+
+  it('presses no Escape where it can move already', async () => {
+    const { context, soon, start } = withNvda('', false);
+    await start();
+    const performed = vi.mocked(nvda.perform);
+    performed.mockClear();
+    await soon(screenReaderCommands.uniScreenReaderNext(context));
+    expect(performed).not.toHaveBeenCalled();
     await screenReaderCommands.uniScreenReaderStop(context);
   });
 });
