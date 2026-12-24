@@ -16,7 +16,7 @@ import {
  * would show mostly by hue (WCAG 1.4.1). Disabled takes the disabled theme
  * whole, its fill while selected.
  */
-const toggleButtonLookStyles = {
+export const toggleButtonLookStyles = {
   // eslint-disable-next-line tasty/no-style-spread -- the shared box; the colors are ToggleButton's
   ...buttonBoxStyles,
   fill: {

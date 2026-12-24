@@ -361,5 +361,199 @@
       </div>
     </div>
   </uni-date-picker>
+  <uni-date-picker id="trip" selection-mode="range">
+    <div data-uni="date-picker">
+      <span data-element="Label">Trip</span>
+      <div data-element="Wrapper">
+        <span data-element="StartInput">
+          <input data-element="Segment" data-key="0" />
+          <span data-element="Separator" data-key="0"></span>
+          <input data-element="Segment" data-key="1" />
+          <span data-element="Separator" data-key="1"></span>
+          <input data-element="Segment" data-key="2" />
+          <span data-element="Separator" data-key="2"></span>
+        </span>
+        <span aria-hidden="true">–</span>
+        <span data-element="EndInput">
+          <input data-element="Segment" data-key="3" />
+          <span data-element="Separator" data-key="3"></span>
+          <input data-element="Segment" data-key="4" />
+          <span data-element="Separator" data-key="4"></span>
+          <input data-element="Segment" data-key="5" />
+          <span data-element="Separator" data-key="5"></span>
+        </span>
+        <button data-element="Clear">×</button>
+        <button data-element="Trigger"></button>
+      </div>
+      <input type="hidden" data-element="HiddenInput" name="trip" />
+      <input type="hidden" data-element="EndHiddenInput" name="trip" />
+      <p data-element="Description">Two dates, or a preset.</p>
+      <div data-element="Popover">
+        <div class="presets">
+          <button data-element="Preset" data-key="month">This month</button>
+          <button data-element="Preset" data-key="year">This year</button>
+        </div>
+        <div data-element="Calendar">
+          <button data-element="Previous">‹</button>
+          <h2 data-element="Heading"></h2>
+          <button data-element="Next">›</button>
+          <table data-element="Grid" data-key="0">
+            <thead>
+              <tr>
+                <th data-element="Weekday" data-key="0"></th>
+                <th data-element="Weekday" data-key="1"></th>
+                <th data-element="Weekday" data-key="2"></th>
+                <th data-element="Weekday" data-key="3"></th>
+                <th data-element="Weekday" data-key="4"></th>
+                <th data-element="Weekday" data-key="5"></th>
+                <th data-element="Weekday" data-key="6"></th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr data-element="Week" data-key="0">
+                <td data-element="Day" data-key="0">
+                  <span data-element="DayNumber" data-key="0"></span>
+                </td>
+                <td data-element="Day" data-key="1">
+                  <span data-element="DayNumber" data-key="1"></span>
+                </td>
+                <td data-element="Day" data-key="2">
+                  <span data-element="DayNumber" data-key="2"></span>
+                </td>
+                <td data-element="Day" data-key="3">
+                  <span data-element="DayNumber" data-key="3"></span>
+                </td>
+                <td data-element="Day" data-key="4">
+                  <span data-element="DayNumber" data-key="4"></span>
+                </td>
+                <td data-element="Day" data-key="5">
+                  <span data-element="DayNumber" data-key="5"></span>
+                </td>
+                <td data-element="Day" data-key="6">
+                  <span data-element="DayNumber" data-key="6"></span>
+                </td>
+              </tr>
+              <tr data-element="Week" data-key="1">
+                <td data-element="Day" data-key="7">
+                  <span data-element="DayNumber" data-key="7"></span>
+                </td>
+                <td data-element="Day" data-key="8">
+                  <span data-element="DayNumber" data-key="8"></span>
+                </td>
+                <td data-element="Day" data-key="9">
+                  <span data-element="DayNumber" data-key="9"></span>
+                </td>
+                <td data-element="Day" data-key="10">
+                  <span data-element="DayNumber" data-key="10"></span>
+                </td>
+                <td data-element="Day" data-key="11">
+                  <span data-element="DayNumber" data-key="11"></span>
+                </td>
+                <td data-element="Day" data-key="12">
+                  <span data-element="DayNumber" data-key="12"></span>
+                </td>
+                <td data-element="Day" data-key="13">
+                  <span data-element="DayNumber" data-key="13"></span>
+                </td>
+              </tr>
+              <tr data-element="Week" data-key="2">
+                <td data-element="Day" data-key="14">
+                  <span data-element="DayNumber" data-key="14"></span>
+                </td>
+                <td data-element="Day" data-key="15">
+                  <span data-element="DayNumber" data-key="15"></span>
+                </td>
+                <td data-element="Day" data-key="16">
+                  <span data-element="DayNumber" data-key="16"></span>
+                </td>
+                <td data-element="Day" data-key="17">
+                  <span data-element="DayNumber" data-key="17"></span>
+                </td>
+                <td data-element="Day" data-key="18">
+                  <span data-element="DayNumber" data-key="18"></span>
+                </td>
+                <td data-element="Day" data-key="19">
+                  <span data-element="DayNumber" data-key="19"></span>
+                </td>
+                <td data-element="Day" data-key="20">
+                  <span data-element="DayNumber" data-key="20"></span>
+                </td>
+              </tr>
+              <tr data-element="Week" data-key="3">
+                <td data-element="Day" data-key="21">
+                  <span data-element="DayNumber" data-key="21"></span>
+                </td>
+                <td data-element="Day" data-key="22">
+                  <span data-element="DayNumber" data-key="22"></span>
+                </td>
+                <td data-element="Day" data-key="23">
+                  <span data-element="DayNumber" data-key="23"></span>
+                </td>
+                <td data-element="Day" data-key="24">
+                  <span data-element="DayNumber" data-key="24"></span>
+                </td>
+                <td data-element="Day" data-key="25">
+                  <span data-element="DayNumber" data-key="25"></span>
+                </td>
+                <td data-element="Day" data-key="26">
+                  <span data-element="DayNumber" data-key="26"></span>
+                </td>
+                <td data-element="Day" data-key="27">
+                  <span data-element="DayNumber" data-key="27"></span>
+                </td>
+              </tr>
+              <tr data-element="Week" data-key="4">
+                <td data-element="Day" data-key="28">
+                  <span data-element="DayNumber" data-key="28"></span>
+                </td>
+                <td data-element="Day" data-key="29">
+                  <span data-element="DayNumber" data-key="29"></span>
+                </td>
+                <td data-element="Day" data-key="30">
+                  <span data-element="DayNumber" data-key="30"></span>
+                </td>
+                <td data-element="Day" data-key="31">
+                  <span data-element="DayNumber" data-key="31"></span>
+                </td>
+                <td data-element="Day" data-key="32">
+                  <span data-element="DayNumber" data-key="32"></span>
+                </td>
+                <td data-element="Day" data-key="33">
+                  <span data-element="DayNumber" data-key="33"></span>
+                </td>
+                <td data-element="Day" data-key="34">
+                  <span data-element="DayNumber" data-key="34"></span>
+                </td>
+              </tr>
+              <tr data-element="Week" data-key="5">
+                <td data-element="Day" data-key="35">
+                  <span data-element="DayNumber" data-key="35"></span>
+                </td>
+                <td data-element="Day" data-key="36">
+                  <span data-element="DayNumber" data-key="36"></span>
+                </td>
+                <td data-element="Day" data-key="37">
+                  <span data-element="DayNumber" data-key="37"></span>
+                </td>
+                <td data-element="Day" data-key="38">
+                  <span data-element="DayNumber" data-key="38"></span>
+                </td>
+                <td data-element="Day" data-key="39">
+                  <span data-element="DayNumber" data-key="39"></span>
+                </td>
+                <td data-element="Day" data-key="40">
+                  <span data-element="DayNumber" data-key="40"></span>
+                </td>
+                <td data-element="Day" data-key="41">
+                  <span data-element="DayNumber" data-key="41"></span>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <button data-element="Close">Close</button>
+      </div>
+    </div>
+  </uni-date-picker>
 </div>
 <output id="log">Pick a date, or type one.</output>

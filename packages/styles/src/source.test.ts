@@ -138,6 +138,8 @@ const UNIARIA_STATES = new Set([
   'in-range',
   'range-start',
   'range-end',
+  // A date picker with two dates (DatePicker spec).
+  'range',
 ]);
 
 /** Attributes the consumer writes, which the styles read. */

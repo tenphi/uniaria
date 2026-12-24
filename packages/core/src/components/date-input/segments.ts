@@ -67,6 +67,7 @@ export interface SegmentModel {
     cycle: HourCycle,
     min: string | undefined,
     max: string | undefined,
+    today?: string,
   ): Fields;
   /** The segments of 12 hours as those of 24, or the other way. */
   recast(fields: Fields, from: HourCycle, to: HourCycle): Fields;

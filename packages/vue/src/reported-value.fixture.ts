@@ -8,7 +8,11 @@ import type {
   CalendarSelectionMode,
   CalendarValue,
 } from '@uniaria/core/calendar';
-import type { DatePickerValue } from '@uniaria/core/date-picker';
+import type {
+  DatePickerSelectionMode,
+  DatePickerValue,
+  DatePickerValueOf,
+} from '@uniaria/core/date-picker';
 import type { SliderValue } from '@uniaria/core/slider';
 import { ref } from 'vue';
 
@@ -17,6 +21,7 @@ import { useDatePicker } from './date-picker';
 import { useSlider } from './slider';
 
 declare const mode: CalendarSelectionMode;
+declare const pickerMode: DatePickerSelectionMode;
 
 export function setupCalendars() {
   const date = ref<string | null>(null);
@@ -65,12 +70,36 @@ export function setupDatePickers() {
   }));
   useDatePicker({ onValueChange: (next) => (date.value = next) });
 
-  // The wide type goes on working.
+  const trip = ref<DatePickerValueOf<'range'>>(null);
+  useDatePicker(() => ({
+    selectionMode: 'range',
+    value: trip.value,
+    onValueChange: (next) => (trip.value = next),
+  }));
+
+  // The wide type goes on working, in every mode.
   const any = ref<DatePickerValue>(null);
   useDatePicker(() => ({
     value: any.value,
     onValueChange: (next) => (any.value = next),
   }));
+  useDatePicker(() => ({
+    selectionMode: 'range',
+    value: any.value,
+    onValueChange: (next) => (any.value = next),
+  }));
+  useDatePicker(() => ({
+    selectionMode: pickerMode,
+    value: any.value,
+    onValueChange: (next) => (any.value = next),
+  }));
+  useDatePicker(() => ({
+    selectionMode: 'range',
+    // @ts-expect-error A range isn't one date.
+    onValueChange: (next) => (date.value = next),
+  }));
+  // @ts-expect-error Several dates are a calendar's.
+  useDatePicker({ selectionMode: 'multiple' });
   useDatePicker();
 }
 

@@ -1033,6 +1033,10 @@ export const calendar = defineBehavior({
       },
       /** The day Tab lands on, which takes focus as it opens. */
       focusTarget,
+      dropRange: range.drop,
+      today,
+      /** Whether a range may run from one day to the other, by its rules. */
+      allowsRange: range.allows,
       onPicked: (listener: () => void) => void (onPicked = listener),
       /** Sets the value as picks would: the agent bridge's path. */
       setValue(given: unknown): boolean {

@@ -4,24 +4,35 @@
  * holds, there as the button gets focus or late.
  */
 
+import type {
+  DatePickerSelectionMode,
+  DatePickerValueOf,
+} from '@uniaria/core/date-picker';
 import { keyboard, pointer, releaseInput } from '@uniaria/testing/browser';
 import { StrictMode, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot, hydrateRoot } from 'react-dom/client';
 import type { Root } from 'react-dom/client';
 import { renderToString } from 'react-dom/server';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { useDatePicker } from './date-picker';
 
-type Props = Parameters<typeof useDatePicker>[0];
+type Props<M extends DatePickerSelectionMode> = NonNullable<
+  Parameters<typeof useDatePicker<M>>[0]
+>;
 
 const range = (length: number) =>
   Array.from({ length }, (_, index) => String(index));
 
 let root: Root | undefined;
 
-function Due(props: Props) {
+/** With `end`, a range's end from that place on; and presets by key. */
+function Due<M extends DatePickerSelectionMode = 'single'>({
+  end,
+  keys = [],
+  ...props
+}: Props<M> & { end?: number; keys?: readonly string[] }) {
   const { parts, getItemProps } = useDatePicker({
     today: '2026-12-23',
     ...props,
@@ -38,9 +49,25 @@ function Due(props: Props) {
             </span>
           ))}
         </span>
+        {end !== undefined && (
+          <span {...parts.endInput}>
+            {range(3).map((key) => (
+              <input
+                key={key}
+                {...getItemProps('segment', String(end + Number(key)))}
+              />
+            ))}
+          </span>
+        )}
+        <button {...parts.clear}>×</button>
         <button {...parts.trigger}>▾</button>
       </div>
       <div {...parts.popover}>
+        {keys.map((key) => (
+          <button key={key} {...getItemProps('preset', key)}>
+            {key}
+          </button>
+        ))}
         <div {...parts.calendar}>
           <h2 {...parts.heading} />
           <table {...getItemProps('grid', '0')}>
@@ -217,4 +244,150 @@ it('takes a value its owner stores 300 ms later, and types on meanwhile', async 
     ['11', '15', '2026'],
     segments[1],
   ]);
+});
+
+it('hydrates a range, and takes one its owner stores late', async () => {
+  const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+  // Noted right before the owner stores it, however slow the runner is.
+  const before: string[][] = [];
+  function App() {
+    const [trip, setTrip] = useState<DatePickerValueOf<'range'>>([
+      '2026-12-15',
+      '2026-12-18',
+    ]);
+    return (
+      <Due
+        locale="en-US"
+        selectionMode="range"
+        end={3}
+        value={trip}
+        onValueChange={(next) =>
+          void setTimeout(() => {
+            before.push(texts());
+            setTrip(next);
+          }, 300)
+        }
+      />
+    );
+  }
+  const app = (
+    <StrictMode>
+      <App />
+    </StrictMode>
+  );
+  const container = server(app);
+  expect(texts()).toEqual(['12', '15', '2026', '12', '18', '2026']);
+  root = hydrateRoot(container, app);
+  await expect.poll(() => part('Separator').textContent).toBe('/');
+  part('Trigger').focus();
+  await keyboard.press('Enter');
+  await expect
+    .poll(() => document.activeElement?.ariaLabel)
+    .toMatch(/^Tuesday, December 15/);
+  await keyboard.press('Enter');
+  await keyboard.press('ArrowRight');
+  await keyboard.press('Enter');
+  await expect.poll(() => part('Popover').matches(':popover-open')).toBe(false);
+  await expect.poll(texts).toEqual(['12', '15', '2026', '12', '16', '2026']);
+  // The owner's range showed until it took the other.
+  expect(before).toEqual([['12', '15', '2026', '12', '18', '2026']]);
+  expect(error).not.toHaveBeenCalled();
+});
+
+describe('a range whose owner answers late', () => {
+  const segmentAt = (index: number) =>
+    document.querySelectorAll<HTMLInputElement>('[data-element="Segment"]')[
+      index
+    ]!;
+  const type = async (text: string) => {
+    for (const char of text) await keyboard.press(char);
+  };
+  const presets = [
+    { key: 'week', value: ['2026-12-17', '2026-12-23'] as const },
+  ];
+
+  /** What is reported, and what the owner holds at last. */
+  function mount(
+    initial: DatePickerValueOf<'range'>,
+    delay: number | null = 700,
+  ) {
+    const reported: unknown[] = [];
+    const held: { value: unknown } = { value: initial };
+    function App() {
+      const [trip, setTrip] = useState(initial);
+      held.value = trip;
+      return (
+        <Due
+          locale="en-US"
+          selectionMode="range"
+          end={3}
+          keys={['week']}
+          presets={presets}
+          value={trip}
+          onValueChange={(next) => {
+            reported.push(next);
+            if (delay !== null) setTimeout(() => setTrip(next), delay);
+          }}
+        />
+      );
+    }
+    render(<App />);
+    return { reported, held };
+  }
+
+  it('keeps both dates typed one after the other', async () => {
+    const { reported, held } = mount(null);
+    segmentAt(0).focus();
+    await type('1210202612142026');
+    expect(reported).toEqual([
+      ['2026-12-10', null],
+      ['2026-12-10', '2026-12-14'],
+    ]);
+    await expect.poll(() => held.value).toEqual(['2026-12-10', '2026-12-14']);
+    expect(texts()).toEqual(['12', '10', '2026', '12', '14', '2026']);
+  });
+
+  it('keeps a step of each date', async () => {
+    const { reported, held } = mount(['2026-12-10', '2026-12-14']);
+    segmentAt(1).focus();
+    await keyboard.press('ArrowUp');
+    segmentAt(4).focus();
+    await keyboard.press('ArrowUp');
+    expect(reported.at(-1)).toEqual(['2026-12-11', '2026-12-15']);
+    await expect.poll(() => held.value).toEqual(['2026-12-11', '2026-12-15']);
+  });
+
+  it('clears a date it was only asked for', async () => {
+    const { reported, held } = mount(null);
+    segmentAt(0).focus();
+    await type('12102026');
+    // At once: a mouse may take longer to get there than the owner.
+    part('Clear').click();
+    // Once the owner stores the date: before, no value is no change.
+    await expect.poll(() => reported).toEqual([['2026-12-10', null], null]);
+    await expect.poll(() => held.value).toBe(null);
+    expect(texts()).toEqual(['', '', '', '', '', '']);
+  });
+
+  it('keeps the other date of a preset', async () => {
+    const { reported } = mount(['2026-12-10', '2026-12-14']);
+    await pointer.click(part('Trigger'));
+    await expect.poll(() => part('Preset').checkVisibility()).toBe(true);
+    await pointer.click(part('Preset'));
+    segmentAt(1).focus();
+    await keyboard.press('ArrowUp');
+    expect(reported).toHaveLength(2);
+    expect((reported[1] as string[])[1]).toBe('2026-12-23');
+  });
+
+  it('goes back to the value of an owner that never answers', async () => {
+    const { reported } = mount(null, null);
+    segmentAt(0).focus();
+    await type('12102026');
+    // About a second: then the start shows there is none.
+    await expect.poll(() => texts()[0], { timeout: 3000 }).toBe('');
+    segmentAt(3).focus();
+    await type('12142026');
+    expect(reported.at(-1)).toEqual([null, '2026-12-14']);
+  });
 });

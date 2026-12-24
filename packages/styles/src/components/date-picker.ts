@@ -1,5 +1,6 @@
 import type { Styles } from '@tenphi/tasty';
 
+import { partToggleStyles } from '../shared/close';
 import { fieldStackStyles } from '../shared/field';
 import { boxButtonStyles } from '../shared/input';
 import { chevronStyles } from '../shared/marks';
@@ -7,15 +8,28 @@ import { popupStyles } from '../shared/popup';
 import { calendarStyles } from './calendar';
 import { dateFieldStyles } from './date-field';
 import { selectStyles } from './select';
+import { textFieldStyles } from './text-field';
 
 /** A part's styles as another component has them. */
 const part = (styles: Styles, name: string) => styles[name] as Styles;
+
+/** A date's segments, one of a range's two or the only one. */
+const dateStyles = {
+  display: 'flex',
+  alignItems: 'center',
+  // Left to right in a right-to-left page (UniAria's `dir`), the segments
+  // still sit at the page's start.
+  justifyContent: { '': 'start', ':dir(rtl) & @own([dir="ltr"])': 'end' },
+} satisfies Styles;
 
 /**
  * DatePicker: DateField's box with Combobox's quiet button at its end, and
  * the pickers' popup (`../shared/popup.ts`) with Calendar inside, each part
  * as that component has it. The segments keep the page's start while the
  * button keeps its end, so the start input takes the room between them.
+ * In a range that is the end input, and what stands between the two dates is
+ * the page's own, in the box's text color. The clear button is TextField's,
+ * and a preset is a ToggleButton.
  *
  * The calendar is as wide as its content, so the popup is too, unless the
  * box is wider: the calendar then sits in its middle. It scrolls where the
@@ -34,12 +48,15 @@ export const datePickerStyles: Styles = {
     gap: '.5x',
   },
   StartInput: {
-    display: 'flex',
-    alignItems: 'center',
+    // eslint-disable-next-line tasty/no-style-spread -- both dates of a range
+    ...dateStyles,
+    flexGrow: { '': 1, range: 0 },
+  },
+  EndInput: {
+    // eslint-disable-next-line tasty/no-style-spread -- both dates of a range
+    ...dateStyles,
+    display: { '': false, '!@own([hidden])': 'flex' },
     flexGrow: 1,
-    // Left to right in a right-to-left page (UniAria's `dir`), the segments
-    // still sit at the page's start.
-    justifyContent: { '': 'start', ':dir(rtl) & @own([dir="ltr"])': 'end' },
   },
   Segment: {
     // eslint-disable-next-line tasty/no-style-spread -- DateField's segment
@@ -48,6 +65,10 @@ export const datePickerStyles: Styles = {
   Separator: {
     // eslint-disable-next-line tasty/no-style-spread -- DateField's separator
     ...part(dateFieldStyles, 'Separator'),
+  },
+  Clear: {
+    // eslint-disable-next-line tasty/no-style-spread -- TextField's clear button
+    ...textFieldStyles.Clear,
   },
   Trigger: {
     // eslint-disable-next-line tasty/no-style-spread -- the shared button in the box
@@ -88,6 +109,10 @@ export const datePickerStyles: Styles = {
     // eslint-disable-next-line tasty/no-style-spread -- Select's, hidden until it has focus
     ...selectStyles.Close,
     alignSelf: 'stretch',
+  },
+  Preset: {
+    // eslint-disable-next-line tasty/no-style-spread -- ToggleButton's look, on the part's own state
+    ...partToggleStyles,
   },
 
   Calendar: {

@@ -263,11 +263,11 @@ export const dateModel: SegmentModel = {
     isDatePart(type)
       ? { ...fields, [type]: numberFrom(type, text, todayIn()) }
       : takeTime(fields, type, text, cycle),
-  step(fields, type, delta, cycle, min, max) {
+  step(fields, type, delta, cycle, min, max, today = todayIn()) {
     if (!isDatePart(type)) return stepTime(fields, type, delta, cycle);
     // An empty one starts at today, within the limits.
     const start = fieldsOf(
-      clampDate(todayIn(), min?.slice(0, 10), max?.slice(0, 10)),
+      clampDate(today, min?.slice(0, 10), max?.slice(0, 10)),
     )[type]!;
     return { ...fields, [type]: stepField(fields, type, delta, start) };
   },

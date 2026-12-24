@@ -47,6 +47,28 @@ it('has the days on the server when it starts open', () => {
   );
 });
 
+it('has both dates of a range on the server, a time and presets', () => {
+  const picker = mount({
+    ...BASE,
+    selectionMode: 'range',
+    granularity: 'minute',
+    defaultTime: '["09:00", "18:00"]',
+    defaultValue: ['2026-12-17T09:00', '2026-12-23T18:00:00'],
+    presets: [{ key: 'week', value: (today) => ['2026-12-17', today] }],
+    name: 'trip',
+  });
+  const parts = picker.connect();
+  expect(parts.endHiddenInput.properties?.value).toBe('2026-12-23T18:00:00');
+  expect(parts.endInput.attrs.role).toBe('group');
+  expect(picker.connectItem('segment', '1').properties?.value).toBe('17');
+  // The end starts at 7, whether there are seconds or not.
+  expect(picker.connectItem('segment', '8').properties?.value).toBe('23');
+  // The same time, written shorter.
+  expect(picker.connectItem('preset', 'week').attrs['aria-pressed']).toBe(
+    'true',
+  );
+});
+
 it('works out no day again for what is typed while it is closed', () => {
   // Each day that is written asks whether it can be picked.
   const unavailableDates = vi.fn(() => false);

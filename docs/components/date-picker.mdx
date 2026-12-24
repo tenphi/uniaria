@@ -1,6 +1,6 @@
 ---
 title: DatePicker
-description: A date typed in segments, or picked from a calendar that a button opens, with limits, unavailable dates and form support.
+description: A date or a range typed in segments, or picked from a calendar that a button opens, with times, presets, limits, unavailable dates and form support.
 ---
 
 import { Preview, Tab, Tabs } from '@tenphi/cookbook/components';
@@ -29,7 +29,8 @@ It follows the WAI-ARIA
   javascript={javascript}
 />
 
-It holds one date. For several dates, use [Calendar](./calendar.mdx).
+It holds one date, [a range](#a-range) or [a date with a time](#with-a-time). For
+several dates, use [Calendar](./calendar.mdx).
 
 ## Usage
 
@@ -242,10 +243,170 @@ the calendar.
 - **A pick** sets the value, closes the calendar and gives focus back to the
   button or the segment it was opened from. So does a pick of the date that is
   there already, which changes nothing. `shouldCloseOnSelect: false` leaves it
-  open.
+  open. A range closes once it has both ends.
 - **A date typed** while the calendar is open shows its month.
 - **Each opening starts over** on the value's month, else on `defaultMonth`, else
   on today's.
+
+### A range
+
+With `selectionMode: 'range'` (`selection-mode="range"`), the value is a pair,
+start first: `['2026-12-08', '2026-12-21']`. In an attribute it is JSON.
+
+Render a second box, `endInput`. Its segments go on counting: `"3"` to `"5"`.
+What stands between the two dates is yours.
+
+<Tabs label="A range">
+<Tab label="React">
+
+```tsx
+const { parts, getItemProps } = useDatePicker({
+  selectionMode: 'range',
+  name: 'trip',
+});
+
+const date = (from: number) =>
+  keys(3, from).map((place) => (
+    <Fragment key={place}>
+      <input {...getItemProps('segment', place)} />
+      <span {...getItemProps('separator', place)} />
+    </Fragment>
+  ));
+
+<div {...parts.wrapper}>
+  <span {...parts.startInput}>{date(0)}</span>
+  <span aria-hidden="true">–</span>
+  <span {...parts.endInput}>{date(3)}</span>
+  <button {...parts.trigger} />
+</div>
+<input {...parts.hiddenInput} />
+<input {...parts.endHiddenInput} />
+```
+
+</Tab>
+<Tab label="Vue">
+
+```vue
+<div v-bind="parts.wrapper">
+  <span v-bind="parts.startInput"><!-- places 0 to 2 --></span>
+  <span aria-hidden="true">–</span>
+  <span v-bind="parts.endInput">
+    <template v-for="place in keys(3, 3)" :key="place">
+      <input v-bind="getItemProps('segment', place)" />
+      <span v-bind="getItemProps('separator', place)" />
+    </template>
+  </span>
+  <button v-bind="parts.trigger" />
+</div>
+<input v-bind="parts.hiddenInput" />
+<input v-bind="parts.endHiddenInput" />
+```
+
+</Tab>
+<Tab label="HTML">
+
+```html
+<uni-date-picker selection-mode="range">
+  <!-- … -->
+  <div data-element="Wrapper">
+    <span data-element="StartInput"><!-- places 0 to 2 --></span>
+    <span aria-hidden="true">–</span>
+    <span data-element="EndInput">
+      <input data-element="Segment" data-key="3" />
+      <span data-element="Separator" data-key="3"></span>
+      <!-- … to 5 -->
+    </span>
+    <button data-element="Trigger"></button>
+  </div>
+  <input type="hidden" data-element="HiddenInput" name="trip" />
+  <input type="hidden" data-element="EndHiddenInput" name="trip" />
+</uni-date-picker>
+```
+
+</Tab>
+</Tabs>
+
+- **The two dates are one row to type in.** A full start goes on to the end, and
+  Backspace and the arrow keys go back.
+- **A range typed halfway** has one `null`: `['2026-12-08', null]`. With both
+  dates empty the value is `null`.
+- **In the calendar,** two presses pick it, in either order, or
+  [a mouse drag](./calendar.mdx#a-range). The value changes once, with both dates.
+  Escape first drops a first end, then closes.
+- **`minDays`, `maxDays` and `allowsUnavailableInRange`** are Calendar's. A typed
+  range that breaks them is kept and shown as invalid. So is an end before its
+  start: the dates aren't swapped under a person's hands.
+- **A form** submits both dates under one `name`, start first.
+
+`startLabel` and `endLabel` name the two groups of segments.
+
+### With a time
+
+`granularity: 'minute'` adds the time's segments, and `'second'` the seconds, as in
+[DateField](./date-field.mdx#a-date-with-a-time). The value is then
+`'2026-12-23T14:30'`. Render the segments DateField needs. A range's end starts at
+`"7"` then, with seconds or without.
+
+- **The calendar picks the day.** The time that was typed stays. With none typed, the
+  day gets `defaultTime`, midnight unless you set it. A range can have two:
+  `defaultTime: ['00:00', '23:59']`.
+- **A time typed halfway is kept,** and `defaultTime` fills in the minutes. AM and PM
+  are never guessed: an hour without them waits for one, and there is no value yet.
+- **A pick leaves the calendar open,** since a time may follow.
+  `shouldCloseOnSelect: true` closes it.
+
+### A clear button
+
+Render a `clear` button in the wrapper. A press empties every segment and moves
+focus to the first one, without opening the calendar.
+
+```tsx
+<button {...parts.clear}>×</button>
+```
+
+It is hidden while there is nothing to clear, and while the picker is read-only or
+disabled. Tab skips it: the keyboard has Backspace. `clearLabel` is its name.
+`actions.clear()` does the same, and moves no focus.
+
+### Presets
+
+`presets` lists dates or ranges to pick with one press. Each has a `key` and a
+`value`: a date, a pair, or a function of today. Render a `preset` button for each,
+inside the popover.
+
+```tsx
+import type { DatePreset } from '@uniaria/core/date-picker';
+import { addDays, startOfMonth } from '@uniaria/core/dates';
+
+const PRESETS: DatePreset[] = [
+  { key: 'week', value: (today) => [addDays(today, -6), today] },
+  { key: 'month', value: (today) => [startOfMonth(today), today] },
+];
+
+const { parts, getItemProps } = useDatePicker({
+  selectionMode: 'range',
+  presets: PRESETS,
+});
+
+<div {...parts.popover}>
+  <button {...getItemProps('preset', 'week')}>Last 7 days</button>
+  <button {...getItemProps('preset', 'month')}>This month</button>
+  <div {...parts.calendar}>{/* … */}</div>
+</div>;
+```
+
+- **A press** sets the value and closes the calendar, unless `shouldCloseOnSelect` is
+  `false`.
+- **The one that is the value** has `aria-pressed="true"` and `data-selected`, also
+  when a person typed it.
+- **One that can't be picked,** such as a range past `maxValue`, is disabled.
+- **One for no date,** such as "Any time", has the value `null`. It empties the picker, and
+  is pressed while there is no value. A function that returns `undefined` leaves its
+  preset disabled.
+- **With a time,** a preset without one gets `defaultTime`.
+- **On the element,** `presets` is a property, not an attribute.
+
+[`@uniaria/core/dates`](../api/dates.md) has the date math.
 
 ### Limits and unavailable dates
 
@@ -263,6 +424,17 @@ them that is nearest to it, or to today.
 const [date, setDate] = useState<string | null>(null);
 const picker = useDatePicker({ value: date, onValueChange: setDate });
 ```
+
+In TypeScript, your state has the shape `selectionMode` gives it:
+
+| `selectionMode` | Your state                                                      |
+| --------------- | --------------------------------------------------------------- |
+| `'single'`      | `string \| null`                                                |
+| `'range'`       | `readonly [start: string \| null, end: string \| null] \| null` |
+
+`DatePickerValueOf<'range'>` from `@uniaria/core/date-picker` is short for the
+second one, and `DatePickerValue` covers both. A date in the pair is `null` while
+only the other one is typed.
 
 A value may come late, or never, as [DateField's](./date-field.mdx#controlled-value). A pick closes the calendar at
 once, whether you take the date or not. The segments and the button always show
@@ -293,40 +465,49 @@ under its `name`, and a [Form](./form.mdx) checks it, with the same messages.
 
 Parts with a key take it in `getItemProps(part, key)`, or as `data-key`.
 
-| Part                                                               | Element                 | Notes                                                                                                                                  |
-| ------------------------------------------------------------------ | ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| `root`                                                             | any; usually `div`      | The outermost element.                                                                                                                 |
-| `label`                                                            | any; usually `span`     | Names the group and the dialog. A press on it focuses the first empty segment, else the first.                                         |
-| `wrapper`                                                          | any; usually `div`      | The box around the segments and the button. Gets `role="group"` with its name. The calendar is placed against it.                      |
-| `startInput`                                                       | any; usually `span`     | Always render it, around the segments alone. In Hebrew, Persian and Urdu it gets `dir="ltr"`, and the button stays on the page's side. |
-| `segment`, `separator` (key)                                       | `input`, `span`         | [DateField's](./date-field.mdx#anatomy), `"0"` to `"2"`.                                                                               |
-| `hiddenInput`                                                      | `<input type="hidden">` | Optional. What a native form submits.                                                                                                  |
-| `trigger`                                                          | `button`                | Gets `aria-haspopup="dialog"`, `aria-expanded`, `aria-controls` and a name: `buttonLabel`, then the date. Give it an icon.             |
-| `popover`                                                          | any; usually `div`      | Gets `role="dialog"`, named by the label. Hidden while closed.                                                                         |
-| `close`                                                            | `button`                | Optional, and wanted for touch screen readers: see [Usage](#usage).                                                                    |
-| `arrow`                                                            | any                     | Optional. Points at the box, as [Popover's](./popover.mdx).                                                                            |
-| `calendar`                                                         | any; usually `div`      | Calendar's root. It has no role here, since the dialog has the name.                                                                   |
-| `previous`, `heading`, `next`, `monthSelect`, `yearSelect`         | as Calendar's           | [Calendar's](./calendar.mdx#anatomy).                                                                                                  |
-| `grid`, `gridHeading`, `weekday`, `week`, `day`, `dayNumber` (key) | as Calendar's           | [Calendar's](./calendar.mdx#anatomy).                                                                                                  |
-| `description`, `error`, `errorText`                                | any                     | As [Field's](./field.mdx).                                                                                                             |
+| Part                                                               | Element                 | Notes                                                                                                                                                                                                                                                                 |
+| ------------------------------------------------------------------ | ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `root`                                                             | any; usually `div`      | The outermost element.                                                                                                                                                                                                                                                |
+| `label`                                                            | any; usually `span`     | Names the group and the dialog. A press on it focuses the first empty segment, else the first.                                                                                                                                                                        |
+| `wrapper`                                                          | any; usually `div`      | The box around the segments and the button. Gets `role="group"` with its name. The calendar is placed against it.                                                                                                                                                     |
+| `startInput`, `endInput`                                           | any; usually `span`     | One per date, around its segments alone. Always render `startInput`. In [a range](#a-range) each gets `role="group"` and its name, and `endInput` is `hidden` without one. In Hebrew, Persian and Urdu they get `dir="ltr"`, and the button stays on the page's side. |
+| `segment`, `separator` (key)                                       | `input`, `span`         | [DateField's](./date-field.mdx#anatomy), `"0"` to `"2"`. A range's end starts at `"3"`, or at `"7"` with a time.                                                                                                                                                      |
+| `hiddenInput`, `endHiddenInput`                                    | `<input type="hidden">` | Optional. What a native form submits, one per date.                                                                                                                                                                                                                   |
+| `trigger`                                                          | `button`                | Gets `aria-haspopup="dialog"`, `aria-expanded`, `aria-controls` and a name: `buttonLabel`, then the date. Give it an icon.                                                                                                                                            |
+| `clear`                                                            | `button`                | Optional. [A clear button](#a-clear-button), named by `clearLabel`.                                                                                                                                                                                                   |
+| `popover`                                                          | any; usually `div`      | Gets `role="dialog"`, named by the label. Hidden while closed.                                                                                                                                                                                                        |
+| `close`                                                            | `button`                | Optional, and wanted for touch screen readers: see [Usage](#usage).                                                                                                                                                                                                   |
+| `arrow`                                                            | any                     | Optional. Points at the box, as [Popover's](./popover.mdx).                                                                                                                                                                                                           |
+| `calendar`                                                         | any; usually `div`      | Calendar's root. It has no role here, since the dialog has the name.                                                                                                                                                                                                  |
+| `previous`, `heading`, `next`, `monthSelect`, `yearSelect`         | as Calendar's           | [Calendar's](./calendar.mdx#anatomy).                                                                                                                                                                                                                                 |
+| `grid`, `gridHeading`, `weekday`, `week`, `day`, `dayNumber` (key) | as Calendar's           | [Calendar's](./calendar.mdx#anatomy).                                                                                                                                                                                                                                 |
+| `preset` (key)                                                     | `button`                | Optional. [A preset](#presets), by its `key`.                                                                                                                                                                                                                         |
+| `description`, `error`, `errorText`                                | any                     | As [Field's](./field.mdx).                                                                                                                                                                                                                                            |
 
 ## Props
 
 [DateField's](./date-field.mdx#props) and these:
 
-| Prop                           | Attribute                                         | Type                                        | Default                       | Description                                                                              |
-| ------------------------------ | ------------------------------------------------- | ------------------------------------------- | ----------------------------- | ---------------------------------------------------------------------------------------- |
-| `isOpen` / `defaultOpen`       | `default-open`; the `isOpen` property controls it | `boolean`                                   | `false`                       | Whether the calendar is open. Changes come from `openChange`.                            |
-| `shouldOpenOnPress`            | `open-on-press`                                   | `boolean`                                   | `false`                       | A press on the segments, or typing in them, opens the calendar too.                      |
-| `shouldCloseOnSelect`          | `close-on-select`                                 | `boolean`                                   | `true`                        | A pick closes the calendar.                                                              |
-| `buttonLabel`                  | `button-label`                                    | `string`                                    | `'Choose date'`               | The button's name. The date follows it.                                                  |
-| `positionArea`                 | `position-area`                                   | `string`                                    | `'block-end span-inline-end'` | Where the calendar goes, as [Popover's](./popover.mdx).                                  |
-| `positionTryFallbacks`         | `position-try-fallbacks`                          | `string`                                    | `'flip-block, flip-inline'`   | Where it goes when it doesn't fit.                                                       |
-| `shouldCloseOnInteractOutside` | — (property only)                                 | `(target: Element) => boolean`              | —                             | Return `false` to keep it open for a press on `target`.                                  |
-| `shouldBlockOutsidePress`      | `block-outside-press`                             | `boolean \| ((target: Element) => boolean)` | `true`                        | A press outside that closes it does nothing else. Opened from the field, it always acts. |
+| Prop                           | Attribute                                                 | Type                                                          | Default                       | Description                                                                                 |
+| ------------------------------ | --------------------------------------------------------- | ------------------------------------------------------------- | ----------------------------- | ------------------------------------------------------------------------------------------- |
+| `selectionMode`                | `selection-mode`                                          | `'single' \| 'range'`                                         | `'single'`                    | One date, or [a range](#a-range).                                                           |
+| `value` / `defaultValue`       | `default-value`; the `value` property makes it controlled | `string \| readonly [string \| null, string \| null] \| null` | `null`                        | A date, or a range's pair (JSON in the attribute). Changes come from `valueChange`.         |
+| `isOpen` / `defaultOpen`       | `default-open`; the `isOpen` property controls it         | `boolean`                                                     | `false`                       | Whether the calendar is open. Changes come from `openChange`.                               |
+| `shouldOpenOnPress`            | `open-on-press`                                           | `boolean`                                                     | `false`                       | A press on the segments, or typing in them, opens the calendar too.                         |
+| `shouldCloseOnSelect`          | `close-on-select`                                         | `boolean`                                                     | `true`, `false` with a time   | A pick closes the calendar.                                                                 |
+| `buttonLabel`                  | `button-label`                                            | `string`                                                      | `'Choose date'`               | The button's name. The date follows it.                                                     |
+| `startLabel`, `endLabel`       | `start-label`, `end-label`                                | `string`                                                      | `'Start date'`, `'End date'`  | The names of a range's two groups of segments.                                              |
+| `clearLabel`                   | `clear-label`                                             | `string`                                                      | `'Clear'`                     | The clear button's name.                                                                    |
+| `defaultTime`                  | `default-time`                                            | `string \| readonly [string, string]`                         | `'00:00'`                     | The time a picked day gets while none is typed. A pair for a range (JSON in the attribute). |
+| `presets`                      | — (property only)                                         | `readonly DatePreset[]`                                       | `[]`                          | [Presets](#presets).                                                                        |
+| `positionArea`                 | `position-area`                                           | `string`                                                      | `'block-end span-inline-end'` | Where the calendar goes, as [Popover's](./popover.mdx).                                     |
+| `positionTryFallbacks`         | `position-try-fallbacks`                                  | `string`                                                      | `'flip-block, flip-inline'`   | Where it goes when it doesn't fit.                                                          |
+| `shouldCloseOnInteractOutside` | — (property only)                                         | `(target: Element) => boolean`                                | —                             | Return `false` to keep it open for a press on `target`.                                     |
+| `shouldBlockOutsidePress`      | `block-outside-press`                                     | `boolean \| ((target: Element) => boolean)`                   | `true`                        | A press outside that closes it does nothing else. Opened from the field, it always acts.    |
 
 And [Calendar's](./calendar.mdx#props) `month` and `defaultMonth`,
-`visibleMonths`, `shouldPageByMonth`, `allowsEmpty`, `weekStartsOn`,
+`visibleMonths`, `shouldPageByMonth`, `minDays`, `maxDays`,
+`allowsUnavailableInRange`, `rangeEndPrompt`, `allowsEmpty`, `weekStartsOn`,
 `weekdayFormat`, `hasAdjacentDays`, `hasFixedWeeks`, `today`, `timeZone`,
 `previousLabel`, `nextLabel`, `monthLabel`, `yearLabel` and `selectedLabel`.
 
@@ -335,14 +516,14 @@ nothing. `isDisabled` closes it.
 
 ## Events
 
-| Event         | Callback prop   | Detail           | When                                                            |
-| ------------- | --------------- | ---------------- | --------------------------------------------------------------- |
-| `valuechange` | `onValueChange` | `string \| null` | A day is picked, or typing makes another date or none.          |
-| `openchange`  | `onOpenChange`  | `boolean`        | The calendar should open or close.                              |
-| `monthchange` | `onMonthChange` | `string`         | Another month should show: a page, a typed date, or an opening. |
+| Event         | Callback prop   | Detail            | When                                                              |
+| ------------- | --------------- | ----------------- | ----------------------------------------------------------------- |
+| `valuechange` | `onValueChange` | `DatePickerValue` | A day or a range is picked, or typing makes another date or none. |
+| `openchange`  | `onOpenChange`  | `boolean`         | The calendar should open or close.                                |
+| `monthchange` | `onMonthChange` | `string`          | Another month should show: a page, a typed date, or an opening.   |
 
-The callbacks get `(value, details)`. A value's reason is `option` for a pick,
-else [DateField's](./date-field.mdx#events). `openChange` has `trigger` (the
+The callbacks get `(value, details)`. A value's reason is `option` for a pick
+or a preset, `clear` for the clear button, else [DateField's](./date-field.mdx#events). `openChange` has `trigger` (the
 button, a press on the field, Alt + Arrow Down), `input` (typing), `option` (a
 pick), `commit` (Enter in a segment), `escape`, `outside`, `close`, `blur`,
 `scroll` and `action`. See [Why a value
@@ -354,17 +535,19 @@ changed](../guide/state.md#why-a-value-changed).
 | ------------------------------------ | -------------------------------------------------------------- |
 | `open()`                             | Opens the calendar as the button does. Nothing while disabled. |
 | `close()`                            | Closes it and gives focus back.                                |
+| `clear()`                            | Empties the value and what is typed. Focus stays.              |
 | `previous()`, `next()`, `showDate()` | [Calendar's](./calendar.mdx#actions), while it is open.        |
 
 ## State
 
 [DateField's](./date-field.mdx#state), where `isFocusWithin` counts the calendar
-too, and:
+too, `segments` has a range's both dates, and:
 
-| Field                                                     | Type      | Meaning                             |
-| --------------------------------------------------------- | --------- | ----------------------------------- |
-| `isOpen`                                                  | `boolean` | The calendar is open.               |
-| `month`, `heading`, `dates`, `canGoPrevious`, `canGoNext` |           | [Calendar's](./calendar.mdx#state). |
+| Field                                                     | Type                        | Meaning                                                                 |
+| --------------------------------------------------------- | --------------------------- | ----------------------------------------------------------------------- |
+| `isOpen`                                                  | `boolean`                   | The calendar is open.                                                   |
+| `problem`                                                 | `DatePickerProblem \| null` | DateField's, and for a range `rangeReversed`, `tooShort` and `tooLong`. |
+| `month`, `heading`, `dates`, `canGoPrevious`, `canGoNext` |                             | [Calendar's](./calendar.mdx#state).                                     |
 
 To render something from state, select it. The component then renders only when
 that value changes:
@@ -375,14 +558,16 @@ const isOpen = useDatePickerState(picker, (state) => state.isOpen);
 
 ## Styling
 
-| Attribute                                            | On                       | When                                                               |
-| ---------------------------------------------------- | ------------------------ | ------------------------------------------------------------------ |
-| `data-uni="date-picker"`                             | root                     | Always.                                                            |
-| `data-element`                                       | every other part         | Always.                                                            |
-| `data-open`, `data-exiting`                          | every part without a key | The calendar is open, or closing.                                  |
-| `data-entering`, `data-placement`                    | popover, arrow           | [Popover's](./popover.mdx).                                        |
-| `data-hovered`, `data-focused`, `data-focus-visible` | the field's parts        | The box is hovered; focus is in a segment. On the button, its own. |
-| DateField's and Calendar's                           | their parts              | As on their pages.                                                 |
+| Attribute                                                        | On                       | When                                                               |
+| ---------------------------------------------------------------- | ------------------------ | ------------------------------------------------------------------ |
+| `data-uni="date-picker"`                                         | root                     | Always.                                                            |
+| `data-element`                                                   | every other part         | Always.                                                            |
+| `data-open`, `data-exiting`                                      | every part without a key | The calendar is open, or closing.                                  |
+| `data-entering`, `data-placement`                                | popover, arrow           | [Popover's](./popover.mdx).                                        |
+| `data-hovered`, `data-focused`, `data-focus-visible`             | the field's parts        | The box is hovered; focus is in a segment. On the button, its own. |
+| `data-range`                                                     | root, wrapper            | It holds a range.                                                  |
+| `data-selected`, `data-hovered`, `data-pressed`, `data-disabled` | preset                   | It is the value; hovered; pressed; it can't be picked.             |
+| DateField's and Calendar's                                       | their parts              | As on their pages.                                                 |
 
 `--anchor-width`, `--available-width` and `--available-height` are on the popover.
 
@@ -391,20 +576,22 @@ const isOpen = useDatePickerState(picker, (state) => state.isOpen);
 The optional [`@uniaria/styles`](../guide/default-styles.md) package styles every
 part, as in the demo above, whose CSS tab holds only the page's layout. It draws
 a chevron on the button, so leave the button empty there, and keeps the Close
-button hidden until it has focus.
+button hidden until it has focus. A preset looks like a
+[ToggleButton](./toggle-button.mdx).
 
 ## Keyboard
 
 [DateField's](./date-field.mdx#keyboard) keys in the segments and
 [Calendar's](./calendar.mdx#keyboard) in the grid, and:
 
-| Key             | Where                   | Behavior                                                                         |
-| --------------- | ----------------------- | -------------------------------------------------------------------------------- |
-| Alt + ArrowDown | a segment               | Opens the calendar, and moves focus into it.                                     |
-| Enter, Space    | the button              | Opens or closes the calendar.                                                    |
-| Escape          | the calendar, a segment | Closes the calendar. A dialog around stays open.                                 |
-| Enter           | a segment               | Takes the date, closes the calendar and submits the form.                        |
-| Tab             | the calendar            | Goes round inside. Opened from the field, goes on past the picker, which closes. |
+| Key                   | Where                   | Behavior                                                                                               |
+| --------------------- | ----------------------- | ------------------------------------------------------------------------------------------------------ |
+| Alt + ArrowDown       | a segment               | Opens the calendar, and moves focus into it.                                                           |
+| Enter, Space          | the button              | Opens or closes the calendar.                                                                          |
+| Escape                | the calendar, a segment | Closes the calendar. In a range's calendar, drops a first end before that. A dialog around stays open. |
+| ArrowRight, ArrowLeft | a range's segments      | Go from one date to the other, too.                                                                    |
+| Enter                 | a segment               | Takes the date, closes the calendar and submits the form.                                              |
+| Tab                   | the calendar            | Goes round inside. Opened from the field, goes on past the picker, which closes.                       |
 
 ## Accessibility
 
@@ -419,9 +606,12 @@ button hidden until it has focus.
   `shouldOpenOnPress` is off by default.
 - **Spoken output.** "group, Due date", "button, Choose date, Wednesday, December
   23, 2026, not expanded, has popup dialog", and open, "dialog, Due date".
+- **In a range,** each date is a group of its own: "group, Start date". Which date is
+  invalid shows on its own segments.
 - **Agents.** The [agent bridge](../guide/agents.md#components) lists it as
   `date-picker`, with its `value` and `open`, and takes `setValue`, `clear` and
-  `setOpen`. `setValue` refuses a date a person couldn't pick.
+  `setOpen`. `setValue` takes a date or a pair, and refuses
+  one a person couldn't pick.
 
 ## Compared with other libraries
 

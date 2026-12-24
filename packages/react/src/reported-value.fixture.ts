@@ -8,7 +8,11 @@ import type {
   CalendarSelectionMode,
   CalendarValue,
 } from '@uniaria/core/calendar';
-import type { DatePickerValue } from '@uniaria/core/date-picker';
+import type {
+  DatePickerSelectionMode,
+  DatePickerValue,
+  DatePickerValueOf,
+} from '@uniaria/core/date-picker';
 import type { SliderValue } from '@uniaria/core/slider';
 import { useState } from 'react';
 import { expectTypeOf } from 'vitest';
@@ -18,6 +22,7 @@ import { useDatePicker } from './date-picker';
 import { useSlider } from './slider';
 
 declare const mode: CalendarSelectionMode;
+declare const pickerMode: DatePickerSelectionMode;
 
 export function useCalendars() {
   const [date, setDate] = useState<string | null>(null);
@@ -67,10 +72,24 @@ export function useCalendars() {
 export function useDatePickers() {
   const [date, setDate] = useState<string | null>(null);
   useDatePicker({ value: date, onValueChange: setDate });
+  useDatePicker({ onValueChange: setDate, selectionMode: 'single' });
 
-  // The wide type goes on working.
+  const [trip, setTrip] = useState<DatePickerValueOf<'range'>>(null);
+  useDatePicker({
+    selectionMode: 'range',
+    value: trip,
+    onValueChange: setTrip,
+  });
+
+  // The wide type goes on working, in every mode.
   const [any, setAny] = useState<DatePickerValue>(null);
   useDatePicker({ value: any, onValueChange: setAny });
+  useDatePicker({ selectionMode: 'range', value: any, onValueChange: setAny });
+  useDatePicker({
+    selectionMode: pickerMode,
+    value: any,
+    onValueChange: setAny,
+  });
 
   useDatePicker({
     onValueChange: (next, details) => {
@@ -78,6 +97,20 @@ export function useDatePickers() {
       expectTypeOf(details.reason).toBeString();
     },
   });
+  useDatePicker({
+    // The mode may come after the callback.
+    onValueChange: (next) => {
+      // A date is missing while only the other one is typed.
+      expectTypeOf(next).toEqualTypeOf<
+        readonly [start: string | null, end: string | null] | null
+      >();
+    },
+    selectionMode: 'range',
+  });
+  // @ts-expect-error A range isn't one date.
+  useDatePicker({ selectionMode: 'range', onValueChange: setDate });
+  // @ts-expect-error Several dates are a calendar's.
+  useDatePicker({ selectionMode: 'multiple' });
   useDatePicker();
 }
 

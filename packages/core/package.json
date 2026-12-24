@@ -243,6 +243,11 @@
       "types": "./dist/async-options/index.d.ts",
       "default": "./dist/async-options/index.js"
     },
+    "./dates": {
+      "uniaria-source": "./src/dates/index.ts",
+      "types": "./dist/dates/index.d.ts",
+      "default": "./dist/dates/index.js"
+    },
     "./gesture": {
       "uniaria-source": "./src/gesture/index.ts",
       "types": "./dist/gesture/index.d.ts",
