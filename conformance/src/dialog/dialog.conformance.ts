@@ -1013,6 +1013,41 @@ export const dialogConformance = defineConformance<DialogProps, DialogState>(
       );
 
       scenario(
+        'waits for an animation of its content that the close turns around',
+        async ({ mount }) => {
+          // One `@keyframes` for both ways is one animation: closing while
+          // the content still comes in reverses it, and starts none.
+          const mounted = await mount({
+            template: confirm({
+              head: [
+                h(
+                  'style',
+                  null,
+                  `@keyframes uni-conformance-in { from { opacity: 0 } }
+                   dialog p { animation: uni-conformance-in ${HELD_EXIT}ms linear both }
+                   dialog[data-exiting] p { animation-direction: reverse }`,
+                ),
+              ],
+            }),
+            props: { isOpen: true },
+          });
+          const dialog = root(mounted);
+          await expect.poll(() => isModal(dialog)).toBe(true);
+          await expect
+            .poll(() => dialog.getAnimations({ subtree: true }).length)
+            .toBe(1);
+
+          await mounted.setProps({ isOpen: false });
+          await pause(EXIT / 4);
+          expect(isModal(dialog)).toBe(true);
+          expect(mounted.state().isExiting).toBe(true);
+          endExit(dialog);
+          await closed(dialog);
+        },
+        PHASE,
+      );
+
+      scenario(
         'opening again while it exits keeps it open',
         async ({ mount }) => {
           const mounted = await mount({
