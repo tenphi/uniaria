@@ -209,7 +209,7 @@ it('takes a page added to the markup later, and starts on the page its attribute
     .toMatchObject({ page: 'theme', pageName: 'Theme' });
 });
 
-it('gives a screen reader its half second from when a page shows, however long writing it takes', async () => {
+it('gives a screen reader its full second from when a page shows, however long writing it takes', async () => {
   const { host, input } = await paged(
     command('theme', 'Theme') + page('theme', command('dark', 'Dark')),
   );
@@ -236,5 +236,5 @@ it('gives a screen reader its half second from when a page shows, however long w
   await keyboard.press('Enter');
   await expect.poll(() => toldAt, { timeout: 3000 }).toBeGreaterThan(0);
   watcher.disconnect();
-  expect(toldAt - shownAt).toBeGreaterThanOrEqual(490);
+  expect(toldAt - shownAt).toBeGreaterThanOrEqual(990);
 });

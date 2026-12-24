@@ -19,9 +19,9 @@
  *   the first enabled one. With `filter: false`, commands that answer an
  *   older text are never highlighted by themselves.
  * - A screen reader hears it later than it shows (The highlight): the
- *   active descendant waits a second after focus came in, and half a second
- *   after typing or after results arrived. An arrow key ends the wait. The
- *   state, `data-focused` and Enter never wait.
+ *   active descendant waits a second after focus came in or a page opened or
+ *   closed, and half a second after typing or after results arrived. An
+ *   arrow key ends the wait. The state, `data-focused` and Enter never wait.
  *
  * - A command with `pageItems` opens a page in place of the list (Pages,
  *   `./pages.ts`). `page` is asked for, and the text follows only once the
@@ -101,8 +101,12 @@ import { passProps } from '../pass-props';
 import { textInput } from '../text-input/text-input';
 import { createPages } from './pages';
 
-/** How long a screen reader needs to say the field focus came into. */
-const FOCUS_DELAY = 1000;
+/**
+ * How long a screen reader needs to say where the person is now: the field
+ * focus came into, or the name of the page that opened. Told of a command
+ * within half a second, VoiceOver often drops the page's name.
+ */
+const PLACE_DELAY = 1000;
 
 /** A command may be a link or a button: focus stays in the field. */
 const COMMAND_CONTROLS = `:is(${CONTROLS}):not([role=menuitem])`;
@@ -467,7 +471,7 @@ export const commandList = defineBehavior({
     // Focus on the field, not only in the component: that is when a screen
     // reader says the field.
     ctx.watch(editing.api.isFocused, (isFocused) => {
-      if (isFocused) descendant.hold(FOCUS_DELAY);
+      if (isFocused) descendant.hold(PLACE_DELAY);
       else descendant.hold();
     });
 
@@ -545,7 +549,7 @@ export const commandList = defineBehavior({
         moveTo(opener, false);
         reveal(opener);
       }
-      descendant.hold(TYPING_DELAY);
+      descendant.hold(PLACE_DELAY);
       ctx.invalidateItems();
     });
 

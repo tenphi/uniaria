@@ -191,8 +191,10 @@ is saying (measured, [run 2](https://github.com/tenphi/uniaria/actions/runs/5147
 - **On opening, or when focus comes in: one second.** Told at once, neither
   VoiceOver nor NVDA says that there is a search field. With half a second,
   VoiceOver still skips it.
-- **After typing, and when a page opens or closes: half a second.** Typing is
-  Autocomplete's rule already. Told at once, VoiceOver skips the page's name.
+- **When a page opens or closes: one second.** The page's name is announced at
+  once. With half a second, VoiceOver often skips it
+  ([measured](#settled-while-building)).
+- **After typing: half a second,** Autocomplete's rule already.
 - **An arrow key ends the wait.**
 
 ## Running a command
@@ -383,6 +385,27 @@ What a screen reader is told:
   it.
 - **A mouse move** changes the highlight and doesn't end the wait.
 - **After new results,** half a second, so the count comes first.
+- **After a page change,** one second instead of the half second first approved.
+  Out of 48 page changes each, VoiceOver got the announcement and then the command
+  ([measured](https://github.com/tenphi/uniaria/actions/runs/51620506528)):
+
+  | Announced after | Command told after | Both, in order |
+  | --------------- | ------------------ | -------------- |
+  | 0 ms            | 1000 ms            | 47 or 48       |
+  | 300 ms          | 1000 ms            | 44 or 46       |
+  | 400 ms          | 900 ms             | 27 or 33       |
+  | 300 ms          | 800 ms             | 11 or 13       |
+
+  The two numbers are two ways to record it. With 0 and 500 ms, the first
+  design, the announcement was recorded for 11 of 48
+  ([run](https://github.com/tenphi/uniaria/actions/runs/51615086467)). NVDA said
+  the announcement and the command every time in all four rows. This shows what VoiceOver
+  gets and in which order, not that a person hears each phrase to its end.
+
+- **A known gap on opening a palette**
+  ([#536](https://github.com/tenphi/uniaria/issues/536)): NVDA sometimes leaves out
+  the search field's line. The dialog, the list and the highlighted command are
+  always said. A longer wait doesn't help: the line is lost within 200 ms of focus.
 
 The rest:
 
