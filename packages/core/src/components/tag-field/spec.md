@@ -492,7 +492,8 @@ builds them so Combobox can take them unchanged. Combobox has neither yet.
   reader's click moves focus to the input after clearing, since the button
   hides. TextField's `clear` part shares the presses
   (`components/clear-press.ts`), but a touch focuses its input, so a phone's
-  keyboard stays open.
+  keyboard stays open: text is cleared to type other text, while taking out
+  every tag is often all the user wanted.
 - **The create option** (`create`, with suggestions and
   `allowsCustomValue`) is a row after the options offering the typed text
   as a new value, as UI SDK's `ComboboxCreate` and UI Kit's typed-text row.
@@ -503,13 +504,15 @@ builds them so Combobox can take them unchanged. Combobox has neither yet.
   adds the text as Enter on unhighlighted text would, without the "only
   match" rule: the same checks and refusals, and reason `commit`. Its name
   is `createLabel(text)`, `Add "Cara"`; its content is the consumer's.
-- **It is a row, not an item** (settled while building). It has no key, so
+- **It is a row, not an item** (settled while building; decided by the
+  coordinating session, delegated by @tenphi on 2026-12-24). It has no key, so
   `focusedKey` is `null` while it is highlighted, `isEmpty` and the `empty`
   part still speak of the options alone, and `shouldHighlightFirstMatch`
   never picks it: Enter then adds the text anyway. With no `empty` part, it
   keeps the list open when nothing matches. Virtualized, it goes after the
   last row, and `aria-setsize` counts it.
-- **Combobox's switch.** The row's code is `autocomplete/create.ts`, which
+- **Combobox's switch** (decided by the coordinating session, delegated by
+  @tenphi on 2026-12-24). The row's code is `autocomplete/create.ts`, which
   a composer of Autocomplete calls and gives a `create` part. Autocomplete
   itself has no such part: it reports an option by its key and has no value
   to add to, so a part of its own could never show. Its `api.addRow()`
@@ -1064,7 +1067,8 @@ answers otherwise.
 6. **The create option.** (a) In step 3, as Autocomplete's `create` part,
    which Combobox's catch-up reuses. (b) Later, with Combobox's catch-up.
    Recommendation: (a): #362 asks for it, and building it once in
-   Autocomplete serves both.
+   Autocomplete serves both. As built, the code is Autocomplete's and the
+   part TagField's (Clearing and creating).
 7. **Tags on custom elements.** (a) The consumer renders them from
    `tagschange` (`tags` in the detail), as a virtualized list renders
    from `renderedkeyschange`. (b) UniAria clones a `<template>` into the

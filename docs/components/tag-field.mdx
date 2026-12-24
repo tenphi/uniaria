@@ -328,7 +328,10 @@ with the reason `clear`.
 - It stays out of the tab order: Escape clears the text and Backspace reaches
   the tags from the keyboard. A screen reader still finds it.
 - A mouse press leaves focus in the input. A tap leaves it where it was, so
-  no virtual keyboard opens.
+  no virtual keyboard opens over the page. That differs from
+  [TextField](./text-field.mdx#clear-button), where a tap goes on to the
+  input: text is cleared to type other text, while taking out every tag is
+  often all you wanted.
 - An open list stays open.
 - A screen reader hears what went: "Removed Ana, Bo".
 
@@ -440,8 +443,8 @@ it while the part is empty. `createLabel` words it.
   [checks](#checks-and-refusals). It never picks an option instead: with
   "Doc" typed, Enter in the input picks Docs, the only match, and the create
   option adds "Doc".
-- While it has the highlight, `focusedKey` is `null`, since it has no key.
-  It carries `data-focused`, as an option does.
+- While it has the highlight, `focusedKey` is `null`, since it has no key. To
+  tell, look at the part: it carries `data-focused`, as an option does.
 
 ### Tags below or inside the box
 
@@ -721,7 +724,7 @@ custom element they are methods
 | `value`                                               | `readonly string[]`         | The values.                                                                                                                  |
 | `inputValue`                                          | `string`                    | The text being typed.                                                                                                        |
 | `isOpen`                                              | `boolean`                   | With suggestions, the list is open.                                                                                          |
-| `focusedKey`                                          | `string \| null`            | The highlighted option, or `null`.                                                                                           |
+| `focusedKey`                                          | `string \| null`            | The highlighted option, or `null`, also on the create option, which carries `data-focused`.                                  |
 | `isEmpty`                                             | `boolean`                   | No option matches the text, or there are no options. Not "no values": `value.length` says that.                              |
 | `isFiltered`                                          | `boolean`                   | The filter narrows the options now.                                                                                          |
 | `query`                                               | `string`                    | The trimmed text the filter matches, or `''`.                                                                                |
