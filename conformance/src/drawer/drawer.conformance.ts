@@ -11,10 +11,13 @@
  *
  * Not here, but in the implementation's own tests: a flick, which is a matter
  * of milliseconds (a pointer rests before it lets go: `letGo()`), two fingers,
- * reduced motion and a cancelled change. What Dialog does by itself is in
- * Dialog's scenarios.
+ * a zoomed page, reduced motion and a cancelled change; and of who gets the
+ * finger, a native range, selected text, nested scroll areas, a popup opened
+ * from the drawer and a press something inside has already taken. What Dialog
+ * does by itself is in Dialog's scenarios.
  */
 
+import { createAgent } from '@uniaria/core/agent';
 import { defineConformance, h, nested } from '@uniaria/testing';
 import type {
   Mounted,
@@ -84,6 +87,8 @@ interface PageOptions {
   readonly content?: readonly TemplateNode[];
   /** More of the consumer's CSS for the drawer. */
   readonly css?: string;
+  /** More rules of the consumer's. */
+  readonly rules?: string;
 }
 
 /**
@@ -95,6 +100,7 @@ function page({
   dir = 'ltr',
   content = [],
   css = '',
+  rules = '',
 }: PageOptions = {}): TemplateNode[] {
   return [
     h(
@@ -108,7 +114,8 @@ function page({
        .sc-space { height: 60px }
        .sc-list { height: 120px; overflow-y: auto }
        .sc-row { height: ${ROW}px }
-       .sc-spot { position: fixed; width: 2px; height: 2px; pointer-events: none }`,
+       .sc-spot { position: fixed; width: 2px; height: 2px; pointer-events: none }
+       ${rules}`,
     ),
     h(
       'div',
@@ -342,21 +349,109 @@ export const drawerConformance = defineConformance<DrawerProps, DrawerState>(
       );
 
       scenario(
-        'spring null: it is at its place at once, and closes without moving',
+        'spring null: it is at its place at once, and swiped away it fades where the pointer left it',
         async ({ mount, pointer }) => {
           const mounted = await mount({
             template: page({
-              css: 'transition: opacity 60s linear;',
+              css: 'transition: opacity 600ms linear',
+              rules: '.sc-drawer[data-exiting] { opacity: 0 }',
+            }),
+            props: { spring: null },
+            events: EVENTS,
+          });
+          await pointer.click(mounted.part('trigger'));
+          const drawer = root(mounted);
+          await expect.poll(() => drawer.open).toBe(true);
+          expectShift(drawer, 0, 0);
+
+          const handle = mounted.part('handle');
+          const spot = spotsFrom(mounted, handle);
+          await pointer.down(handle);
+          await pointer.move(spot(0, 100));
+          await pointer.move(spot(0, 220));
+          await expect.poll(() => shift(drawer).y).toBeGreaterThan(200);
+          const left = shift(drawer).y;
+          await letGo(pointer);
+          const places = new Set<number>();
+          await expect
+            .poll(() => {
+              if (drawer.open) places.add(Math.round(shift(drawer).y));
+              return drawer.open;
+            }, GLIDE)
+            .toBe(false);
+          expect([...places]).toEqual([Math.round(left)]);
+          expect(dismissals(mounted)).toEqual([
+            { reason: 'drag', returnValue: '' },
+          ]);
+        },
+        PHASE,
+      );
+
+      scenario(
+        'spring null: closed by its button, it fades at its place',
+        async ({ mount, pointer }) => {
+          const mounted = await mount({
+            template: page({
+              css: 'transition: opacity 600ms linear',
+              rules: '.sc-drawer[data-exiting] { opacity: 0 }',
             }),
             props: { spring: null },
           });
           await pointer.click(mounted.part('trigger'));
           const drawer = root(mounted);
           await expect.poll(() => drawer.open).toBe(true);
-          expectShift(drawer, 0, 0);
           await pointer.click(mounted.part('close'));
-          await closed(drawer);
+          await expect
+            .poll(() => Number(getComputedStyle(drawer).opacity))
+            .toBeLessThan(0.9);
+          expect(drawer.hasAttribute('data-exiting')).toBe(true);
           expectShift(drawer, 0, 0);
+          await closed(drawer);
+        },
+        PHASE,
+      );
+
+      scenario(
+        'it writes its progress and what dragging needs while it is open, and nothing once closed',
+        async ({ mount, pointer }) => {
+          const mounted = await mount({ template: page() });
+          const drawer = root(mounted);
+          const handle = mounted.part('handle');
+          const progress = () =>
+            Number(
+              getComputedStyle(drawer).getPropertyValue('--drawer-progress'),
+            );
+          const written = () => ({
+            translate: drawer.style.translate,
+            progress: drawer.style.getPropertyValue('--drawer-progress'),
+            overscroll: drawer.style.overscrollBehavior,
+            touchAction: handle.style.touchAction,
+          });
+          const none = {
+            translate: '',
+            progress: '',
+            overscroll: '',
+            touchAction: '',
+          };
+          expect(written()).toEqual(none);
+
+          await openIt(mounted, pointer);
+          expect(progress()).toBe(1);
+          const styles = getComputedStyle(drawer);
+          expect(styles.overscrollBehaviorX).toBe('contain');
+          expect(styles.overscrollBehaviorY).toBe('contain');
+          expect(getComputedStyle(handle).touchAction).toBe('none');
+
+          const spot = spotsFrom(mounted, handle);
+          await pointer.down(handle);
+          await pointer.move(spot(0, 50));
+          await pointer.move(spot(0, SIZE / 2));
+          await expect.poll(progress).toBeLessThan(0.55);
+          expect(progress()).toBeGreaterThan(0.45);
+          await pointer.move(spot(0, 220));
+          await letGo(pointer);
+          await closed(drawer);
+          expect(written()).toEqual(none);
         },
         PHASE,
       );
@@ -628,6 +723,27 @@ export const drawerConformance = defineConformance<DrawerProps, DrawerState>(
       );
 
       scenario(
+        'on the handle the drawer always has it, scrolled content or not',
+        async ({ mount, pointer, touch }) => {
+          const mounted = await mount({ template: page({ content: [LIST] }) });
+          const drawer = await openIt(mounted, pointer);
+          const list = byId(mounted, 'list');
+          list.scrollTop = 200;
+          const handle = mounted.part('handle');
+          const spot = spotsFrom(mounted, handle);
+          await touch.down(handle);
+          await pull(touch, spot, 80);
+          await expect.poll(() => shift(drawer).y).toBeGreaterThan(50);
+          expect(mounted.state().isDragging).toBe(true);
+          expect(list.scrollTop).toBe(200);
+          await letGo(touch);
+          await rests(drawer);
+          expect(drawer.open).toBe(true);
+        },
+        TOUCH,
+      );
+
+      scenario(
         'scrolled content scrolls back to its start, and from there the drawer goes on',
         async ({ mount, pointer, touch }) => {
           const mounted = await mount({ template: page({ content: [LIST] }) });
@@ -850,6 +966,43 @@ export const drawerConformance = defineConformance<DrawerProps, DrawerState>(
             expectShift(drawer, 0, 0);
           }
           expect(details(mounted, 'openChange')).toEqual([true]);
+        },
+        PHASE,
+      );
+    });
+
+    group('agent bridge', () => {
+      const listed = () =>
+        createAgent()
+          .snapshot()
+          .filter((entry) => entry.component === 'drawer' && !entry.offPage);
+
+      scenario(
+        'an agent sees a drawer by its title, and opens and closes it',
+        async ({ mount }) => {
+          const mounted = await mount({ template: page(), events: EVENTS });
+          const drawer = root(mounted);
+          expect(listed()).toHaveLength(1);
+          const [entry] = listed();
+          expect(entry).toMatchObject({
+            label: 'Filters',
+            open: false,
+          });
+          expect(entry!.actions).toContain('setOpen');
+          expect(entry!.actions).not.toContain('setSnapPoint');
+
+          const setOpen = (isOpen: boolean) =>
+            createAgent().act({
+              steps: [{ ref: entry!.ref, action: 'setOpen', args: [isOpen] }],
+            } as never);
+          await setOpen(true);
+          await expect.poll(() => drawer.matches(':modal')).toBe(true);
+          expect(listed()[0]).toMatchObject({ open: true });
+          await setOpen(false);
+          await closed(drawer);
+          expect(details(mounted, 'openChange')).toEqual([true, false]);
+          // An agent's close is no dismissal.
+          expect(dismissals(mounted)).toEqual([]);
         },
         PHASE,
       );
