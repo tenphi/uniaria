@@ -60,7 +60,9 @@ for internal state". Local rules:
   element (`NATIVE_EVENTS` in `src/props.ts`), `class` → `className`, `for`
   → `htmlFor`, `tabindex` → `tabIndex`.
 - Warn in development when a consumer passes an attribute the binder owns
-  (checked in the part's ref, against what React just rendered). A named
+  (noted in the part's ref, against what React just rendered, and told once
+  the definition saw the element, unless it keeps the consumer's: a Menu
+  trigger's `aria-haspopup`). A named
   part's `id` isn't one: the consumer's, after the spread, is kept, and the
   binder points every reference at it (root AGENTS.md → DOM, lifecycle and
   SSR). An item part's is.

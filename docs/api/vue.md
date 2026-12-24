@@ -454,7 +454,8 @@ In development, the first time each part element reaches UniAria, it compares
 the element's attributes with the part props Vue just rendered. When your
 template wrote one of its attributes (a `type`, a `data-pressed`, an
 `aria-expanded` next to `v-bind`), or a parent's attributes fell through onto
-the part, it warns:
+the part, it warns (unless the
+component keeps yours, as a menu's trigger keeps its `aria-haspopup`):
 
 ```
 [uniaria] button: "type" on the root part is written by UniAria, but the element has "submit". Pass it as a prop, or drop it from the template.

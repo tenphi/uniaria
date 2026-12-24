@@ -4,6 +4,7 @@ import { checkbox } from '@uniaria/core/checkbox';
 import { createRovingFocus, mergePartProps } from '@uniaria/core/dom';
 import type { ButtonProps } from '@uniaria/core/button';
 import { field } from '@uniaria/core/field';
+import { menu } from '@uniaria/core/menu';
 import { popover } from '@uniaria/core/popover';
 import { textField } from '@uniaria/core/text-field';
 import { toggleButton } from '@uniaria/core/toggle-button';
@@ -591,6 +592,56 @@ describe('development warnings', () => {
     const messages = warn.mock.calls.map(([message]) => String(message));
     warn.mockRestore();
     expect(messages.some((message) => message.includes('"type"'))).toBe(true);
+  });
+
+  it('says nothing of an attribute the definition keeps, at mount or later', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    for (const isShownFirst of [true, false]) {
+      const isShown = ref(isShownFirst);
+      const Actions = defineComponent(() => {
+        const ui = useBehavior(menu);
+        return () =>
+          isShown.value
+            ? h(
+                'button',
+                mergeProps(ui.parts.trigger, { 'aria-haspopup': 'dialog' }),
+                'Actions',
+              )
+            : null;
+      });
+      const shown = render(() => h(Actions));
+      isShown.value = true;
+      await nextTick();
+      const trigger = shown.querySelector('button')!;
+      expect(trigger.getAttribute('aria-haspopup')).toBe('dialog');
+      app!.unmount();
+    }
+    app = undefined;
+    const messages = warn.mock.calls.map(([message]) => String(message));
+    warn.mockRestore();
+    expect(
+      messages.filter((message) => message.includes('written by UniAria')),
+    ).toEqual([]);
+  });
+
+  it('warns about a part that attaches later too', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const isShown = ref(false);
+    const Late = defineComponent(() => {
+      const ui = useBehavior(button);
+      return () =>
+        isShown.value
+          ? h('button', mergeProps(ui.parts.root, { type: 'submit' }), 'Save')
+          : null;
+    });
+    render(() => h(Late));
+    isShown.value = true;
+    await nextTick();
+    const messages = warn.mock.calls.map(([message]) => String(message));
+    warn.mockRestore();
+    expect(
+      messages.filter((message) => message.includes('"type"')),
+    ).toHaveLength(1);
   });
 
   it('warns when the template replaces the data-uni of the root', () => {

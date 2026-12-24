@@ -93,6 +93,15 @@ interface PartCache {
   readonly handler: (event: SyntheticEvent) => void;
 }
 
+/** An attribute the consumer wrote over a part's, as the element had it. */
+interface Overridden {
+  readonly part: string;
+  /** An item part's key; none for a named part. */
+  readonly key: string | undefined;
+  readonly name: string;
+  readonly actual: string | null;
+}
+
 export interface Internal<D extends AnyDefinition> {
   readonly instance: Instance<D>;
   readonly binder: Binder;
@@ -105,6 +114,10 @@ export interface Internal<D extends AnyDefinition> {
   listened?: Map<string, Element>;
   /** What `connect()` returned for the first render: the parts' `defaults`. */
   first?: Readonly<Record<string, PartProps>>;
+  /** In development: what to report once the definition saw the element. */
+  overridden?: Overridden[];
+  /** Whether the binder writes to an element as it attaches. */
+  isStarted?: boolean;
   /** Whether the instance's owner came from React context. */
   isLinkedByContext: boolean;
   /** The inherited links that came from React context. */
@@ -219,29 +232,53 @@ export const useIsomorphicLayoutEffect =
   typeof document === 'undefined' ? useEffect : useLayoutEffect;
 
 /**
- * Warns when the element's attributes differ from the part props React just
- * rendered: the consumer wrote an attribute the binder owns, which the binder
- * would silently overwrite.
+ * Notes where the element's attributes differ from the part props React just
+ * rendered: the consumer wrote an attribute the binder owns, which it would silently
+ * overwrite. `reportOverridden()` tells, once the definition has seen the
+ * element, since it may keep the consumer's, as Menu's trigger keeps its
+ * `aria-haspopup`.
  */
 export function checkOwnership<D extends AnyDefinition>(
   internal: Internal<D>,
   part: string,
   element: Element,
+  key?: string,
   rendered: PartProps | undefined = (
     internal.rendered?.connected as
       Readonly<Record<string, PartProps>> | undefined
   )?.[part],
 ): void {
-  // A named part keeps an id the JSX gives it after the spread, and the
-  // binder points every reference at it; an item's id is made from its key.
-  const isItem =
-    internal.instance.definition.itemParts?.includes(part) ?? false;
   for (const [name, value] of Object.entries(rendered?.attrs ?? {})) {
-    if (name === 'id' && !isItem) continue;
+    // A named part keeps an id the JSX gives it after the spread, and the
+    // binder points every reference at it; an item's id is made from its key.
+    if (name === 'id' && key === undefined) continue;
     const actual = element.getAttribute(name);
     if (actual === (value ?? null)) continue;
+    (internal.overridden ??= []).push({ part, key, name, actual });
+  }
+}
+
+/**
+ * Warns about what `checkOwnership()` noted and the definition doesn't keep:
+ * as the instance starts, before the binder writes, or for a part that
+ * attaches later, right after it did.
+ */
+export function reportOverridden<D extends AnyDefinition>(
+  internal: Internal<D>,
+): void {
+  const list = internal.overridden?.splice(0);
+  if (!list?.length) return;
+  const { instance } = internal;
+  const connected = instance.connect() as Readonly<Record<string, PartProps>>;
+  for (const { part, key, name, actual } of list) {
+    const props =
+      key === undefined
+        ? connected[part]
+        : instance.connectItem(part as never, key);
+    const attrs = props?.attrs ?? {};
+    if (!(name in attrs) || (attrs[name] ?? null) === actual) continue;
     warn(
-      `${internal.instance.definition.name}: "${name}" on the ${part} part is ` +
+      `${instance.definition.name}: "${name}" on the ${part} part is ` +
         `written by UniAria, but the element has ${actual === null ? 'none' : `"${actual}"`}. ` +
         'Pass it as a prop, or drop it from the JSX.',
     );
@@ -310,6 +347,7 @@ function partCache<D extends AnyDefinition>(
       }
       listenNatively(internal, part, element, latest()?.on, listener);
       binder.attach(part, element);
+      if (isDevelopmentMode && internal.isStarted) reportOverridden(internal);
     },
     // From the first render only: a later default would reset the value
     // attribute, which a form reset goes back to.
@@ -424,14 +462,17 @@ export function useInstance<D extends AnyDefinition>(
     // as it shows.
     instance.batch(() => {
       instance.start();
+      if (isDevelopmentMode) reportOverridden(internal);
       binder.start();
     });
+    internal.isStarted = true;
     const provision = owners?.provide(any.instance);
     provision?.update();
     internal.provision = provision;
     return () => {
       provision?.stop();
       internal.provision = undefined;
+      internal.isStarted = false;
       binder.stop();
       instance.stop();
     };

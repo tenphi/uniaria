@@ -430,7 +430,8 @@ UniAria's.
 In development, the first time each part element mounts, UniAria compares its
 attributes with the part props React just rendered. When you wrote one of its
 attributes yourself (a `type`, a `data-pressed`, an `aria-expanded` after the
-spread), it warns:
+spread), it warns (unless the
+component keeps yours, as a menu's trigger keeps its `aria-haspopup`):
 
 ```
 [uniaria] button: "type" on the root part is written by UniAria, but the element has "submit". Pass it as a prop, or drop it from the JSX.

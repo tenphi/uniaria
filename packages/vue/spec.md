@@ -311,7 +311,8 @@ binder, the adapter compares its attributes with the part props Vue just
 rendered and warns when the template wrote one UniAria owns (an attribute
 after `v-bind`, or one falling through from a parent component). A named
 part's `id` is the exception: one after `v-bind` wins, and the references
-follow it. The probe below confirmed that Vue gives the later attribute
+follow it. So is an attribute the definition keeps once it saw the element,
+such as an `aria-haspopup` on a menu's trigger. The probe below confirmed that Vue gives the later attribute
 precedence, as React's spread order does.
 
 ## Lifecycle
