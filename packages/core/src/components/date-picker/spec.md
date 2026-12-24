@@ -167,6 +167,14 @@ Settled while building:
 - **A preset without a time** gets `defaultTime`, and is checked with it. One a person
   couldn't pick is disabled. A preset closes the picker with a time too, since nothing
   is left to type. `shouldCloseOnSelect: false` keeps it open.
+- **A preset for no date** is `null`, or a pair of two `null`s. It empties the picker as
+  Clear does, with the reason `option`, and is pressed while there is no value. A
+  function that returns `undefined`, and a pair with one date, are disabled and never
+  pressed.
+- **A consumer that answers late** loses nothing. While one date is asked for and not
+  stored yet, a change of the other builds on it, whether it was typed, picked, cleared
+  or a preset's. After about a second without an answer, or when the change is
+  prevented, it builds on the value again.
 - **The first end of a range is dropped** by Escape, clear, a preset, and as the picker
   closes. The value stays.
 - **The date that is there already** closes it too, and reports no value.

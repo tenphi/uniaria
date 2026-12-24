@@ -113,7 +113,10 @@ export type DatePickerValueOf<M extends DatePickerSelectionMode> =
 
 type Pair = readonly [start: string | null, end: string | null];
 
-/** A range or a date to pick with one press, or a function of today. */
+/**
+ * A range or a date to pick with one press, or a function of today. `null`
+ * is no date, and empties the picker; `undefined` can't be picked now.
+ */
 export interface DatePreset {
   readonly key: string;
   readonly value:
@@ -121,6 +124,13 @@ export interface DatePreset {
 }
 
 const NONE: Pair = [null, null];
+
+/** A preset's value for no date: `null`, or a pair of them. */
+const isNone = (raw: unknown): boolean =>
+  raw === null ||
+  (Array.isArray(raw) &&
+    raw.length === 2 &&
+    raw.every((date) => date === null));
 
 /** An index per end of a range; a single date has the first alone. */
 type End = 0 | 1;
@@ -330,12 +340,60 @@ export const datePicker = defineBehavior({
         if (hidden) hidden.value = pair[end] ?? '';
       }
     };
-    const setPair = (pair: Pair, change: ChangeOptions) => {
+    /** Reports a pair. `null` when it is cancelled, else whether it's taken. */
+    const setPair = (pair: Pair, change: ChangeOptions): boolean | null => {
+      owed = null;
+      let isCanceled = false;
       const next = valueOf(pair);
       writeHidden(next);
-      props.value.set(next, change);
+      const isTaken = props.value.set(next, {
+        ...change,
+        cancel() {
+          isCanceled = true;
+          change.cancel?.();
+        },
+      });
       // A value that wasn't taken goes back.
       writeHidden(props.value.get());
+      return isCanceled ? null : isTaken;
+    };
+    /**
+     * The value once a consumer that controls it has answered: an end asked
+     * for a moment ago counts, so a change of the other doesn't undo it.
+     */
+    const latest = (): Pair => {
+      const read = (end: End) => {
+        const asked = ends[end].latest();
+        return asked === undefined ? given()[end] : asked;
+      };
+      return isRange() ? [read(0), read(1)] : [read(0), null];
+    };
+    /**
+     * A change back to the value while the consumer still answers another.
+     * Reported once it has: now, it would be no change at all (DateInput).
+     */
+    let owed: { readonly pair: Pair; readonly change: ChangeOptions } | null =
+      null;
+    /**
+     * Sets both ends at once: a pick, a preset, clear or an agent. What was
+     * typed halfway gives way, but for the ends in `isHalf`, which wait for
+     * the rest of their time. `isShown` shows the pair before it is taken.
+     */
+    const replace = (
+      pair: Pair,
+      change: ChangeOptions,
+      { isHalf = [false, false], isShown = false } = {},
+    ) => {
+      let isTaken: boolean | null = false;
+      if (!isSamePair(pair, latest())) {
+        if (Object.is(valueOf(pair), props.value.get())) {
+          owed = { pair, change };
+        } else isTaken = setPair(pair, change);
+      }
+      for (const end of [0, 1] as const) {
+        if (isTaken === null || (isTaken && !isHalf[end])) ends[end].forget();
+        else ends[end].expect(pair[end], isShown || isHalf[end]);
+      }
     };
 
     /** The segments of one end; of a single date, the first has them all. */
@@ -362,7 +420,7 @@ export const datePicker = defineBehavior({
             },
             onValueChange: (value: string | null, details: ChangeDetails) => {
               lastTyped = end;
-              const [start, last] = given();
+              const [start, last] = latest();
               setPair(end === 0 ? [value, last] : [start, value], details);
             },
             get isDisabled() {
@@ -427,10 +485,6 @@ export const datePicker = defineBehavior({
         today: () => days.api.today(),
       });
     }
-    /** Forgets what is typed and isn't in the value. */
-    const forget = () => {
-      for (const each of ends) each.forget();
-    };
 
     /** The time a picked day gets while none is typed. */
     const defaultTimeOf = (end: End): string => {
@@ -533,14 +587,14 @@ export const datePicker = defineBehavior({
         day === null ? null : ends[end].fillDay(day, defaultTimeOf(end));
       hasFilled = true;
       const next: Pair = [fill(0, start), fill(1, end)];
-      setPair(next, details);
       // A whole one shows the value there is, taken or not. A half typed
       // time waits for the rest.
-      for (const each of [0, 1] as const) {
-        if (next[each] !== null || (each === 0 ? start : end) === null) {
-          ends[each].forget();
-        }
-      }
+      replace(next, details, {
+        isHalf: [
+          next[0] === null && start !== null,
+          next[1] === null && end !== null,
+        ],
+      });
     };
 
     // Its label and messages are the picker's, and so is its form.
@@ -769,11 +823,24 @@ export const datePicker = defineBehavior({
     });
 
     days.api.onPicked(() => {
-      // What was typed halfway gives way to the pick.
-      if (!hasFilled) forget();
+      // The date that is there already: what was typed gives way to it.
+      if (!hasFilled) replace(given(), changeOf('option'));
       hasFilled = false;
       if (props.shouldCloseOnSelect() ?? !hasTime()) {
         close(changeOf('option', undefined, partElement(ctx, 'calendar')));
+      }
+    });
+    ctx.watch(given, (pair) => {
+      const late = owed;
+      owed = null;
+      // Another value than one asked for is the consumer's own.
+      if (!late || isSamePair(pair, late.pair)) return;
+      if (isSamePair(latest(), late.pair)) {
+        const isTaken = setPair(late.pair, late.change);
+        for (const end of [0, 1] as const) {
+          if (isTaken === false) ends[end].expect(late.pair[end], true);
+          else ends[end].forget();
+        }
       }
     });
     // A date typed, or set from outside, shows its month.
@@ -791,9 +858,7 @@ export const datePicker = defineBehavior({
     const clearAll = (change: ChangeOptions): boolean => {
       if (isDisabled() || isReadOnly()) return false;
       days.api.dropRange();
-      forget();
-      const [start, end] = given();
-      if (start !== null || end !== null) setPair(NONE, change);
+      replace(NONE, change);
       return true;
     };
     const clear = ctx.use(
@@ -820,9 +885,14 @@ export const datePicker = defineBehavior({
         ] as const,
       (list, today, ..._rest) =>
         new Map(
-          (list ?? []).map(({ key, value }): [string, Pair] => {
+          (list ?? []).map(({ key, value }): [string, Pair | null] => {
             const raw = typeof value === 'function' ? value(today) : value;
+            if (isNone(raw)) return [key, NONE];
             const pair = pairOf(raw, isRange());
+            // Half a range, or no date at all, is nothing to pick.
+            if (pair[0] === null || (isRange() && pair[1] === null)) {
+              return [key, null];
+            }
             // A day alone gets the time a picked one would.
             const withTime = (date: string | null, end: End) =>
               date !== null && hasTime() && date.length === 10
@@ -835,7 +905,8 @@ export const datePicker = defineBehavior({
     /** Whether a preset can't be picked: a person couldn't pick it either. */
     const isPresetOff = (key: string) => {
       const pair = presets().get(key);
-      return isDisabled() || isReadOnly() || !pair || problemOf(pair) !== null;
+      if (isDisabled() || isReadOnly() || !pair) return true;
+      return pair !== NONE && problemOf(pair) !== null;
     };
     const presetPress = createPlainItemPress(ctx, {
       part: 'preset',
@@ -845,8 +916,7 @@ export const datePicker = defineBehavior({
         if (!pair || isPresetOff(key)) return;
         const change = changeOf('option', event);
         days.api.dropRange();
-        forget();
-        if (!isSamePair(pair, given())) setPair(pair, change);
+        replace(pair, change);
         // Nothing is left to type, a time included.
         if (props.shouldCloseOnSelect() !== false) close(change);
         else if (pair[0] !== null) days.api.showDate(dayOf(pair[0]));
@@ -867,7 +937,7 @@ export const datePicker = defineBehavior({
     const presetItem = (key: string): ItemPartProps => {
       const pair = presets().get(key);
       const isOff = isPresetOff(key);
-      const isPicked = pair !== undefined && isSamePair(pair, given());
+      const isPicked = !!pair && isSamePair(pair, given());
       const result: DomItemPartProps = {
         attrs: {
           type: 'button',
@@ -1043,6 +1113,7 @@ export const datePicker = defineBehavior({
       inputs: [input, endInput],
       value: () => valueOf(given()),
       reset(change, fallback) {
+        owed = null;
         days.api.dropRange();
         props.value.reset({
           change,
@@ -1149,8 +1220,7 @@ export const datePicker = defineBehavior({
             : [first, second];
         if (problemOf(pair) !== null) return false;
         days.api.dropRange();
-        forget();
-        if (!isSamePair(pair, given())) setPair(pair, changeOf('action'));
+        replace(pair, changeOf('action'));
         return true;
       },
       clear: () => clearAll(changeOf('action')),

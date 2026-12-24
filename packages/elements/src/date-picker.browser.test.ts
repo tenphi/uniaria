@@ -139,3 +139,80 @@ it('takes a range and its times as JSON, and presets as a property', async () =>
   host.clear();
   expect(host.value).toBe(null);
 });
+
+it('builds nothing on a change that was prevented', async () => {
+  const { host } = render('selection-mode="range"', {
+    end: `<span data-element="EndInput">${[3, 4, 5]
+      .map((key) => `<input data-element="Segment" data-key="${key}">`)
+      .join('')}</span>`,
+  });
+  await settle();
+  const seen: unknown[] = [];
+  host.addEventListener('valuechange', (event) => {
+    seen.push((event as UniChangeEvent<unknown>).detail);
+    if (seen.length === 1) event.preventDefault();
+  });
+  const segments = host.querySelectorAll<HTMLElement>(
+    '[data-element="Segment"]',
+  );
+  segments[0]!.focus();
+  for (const digit of '12102026') await keyboard.press(digit);
+  segments[3]!.focus();
+  for (const digit of '12142026') await keyboard.press(digit);
+  expect(seen).toEqual([
+    ['2026-12-10', null],
+    [null, '2026-12-14'],
+  ]);
+  expect(host.value).toEqual([null, '2026-12-14']);
+});
+
+it('has a preset for no date, and disables one with nothing to pick', async () => {
+  const { host } = render(
+    `selection-mode="range" default-open default-value='["2026-12-08","2026-12-11"]'`,
+    {
+      presets: ['any', 'pair', 'later', 'half']
+        .map(
+          (key) => `<button data-element="Preset" data-key="${key}">x</button>`,
+        )
+        .join(''),
+    },
+  );
+  host.presets = [
+    { key: 'any', value: null },
+    { key: 'pair', value: [null, null] },
+    { key: 'later', value: () => undefined },
+    { key: 'half', value: ['2026-12-08', null] },
+  ];
+  await settle();
+  const states = () =>
+    Array.from(
+      host.querySelectorAll<HTMLButtonElement>('[data-element="Preset"]'),
+      (each) => [each.disabled, each.ariaPressed],
+    );
+  expect(states()).toEqual([
+    [false, 'false'],
+    [false, 'false'],
+    [true, 'false'],
+    [true, 'false'],
+  ]);
+  const reasons: unknown[] = [];
+  host.addEventListener('valuechange', (event) => {
+    const { detail, reason } = event as UniChangeEvent<unknown>;
+    reasons.push([detail, reason]);
+  });
+  host.querySelector<HTMLElement>('[data-element="Preset"]')!.click();
+  await settle();
+  expect(reasons).toEqual([[null, 'option']]);
+  expect(host.value).toBe(null);
+  expect(host.isOpen).toBe(false);
+  expect(states()).toEqual([
+    [false, 'true'],
+    [false, 'true'],
+    [true, 'false'],
+    [true, 'false'],
+  ]);
+  host.value = ['2026-12-08', null];
+  await settle();
+  // Half a range that is the value isn't a preset's either.
+  expect(states()[3]).toEqual([true, 'false']);
+});

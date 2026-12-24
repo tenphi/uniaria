@@ -396,7 +396,7 @@ export function setupSegments(
   ctx.watch(current, (value) => {
     if (value === known) return;
     known = value;
-    const answered = asked.indexOf(value);
+    const answered = asked.findIndex((each) => inSegments(each) === value);
     if (answered < 0) {
       stopAsking();
       draft.set(null);
@@ -407,13 +407,19 @@ export function setupSegments(
     settleDraft();
   });
 
+  /** A value as `current()` has it. */
+  const inSegments = (value: string | null) => valueOf(fieldsOf(value));
+  /** What was asked for last, while its answer is awaited. */
+  const latest = (): string | null | undefined =>
+    owed ? undefined : asked.at(-1);
+
   /** Asks for the value the segments make now, if it is another one. */
   const ask = (change: ChangeOptions) => {
     const value = valueOf(fields());
     // February 31 waits: the month or the year may be typed next.
     if (value === null && isWhole(fields(), names().types)) return;
-    const latest = asked.length > 0 ? asked.at(-1)! : current();
-    if (value === latest) return isOverdue ? goBack() : settleDraft();
+    const last = asked.length > 0 ? inSegments(asked.at(-1)!) : current();
+    if (value === last) return isOverdue ? goBack() : settleDraft();
     if (value === current()) {
       owed = change;
       return;
@@ -1025,6 +1031,32 @@ export function setupSegments(
       stopAsking();
       draft.set(null);
     },
+    latest,
+    /**
+     * Waits for a value the composer reported for it: a pick's or a
+     * preset's. An edit of the other end builds on it meanwhile. The segments
+     * show the value there is, or with `isShown` the one awaited.
+     */
+    expect(value: string | null, isShown = false) {
+      const next = inSegments(value);
+      const last = latest();
+      owed = null;
+      if (next !== (last === undefined ? current() : inSegments(last))) {
+        asked.push(value);
+      }
+      // There already, so the draft that shows it stays.
+      if (next === current()) known = next;
+      clearTimeout(timer);
+      if (asked.length > 0) timer = setTimeout(() => ctx.batch(giveUp), WAIT);
+      if (!isShown) draft.set(null);
+      else if (valueOf(fields()) !== next) {
+        draft.set({
+          fields: fieldsOf(value),
+          typing: null,
+          cycle: names().cycle,
+        });
+      }
+    },
     /** Takes what is typed, as leaving does: before a form reads it. */
     settle: (event: Event) => finish(changeOf('commit', event), true),
     /** Joins it to the others of its field: a composer's `setup()` calls it. */
@@ -1039,7 +1071,7 @@ export function setupSegments(
      * `time` fills its empty parts. The hour and AM/PM go together: with one
      * of them typed, the other stays empty, since AM and PM are never
      * guessed (DatePicker spec). Returns the value they make now, which the
-     * composer asks for.
+     * composer reports, then expects.
      */
     fillDay(day: ISODate, time: string): string | null {
       const { cycle, types } = names();
@@ -1057,14 +1089,8 @@ export function setupSegments(
           }
         }
       }
-      const value = valueOf(next as Fields);
-      stopAsking();
       draft.set({ fields: next as Fields, typing: null, cycle });
-      if (value !== current()) {
-        asked.push(value);
-        timer = setTimeout(() => ctx.batch(giveUp), WAIT);
-      }
-      return value;
+      return valueOf(next as Fields);
     },
     /** Writes the segments again: the native reset put back their text. */
     writeAgain: () => ctx.invalidateItems(),

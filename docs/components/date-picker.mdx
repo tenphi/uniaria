@@ -400,6 +400,9 @@ const { parts, getItemProps } = useDatePicker({
 - **The one that is the value** has `aria-pressed="true"` and `data-selected`, also
   when a person typed it.
 - **One that can't be picked,** such as a range past `maxValue`, is disabled.
+- **One for no date,** such as "Any time", has the value `null`. It empties the picker, and
+  is pressed while there is no value. A function that returns `undefined` leaves its
+  preset disabled.
 - **With a time,** a preset without one gets `defaultTime`.
 - **On the element,** `presets` is a property, not an attribute.
 
