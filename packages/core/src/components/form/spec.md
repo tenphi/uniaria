@@ -496,9 +496,10 @@ or one that bubbled through a React portal, isn't its own. For its own:
 3. **It clears `submitError`** and sets `isSubmitting`.
 4. **It checks every active field that is checked,** waiting for async
    checks. A submitter with `formnovalidate` skips the checks, as HTML does
-   for a "Save draft" button. Values that change meanwhile settle the
-   submit as `'stale'`, and nothing is sent, as in UI Kit
-   (`Form/modern/store.ts:1081`); the user presses again. With no active
+   for a "Save draft" button. Values whose content changes meanwhile settle
+   the submit as `'stale'`, and nothing is sent, as in UI Kit
+   (`Form/modern/store.ts:1081`); the user presses again. When new
+   `defaultValues` caused it, development says so. With no active
    fields there is nothing to check, and the submit goes on.
 5. **If a check fails,** it reports `submitFailed` with `status: 'invalid'`,
    then, in the next frame, so a consumer can reveal a tab or a wizard step
@@ -581,6 +582,15 @@ follows `default<Name>` (root AGENTS.md, Controlled and uncontrolled
 values): a `defaultValues` property set after a `<uni-form>` connects still
 applies, and `setDefaultValues()` moves those names along. `isDirty` compares
 with the current default.
+
+New defaults with the same content are no change (decided by the coordinating
+session, delegated by @tenphi on 2026-12-24;
+[#587](https://github.com/tenphi/uniaria/issues/587)): values, errors, touched
+state and a running submit stay. So `defaultValues` can be written inline, where
+each render makes a new object. Arrays and plain objects are compared at any
+depth, and dates by their time. Any other object (a `File`, a class instance) is
+the same only as itself, or when its field's `isEqual` says so. When only some
+names differ, only those move.
 
 A value the field's control already holds when it binds, different from the
 control's own default (text typed before the element upgraded, a value the

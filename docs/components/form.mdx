@@ -276,6 +276,10 @@ form resets to it: the radios and checkboxes checked in a group, or the
 nobody changed follows its default when `defaultValues` changes later, or
 through `setDefaultValues()`.
 
+`defaultValues` can be written inline: a new object with the same content is no
+change, at any depth. An object of a class is compared only by identity, so keep
+it outside the component, or give its field `isEqual`.
+
 A value the control already holds when its field binds, apart from that
 default (text typed before the page's script ran, a value the browser
 restored going back, text typed before the form was found), is the user's
