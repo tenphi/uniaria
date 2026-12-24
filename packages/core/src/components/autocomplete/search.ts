@@ -85,17 +85,28 @@ export function createDescendantHold(
 ) {
   const isHeld = ctx.state(isHeldFirst);
   let timer: ReturnType<typeof setTimeout> | undefined;
-  const release = () => {
+  // Bumped by every call, so one that a later call overtook starts nothing.
+  let turn = 0;
+  const stop = () => {
     clearTimeout(timer);
+    return ++turn;
+  };
+  const release = () => {
+    stop();
     isHeld.set(false);
   };
   return {
     isHeld: isHeld.get,
     release,
     hold(delay?: number) {
-      clearTimeout(timer);
+      const current = stop();
       isHeld.set(true);
-      if (delay !== undefined) timer = setTimeout(release, delay);
+      if (delay === undefined) return;
+      // From when the change shows: writing a long list to a slow page
+      // takes time, which a screen reader would lose.
+      ctx.afterFlush(() => {
+        if (current === turn) timer = setTimeout(release, delay);
+      });
     },
   };
 }

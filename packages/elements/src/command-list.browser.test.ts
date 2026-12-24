@@ -208,3 +208,33 @@ it('takes a page added to the markup later, and starts on the page its attribute
     .poll(() => started.instance.getState())
     .toMatchObject({ page: 'theme', pageName: 'Theme' });
 });
+
+it('gives a screen reader its half second from when a page shows, however long writing it takes', async () => {
+  const { host, input } = await paged(
+    command('theme', 'Theme') + page('theme', command('dark', 'Dark')),
+  );
+  input.focus();
+  const told = () => input.getAttribute('aria-activedescendant');
+  await expect.poll(told, { timeout: 3000 }).toMatch(/theme/);
+  let shownAt = 0;
+  let toldAt = 0;
+  const dark = host.querySelector('[data-key="dark"]')!;
+  const watcher = new MutationObserver(() => {
+    if (dark.hasAttribute('data-focused')) shownAt ||= performance.now();
+    if (told()?.includes('dark')) toldAt ||= performance.now();
+  });
+  watcher.observe(host, { attributes: true, subtree: true });
+  // A slow machine: the first attribute of the new page takes 100 ms.
+  const write = vi
+    .spyOn(Element.prototype, 'setAttribute')
+    .mockImplementationOnce(function (this: Element, name, value) {
+      const until = performance.now() + 100;
+      while (performance.now() < until);
+      write.mockRestore();
+      this.setAttribute(name, value);
+    });
+  await keyboard.press('Enter');
+  await expect.poll(() => toldAt, { timeout: 3000 }).toBeGreaterThan(0);
+  watcher.disconnect();
+  expect(toldAt - shownAt).toBeGreaterThanOrEqual(490);
+});
