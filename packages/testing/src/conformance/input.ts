@@ -7,7 +7,7 @@
  * finger so the next scenario's mouse isn't taken for the one iOS emulates
  * after a touch, and a mouse that would hover what the next one renders.
  * The first key after focus moves to another frame waits until WebKit sends
- * keys there.
+ * keys there, and is sent again when it still reached the page around.
  */
 
 import { modalityTracker } from '@uniaria/core/dom';
@@ -259,29 +259,85 @@ function renderingUpdate(): Promise<void> {
 
 let routedDocument: Document | null = null;
 
+/** How often a key that went astray is sent before giving up. */
+const MAX_SENDS = 20;
+
+/**
+ * Sends a key's press for a document that has focus, and sends it again when
+ * a page around that document got it instead. `send` and `release` press and
+ * release the key.
+ */
+export async function deliverKeyDown(
+  target: Document,
+  send: () => Promise<void>,
+  release: () => Promise<void>,
+): Promise<void> {
+  const outer: Window[] = [];
+  let page: Window | null = target.defaultView;
+  while (page && page !== page.parent) {
+    page = page.parent;
+    outer.push(page);
+  }
+  let isAstray = false;
+  const stray = (event: Event) => {
+    if (event.type === 'keydown') isAstray = true;
+    // It was never meant for that page.
+    event.preventDefault();
+    event.stopImmediatePropagation();
+  };
+  for (const page of outer) {
+    page.addEventListener('keydown', stray, true);
+    page.addEventListener('keyup', stray, true);
+  }
+  try {
+    for (let sends = 1; ; sends++) {
+      isAstray = false;
+      await send();
+      if (!isAstray || sends === MAX_SENDS) return;
+      await release();
+      await renderingUpdate();
+    }
+  } finally {
+    for (const page of outer) {
+      page.removeEventListener('keydown', stray, true);
+      page.removeEventListener('keyup', stray, true);
+    }
+  }
+}
+
 /**
  * WebKit's UI process sends a key to the frame it last knew had focus, and
  * learns of a new one only from the page's next rendering update. A key sent
  * right after focus first moves into a frame, as in the first test of a file,
  * reaches the page's top document instead (#105). So the first key after
  * focus moves to another document waits for a rendering update; the keys
- * after it don't.
+ * after it don't. Resolves with that document, or `null` when the last key
+ * went there too, or it has no focus.
  */
-async function routeKeys(): Promise<void> {
+async function newlyFocused(): Promise<Document | null> {
   const target = focusedDocument();
-  if (target === routedDocument && target.hasFocus()) return;
+  if (target === routedDocument && target.hasFocus()) return null;
   await renderingUpdate();
-  routedDocument = target.hasFocus() ? target : null;
+  if (target.hasFocus()) return target;
+  routedDocument = null;
+  return null;
 }
 
 const keyDown: KeyboardInput['down'] = async (key) => {
-  await routeKeys();
-  await commands.uniKeyDown(key);
+  const send = () => commands.uniKeyDown(key);
+  const target = await newlyFocused();
+  if (target) {
+    // On a loaded machine the wait isn't always enough (#538).
+    await deliverKeyDown(target, send, () => commands.uniKeyUp(key));
+    routedDocument = target;
+  } else {
+    await send();
+  }
   heldKeys.add(key);
 };
 
 const keyUp: KeyboardInput['up'] = async (key) => {
-  await routeKeys();
+  await newlyFocused();
   await commands.uniKeyUp(key);
   heldKeys.delete(key);
 };
