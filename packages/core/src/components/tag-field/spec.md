@@ -152,7 +152,7 @@ each with its own conformance scenarios and pull requests:
 | arrow        | any                        | Popover's                                                                                                                                                                                                                                                                                                                                                                                                                                  | Optional.                                                                                                                                                                                                      |
 | list         | any; usually `ul` or `div` | Autocomplete's list attributes, with `aria-multiselectable="true"`                                                                                                                                                                                                                                                                                                                                                                         | With suggestions (step 2), inside the popover.                                                                                                                                                                 |
 | empty        | any                        | Autocomplete's                                                                                                                                                                                                                                                                                                                                                                                                                             | Optional (step 2), inside the popover. Shown while no option matches.                                                                                                                                          |
-| create       | any, last in the list      | `role="option"`, `id` (unless it has one), `aria-selected="false"`, `aria-label` (`createLabel(text)`), `hidden` while not offered; state attributes                                                                                                                                                                                                                                                                                       | Optional (step 3). Offers the typed text as a new value (Open questions 6). Its content is the consumer's.                                                                                                     |
+| create       | any, last in the list      | `role="option"`, `id` (unless it has one), `aria-selected="false"`, `aria-label` (`createLabel(text)`), `hidden` while not offered, `aria-posinset` and `aria-setsize` while virtualized; state attributes, with an option's `data-focused`, `data-focus-visible`, `data-hovered` and `data-pressed`                                                                                                                                       | Optional (step 3). Offers the typed text as a new value (Open questions 6). Its content is the consumer's.                                                                                                     |
 | description  | any                        | Field's                                                                                                                                                                                                                                                                                                                                                                                                                                    | Optional. Describes the input.                                                                                                                                                                                 |
 | error        | any                        | Field's                                                                                                                                                                                                                                                                                                                                                                                                                                    | Optional. Shows the form's errors, and a refusal ahead of them ([Refusals](#refusals)).                                                                                                                        |
 | errorText    | any, inside the error      | Field's: its text (element-owned)                                                                                                                                                                                                                                                                                                                                                                                                          | Optional. Holds the refusal's message, else the form's first error.                                                                                                                                            |
@@ -280,7 +280,7 @@ a removal is a `valueChange`. The callbacks are `onValueChange`,
 | inputValue       | `string`                    | The text on screen.                                                                                                   |
 | tags             | `readonly TagFieldTag[]`    | One per value, in order: `{ key, textValue, isDisabled, error }`, where `error` is `validateTag`'s message or `null`. |
 | isOpen           | `boolean`                   | With suggestions, the list shows.                                                                                     |
-| focusedKey       | `string \| null`            | The highlighted option, or `null`.                                                                                    |
+| focusedKey       | `string \| null`            | The highlighted option, or `null`, also while the create option is highlighted: it has no key.                        |
 | isEmpty          | `boolean`                   | No option matches the text, or there are no items. Autocomplete's; not "no values" (`value.length` says that).        |
 | isFiltered       | `boolean`                   | Autocomplete's.                                                                                                       |
 | query            | `string`                    | Autocomplete's: the trimmed text the filter matches, or `''`.                                                         |
@@ -476,31 +476,54 @@ differs is the value:
 ## Clearing and creating
 
 Step 3. #362 lists both for Combobox's catch-up with UI SDK too: TagField
-builds them so Combobox can take them unchanged.
+builds them so Combobox can take them unchanged. Combobox has neither yet.
 
 - **The clear button** (the `clear` part, named as TextField's, Select's
   and Combobox's are: owner, 2026-12-08, #362) clears the text and every
   value that isn't locked, in one `valueChange` with reason `clear` (and an
-  `inputChange` when there was text), and closes nothing. Its removals
+  `inputChange` when there was text), and closes nothing. Emptying the text
+  takes the highlight away. Its removals
   are announced ("Removed Ana, Bo"). It shows while there is text or a
   value that isn't locked, and is hidden while disabled or read-only. It
   is out of the Tab order, as the suggestions button is (UI Kit, React
   Spectrum's search field): Escape and Backspace do its work from the
-  keyboard. A mouse or pen press keeps
-  focus in the input, or moves it there; a touch press leaves focus where
-  it was, so the virtual keyboard doesn't open (Autocomplete's rule for
-  its inline list). TextField's, Select's and Combobox's clear buttons in
-  #362 take its name, attributes and focus rules.
+  keyboard. A mouse or pen press keeps focus in the input, or moves it
+  there; a touch press leaves focus where it was, so the virtual keyboard
+  doesn't open (Autocomplete's rule for its inline list). A key or a screen
+  reader's click moves focus to the input after clearing, since the button
+  hides. TextField's `clear` part shares the presses
+  (`components/clear-press.ts`), but a touch focuses its input, so a phone's
+  keyboard stays open: text is cleared to type other text, while taking out
+  every tag is often all the user wanted. Select's and Combobox's
+  clear buttons in #362 take its name and attributes, and their own specs
+  decide where a tap leaves focus (decided by the coordinating session,
+  delegated by @tenphi on 2026-12-24).
 - **The create option** (`create`, with suggestions and
   `allowsCustomValue`) is a row after the options offering the typed text
   as a new value, as UI SDK's `ComboboxCreate` and UI Kit's typed-text row.
-  It shows while the trimmed text names no option and isn't a value
-  already; the arrows reach it as the last option, the option count
-  includes it, and Enter or a press on it adds the text as Enter on
-  unhighlighted text would, without the "only match" rule. Its name is
-  `createLabel(text)`, `Add "Cara"`; its content is the consumer's. It is
-  Autocomplete's part (Open questions 6), so Combobox's catch-up gets it
-  for its custom value.
+  It shows while the trimmed text names no option (its text or its key, not
+  the filter's only match) and isn't a value already, once normalized, and
+  never while disabled or read-only. The arrows and the page keys reach it as
+  the last option, the option count includes it, and Enter or a press on it
+  adds the text as Enter on unhighlighted text would, without the "only
+  match" rule: the same checks and refusals, and reason `commit`. Its name
+  is `createLabel(text)`, `Add "Cara"`; its content is the consumer's.
+- **It is a row, not an item** (settled while building; decided by the
+  coordinating session, delegated by @tenphi on 2026-12-24). It has no key, so
+  `focusedKey` is `null` while it is highlighted, `isEmpty` and the `empty`
+  part still speak of the options alone, and `shouldHighlightFirstMatch`
+  never picks it: Enter then adds the text anyway. With no `empty` part, it
+  keeps the list open when nothing matches, and the arrows open the list on
+  it when no option can be highlighted. Virtualized, it follows the rows in
+  the flow, whose height is then the list's padding, and `aria-setsize`
+  counts it.
+- **Combobox's switch** (decided by the coordinating session, delegated by
+  @tenphi on 2026-12-24). The row's code is `autocomplete/create.ts`, which
+  a composer of Autocomplete calls and gives a `create` part. Autocomplete
+  itself has no such part: it reports an option by its key and has no value
+  to add to, so a part of its own could never show. Its `api.addRow()`
+  is all it carries, about 150 bytes; the rest is in TagField's bundle
+  only.
 
 ## Tag placement
 
@@ -686,18 +709,19 @@ Disabled and read-only refuse every action, as for every component.
 
 ## Styling tokens
 
-| Token                                                             | On                                | Meaning                                                                                                           |
-| ----------------------------------------------------------------- | --------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| `data-focus-within`, `data-focus-visible`                         | named parts                       | Focus is in the field, from the keyboard.                                                                         |
-| `data-disabled`, `data-readonly`, `data-required`, `data-invalid` | named parts                       | Field's; `data-invalid` also while a refusal shows.                                                               |
-| `data-full`                                                       | named parts                       | `maxTags` values are there.                                                                                       |
-| `data-open`, `data-entering`, `data-exiting`                      | named parts                       | With suggestions: Popover's.                                                                                      |
-| `data-empty`                                                      | named parts                       | With suggestions: no option matches.                                                                              |
-| `data-loading`                                                    | named parts                       | With suggestions: Autocomplete's.                                                                                 |
-| TagGroup's tag tokens                                             | tag, tagRemove                    | `data-focused`, `data-focus-visible`, `data-hovered`, `data-pressed`, `data-disabled` (locked), `data-removable`. |
-| `data-invalid`                                                    | tag                               | `validateTag` refuses the value.                                                                                  |
-| Listbox's option tokens, `data-matched`                           | option, optionText                | As in Combobox; `data-selected` on the picked options.                                                            |
-| `hidden`                                                          | tagList, clear, create, tagRemove | Written while there are no tags, nothing to clear, nothing to create, or a tag can't be removed.                  |
+| Token                                                                | On                                | Meaning                                                                                                           |
+| -------------------------------------------------------------------- | --------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `data-focus-within`, `data-focus-visible`                            | named parts                       | Focus is in the field, from the keyboard.                                                                         |
+| `data-disabled`, `data-readonly`, `data-required`, `data-invalid`    | named parts                       | Field's; `data-invalid` also while a refusal shows.                                                               |
+| `data-full`                                                          | named parts                       | `maxTags` values are there.                                                                                       |
+| `data-open`, `data-entering`, `data-exiting`                         | named parts                       | With suggestions: Popover's.                                                                                      |
+| `data-empty`                                                         | named parts                       | With suggestions: no option matches.                                                                              |
+| `data-loading`                                                       | named parts                       | With suggestions: Autocomplete's.                                                                                 |
+| TagGroup's tag tokens                                                | tag, tagRemove                    | `data-focused`, `data-focus-visible`, `data-hovered`, `data-pressed`, `data-disabled` (locked), `data-removable`. |
+| `data-invalid`                                                       | tag                               | `validateTag` refuses the value.                                                                                  |
+| Listbox's option tokens, `data-matched`                              | option, optionText                | As in Combobox; `data-selected` on the picked options.                                                            |
+| `data-focused`, `data-focus-visible`, `data-hovered`, `data-pressed` | create                            | As on an option.                                                                                                  |
+| `hidden`                                                             | tagList, clear, create, tagRemove | Written while there are no tags, nothing to clear, nothing to create, or a tag can't be removed.                  |
 
 No CSS variables. `hidden`, the popover's positioning and the hidden
 select's visually hidden styles are the only styles UniAria writes.
@@ -723,11 +747,19 @@ label "Recipients"; the scenarios will probe them:
 | a tag `validateTag` refuses, after a key | `row, ana@, Enter an email address Press Delete to remove tag.`                                                                                            |
 | its `tagRemove` part                     | `button, Remove Ana`                                                                                                                                       |
 | the clear button                         | `button, Clear all Recipients`                                                                                                                             |
-| the create option, highlighted           | `combobox, Recipients, Cara, …, active descendant Add "Cara", …`                                                                                           |
+| the create option, highlighted           | `combobox, Recipients, an, …, active descendant Add "an", …`; in the list, `option, Add "an", not selected, position 3, set size 3`                        |
 | Ana added                                | `polite: Added Ana`                                                                                                                                        |
 | Ana removed with Delete                  | `polite: Removed Ana`, after the phrase of the tag that took focus                                                                                         |
 | a refusal shown                          | Field's error announcement: `"ana@" is not a valid value`                                                                                                  |
 | the hidden select                        | nothing                                                                                                                                                    |
+
+Heard with the real screen readers on 2026-12-24 (step 3), in React and the
+elements alike:
+
+| State                          | VoiceOver                               | NVDA                                       |
+| ------------------------------ | --------------------------------------- | ------------------------------------------ |
+| the create option, highlighted | `Add "an" (3 of 3)`                     | `Add an, not selected, 3 of 3`             |
+| Space on the clear button      | `Recipients edit text. Removed Ana, Bo` | `Removed Ana, Bo. Recipients, edit, blank` |
 
 ## Adapter surface
 
@@ -907,7 +939,8 @@ combo box's input, is met by the input's description.
   definitions, no attribute). While it is `false` the input is a plain
   text field: no combobox attributes, no `autocomplete`, `autocorrect` or
   `spellcheck`, no keys handled, nothing opens, filters or is announced.
-  In step 3, the `create` part (Open questions 6).
+  In step 3, `api.addRow()`, for a row after the options that is no item:
+  the create option (Open questions 6; Clearing and creating).
 - **TagGroup:** two props for composers, without attributes:
   `allowsTypeahead` (default `true`), and `getFocusFallback()`, the
   element focus goes to when the focused tag leaves and no enabled tag is
@@ -920,6 +953,12 @@ combo box's input, is met by the input's description.
   questions 8).
 - **Form spec:** a TagField row in Fields in a form.
 - **Agent bridge spec:** a `tag-field` row in the Components table.
+- **Listbox:** the composer's virtual highlight can be on no option and
+  still be the keyboard's, so hover doesn't take it from the create option.
+- **TextInput's composition:** text that TagField or Combobox writes for the
+  user (a pick, an addition, a clear) ends an input method's composition, as
+  TextField's clear does. A phone's keyboard composes every word, so a tap on
+  an option used to leave the typed text on screen.
 - **Change details spec:** `commit` also covers typed, pasted and blurred
   text added as tags; `clear` already covers the clear button and a tag's
   removal.
@@ -1042,7 +1081,8 @@ answers otherwise.
 6. **The create option.** (a) In step 3, as Autocomplete's `create` part,
    which Combobox's catch-up reuses. (b) Later, with Combobox's catch-up.
    Recommendation: (a): #362 asks for it, and building it once in
-   Autocomplete serves both.
+   Autocomplete serves both. As built, the code is Autocomplete's and the
+   part TagField's (Clearing and creating).
 7. **Tags on custom elements.** (a) The consumer renders them from
    `tagschange` (`tags` in the detail), as a virtualized list renders
    from `renderedkeyschange`. (b) UniAria clones a `<template>` into the

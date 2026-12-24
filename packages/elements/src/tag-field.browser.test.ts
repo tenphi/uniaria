@@ -469,3 +469,107 @@ describe('development warnings', () => {
     }
   });
 });
+
+it('the clear button and the create option report why the values changed', async () => {
+  document.body.innerHTML = `
+    <uni-tag-field has-suggestions allows-custom-value clear-label="Remove all">
+      <div data-uni="tag-field">
+        <label data-element="Label">Recipients</label>
+        <div data-element="Wrapper">
+          <input data-element="Input" />
+          <button data-element="Clear">×</button>
+        </div>
+        <div data-element="TagList"></div>
+        <div data-element="Popover">
+          <div data-element="List">
+            <div data-element="Option" data-key="ana">Ana</div>
+            <div data-element="Create"></div>
+          </div>
+        </div>
+      </div>
+    </uni-tag-field>`;
+  const field = document.querySelector<UniTagFieldElement>('uni-tag-field')!;
+  const clear = field.querySelector<HTMLElement>('[data-element="Clear"]')!;
+  const create = field.querySelector<HTMLElement>('[data-element="Create"]')!;
+  field.createLabel = (text) => `Invite ${text}`;
+  const reported: [string, unknown, string][] = [];
+  for (const name of ['valuechange', 'inputchange']) {
+    field.addEventListener(name, (event) => {
+      const { detail, reason } = event as CustomEvent & { reason: string };
+      reported.push([name, detail, reason]);
+    });
+  }
+  input(field).focus();
+  await type('Bo');
+  await expect.poll(() => create.getAttribute('aria-label')).toBe('Invite Bo');
+  await keyboard.press('ArrowDown');
+  await keyboard.press('Enter');
+  expect(field.value).toEqual(['Bo']);
+  await type('x');
+  expect(clear.getAttribute('aria-label')).toBe('Remove all');
+  await pointer.click(clear);
+  await expect.poll(() => field.value).toEqual([]);
+  expect(reported.filter(([, , reason]) => reason !== 'input')).toEqual([
+    ['valuechange', ['Bo'], 'commit'],
+    ['inputchange', '', 'commit'],
+    ['inputchange', '', 'clear'],
+    ['valuechange', [], 'clear'],
+  ]);
+});
+
+describe('text that an input method composes', () => {
+  /** Composes `text` as a phone's keyboard does, which leaves it open. */
+  function compose(element: HTMLInputElement, text: string) {
+    element.focus();
+    element.dispatchEvent(new CompositionEvent('compositionstart'));
+    element.value = text;
+    element.dispatchEvent(
+      new InputEvent('input', {
+        bubbles: true,
+        isComposing: true,
+        inputType: 'insertCompositionText',
+        data: text,
+      }),
+    );
+  }
+
+  it('leaves the input at once when a press adds or clears it', async () => {
+    document.body.innerHTML = `
+      <uni-tag-field has-suggestions allows-custom-value default-open>
+        <div data-uni="tag-field">
+          <label data-element="Label">Recipients</label>
+          <div data-element="Wrapper">
+            <input data-element="Input" />
+            <button data-element="Clear">×</button>
+          </div>
+          <div data-element="TagList"></div>
+          <div data-element="Popover">
+            <div data-element="List">
+              <div data-element="Option" data-key="ana">Ana</div>
+              <div data-element="Create">New</div>
+            </div>
+          </div>
+        </div>
+      </uni-tag-field>`;
+    const field = document.querySelector<UniTagFieldElement>('uni-tag-field')!;
+    const part = (name: string) =>
+      field.querySelector<HTMLElement>(`[data-element="${name}"]`)!;
+
+    compose(input(field), 'an');
+    await expect.poll(() => part('Create').hidden).toBe(false);
+    part('Create').click();
+    await expect.poll(() => field.value).toEqual(['an']);
+    await expect.poll(() => input(field).value).toBe('');
+
+    compose(input(field), 'an');
+    part('Option').click();
+    await expect.poll(() => field.value).toEqual(['an', 'ana']);
+    await expect.poll(() => input(field).value).toBe('');
+
+    compose(input(field), 'b');
+    await expect.poll(() => part('Clear').hidden).toBe(false);
+    part('Clear').click();
+    await expect.poll(() => field.value).toEqual([]);
+    await expect.poll(() => input(field).value).toBe('');
+  });
+});

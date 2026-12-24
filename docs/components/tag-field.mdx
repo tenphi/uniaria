@@ -294,8 +294,9 @@ The field stays valid; check the whole list in a form's `validate`.
 - **Delete or Backspace** on the focused tag. A key held down removes one
   tag.
 - **A press on its `tagRemove` part**, which doesn't move focus.
-- **`clear()`**, which removes every value that isn't locked and clears the
-  text.
+- **A press on the `clear` part**, which removes every value that isn't
+  locked and clears the text (see [Clear button](#clear-button)).
+- **`clear()`**, which does the same from your code.
 
 After the focused tag is removed, focus goes to the next tag, else the
 previous one, and to the input once no tag that can take focus is left. A
@@ -305,6 +306,34 @@ nothing.
 Backspace in the empty input focuses the last tag that can be removed,
 without removing it, so a second Backspace removes it. A held Backspace stops
 at the empty input.
+
+### Clear button
+
+Render a `<button>` as the `clear` part, in the box after the input. A press
+takes out the text and every value that isn't locked, in one `valueChange`
+with the reason `clear`.
+
+```tsx
+<div {...field.parts.wrapper}>
+  <input {...field.parts.input} />
+  <button {...field.parts.clear}>
+    <CrossIcon aria-hidden />
+  </button>
+</div>
+```
+
+- UniAria names it "Clear all Recipients", from `clearLabel` and the label,
+  and keeps it `hidden` while there is nothing to clear, and while the field
+  is disabled or read-only.
+- It stays out of the tab order: Escape clears the text and Backspace reaches
+  the tags from the keyboard. A screen reader still finds it.
+- A mouse press leaves focus in the input. A tap leaves it where it was, so
+  no virtual keyboard opens over the page. That differs from
+  [TextField](./text-field.mdx#clear-button), where a tap goes on to the
+  input: text is cleared to type other text, while taking out every tag is
+  often all you wanted.
+- An open list stays open.
+- A screen reader hears what went: "Removed Ana, Bo".
 
 ### Suggestions
 
@@ -382,6 +411,40 @@ list filters as you type, opens and closes, and takes the arrow keys, as
 - **Read-only**, the list still opens and the highlight moves, but nothing
   is picked or removed.
 - **Moving focus to a tag** closes the list and keeps the text.
+
+### Create option
+
+With `allowsCustomValue`, Enter adds text that names no option. To show that
+in the list too, render a `create` part last in it:
+
+```tsx
+<div {...field.parts.list}>
+  {/* the options */}
+  <div {...field.parts.create} className="create" />
+</div>
+```
+
+```css
+.create::before {
+  content: attr(aria-label);
+}
+```
+
+UniAria names it by what is typed, `Add "Cara"`, so this CSS shows the text
+as it changes and nothing renders. The [default styles](#default-styles) do
+it while the part is empty. `createLabel` words it.
+
+- It shows while the text names no option, by its whole text or its key, and
+  isn't a value yet. It is `hidden` otherwise, and without
+  `allowsCustomValue`.
+- The arrow keys reach it after the last option, and the option count
+  includes it.
+- Enter or a press on it adds the text as typed, through the same
+  [checks](#checks-and-refusals). It never picks an option instead: with
+  "Doc" typed, Enter in the input picks Docs, the only match, and the create
+  option adds "Doc".
+- While it has the highlight, `focusedKey` is `null`, since it has no key. To
+  tell, look at the part: it carries `data-focused`, as an option does.
 
 ### Tags below or inside the box
 
@@ -490,6 +553,8 @@ const field = useTagField({
   valueDescription: (labels) => `Ausgewählt: ${labels.join(', ')}.`,
   backspaceDescription: 'Mit der Rücktaste zu den ausgewählten Werten.',
   addAnnouncement: (labels) => `${labels.join(', ')} hinzugefügt`,
+  clearLabel: 'Alle entfernen',
+  createLabel: (text) => `„${text}“ hinzufügen`,
   removeLabel: 'Entfernen',
   removeDescription: 'Mit Entf entfernen.',
   removeAnnouncement: (labels) => `${labels.join(', ')} entfernt`,
@@ -502,8 +567,9 @@ const field = useTagField({
 });
 ```
 
-On the element, `tagListLabel`, `backspaceDescription`, `removeLabel` and
-`removeDescription` are attributes; the functions are properties.
+On the element, `tagListLabel`, `backspaceDescription`, `clearLabel`,
+`removeLabel` and `removeDescription` are attributes; the functions are
+properties.
 
 ## Anatomy
 
@@ -515,11 +581,13 @@ On the element, `tagListLabel`, `backspaceDescription`, `removeLabel` and
 | `tagList`        | any, usually `div`         | Holds the tags, below the wrapper or inside it before the input: `role="grid"`, named "Selected values" with the field's label. `hidden` while there are no values. Not a `ul`, which can't be a grid.                                                                                        |
 | `input`          | `input`                    | The text being typed, never the value: it has no `name`. UniAria writes Field's `id` (unless it has one), `aria-labelledby`, `aria-describedby`, `aria-invalid`, `aria-required` and `required`, plus `disabled` and `readonly`; with suggestions, Combobox's `role="combobox"` and the rest. |
 | `button`         | `button`                   | Optional, with suggestions. Opens and closes the list without taking focus. Its icon is yours, hidden with `aria-hidden`.                                                                                                                                                                     |
+| `clear`          | `button`                   | Optional, usually in the wrapper. Clears the text and every value that isn't locked. Named "Clear all" with the field's label, out of the tab order, and `hidden` while there is nothing to clear. Its icon is yours, hidden with `aria-hidden`.                                              |
 | `popover`        | any, usually `div`         | With suggestions. Always rendered, after the input. Hidden while closed.                                                                                                                                                                                                                      |
 | `arrow`          | any, inside the popover    | Optional. Points at the wrapper.                                                                                                                                                                                                                                                              |
 | `scroller`       | any, usually `div`         | Only when the options are virtualized: the box that scrolls, around the list.                                                                                                                                                                                                                 |
 | `list`           | any, usually `div` or `ul` | With suggestions, inside the popover. Holds the options and groups; several can be selected.                                                                                                                                                                                                  |
 | `empty`          | any                        | Optional, inside the popover and outside the list. Shown while no option matches.                                                                                                                                                                                                             |
+| `create`         | any, last in the list      | Optional, with suggestions and `allowsCustomValue`. Offers the typed text as a new value: `role="option"`, named `Add "Cara"`, `hidden` while there is nothing to create.                                                                                                                     |
 | `description`    | any                        | Optional. Describes the input.                                                                                                                                                                                                                                                                |
 | `error`          | any                        | Optional. Shows a refusal, else a form's error; hidden otherwise.                                                                                                                                                                                                                             |
 | `errorText`      | any, inside `error`        | Optional. UniAria writes a refusal's message here, else a form's first error.                                                                                                                                                                                                                 |
@@ -578,6 +646,8 @@ With suggestions, the option parts are Combobox's: `option`, `optionLabel`,
 | `backspaceDescription`                                                          | `backspace-description`             | `string`                                                                                                                                            | `'Press Backspace to go to the selected values.'` | Describes the input while a tag can be removed, after keyboard input. `''` for none.                                                             |
 | `addAnnouncement`                                                               | — (a property)                      | `(labels: readonly string[]) => string`                                                                                                             | `Added …`                                         | What screen readers hear once added values took. Return `''` to say nothing.                                                                     |
 | `rejectionMessage`                                                              | — (a property)                      | `(rejection: TagFieldRejection) => string`                                                                                                          | English, per reason                               | A refusal's message, from its `reason`, `text` and `maxTags`.                                                                                    |
+| `clearLabel`                                                                    | `clear-label`                       | `string`                                                                                                                                            | `'Clear all'`                                     | The clear button's own name, read before the label: "Clear all Recipients".                                                                      |
+| `createLabel`                                                                   | — (a property)                      | `(text: string) => string`                                                                                                                          | `'Add "Cara"'`                                    | The create option's name, from the typed text.                                                                                                   |
 | `removeLabel`                                                                   | `remove-label`                      | `string`                                                                                                                                            | `'Remove'`                                        | The remove part's own name, read with its tag's.                                                                                                 |
 | `removeDescription`                                                             | `remove-description`                | `string`                                                                                                                                            | `'Press Delete to remove tag.'`                   | Describes a removable tag after keyboard input. `''` for none.                                                                                   |
 | `removeAnnouncement`                                                            | — (a property)                      | `(labels: readonly string[]) => string`                                                                                                             | `Removed …`                                       | What screen readers hear once removed values left. Return `''` to say nothing.                                                                   |
@@ -613,15 +683,15 @@ when `items` or a `list` part come without `hasSuggestions`.
 | Event                | Callback prop          | Detail                   | When                                                                                                                                        |
 | -------------------- | ---------------------- | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------- |
 | `valuechange`        | `onValueChange`        | `readonly string[]`      | Values were added or removed, an option picked or unpicked, `clear()` ran, or a form reset asks for the default. Never for a value you set. |
-| `inputchange`        | `onInputChange`        | `string`                 | The text changed: typing, pasting, Escape, or an addition taking the text out.                                                              |
+| `inputchange`        | `onInputChange`        | `string`                 | The text changed: typing, pasting, Escape, the clear button, `clear()`, or an addition taking the text out.                                 |
 | `openchange`         | `onOpenChange`         | `boolean`                | With suggestions: the list opened or closed.                                                                                                |
-| `focuschange`        | `onFocusChange`        | `boolean`                | Focus entered or left the field. The input, the tags and their remove buttons, the button and the popover count as one.                     |
+| `focuschange`        | `onFocusChange`        | `boolean`                | Focus entered or left the field. The input, the tags and their remove buttons, the button, the clear button and the popover count as one.   |
 | `tagschange`         | `onTagsChange`         | `readonly TagFieldTag[]` | A tag came, went or changed its text, its lock or its error. For custom elements, which render their tags from it.                          |
 | `renderedkeyschange` | `onRenderedKeysChange` | Listbox's                | Listbox's, while the options are virtualized.                                                                                               |
 
 `onValueChange(value, details)` reports the reason `commit` for typed or
 pasted text, `option` for an option picked or unpicked, `clear` for Delete,
-Backspace and the remove part, `action` for `clear()`, `reset`, and
+Backspace, the remove part and the clear button, `action` for `clear()`, `reset`, and
 `action` or `clear` when an [agent](../guide/agents.md) changes the values. Focus leaving the field adds
 the typed text first, then reports `focusChange(false)`, so a form that
 checks on blur sees the new value. See [Why a value
@@ -654,7 +724,7 @@ custom element they are methods
 | `value`                                               | `readonly string[]`         | The values.                                                                                                                  |
 | `inputValue`                                          | `string`                    | The text being typed.                                                                                                        |
 | `isOpen`                                              | `boolean`                   | With suggestions, the list is open.                                                                                          |
-| `focusedKey`                                          | `string \| null`            | The highlighted option, or `null`.                                                                                           |
+| `focusedKey`                                          | `string \| null`            | The highlighted option, or `null`, also on the create option, which carries `data-focused`.                                  |
 | `isEmpty`                                             | `boolean`                   | No option matches the text, or there are no options. Not "no values": `value.length` says that.                              |
 | `isFiltered`                                          | `boolean`                   | The filter narrows the options now.                                                                                          |
 | `query`                                               | `string`                    | The trimmed text the filter matches, or `''`.                                                                                |
@@ -679,32 +749,33 @@ On the custom element, read `element.instance.getState()`. See
 
 ## Styling
 
-| Attribute                                       | On                        | When                                                                                    |
-| ----------------------------------------------- | ------------------------- | --------------------------------------------------------------------------------------- |
-| `data-uni="tag-field"`                          | root                      | Always.                                                                                 |
-| `data-element="<Part>"`                         | every other part          | Always.                                                                                 |
-| `data-focus-within`, `data-focus-visible`       | named parts               | Focus is in the field, from the keyboard for the second.                                |
-| `data-disabled`                                 | named parts               | The field is disabled.                                                                  |
-| `data-readonly`                                 | named parts               | The field is read-only.                                                                 |
-| `data-required`                                 | named parts               | The field is required.                                                                  |
-| `data-invalid`                                  | named parts               | The field is invalid, or a refusal shows.                                               |
-| `data-full`                                     | named parts               | `maxTags` values are there.                                                             |
-| `data-open`                                     | named parts               | With suggestions, the list is open.                                                     |
-| `data-entering`, `data-exiting`                 | named parts               | The first frames after opening; closing, until your exit animations on the popover end. |
-| `data-empty`                                    | named parts               | With suggestions, no option matches the text. Not "no values".                          |
-| `data-loading`                                  | named parts               | `isLoading` has lasted `loadingDelay`.                                                  |
-| `data-focused`, `data-focus-visible`            | tag                       | It has focus, from the keyboard for the second.                                         |
-| `data-hovered`, `data-pressed`                  | tag, tagRemove            | A mouse or pen is over it, or it is being pressed.                                      |
-| `data-disabled`                                 | tag                       | It is locked.                                                                           |
-| `data-removable`                                | tag                       | It can be removed now.                                                                  |
-| `data-invalid`                                  | tag                       | `validateTag` refuses its value.                                                        |
-| `hidden`                                        | tagList, tagRemove, error | No values; a tag that can't be removed; no error.                                       |
-| `data-placement`                                | popover, arrow            | The side the popover opened on: `top`, `bottom`, `left` or `right`.                     |
-| `data-focused`, `data-focus-visible`            | option                    | The option is highlighted, from the keys for the second.                                |
-| `data-selected`                                 | option                    | The option is picked: its key is a value.                                               |
-| `data-hovered`, `data-pressed`, `data-disabled` | option                    | Listbox's; `data-disabled` also on the options a full field can't take.                 |
-| `hidden`                                        | option, group             | The typed text leaves it out.                                                           |
-| `data-matched`                                  | optionText                | The filter is on and the option's text matched, not only a keyword.                     |
+| Attribute                                                            | On                                       | When                                                                                    |
+| -------------------------------------------------------------------- | ---------------------------------------- | --------------------------------------------------------------------------------------- |
+| `data-uni="tag-field"`                                               | root                                     | Always.                                                                                 |
+| `data-element="<Part>"`                                              | every other part                         | Always.                                                                                 |
+| `data-focus-within`, `data-focus-visible`                            | named parts                              | Focus is in the field, from the keyboard for the second.                                |
+| `data-disabled`                                                      | named parts                              | The field is disabled.                                                                  |
+| `data-readonly`                                                      | named parts                              | The field is read-only.                                                                 |
+| `data-required`                                                      | named parts                              | The field is required.                                                                  |
+| `data-invalid`                                                       | named parts                              | The field is invalid, or a refusal shows.                                               |
+| `data-full`                                                          | named parts                              | `maxTags` values are there.                                                             |
+| `data-open`                                                          | named parts                              | With suggestions, the list is open.                                                     |
+| `data-entering`, `data-exiting`                                      | named parts                              | The first frames after opening; closing, until your exit animations on the popover end. |
+| `data-empty`                                                         | named parts                              | With suggestions, no option matches the text. Not "no values".                          |
+| `data-loading`                                                       | named parts                              | `isLoading` has lasted `loadingDelay`.                                                  |
+| `data-focused`, `data-focus-visible`                                 | tag                                      | It has focus, from the keyboard for the second.                                         |
+| `data-hovered`, `data-pressed`                                       | tag, tagRemove                           | A mouse or pen is over it, or it is being pressed.                                      |
+| `data-disabled`                                                      | tag                                      | It is locked.                                                                           |
+| `data-removable`                                                     | tag                                      | It can be removed now.                                                                  |
+| `data-invalid`                                                       | tag                                      | `validateTag` refuses its value.                                                        |
+| `hidden`                                                             | tagList, tagRemove, clear, create, error | No values; a tag that can't be removed; nothing to clear; nothing to create; no error.  |
+| `data-focused`, `data-focus-visible`, `data-hovered`, `data-pressed` | create                                   | As on an option.                                                                        |
+| `data-placement`                                                     | popover, arrow                           | The side the popover opened on: `top`, `bottom`, `left` or `right`.                     |
+| `data-focused`, `data-focus-visible`                                 | option                                   | The option is highlighted, from the keys for the second.                                |
+| `data-selected`                                                      | option                                   | The option is picked: its key is a value.                                               |
+| `data-hovered`, `data-pressed`, `data-disabled`                      | option                                   | Listbox's; `data-disabled` also on the options a full field can't take.                 |
+| `hidden`                                                             | option, group                            | The typed text leaves it out.                                                           |
+| `data-matched`                                                       | optionText                               | The filter is on and the option's text matched, not only a keyword.                     |
 
 Whether there are values is the tag list's `hidden`, so a placeholder can
 show only before the first one:
@@ -732,24 +803,26 @@ the box, or inside it, where the box wraps too and the input takes the rest
 of the last row, one row as tall as a text field. A locked tag fades, and a
 value `validateTag` refuses takes the danger colors. With suggestions, the
 button and the popover are [Combobox](./combobox.mdx#default-styles)'s, and
-a picked option shows a check.
+a picked option shows a check. The clear button is TextField's, and the
+create option is an option's row that shows its name while you leave it
+empty.
 
 ## Keyboard
 
 On the input. Keys with Ctrl or Meta, keys while an input method is
 composing, and keys your own handler already prevented are left alone.
 
-| Key                            | Behavior                                                                                                                                                                   |
-| ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Enter                          | Adds the text. With suggestions and an option highlighted, picks or unpicks it instead (see [Suggestions](#suggestions)). Never submits a form, even with the input empty. |
-| A delimiter                    | Adds the text before the caret. The delimiter isn't typed.                                                                                                                 |
-| Backspace, empty input         | Focuses the last tag that can be removed, without removing it, and closes the list. A held key stops here.                                                                 |
-| Escape                         | With the list open, closes it and keeps the text. Otherwise clears the text and any refusal. With neither, it isn't handled, so a dialog around the field closes.          |
-| ArrowLeft                      | With the tags inside the box and the caret at the start: the last tag. Otherwise the caret moves. ArrowRight, right to left.                                               |
-| ArrowDown, ArrowUp, Alt+arrows | With suggestions, [Combobox](./combobox.mdx#keyboard)'s: they open and close the list and move the highlight. Without, they move the caret.                                |
-| PageDown, PageUp               | With suggestions and an option highlighted, move the highlight by the list's visible height.                                                                               |
-| Tab, Shift+Tab                 | Move focus normally, and close the list. Moving to a tag adds the text, and so does leaving the field.                                                                     |
-| Typing, Delete, pasting        | Edit the text and clear a refusal; a paste may add values. With suggestions, the filter follows the text and the list opens, as Combobox's does.                           |
+| Key                            | Behavior                                                                                                                                                                               |
+| ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Enter                          | Adds the text. With suggestions and an option highlighted, picks or unpicks it instead (see [Suggestions](#suggestions)). Never submits a form, even with the input empty.             |
+| A delimiter                    | Adds the text before the caret. The delimiter isn't typed.                                                                                                                             |
+| Backspace, empty input         | Focuses the last tag that can be removed, without removing it, and closes the list. A held key stops here.                                                                             |
+| Escape                         | With the list open, closes it and keeps the text. Otherwise clears the text and any refusal. With neither, it isn't handled, so a dialog around the field closes.                      |
+| ArrowLeft                      | With the tags inside the box and the caret at the start: the last tag. Otherwise the caret moves. ArrowRight, right to left.                                                           |
+| ArrowDown, ArrowUp, Alt+arrows | With suggestions, [Combobox](./combobox.mdx#keyboard)'s: they open and close the list and move the highlight. A create option counts as the last option. Without, they move the caret. |
+| PageDown, PageUp               | With suggestions and an option highlighted, move the highlight by the list's visible height. A create option counts as the last option.                                                |
+| Tab, Shift+Tab                 | Move focus normally, and close the list. Moving to a tag adds the text, and so does leaving the field.                                                                                 |
+| Typing, Delete, pasting        | Edit the text and clear a refusal; a paste may add values. With suggestions, the filter follows the text and the list opens, as Combobox's does.                                       |
 
 On a tag, [TagGroup's keys](./tag-group.mdx#keyboard), without typeahead,
 and these:
@@ -780,6 +853,8 @@ one. With no values there is none.
   reads "listbox, Recipients, orientated vertically, multi-selectable", and
   its options "option, Bo, selected, position 2, set size 5". The option
   count is announced politely as the list opens and as typing narrows it.
+  The create option is one of the options: "option, Add "Cara", not selected,
+  position 3, set size 3".
 - **What changed.** Additions and removals are announced politely, "Added
   Ana" and "Removed Ana", once they took, picked and unpicked options
   included; several values at once are one announcement. A refusal is announced as the field's error, assertively, on
@@ -821,7 +896,8 @@ one. With no values there is none.
 - **UI SDK's combobox** with `multiple` takes only options, removes the last
   chip on Backspace and keeps its chips out of the Tab order. Here Backspace
   only reaches the tag, so a second press removes it, and the tags are one
-  tab stop. Its `maxSelected` disables the options that aren't picked once
+  tab stop. Its create option and clear button are here as parts. Its
+  `maxSelected` disables the options that aren't picked once
   the limit is reached, as `maxTags` does here.
 - **Forms.** React Aria and UI SDK render a hidden input per value; here one
   hidden `<select multiple>` submits them all, so the element never creates

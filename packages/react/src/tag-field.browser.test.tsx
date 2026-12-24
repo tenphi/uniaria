@@ -54,6 +54,35 @@ function Recipients(props: RecipientsProps) {
   );
 }
 
+/** With suggestions, a clear button and an empty create option. */
+function Labels(props: { readonly isOpenAtStart?: boolean }) {
+  const field = useTagField({
+    hasSuggestions: true,
+    allowsCustomValue: true,
+    items: [{ key: 'bug', textValue: 'Bug' }],
+    ...(props.isOpenAtStart
+      ? { defaultOpen: true, defaultInputValue: 'Docs' }
+      : {}),
+  });
+  renders++;
+  return (
+    <div {...field.parts.root}>
+      <label {...field.parts.label}>Labels</label>
+      <div {...field.parts.wrapper}>
+        <input {...field.parts.input} />
+        <button {...field.parts.clear}>×</button>
+      </div>
+      <div {...field.parts.tagList} />
+      <div {...field.parts.popover}>
+        <div {...field.parts.list}>
+          <div {...field.getItemProps('option', 'bug')}>Bug</div>
+          <div {...field.parts.create} />
+        </div>
+      </div>
+    </div>
+  );
+}
+
 let root: Root | undefined;
 
 function render(node: ReactNode): HTMLElement {
@@ -194,5 +223,34 @@ describe('TagField in React', () => {
     await keyboard.press('Enter');
     await expect.poll(() => tagTexts(container)).toEqual(['Ana', 'Bo']);
     expect(input(container).value).toBe('');
+  });
+
+  it('the clear button and the create option follow the text without rendering', async () => {
+    const container = render(<Labels />);
+    const part = (name: string) =>
+      container.querySelector<HTMLElement>(`[data-element="${name}"]`)!;
+    const before = renders;
+    input(container).focus();
+    await type('Docs');
+    await expect
+      .poll(() => part('Create').getAttribute('aria-label'))
+      .toBe('Add "Docs"');
+    expect(part('Clear').hidden).toBe(false);
+    await keyboard.press('ArrowDown');
+    await keyboard.press('Enter');
+    await expect.poll(() => part('Create').hidden).toBe(true);
+    await pointer.click(part('Clear'));
+    await expect.poll(() => part('Clear').hidden).toBe(true);
+    expect(renders).toBe(before);
+  });
+
+  it('a list open from the start counts the create option without announcing it', async () => {
+    const container = render(<Labels isOpenAtStart />);
+    await expect
+      .poll(() => container.querySelector(':popover-open'))
+      .not.toBeNull();
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    const announcer = document.querySelector('[data-uni-live-announcer]');
+    expect(announcer?.textContent ?? '').toBe('');
   });
 });

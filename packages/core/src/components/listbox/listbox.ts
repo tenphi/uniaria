@@ -409,12 +409,14 @@ export const listbox = defineBehavior({
     /**
      * Virtual focus: highlights `key`, or nothing. Moved by the keyboard, the
      * option is scrolled into view, as browsers don't do it for
-     * `aria-activedescendant`.
+     * `aria-activedescendant`. Nothing by keyboard means that the keys moved
+     * the highlight to a row of the composer's own (Autocomplete's
+     * `addRow()`), so hover doesn't take it.
      */
     const highlight = (key: string | null, isKeyboard: boolean) => {
       const target = key !== null && isEnabled(key) ? key : null;
       highlightedKey.set(target);
-      isHighlightVisible.set(target !== null && isKeyboard);
+      isHighlightVisible.set(isKeyboard && target === key);
       if (target === null || !isKeyboard) return;
       reveal(target);
     };

@@ -294,7 +294,8 @@ the field is disabled or read-only, and out of the Tab order
 (`tabindex="-1"`). A press empties the field and leaves focus in the input:
 a mouse, pen or touch press focuses the input as it starts, so a phone's
 keyboard stays open, and a screen reader's click moves focus there after
-clearing. With a clear button, Escape in the input clears it too, as in a
+clearing. ([TagField](./tag-field.mdx#clear-button)'s leaves focus where it
+was on a tap, since clearing tags isn't the start of typing.) With a clear button, Escape in the input clears it too, as in a
 native search field, and is prevented, so a dialog around the field closes
 only on the next Escape, once the field is empty. Without one, Escape is left
 to you.

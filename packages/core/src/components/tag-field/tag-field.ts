@@ -1,6 +1,6 @@
 /**
- * TagField, from the approved spec (`./spec.md`), steps 1 and 2: free-form
- * tags and suggestions. A field whose value is a list of short texts, typed
+ * TagField, from the approved spec (`./spec.md`): free-form tags,
+ * suggestions, a clear button and a create option. A field whose value is a list of short texts, typed
  * one at a time into a text input and shown as TagGroup's tags. It composes
  * Popover and Autocomplete in popup mode, as Combobox does, and TagGroup on
  * the `tagList` part, so the tags are one tab stop that removes its own
@@ -25,6 +25,11 @@
  *   or dropped as focus leaves. While full, the options that aren't values
  *   are disabled. A value keeps its option's text after the option leaves
  *   `items`.
+ * - Clearing and creating (Clearing and creating): the `clear` part, a
+ *   Button with TextField's presses (`../clear-press.ts`), takes out the
+ *   text and every value that isn't locked. The `create` part is a row
+ *   after the options (`../autocomplete/create.ts`) that adds the typed
+ *   text while it names no option and is no value.
  * - Refusals (Refusals): the first refused text's message is Field's own
  *   error (`showOwnError()`), ahead of the form's, announced on each
  *   attempt, and it fails a Form's submit. Disabling the field or making
@@ -89,8 +94,15 @@ import type {
   AutocompleteFilterMode,
   AutocompletePopupTrigger,
 } from '../autocomplete/autocomplete';
+import { createCreateOption } from '../autocomplete/create';
+import { NO_ITEM_PARTS, button } from '../button/button';
+import { clearPress } from '../clear-press';
 import { formFieldProps, readFormProps } from '../field/binding';
-import { labellingProps, validityProps } from '../field/labelling';
+import {
+  labellingProps,
+  nativelyDisabled,
+  validityProps,
+} from '../field/labelling';
 import { formLink } from '../form/link';
 import type { Name } from '../form/values';
 import { keyList } from '../listbox/keys';
@@ -181,6 +193,7 @@ const defaultAddAnnouncement = (labels: readonly string[]): string =>
   `Added ${labels.join(', ')}`;
 const defaultRemoveAnnouncement = (labels: readonly string[]): string =>
   `Removed ${labels.join(', ')}`;
+const defaultCreateLabel = (text: string): string => `Add "${text}"`;
 const defaultRejectionMessage = ({
   reason,
   text,
@@ -304,11 +317,13 @@ export const tagField = defineBehavior({
     'tagList',
     'input',
     'button',
+    'clear',
     'popover',
     'arrow',
     'scroller',
     'list',
     'empty',
+    'create',
     'description',
     'error',
     'errorText',
@@ -421,6 +436,10 @@ export const tagField = defineBehavior({
       defaultRejectionMessage,
       { attribute: false },
     ),
+    clearLabel: prop('Clear all'),
+    createLabel: prop<(text: string) => string>(defaultCreateLabel, {
+      attribute: false,
+    }),
     // TagGroup's.
     removeLabel: prop('Remove'),
     removeDescription: prop('Press Delete to remove tag.'),
@@ -714,10 +733,10 @@ export const tagField = defineBehavior({
           return isDisabled();
         },
         // The input is Popover's trigger; a press on the button toggles the
-        // list through the button, and the wrapper around them acts as the
-        // input, as in Combobox (#192).
+        // list through the button, the wrapper around them acts as the
+        // input, as in Combobox (#192), and the clear button closes nothing.
         shouldCloseOnInteractOutside: (target: Element) =>
-          !['wrapper', 'button'].some((part) =>
+          !['wrapper', 'button', 'clear'].some((part) =>
             partElement(ctx, part)?.contains(target),
           ),
       }),
@@ -907,9 +926,10 @@ export const tagField = defineBehavior({
 
     /** The text on screen. */
     const text = () => search.api.text();
-    const setText = (next: string, change?: ChangeOptions) => {
+    const setText = (next: string, change: ChangeOptions) => {
       search.api.revertText();
-      if (next !== text()) props.inputValue.set(next, change);
+      // Ends an input method's composition, which would bring the text back.
+      if (next !== text()) search.api.editing.api.changeText(next, change);
     };
 
     // The hidden select (Forms): one selected option per value, with the
@@ -1227,14 +1247,17 @@ export const tagField = defineBehavior({
      * it. Refused parts stay; text refused whole stays as typed. Leaving,
      * unlisted text goes.
      */
-    const commitText = (change: ChangeOptions, isLeaving = false): boolean => {
+    const commitText = (
+      change: ChangeOptions,
+      { isLeaving = false, canMatchFiltered = true }: CheckOptions = {},
+    ): boolean => {
       const typed = inputElement()?.value ?? text();
       if (typed.trim() === '') return false;
       return commit(
         [typed],
         change,
         (outcome) => (isRefusedWhole(outcome) ? null : rejoin(outcome.refused)),
-        { canMatchFiltered: true, isLeaving },
+        { canMatchFiltered, isLeaving },
       );
     };
 
@@ -1291,8 +1314,8 @@ export const tagField = defineBehavior({
 
     /**
      * Every value but the locked ones, and the text, in one change
-     * (`clear()`, the agent's `clear`). The agent's removals are announced;
-     * the consumer's say nothing.
+     * (the clear button, `clear()`, the agent's `clear`). The user's and the
+     * agent's removals are announced; the consumer's say nothing.
      */
     const clearValues = (change: ChangeOptions, isAnnounced: boolean) => {
       if (!canEdit()) return false;
@@ -1302,16 +1325,75 @@ export const tagField = defineBehavior({
       const next = current.filter(isLocked);
       const labels = current.filter((key) => !isLocked(key)).map(labelOf);
       const hadText = text() !== '';
-      if (hadText) setText('', change);
+      if (hadText) {
+        setText('', change);
+        // Emptying the text takes the highlight away (composition spec, The
+        // highlight while typing), or Enter would add what nobody chose.
+        search.api.highlight(null, false);
+      }
       if (next.length === current.length) return hadText;
       const isTaken = setValue(next, change);
       if (isAnnounced) {
         pending.after(next, isTaken, value.isControlled(), () =>
-          announcePolitely(props.removeAnnouncement()(labels)),
+          announceChange(props.removeAnnouncement()(labels)),
         );
       }
       return true;
     };
+
+    // The clear button (Clearing and creating): there while it has something
+    // to clear.
+    const canClear = () =>
+      canEdit() && (text() !== '' || values().some((key) => !isLocked(key)));
+    const clearProps = {
+      get isDisabled() {
+        return isDisabled();
+      },
+      shouldPreventFocusOnPress: true,
+      shouldExcludeFromTabOrder: true,
+      ...clearPress({
+        clear: (change) => void clearValues(change, true),
+        focusInput: search.api.focusInput,
+        shouldFocusOnTouch: false,
+      }),
+    };
+    const clearButton = ctx.use(button, () => clearProps, {
+      parts: { root: 'clear', ...NO_ITEM_PARTS },
+    });
+
+    // The create option (Clearing and creating): the typed text names no
+    // option and isn't a value already.
+    const isNewText = ctx.memo(
+      () =>
+        [
+          text().trim(),
+          options(),
+          values(),
+          props.normalizeTag(),
+          search.api.collator(),
+        ] as const,
+      (typed, _options, keys, normalize, _collator) => {
+        const tag = normalize && typed ? normalize(typed) : typed;
+        return (
+          tag !== '' &&
+          !keys.includes(tag) &&
+          nameOption(typed, false, () => false) === undefined
+        );
+      },
+    );
+    const create = createCreateOption(ctx, search.api, {
+      isOffered: () =>
+        hasSuggestions() &&
+        props.allowsCustomValue() &&
+        canEdit() &&
+        isNewText(),
+      shouldFocusWrap: props.shouldFocusWrap,
+      onCreate: (createEvent) => {
+        commitText(changeOf('commit', createEvent, inputElement()), {
+          canMatchFiltered: false,
+        });
+      },
+    });
 
     /**
      * The agent's `setValue` (Agent bridge): adds the keys that aren't
@@ -1674,7 +1756,9 @@ export const tagField = defineBehavior({
     const onFocusChange = (isFocusWithin: boolean) => {
       if (!isFocusWithin && !holdsFocus()) {
         if (text().trim() !== '' && props.shouldCommitOnBlur()) {
-          commitText(changeOf('commit', undefined, inputElement()), true);
+          commitText(changeOf('commit', undefined, inputElement()), {
+            isLeaving: true,
+          });
         }
         // Nothing left in the input, once the text was added: a refused
         // duplicate, which leaves it, doesn't leave an empty field invalid
@@ -1688,7 +1772,7 @@ export const tagField = defineBehavior({
     // Typed and left before the page hydrated: no blur adds it.
     ctx.effect(() => {
       if (search.api.takeLeft() && props.shouldCommitOnBlur()) {
-        commitText(changeOf('commit'), true);
+        commitText(changeOf('commit'), { isLeaving: true });
       }
     });
 
@@ -1836,6 +1920,10 @@ export const tagField = defineBehavior({
       } satisfies DomHandlers,
       onTagKeyDown,
       layer,
+      clearButton,
+      canClear,
+      create,
+      createLabel: () => props.createLabel()(text().trim()),
       hasSuggestions,
       // As a press on the button opens it; nothing without suggestions
       // (Actions).
@@ -1923,6 +2011,8 @@ export const tagField = defineBehavior({
     const anchor = layerParts.anchor as DomPartProps;
     const popoverRoot = layerParts.root as DomPartProps;
     const popup = parts.popup as DomPartProps;
+    const clear = api.clearButton.connect().root as DomPartProps;
+    const create = api.create.connect(api.createLabel);
     return {
       root: withState(parts.root),
       label: withState(parts.label),
@@ -1969,6 +2059,25 @@ export const tagField = defineBehavior({
         ),
       },
       button: withState(parts.button),
+      // Out of the tab order: Escape and Backspace do its work from the
+      // keyboard.
+      clear: nativelyDisabled(
+        withState({
+          ...clear,
+          attrs: {
+            ...clear.attrs,
+            id: ids.clear,
+            'aria-label': props.clearLabel(),
+            // "Clear all Recipients".
+            'aria-labelledby': references(
+              ids.clear,
+              input.attrs['aria-labelledby'],
+            ),
+            hidden: flag(!api.canClear()),
+          },
+        }),
+        api.search.api.field.api.isNativelyDisabled(),
+      ),
       popover: {
         ...popoverRoot,
         attrs: {
@@ -1987,6 +2096,8 @@ export const tagField = defineBehavior({
       scroller: parts.scroller,
       list: withState(parts.list),
       empty: withState(parts.empty),
+      // Its own states win: the field's `data-focus-visible` is no ring here.
+      create: { ...create, attrs: { ...attrs, ...create.attrs } },
       description: withState(parts.description),
       error: withState(parts.error),
       errorText: withState(parts.errorText),
@@ -2085,7 +2196,7 @@ export const tagField = defineBehavior({
 });
 
 /**
- * The parts focus within counts: the input, the tags, the button and the
+ * The parts focus within counts: the input, the tags, the buttons and the
  * popup (Focus).
  */
 const FOCUS_PARTS = [
@@ -2094,6 +2205,7 @@ const FOCUS_PARTS = [
   'input',
   'tagList',
   'button',
+  'clear',
   'popover',
   'list',
 ] as const;

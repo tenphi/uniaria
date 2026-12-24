@@ -28,6 +28,7 @@ export const REACHED = 50;
 const AHEAD: ReadonlyMap<string, number> = new Map([
   ['drawer', 56],
   ['splitter', 55],
+  ['tag-field', 57],
   ['command-palette', 58],
 ]);
 

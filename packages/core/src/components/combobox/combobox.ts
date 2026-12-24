@@ -360,7 +360,11 @@ export const combobox = defineBehavior({
     /** The text on screen, the draft included. */
     const text = () => search.api.text();
     const setText = (next: string, change?: ChangeOptions) => {
-      if (next !== text()) props.inputValue.set(next, change);
+      if (next === text()) return;
+      // The user's own change ends an input method's composition, which would
+      // keep the typed text on screen (TextInput's `changeText`).
+      if (change) search.api.editing.api.changeText(next, change);
+      else props.inputValue.set(next);
     };
 
     // A value from elsewhere (the consumer, items arriving) writes its text

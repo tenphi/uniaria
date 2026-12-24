@@ -680,7 +680,10 @@ a combobox carries implicitly. `hasList: false` is for a composer that shows
 no list, as TagField without suggestions: the input has no combo box
 attributes and no `autocomplete`, `autocorrect` or `spellcheck`, no key is
 handled, and nothing opens, filters or is announced. `popupTrigger` is Combobox's
-`popoverTrigger` under a name that doesn't assume a Popover. `buttonLabel`
+`popoverTrigger` under a name that doesn't assume a Popover. A composer can
+also add one row after the options that is no item, through the internal
+`api.addRow()`: the create option (`create.ts`; TagField spec, Clearing and
+creating). `buttonLabel`
 has no attribute either, since only popup mode has a button.
 
 The filter's type is `AutocompleteFilter`:
