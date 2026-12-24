@@ -31,25 +31,41 @@ There is no WAI-ARIA pattern for it: a native text field needs none.
 
 ```tsx
 import { useOneTimeCodeField } from '@uniaria/react/one-time-code-field';
+import { useState } from 'react';
+import type { FormEvent } from 'react';
 
 const SLOTS = ['0', '1', '2', '3', '4', '5'];
 
-export function SecurityCode(props: { onVerify(code: string): void }) {
+export function VerifyForm(props: {
+  /** Whether the server takes the code. */
+  onVerify(code: string): Promise<boolean>;
+}) {
+  const [isWrong, setIsWrong] = useState(false);
   const code = useOneTimeCodeField({
     name: 'code',
-    onValueComplete: (value) => props.onVerify(value),
+    isInvalid: isWrong,
+    onValueChange: () => setIsWrong(false),
   });
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const typed = String(new FormData(event.currentTarget).get('code'));
+    setIsWrong(!(await props.onVerify(typed)));
+  };
   return (
-    <div {...code.parts.root}>
-      <label {...code.parts.label}>Security code</label>
-      <div {...code.parts.wrapper}>
-        {SLOTS.map((key) => (
-          <span key={key} {...code.getItemProps('slot', key)} />
-        ))}
-        <input {...code.parts.input} />
+    <form onSubmit={submit}>
+      <div {...code.parts.root}>
+        <label {...code.parts.label}>Security code</label>
+        <div {...code.parts.wrapper}>
+          {SLOTS.map((key) => (
+            <span key={key} {...code.getItemProps('slot', key)} />
+          ))}
+          <input {...code.parts.input} />
+        </div>
+        <p {...code.parts.description}>6 digits from the message</p>
+        <p {...code.parts.error}>That code is wrong.</p>
       </div>
-      <p {...code.parts.description}>6 digits from the message</p>
-    </div>
+      <button type="submit">Verify</button>
+    </form>
   );
 }
 ```
@@ -60,29 +76,45 @@ export function SecurityCode(props: { onVerify(code: string): void }) {
 ```vue
 <script setup lang="ts">
 import { useOneTimeCodeField } from '@uniaria/vue/one-time-code-field';
+import { ref } from 'vue';
 
-const emit = defineEmits<{ verify: [code: string] }>();
+const props = defineProps<{
+  /** Whether the server takes the code. */
+  verify: (code: string) => Promise<boolean>;
+}>();
 const SLOTS = ['0', '1', '2', '3', '4', '5'];
 
-const code = useOneTimeCodeField({
+const isWrong = ref(false);
+const code = useOneTimeCodeField(() => ({
   name: 'code',
-  onValueComplete: (value) => emit('verify', value),
-});
+  isInvalid: isWrong.value,
+  onValueChange: () => (isWrong.value = false),
+}));
+
+async function submit(event: Event) {
+  const form = event.currentTarget as HTMLFormElement;
+  const typed = String(new FormData(form).get('code'));
+  isWrong.value = !(await props.verify(typed));
+}
 </script>
 
 <template>
-  <div v-bind="code.parts.root">
-    <label v-bind="code.parts.label">Security code</label>
-    <div v-bind="code.parts.wrapper">
-      <span
-        v-for="key in SLOTS"
-        :key="key"
-        v-bind="code.getItemProps('slot', key)"
-      />
-      <input v-bind="code.parts.input" />
+  <form @submit.prevent="submit">
+    <div v-bind="code.parts.root">
+      <label v-bind="code.parts.label">Security code</label>
+      <div v-bind="code.parts.wrapper">
+        <span
+          v-for="key in SLOTS"
+          :key="key"
+          v-bind="code.getItemProps('slot', key)"
+        />
+        <input v-bind="code.parts.input" />
+      </div>
+      <p v-bind="code.parts.description">6 digits from the message</p>
+      <p v-bind="code.parts.error">That code is wrong.</p>
     </div>
-    <p v-bind="code.parts.description">6 digits from the message</p>
-  </div>
+    <button type="submit">Verify</button>
+  </form>
 </template>
 ```
 
@@ -90,32 +122,43 @@ const code = useOneTimeCodeField({
 <Tab label="HTML">
 
 ```html
-<uni-one-time-code-field id="code">
-  <div data-uni="one-time-code-field">
-    <label data-element="Label">Security code</label>
-    <div data-element="Wrapper">
-      <span data-element="Slot" data-key="0"></span>
-      <span data-element="Slot" data-key="1"></span>
-      <span data-element="Slot" data-key="2"></span>
-      <span data-element="Slot" data-key="3"></span>
-      <span data-element="Slot" data-key="4"></span>
-      <span data-element="Slot" data-key="5"></span>
-      <input
-        data-element="Input"
-        name="code"
-        autocomplete="one-time-code"
-        inputmode="numeric"
-      />
+<form id="verify">
+  <uni-one-time-code-field id="code">
+    <div data-uni="one-time-code-field">
+      <label data-element="Label">Security code</label>
+      <div data-element="Wrapper">
+        <span data-element="Slot" data-key="0"></span>
+        <span data-element="Slot" data-key="1"></span>
+        <span data-element="Slot" data-key="2"></span>
+        <span data-element="Slot" data-key="3"></span>
+        <span data-element="Slot" data-key="4"></span>
+        <span data-element="Slot" data-key="5"></span>
+        <input
+          data-element="Input"
+          name="code"
+          autocomplete="one-time-code"
+          inputmode="numeric"
+        />
+      </div>
+      <p data-element="Description">6 digits from the message</p>
+      <p data-element="Error" hidden>That code is wrong.</p>
     </div>
-    <p data-element="Description">6 digits from the message</p>
-  </div>
-</uni-one-time-code-field>
+  </uni-one-time-code-field>
+  <button type="submit">Verify</button>
+</form>
 
 <script type="module">
   import '@uniaria/elements/one-time-code-field';
 
-  document.querySelector('#code').addEventListener('valuecomplete', (event) => {
-    console.log('Verify', event.detail);
+  const code = document.querySelector('#code');
+  document.querySelector('#verify').addEventListener('submit', (event) => {
+    event.preventDefault();
+    const typed = new FormData(event.target).get('code');
+    // Your server's answer.
+    code.isInvalid = typed !== '482915';
+  });
+  code.addEventListener('valuechange', () => {
+    code.isInvalid = false;
   });
 </script>
 ```
@@ -126,17 +169,74 @@ const code = useOneTimeCodeField({
 Render `length` slots, keyed by their index from `"0"`. A separator between them
 is your own markup, with `aria-hidden="true"`.
 
+Keep a submit button, even where the code [is sent by itself](#submitting-by-itself):
+to try the same code again, a person needs it.
+
+A plain `<form>` sends half a code too. Check its length yourself, or use a
+[Form](./form.mdx), where a code that isn't full is invalid: "Use at least 6
+characters".
+
+### Your own CSS
+
+The slots are yours to draw. This is all it takes, without the
+[default styles](#default-styles):
+
+```css
+[data-uni='one-time-code-field'] {
+  [data-element='Wrapper'] {
+    display: flex;
+    gap: 8px;
+    width: fit-content;
+  }
+  [data-element='Slot'] {
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 44px;
+    border: 1px solid;
+    border-radius: 4px;
+  }
+  /* UniAria hides the input's own outline, so the slot shows the focus. */
+  [data-element='Slot'][data-focused] {
+    outline: 2px solid Highlight;
+  }
+  [data-element='Slot'][data-selected] {
+    background: Highlight;
+    color: HighlightText;
+  }
+  /* The caret: a border, which forced colors keep. */
+  [data-element='Slot'][data-caret='before']::before,
+  [data-element='Slot'][data-caret='after']::after {
+    content: '';
+    height: 1.25em;
+    border-inline-start: 1px solid;
+  }
+}
+```
+
+A custom element needs [a few lines more](#before-the-page-is-interactive), for the
+time before your scripts run.
+
 ### Which characters
 
 `characters` is `'digits'`, `'alphanumeric'` or a `RegExp` tested on each
-character, such as `/[0-9A-F]/`. Digits ask a phone for its number keys.
+character. Digits ask a phone for its number keys.
+
+Letters stay as they are typed, so a `RegExp` takes both cases:
+`/[0-9a-f]/i`, not `/[0-9A-F]/`, which would refuse an "a" without a word. To show
+capitals, use `text-transform: uppercase` on the slots, and compare the code
+without its case.
 
 ### What typing and pasting do
 
 - **A character it doesn't take** changes nothing.
-- **Pasted text loses its spaces and dashes:** "482-915" is `482915`. Text with
-  anything else in it, such as "Code 2 of 3: 482915", is refused whole, since its
-  digits would make a wrong code.
+- **Pasted text loses its spaces and dashes:** "482-915" is `482915`.
+- **A whole message** gives its code where the code can't be mistaken: "Your code is
+  482-915." is `482915`. That needs a code of digits, and exactly one number in the
+  text, in one piece or in groups of equal size. Other text, such as "Order 12 3456"
+  or "Code 2 of 3: 482915", is refused whole.
 - **A whole code** replaces everything, wherever the caret is.
 - **In a code with room,** a character is inserted at the caret. In a full one it
   replaces the next one.
@@ -144,6 +244,12 @@ character, such as `/[0-9A-F]/`. Digits ask a phone for its number keys.
 
 Don't put `maxlength` on the input: the browser would cut a pasted "482-915" to
 "482-91".
+
+### Pressing a slot
+
+A press on a filled slot selects its character, so what is typed next replaces it.
+On an empty one, the caret goes after the last character. A press beside the slots
+takes the nearest.
 
 ### When the code is complete
 
@@ -154,24 +260,74 @@ one may be wrong too, nor for a value that you set or a form's reset.
 ### Submitting by itself
 
 `shouldSubmitOnComplete` submits the form once the code is complete, after
-`onValueComplete`. The same code is never sent twice by itself, and Enter does
-nothing for one second after it, so the habit of pressing Enter doesn't send it
-again. After that, Enter sends it as always.
+`onValueComplete`, as Enter does:
+
+- **Through the form's first submit button,** and not at all while that is
+  disabled.
+- **Not while a UniAria [Form](./form.mdx) is submitting.**
+- **The same code is never sent twice by itself.** Enter does nothing for one second
+  after it, so the habit of pressing Enter doesn't send it again. After that, Enter
+  sends it as always.
 
 Leave it off where the form has other fields. A page that acts while a person
 types can surprise them, so say it in the description.
 
 ### A wrong code
 
-Focus stays in the field. To start over, empty the code first and show the error
-after, since in a [Form](./form.mdx) a change clears an error:
+Whether to keep a wrong code or to empty the field is yours. To empty it in a
+[Form](./form.mdx), set the value first and the error after, since a change checks
+the field again, and that replaces the error:
 
 ```ts
 form.actions.setValue('code', '');
 form.actions.setFieldErrors('code', ['That code is wrong.']);
+form.actions.focusInvalid();
 ```
 
-In a Form, a code that isn't full is invalid: "Use at least 6 characters".
+The last line brings focus back from the submit button, and a screen reader says the
+error with the field. Once the person types again, the field is checked again, and
+says "Use at least 6 characters" until the code is full.
+
+Without a Form, control the value and `isInvalid`, and clear the error in
+`onValueChange`:
+
+```tsx
+const [value, setValue] = useState('');
+const [isWrong, setIsWrong] = useState(false);
+const code = useOneTimeCodeField({
+  inputId: 'code',
+  value,
+  isInvalid: isWrong,
+  onValueChange: (next) => {
+    setValue(next);
+    setIsWrong(false);
+  },
+});
+// The server refused it. A value you set reports no change.
+setValue('');
+setIsWrong(true);
+document.getElementById('code')?.focus();
+```
+
+### In a dialog
+
+Give the input `data-autofocus`, and the [Dialog](./dialog.mdx) focuses it as it
+opens.
+
+### Reading the message yourself
+
+A phone's keyboard offers the code from a message by itself. In Chromium on Android
+you can also read it with the
+[WebOTP API](https://developer.mozilla.org/docs/Web/API/WebOTP_API), and set `value`:
+
+```ts
+const message = await navigator.credentials.get({
+  otp: { transport: ['sms'] },
+});
+if (message) setValue(message.code);
+```
+
+A value you set is not reported by `onValueComplete`, so go on from there.
 
 ### A PIN
 
@@ -182,16 +338,16 @@ there isn't tested.
 
 ## Anatomy
 
-| Part          | Element             | Notes                                                                                                                                                                                                                          |
-| ------------- | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `root`        | any; usually `div`  | The outermost element, around the others.                                                                                                                                                                                      |
-| `label`       | `label` by default  | As [Field](./field.mdx)'s.                                                                                                                                                                                                     |
-| `wrapper`     | any; usually `div`  | The box around the slots and the input. Give it `position: relative`. Gets `dir="ltr"` unless it has a `dir`, since a code goes left to right in every page.                                                                   |
-| `slot`        | any; usually `span` | One per character, keyed by its index: `getItemProps('slot', '0')`, or `data-key="0"` on the element. UniAria writes the character. Leave it empty.                                                                            |
-| `input`       | `input`             | Lies over the slots. UniAria writes the styles that lay it there and hide its text, and `autocomplete="one-time-code"`, `inputmode`, `autocapitalize`, `autocorrect` and `spellcheck`. Your own win, written after the spread. |
-| `description` | any                 | As Field's.                                                                                                                                                                                                                    |
-| `error`       | any                 | As Field's error: hidden until `isInvalid`.                                                                                                                                                                                    |
-| `errorText`   | any, inside `error` | Optional. In a [Form](./form.mdx), UniAria writes the first error's text here.                                                                                                                                                 |
+| Part          | Element             | Notes                                                                                                                                                                                                                                                                                   |
+| ------------- | ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `root`        | any; usually `div`  | The outermost element, around the others.                                                                                                                                                                                                                                               |
+| `label`       | `label` by default  | As [Field](./field.mdx)'s.                                                                                                                                                                                                                                                              |
+| `wrapper`     | any; usually `div`  | The box around the slots and the input. Gets `position: relative`, and `dir="ltr"` unless it has a `dir`, since a code goes left to right in every page.                                                                                                                                |
+| `slot`        | any; usually `span` | One per character, keyed by its index: `getItemProps('slot', '0')`, or `data-key="0"` on the element. UniAria writes the character. Leave it empty.                                                                                                                                     |
+| `input`       | `input`             | Lies over the slots. UniAria writes the styles that lay it there and hide its text, and `autocomplete="one-time-code"`, `inputmode`, `autocapitalize`, `autocorrect` and `spellcheck`. Your own win, written after the spread and there as the field mounts: a later change isn't read. |
+| `description` | any                 | As Field's.                                                                                                                                                                                                                                                                             |
+| `error`       | any                 | As Field's error: hidden until `isInvalid`.                                                                                                                                                                                                                                             |
+| `errorText`   | any, inside `error` | Optional. In a [Form](./form.mdx), UniAria writes the first error's text here.                                                                                                                                                                                                          |
 
 A part keeps an `id` you give it, and everything that refers to the part
 follows it (see [Ids](../guide/accessibility.md#ids)).
@@ -224,8 +380,9 @@ In a [Form](./form.mdx), it also takes `name`, `form`, `validate` and the rest o
 | `valuecomplete` | `onValueComplete` | `string`  | A person filled the code, after its `valuechange`.                                               |
 | `focuschange`   | `onFocusChange`   | `boolean` | The input gained or lost focus.                                                                  |
 
-`onValueChange` gets `(value, details)`, and `details.cancel()` refuses the
-change. See [Why a value changed](../guide/state.md#why-a-value-changed).
+`onValueChange` gets `(value, details)`. Its reasons are `input`, `clear` and
+`reset`, and `action` for a code an agent sets. `details.cancel()` refuses the
+change, or `preventDefault()` on the element's `valuechange`. See [Why a value changed](../guide/state.md#why-a-value-changed).
 
 ## State
 
@@ -248,33 +405,29 @@ with `useOneTimeCodeFieldState`. On the custom element, read
 
 ## Styling
 
-| Attribute                                                         | On                       | When                                                      |
-| ----------------------------------------------------------------- | ------------------------ | --------------------------------------------------------- |
-| `data-uni="one-time-code-field"`                                  | root                     | Always.                                                   |
-| `data-element`                                                    | every other part         | Always.                                                   |
-| `data-filled`                                                     | a slot                   | It has a character. On the other parts: the code has any. |
-| `data-focused`                                                    | a slot                   | Typing goes here. A full code marks the last one.         |
-| `data-selected`                                                   | a slot                   | It is in the selection.                                   |
-| `data-complete`                                                   | every part but the slots | Every slot is filled.                                     |
-| `data-hovered`, `data-focused`, `data-focus-visible`              | every part but the slots | The input's.                                              |
-| `data-disabled`, `data-readonly`, `data-invalid`, `data-required` | every part               | As on every field.                                        |
+| Attribute                                                         | On                       | When                                                                               |
+| ----------------------------------------------------------------- | ------------------------ | ---------------------------------------------------------------------------------- |
+| `data-uni="one-time-code-field"`                                  | root                     | Always.                                                                            |
+| `data-element`                                                    | every other part         | Always.                                                                            |
+| `data-filled`                                                     | a slot                   | It has a character. On the other parts: the code has any.                          |
+| `data-focused`                                                    | a slot                   | Typing goes here. A full code marks the last one.                                  |
+| `data-caret="before"`, `data-caret="after"`                       | a slot                   | The caret is before its character, or after it. Not while characters are selected. |
+| `data-selected`                                                   | a slot                   | It is in the selection.                                                            |
+| `data-complete`                                                   | every part               | Every slot is filled.                                                              |
+| `data-hovered`, `data-focused`, `data-focus-visible`              | every part but the slots | The input's.                                                                       |
+| `data-disabled`, `data-readonly`, `data-invalid`, `data-required` | every part               | As on every field.                                                                 |
 
-The caret is yours to draw, in the slot that has `data-focused` and no
-`data-filled`:
+The caret is yours to draw, on the side `data-caret` says
+([Your own CSS](#your-own-css)).
 
-```css
-[data-element='Slot'][data-focused]:not([data-filled])::before {
-  content: '';
-  width: 1px;
-  height: 1.25em;
-  background: currentColor;
-}
+UniAria hides everything the input draws, with a mask: its text, caret, selection
+and outline, the browser's color for a filled-in field, and all of it in forced
+colors. Its styles are inline, and an inline style of yours wins. In React,
+`mergeProps` adds yours to them:
+
+```tsx
+<input {...mergeProps(code.parts.input, { style: { fontSize: 20 } })} />
 ```
-
-UniAria hides everything the input draws: its text, caret and selection, the
-browser's color for a filled-in field, and all of it in forced colors. Those
-styles are inline, and an inline style of yours wins. The rest is one stylesheet
-in a cascade layer, there only while a code field has focus or a code.
 
 ### Before the page is interactive
 
@@ -287,15 +440,22 @@ moves.
   styles lay the input there. With your own CSS, add:
 
 ```css
+[data-uni='one-time-code-field'] [data-element='Wrapper'] {
+  position: relative;
+}
 [data-uni='one-time-code-field'] [data-element='Input'] {
   position: absolute;
   inset: 0;
+  box-sizing: border-box;
   width: 100%;
   height: 100%;
+  margin: 0;
   padding: 0;
   border: 0;
   background: transparent;
   color: inherit;
+  /* iOS zooms into a field with smaller text. */
+  font-size: 16px;
 }
 ```
 
@@ -303,8 +463,9 @@ moves.
 
 The optional [`@uniaria/styles`](../guide/default-styles.md) package styles
 every part, as in the demo above, whose CSS tab holds only the page's layout.
-Each slot is a box as high as every control, 8 pixels from the next. The slot
-that typing goes to has the focus ring, and a caret while it is empty.
+Each slot is a box as high as every control, 8 pixels from the next, and narrower
+where the page is. The slot that typing goes to has the focus ring and the caret,
+and a selected slot is filled with the accent color.
 
 ## Keyboard
 
@@ -319,8 +480,6 @@ that typing goes to has the focus ring, and a caret while it is empty.
 
 - **One field.** A screen reader says "Security code, edit", then only each digit.
   With an input per digit, NVDA adds "Digit 3 of 6, edit, blank" after every one.
-- **A press on a slot** puts the caret before its character, or after the last
-  one.
 - **Autofill.** The input asks for a code from a message, in the server's HTML too.
   For the custom element, write `autocomplete="one-time-code"` in the markup, as
   above.

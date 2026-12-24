@@ -16,9 +16,11 @@
 import {
   changeOf,
   isComposing as isComposingKey,
+  isDevelopmentMode,
   mergeHandlers,
   partEffect,
   partElement,
+  warn,
 } from '../../dom';
 import type { DomItemPartProps, DomPartProps } from '../../dom';
 import { onFormReset } from '../../dom/form-reset';
@@ -37,9 +39,10 @@ import { formLink } from '../form/link';
 import type { Name } from '../form/values';
 import { passProps } from '../pass-props';
 import { textInput } from '../text-input/text-input';
-import type { CodeCharacters } from './code';
+import type { CodeCharacters, Range } from './code';
 import { codeOf, editCode } from './code';
-import { COVER, HOLD, LAYOUT, adoptRules, endAutofill } from './overlay';
+import { COVER, LAYOUT } from './overlay';
+import { defaultButton } from './submit';
 
 const flag = (isOn: boolean): string | undefined => (isOn ? '' : undefined);
 
@@ -58,12 +61,7 @@ const HINTS = {
   spellcheck: 'false',
 };
 
-interface Selection {
-  readonly start: number;
-  readonly end: number;
-}
-
-const sameSelection = (a: Selection, b: Selection) =>
+const sameRange = (a: Range, b: Range) =>
   a.start === b.start && a.end === b.end;
 
 export const oneTimeCodeField = defineBehavior({
@@ -142,6 +140,11 @@ export const oneTimeCodeField = defineBehavior({
     // What the edit being handled did, for `valueComplete` once it is done.
     let isWhole = false;
     let filled: { value: string; details: ChangeDetails } | undefined;
+    /**
+     * The code before an input method began, and what it made of it since: its
+     * own text is on screen until it is done.
+     */
+    let composed: string | undefined;
     const text = ctx.use(
       textInput,
       passProps(props, [], {
@@ -153,9 +156,12 @@ export const oneTimeCodeField = defineBehavior({
           // An input method's text that is no code yet waits for its end:
           // TextInput keeps it on screen.
           if (text.api.isComposing() && next !== typed) return;
-          const before = code();
+          // What the person saw, which an owner may not have answered yet.
+          const before = composed ?? shown();
+          if (next === before) return;
           props.value.set(next, details);
-          if (details.isCanceled || next === before) return;
+          if (details.isCanceled) return;
+          if (composed !== undefined) composed = next;
           if (next.length !== length()) return;
           // A digit corrected in a full code isn't the end of it: the next
           // one may be wrong too.
@@ -184,7 +190,7 @@ export const oneTimeCodeField = defineBehavior({
     );
 
     // The caret and the selection, mirrored while the input has focus.
-    const selection = ctx.state<Selection>({ start: 0, end: 0 });
+    const selection = ctx.state<Range>({ start: 0, end: 0 });
     const readSelection = () => {
       const input = inputOf();
       if (!input) return;
@@ -192,7 +198,7 @@ export const oneTimeCodeField = defineBehavior({
         start: input.selectionStart ?? 0,
         end: input.selectionEnd ?? 0,
       };
-      if (!sameSelection(selection.get(), next)) selection.set(next);
+      if (!sameRange(selection.get(), next)) selection.set(next);
     };
     partEffect(
       ctx,
@@ -210,6 +216,20 @@ export const oneTimeCodeField = defineBehavior({
       () => text.state().isFocused,
     );
 
+    // The browser tells nothing when a script empties a focused input.
+    ctx.watch(shown, () => {
+      ctx.afterFlush(() => {
+        if (text.state().isFocused) ctx.batch(readSelection);
+      });
+    });
+    // Emptied by the app while an input method composes: its text goes too, or
+    // the next key would bring the old code back.
+    ctx.watch(code, (next) => {
+      if (next !== '' || !text.api.isComposing()) return;
+      composed = '';
+      text.api.changeText('', changeOf('clear'));
+    });
+
     // `type="password"` hides the code, in the slots too.
     const isMasked = ctx.state(false);
     partEffect(ctx, 'input', (element) => {
@@ -221,10 +241,6 @@ export const oneTimeCodeField = defineBehavior({
       observer?.observe(input, { attributeFilter: ['type'] });
       return () => observer?.disconnect();
     });
-    partEffect(ctx, 'input', adoptRules, () => {
-      return text.state().isFocused || shown() !== '';
-    });
-
     // The consumer's own hints and inline styles win.
     const ownInput = createYieldingPart(ctx, 'input', [
       ...Object.keys(HINTS),
@@ -235,33 +251,13 @@ export const oneTimeCodeField = defineBehavior({
     // stays so: what a stopped field left on an element is still UniAria's.
     const isLive = ctx.state(false);
     ctx.effect(() => isLive.set(true));
-    /** Whether this input has been drawn with its cover. */
-    const isDrawn = ctx.state(false);
-    let drawn: HTMLElement | undefined;
-    partEffect(
-      ctx,
-      'input',
-      (input) => {
-        if (input === drawn) return;
-        drawn = input;
-        isDrawn.set(false);
-        ctx.afterFlush(() => {
-          // Reading it makes the browser take the new background as it is, so
-          // the transition that comes next has nothing to hold back.
-          void input.ownerDocument.defaultView?.getComputedStyle(input)
-            .backgroundColor;
-          ctx.batch(() => isDrawn.set(true));
-        });
-      },
-      isLive.get,
-    );
-
     // In a form, the form holds the value (Form spec, Field binds), and a
     // code that isn't full is too short.
     labelling.api.bindValue({
       value: props.value,
       link: (select) => ctx.link(formLink, select),
       props: () => readFormProps(props),
+      toForm: clean,
       toField: clean,
       kind: 'text',
       defaultTrigger: 'blur',
@@ -291,21 +287,36 @@ export const oneTimeCodeField = defineBehavior({
     });
 
     // Submitting by itself (spec): a code is sent once, a moment after it is
-    // complete, so an owner that renders holds it by then.
+    // complete, so an owner that renders holds it by then, or its own form of it.
     let sent: { code: string; at: number } | undefined;
     let sending: ReturnType<typeof setTimeout> | undefined;
-    const send = (value: string) => {
+    /**
+     * Submits as Enter does: through the form's first submit button, or not at
+     * all while that is disabled. Not while the form is submitting, which
+     * ignores another: the code then counts as not sent.
+     */
+    const submit = () => {
+      const input = inputOf();
+      const form = input?.form;
+      const view = input?.ownerDocument.defaultView;
+      const current = shown();
+      if (!form || !view || current.length !== length()) return;
+      if (sent?.code === current) return;
+      if (labelling.api.isDisabled() || labelling.api.isReadOnly()) return;
+      const button = defaultButton(form);
+      if (button?.matches(':disabled')) return;
+      const linked = ctx.link(formLink)?.instance.getState() as
+        { readonly isSubmitting?: boolean } | undefined;
+      if (linked?.isSubmitting) return;
+      sent = { code: current, at: view.performance.now() };
+      // From the prototype: a control named `requestSubmit` shadows it.
+      view.HTMLFormElement.prototype.requestSubmit.call(form, button);
+    };
+    const send = () => {
       clearTimeout(sending);
-      if (sent?.code === value) return;
       sending = setTimeout(() => {
         sending = undefined;
-        const input = inputOf();
-        const view = input?.ownerDocument.defaultView;
-        if (!input?.form || !view || shown() !== value) return;
-        if (labelling.api.isDisabled() || labelling.api.isReadOnly()) return;
-        sent = { code: value, at: view.performance.now() };
-        // From the prototype: a control named `requestSubmit` shadows it.
-        view.HTMLFormElement.prototype.requestSubmit.call(input.form);
+        submit();
       });
     };
     ctx.effect(() => () => clearTimeout(sending));
@@ -316,22 +327,22 @@ export const oneTimeCodeField = defineBehavior({
       isWhole = false;
       if (!done) return;
       ctx.emit('valueComplete', done.value, done.details);
-      if (maySend && props.shouldSubmitOnComplete()) send(done.value);
+      if (maySend && props.shouldSubmitOnComplete()) send();
     };
     const onKeyDown = (keyEvent: KeyboardEvent) => {
       isEntered = false;
       if (keyEvent.key !== 'Enter' || keyEvent.defaultPrevented) return;
       if (isComposingKey(keyEvent)) return;
-      const input = inputOf();
-      const now = input?.ownerDocument.defaultView?.performance.now() ?? 0;
+      const now = keyEvent.view?.performance.now() ?? 0;
       if (sent && sent.code === shown() && now - sent.at < ENTER_PAUSE) {
         // Pressed out of habit: the code is on its way, and works once.
         keyEvent.preventDefault();
       } else if (sending !== undefined) {
-        // Enter sends it first.
+        // Enter is the submit that waits, a moment early.
         clearTimeout(sending);
         sending = undefined;
-        sent = { code: shown(), at: now };
+        keyEvent.preventDefault();
+        submit();
       }
     };
 
@@ -346,61 +357,120 @@ export const oneTimeCodeField = defineBehavior({
       readSelection();
     };
 
+    // What an edit replaces, heard from the browser itself: React's
+    // `onBeforeInput` is another event. Without one, as for the text an
+    // extension inserts with `execCommand()`, it is the selection last seen.
+    let replaced: Range | 'unknown' | undefined;
+    partEffect(ctx, 'input', (element) => {
+      const input = element as HTMLInputElement;
+      const onBeforeInput = (inputEvent: Event) => {
+        const { inputType } = inputEvent as InputEvent;
+        // What is dropped may land anywhere.
+        replaced =
+          inputType === 'insertFromDrop'
+            ? 'unknown'
+            : {
+                start: input.selectionStart ?? 0,
+                end: input.selectionEnd ?? 0,
+              };
+      };
+      input.addEventListener('beforeinput', onBeforeInput);
+      return () => input.removeEventListener('beforeinput', onBeforeInput);
+    });
     // Each edit, cleaned in the element before TextInput reads it.
-    const cleanEdit = (input: HTMLInputElement) => {
-      const caret = input.selectionStart ?? input.value.length;
+    const cleanEdit = (
+      input: HTMLInputElement,
+      before: string,
+      over: Range | undefined,
+    ) => {
       const edit = editCode(
-        shown(),
+        before,
         input.value,
-        caret,
+        // Dropped text stays selected: its end.
+        input.selectionEnd ?? input.value.length,
         characters(),
         length(),
+        over,
       );
       isWhole = edit.isWhole;
-      if (edit.text === input.value) return;
-      input.value = edit.text;
-      input.setSelectionRange(edit.caret, edit.caret);
+      if (edit.text !== input.value) input.value = edit.text;
+      else if (!edit.isRefused) return;
+      input.setSelectionRange(edit.selection.start, edit.selection.end);
     };
     const beforeInput = (inputEvent: Event) => {
       const input = inputEvent.target as HTMLInputElement;
       const { inputType, isComposing } = inputEvent as InputEvent;
+      const over = replaced ?? selection.get();
+      replaced = undefined;
       if (isComposing || text.api.isComposing()) return;
-      // The browser fills a field with a plain event, and marks it after.
-      if (!inputType) setTimeout(() => endAutofill(input));
-      cleanEdit(input);
+      const before = shown();
+      // The browser fills a field in with a plain event, all of it.
+      cleanEdit(
+        input,
+        before,
+        inputType
+          ? over === 'unknown'
+            ? undefined
+            : over
+          : { start: 0, end: before.length },
+      );
     };
     const afterInput = () => {
       readSelection();
       settle(true);
     };
+    const onCompositionStart = () => {
+      composed = shown();
+    };
     const onCompositionEnd = (endEvent: CompositionEvent) => {
       const input = endEvent.target as HTMLInputElement;
-      cleanEdit(input);
-      if (input.value === code()) text.api.revert();
-      else text.api.typeText(input.value, changeOf('input', endEvent));
+      const before = composed ?? shown();
+      cleanEdit(input, before, undefined);
+      if (input.value === before && before === code()) text.api.revert();
+      else {
+        composed = before;
+        text.api.typeText(input.value, changeOf('input', endEvent));
+      }
+      composed = undefined;
       afterInput();
     };
 
-    // A press on a slot puts the caret there: the browser would put it where
-    // the hidden text is. A second one selects as anywhere.
+    /** How far a point is from a box, in square pixels: 0 inside it. */
+    const distance = (box: DOMRect, x: number, y: number) =>
+      Math.max(box.left - x, 0, x - box.right) ** 2 +
+      Math.max(box.top - y, 0, y - box.bottom) ** 2;
+    /**
+     * A press takes the slot under it, or the nearest: its character is
+     * selected, so what is typed next replaces it. On an empty slot the caret
+     * goes after the last character. The browser would put it where the hidden
+     * text is. A second press selects as anywhere.
+     */
     const placeCaret = (press: MouseEvent) => {
       const input = inputOf();
       if (!input || labelling.api.isDisabled()) return false;
-      if (press.button !== 0 || press.detail > 1 || press.shiftKey) {
+      if (press.button !== 0 || press.detail !== 1 || press.shiftKey) {
         return false;
       }
-      const root = input.getRootNode() as Document | ShadowRoot;
-      const hit = root.elementsFromPoint?.(press.clientX, press.clientY) ?? [];
+      const { clientX: x, clientY: y } = press;
+      // A press on the label clicks the input too.
+      if (distance(input.getBoundingClientRect(), x, y) > 0) return false;
+      let nearest = -1;
+      let least = Infinity;
       for (let index = 0; index < length(); index++) {
         const slot = ctx.itemElement('slot', String(index)) as Element | null;
-        if (!slot || !hit.includes(slot)) continue;
-        input.focus();
-        const at = Math.min(index, input.value.length);
-        input.setSelectionRange(at, at);
-        readSelection();
-        return true;
+        if (!slot) continue;
+        const far = distance(slot.getBoundingClientRect(), x, y);
+        if (far >= least) continue;
+        nearest = index;
+        least = far;
       }
-      return false;
+      if (nearest < 0) return false;
+      input.focus();
+      const end = input.value.length;
+      if (nearest < end) input.setSelectionRange(nearest, nearest + 1);
+      else input.setSelectionRange(end, end);
+      readSelection();
+      return true;
     };
     let pointerType = '';
     const slotHandlers = {
@@ -429,6 +499,7 @@ export const oneTimeCodeField = defineBehavior({
       return onFormReset(form, (resetEvent) => {
         sent = undefined;
         props.value.reset({
+          readDefault: clean,
           fallback: initial,
           change: changeOf('reset', resetEvent),
         });
@@ -440,15 +511,41 @@ export const oneTimeCodeField = defineBehavior({
       if (index < 0 || index >= length()) return null;
       const current = shown();
       const { start, end } = selection.get();
-      const { isFocused } = text.state();
+      const isFocused =
+        text.state().isFocused && index === Math.min(start, length() - 1);
       const character = current[index] ?? '';
       return {
         text: character && isMasked.get() ? '•' : character,
         isFilled: character !== '',
-        isFocused: isFocused && index === Math.min(start, length() - 1),
-        isSelected: isFocused && index >= start && index < end,
+        isFocused,
+        isSelected: text.state().isFocused && index >= start && index < end,
+        // Behind the last character of a full code there is no slot.
+        caret:
+          isFocused && start === end
+            ? start < length()
+              ? 'before'
+              : 'after'
+            : undefined,
       };
     };
+    if (isDevelopmentMode) {
+      // Once per field, after the page has rendered its slots.
+      ctx.effect(() => {
+        const timer = setTimeout(() => {
+          const has = (index: number) =>
+            ctx.itemElement('slot', String(index)) !== null;
+          const keys = Array.from({ length: length() }, (_, index) => index);
+          const missing = keys.filter((index) => !has(index));
+          if (missing.length === 0 || missing.length === keys.length) return;
+          warn(
+            `one-time-code-field: there is no slot with the key ` +
+              `"${missing.join('", "')}". A code of ${length()} characters ` +
+              `needs the keys "0" to "${length() - 1}".`,
+          );
+        });
+        return () => clearTimeout(timer);
+      });
+    }
     // Every slot is written again when what any of them shows changes.
     ctx.watch(
       () =>
@@ -480,16 +577,21 @@ export const oneTimeCodeField = defineBehavior({
       hints: () =>
         ownInput.attrs({
           ...HINTS,
-          inputmode: characters() === 'digits' ? 'numeric' : 'text',
+          // Another string, from an attribute, counts as the default.
+          inputmode:
+            characters() === 'alphanumeric' || typeof characters() !== 'string'
+              ? 'text'
+              : 'numeric',
         }),
       inputStyle: () =>
-        ownInput.style({
-          ...LAYOUT,
-          ...(isLive.get() && COVER),
-          ...(isDrawn.get() && HOLD),
-        }),
+        ownInput.style(isLive.get() ? { ...LAYOUT, ...COVER } : LAYOUT),
+      // Without it the input would cover the page, and take every press.
+      wrapperStyle: () => ownWrapper.style({ position: 'relative' }),
       // The code goes left to right in every page.
       direction: () => ownWrapper.attrs({ dir: 'ltr' }),
+      /** Whether a text is a code, or a part of one, as a paste is read. */
+      takes: (raw: string) =>
+        !editCode('', raw, raw.length, characters(), length()).isRefused,
       /** Sets the code as typing does; the form isn't sent by itself. */
       setCode: (next: string, change: ReturnType<typeof changeOf>) => {
         isWhole = true;
@@ -500,7 +602,11 @@ export const oneTimeCodeField = defineBehavior({
       inputHandlers: mergeHandlers(
         { keydown: onKeyDown, keyup: onKeyUp, input: beforeInput },
         text.api.handlers,
-        { input: afterInput, compositionend: onCompositionEnd },
+        {
+          input: afterInput,
+          compositionstart: onCompositionStart,
+          compositionend: onCompositionEnd,
+        },
         slotHandlers,
       ),
     };
@@ -542,6 +648,7 @@ export const oneTimeCodeField = defineBehavior({
       label: withState(parts.label),
       wrapper: {
         attrs: { ...parts.root.attrs, ...state, ...api.direction() },
+        style: api.wrapperStyle(),
       },
       // A disabled fieldset disables the input itself (Field spec, A
       // disabled fieldset).
@@ -566,7 +673,13 @@ export const oneTimeCodeField = defineBehavior({
   },
   connectItem({ api }, _part, key): DomItemPartProps {
     const slot = api.slot(key);
-    if (!slot) return { attrs: {} };
+    // One too many for `length`: no character, and nothing to read.
+    if (!slot) {
+      return {
+        attrs: { 'aria-hidden': 'true' },
+        properties: { textContent: '' },
+      };
+    }
     return {
       attrs: {
         // The input says it all.
@@ -575,6 +688,7 @@ export const oneTimeCodeField = defineBehavior({
         'data-filled': flag(slot.isFilled),
         'data-focused': flag(slot.isFocused),
         'data-selected': flag(slot.isSelected),
+        'data-caret': slot.caret,
         'data-complete': flag(api.isComplete()),
         'data-readonly': flag(api.field.api.isReadOnly()),
       },
@@ -589,7 +703,13 @@ export const oneTimeCodeField = defineBehavior({
     actions: {
       setValue: {
         args: ['text'],
-        run: (api, [text]) => api.setCode(String(text), changeOf('action')),
+        run: (api, [text]) => {
+          const code = String(text);
+          if (code !== '' && !api.takes(code)) {
+            throw new Error('That is no code this field takes.');
+          }
+          return api.setCode(code, changeOf('action'));
+        },
       },
       clear: { run: (api) => api.setCode('', changeOf('clear')) },
     },

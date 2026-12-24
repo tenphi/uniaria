@@ -10,7 +10,8 @@ input**, so typing, pasting, autofill and password managers work as in any text
 field.
 
 - **WAI-ARIA pattern:** none. A native text field needs none.
-- **Builds on:** Field and TextInput with `ctx.use()`, and `inputHints()`.
+- **Builds on:** Field and TextInput with `ctx.use()`. Its hints are those `inputHints()`
+  gives for a one-time code, written by the field itself so that yours win.
 - **Owner:** none.
 - **Custom element:** yes, `<uni-one-time-code-field>`, hosting consumer markup.
 - **Level:** a field, with a form value.
@@ -56,14 +57,14 @@ visible label, leave the `label` part out and use `labelledBy`.
 
 ## Anatomy
 
-| Part                          | Element             | Attributes UniAria owns                                                                                                                                                           | Notes                                                                                        |
-| ----------------------------- | ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
-| root                          | any; usually `div`  | state attributes                                                                                                                                                                  | Around the others.                                                                           |
-| label                         | `label`             | Field's                                                                                                                                                                           |                                                                                              |
-| wrapper                       | any; usually `div`  | `dir="ltr"` (unless it has one), state attributes                                                                                                                                 | The box around the input and the slots. Give it `position: relative`.                        |
-| input                         | `input`             | Field's and TextInput's, `autocomplete="one-time-code"`, `inputmode`, `autocapitalize`, `autocorrect`, `spellcheck`, and the inline styles of [Hiding the text](#hiding-the-text) | Lies over the slots. Your own `autocomplete` or `inputmode`, written after the spread, wins. |
-| slot                          | any; usually `span` | `aria-hidden="true"`, state attributes; **element-owned content**: its character                                                                                                  | An item part. Its key is its index, from `"0"`. Render `length` of them.                     |
-| description, error, errorText | any                 | Field's                                                                                                                                                                           | Optional.                                                                                    |
+| Part                          | Element             | Attributes UniAria owns                                                                                                                                                           | Notes                                                                                                                        |
+| ----------------------------- | ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| root                          | any; usually `div`  | state attributes                                                                                                                                                                  | Around the others.                                                                                                           |
+| label                         | `label`             | Field's                                                                                                                                                                           |                                                                                                                              |
+| wrapper                       | any; usually `div`  | `dir="ltr"` (unless it has one), `position: relative` inline, state attributes                                                                                                    | The box around the input and the slots.                                                                                      |
+| input                         | `input`             | Field's and TextInput's, `autocomplete="one-time-code"`, `inputmode`, `autocapitalize`, `autocorrect`, `spellcheck`, and the inline styles of [Hiding the text](#hiding-the-text) | Lies over the slots. Your own `autocomplete` or `inputmode`, written after the spread, wins. It is read as the field mounts. |
+| slot                          | any; usually `span` | `aria-hidden="true"`, state attributes; **element-owned content**: its character                                                                                                  | An item part. Its key is its index, from `"0"`. Render `length` of them.                                                     |
+| description, error, errorText | any                 | Field's                                                                                                                                                                           | Optional.                                                                                                                    |
 
 A separator between slots is your own markup, with `aria-hidden="true"`.
 
@@ -86,6 +87,9 @@ Decided by the coordinating session, delegated by @tenphi on 2026-12-24:
 - **A value from props** is read as a pasted code is: without spaces and dashes, only
   characters the field takes, at most `length` of them. It is shown and in the public
   state so, with no event.
+- **A letter keeps its case.** A `RegExp` that takes capitals only refuses an "a"
+  without a word, so the docs show `/[0-9a-f]/i`.
+- **A slot past `length`** stays empty. A missing one is told in development.
 - **`characters` changed later** is not a promise. Mount a second field instead.
 
 There is no prop for a hidden code: give the input `type="password"`, and the slots
@@ -105,28 +109,45 @@ phone still offers a code from a message there is not tested.
 
 - **A typed character** that `characters` doesn't take changes nothing.
 - **Pasted text loses its spaces and dashes.** "482-915" is `482915`.
-- **Pasted text with anything else is refused whole.** Taking only the digits of "Code
-  2 of 3: 482915" would give a wrong code.
+- **A message with one code in it gives that code:** "Your code is 482-915." is `482915`.
+  Only for `digits`, and only where the text has exactly one number: `length` digits, in
+  one piece or in groups of equal size with one space or dash between them.
+- **Pasted text with anything else is refused whole.** Taking only the digits of "Order
+  12 3456" or "Code 2 of 3: 482915" would give a wrong code.
+- **A space or a dash alone** changes nothing, and what was selected stays selected.
+- **Characters nobody sees** (`U+200E` and the like) are dropped from a paste.
 - **Digits of another script** become plain ones: "٤٨٢" is `482`.
 - **A whole code** pasted or filled in replaces everything, wherever the caret is.
 - **A character is inserted** while there is room, and **replaces the next one** once
   the code is full. At the end of a full code it does nothing.
 - **An input method** keeps its text until it is done, and the code is cleaned then.
 
-All of it works from the `input` event. So it needs no `keydown`, which Android's
-keyboards don't send in a usable way.
+The message, the space and what nobody sees were decided by the coordinating session,
+delegated by @tenphi on 2026-12-24.
+
+All of it works from the `input` event, with `beforeinput` for what was selected before.
+So it needs no `keydown`, which Android's keyboards don't send in a usable way.
 
 ## The caret
 
 The caret stays the browser's, and the slots show where it is.
 
-- **A press on a slot** puts it before that character, or after the last one.
+- **A press on a slot** selects its character, so typing replaces it. On an empty slot
+  the caret goes after the last character. A press between the slots takes the nearest
+  one. A second click selects as in any text field.
 - **Arrows, Home, End, Backspace and Delete** work as in any text field.
 - **Tab into the field** selects the whole code, as the browser does. Where the browser
   puts a caret back instead, as WebKit can, the field selects it. Typing
   replaces it.
 
-`input-otp` and UI SDK select the character under the caret instead. NVDA then adds
+- **`data-caret`** says on which side of a slot the caret is, `before` or `after` its
+  character. Nothing has it while characters are selected.
+
+The press and `data-caret` were decided by the coordinating session, delegated by
+@tenphi on 2026-12-24. Before, a press put a caret in front of the character,
+and a slot with a character had no way to show it.
+
+`input-otp` and UI SDK select the character under the caret after every key instead. NVDA then adds
 to every key: "5, selected", "1, selected", "9, selected" (run 1). With a plain
 caret it says "5", "1".
 
@@ -153,11 +174,13 @@ With `shouldSubmitOnComplete`, a complete code submits the field's form, as Ente
 does. It comes after `valueComplete`.
 
 - **Outside a form** it does nothing.
+- **It goes through the form's first submit button,** as Enter does. While that is
+  disabled, nothing is sent.
 - **The form's checks run,** as for any submit. A field that is still invalid
   because of the last code submits the new one.
 - **The same code is never sent twice by itself.** To try again, press Enter or the
   button.
-- **While the form is submitting,** Form ignores another submit.
+- **While the form is submitting,** it sends nothing, and the code doesn't count as sent.
 - **Enter right after it does nothing** for one second, while the code is the same.
   People press Enter out of habit, and a code works only once. Form ignores that
   submit anyway; a plain `<form>` wouldn't.
@@ -167,35 +190,37 @@ does. It comes after `valueComplete`.
 - **A code that isn't full** is invalid in a Form: "Use at least 6 characters", from
   the form's messages.
 - **A wrong code stays,** as in any field. To clear it, set `value` to `''` first and
-  the error after, since a change clears an error. Focus stays in the field.
+  the error after: a change checks the field again, and that replaces the error.
+  `focusInvalid()` brings focus back from a submit button.
+- **The next digit** checks again too, so the error is then "Use at least 6
+  characters", until the code is full.
 - Both readers say the error in both cases, and then the next digit.
 
 ## Hiding the text
 
 The input lies over the slots, and nothing it draws may show. This works without the
-default styles. All of it was measured in Chromium, with a field the browser really
-filled.
+default styles.
 
-| What the browser draws           | What hides it                                                                                      | Where            |
-| -------------------------------- | -------------------------------------------------------------------------------------------------- | ---------------- |
-| The text and the caret           | Transparent `color`, `-webkit-text-fill-color` and `caret-color`; no background, border or outline | inline           |
-| The text in forced colors        | `forced-color-adjust: none`                                                                        | inline           |
-| The color of an autofilled field | A transition of the background that never ends; and the filled code is written again               | inline, a script |
-| The selection                    | A transparent `::selection`                                                                        | the stylesheet   |
-| The selection in forced colors   | `opacity: 0`, in that mode only: the browser draws selected text in a solid color there            | the stylesheet   |
+| What the browser draws                                                           | What hides it                                                                    |
+| -------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| Text, caret, selection, an input method's mark, the color of an autofilled field | `mask-image`, a gradient that is transparent all over                            |
+| The same in forced colors, which replace most colors                             | the mask: it isn't a color                                                       |
+| Text and caret in a browser without `mask-image`                                 | transparent `color`, `-webkit-text-fill-color` and `caret-color`, under the mask |
 
-- **Inline styles** yield to an inline value of yours.
-- **The stylesheet** goes in an anonymous `@layer`, while a code field has text or
-  focus.
-- **Autofill needs both halves.** The browser's own color is `!important`, so no rule
-  beats it. The transition holds it back, but a page that switches all transitions off
-  loses that. Writing the code again ends the autofilled state, and the color with it.
+- **All of it is inline,** and yields to an inline value of yours. There is no
+  stylesheet. The first build had one, with a transition that held autofill's color
+  back, and a script that wrote the filled code again. The mask replaced all three
+  (decided by the coordinating session, delegated by @tenphi on 2026-12-24).
+- **Measured in Chromium** with a field the browser really filled, before and after the
+  scripts, also on a page with a loud `::selection` and no transitions: a screenshot of
+  the field had one color. A browser test checks the same with selected text in every
+  engine.
 - **`font-size: 16px`,** since iOS zooms into a smaller field.
-- **No `opacity: 0` otherwise:** iOS then offers no paste menu.
+- **No `opacity: 0`:** iOS then offers no paste menu.
 
-**Not measured:** Safari's and Firefox's autofill colors, and the preview Chromium shows
-while a person chooses what to fill in. The two iOS lines come from the source code of
-`input-otp` and UI SDK.
+**Not measured:** Safari's and Firefox's autofill colors, and anything on iOS. No source
+says that a mask costs the paste menu there, and none says that it doesn't. The two iOS
+lines come from the source code of `input-otp` and UI SDK.
 
 ## Public state
 
@@ -206,24 +231,29 @@ character into its slot, so typing renders nothing.
 
 TextField's on every part, and:
 
-| Token           | On         | Meaning                                                                        |
-| --------------- | ---------- | ------------------------------------------------------------------------------ |
-| `data-complete` | every part | Every slot is filled.                                                          |
-| `data-filled`   | a slot     | It has a character.                                                            |
-| `data-focused`  | a slot     | Typing goes here. Draw a caret where it isn't filled. The last one, when full. |
-| `data-selected` | a slot     | It is in the selection.                                                        |
+| Token           | On         | Meaning                                                                     |
+| --------------- | ---------- | --------------------------------------------------------------------------- |
+| `data-complete` | every part | Every slot is filled.                                                       |
+| `data-filled`   | a slot     | It has a character.                                                         |
+| `data-focused`  | a slot     | Typing goes here. The last one, when full.                                  |
+| `data-caret`    | a slot     | `before` or `after`: where the caret is. Not while characters are selected. |
+| `data-selected` | a slot     | It is in the selection.                                                     |
 
 ## Expected spoken output
 
-Heard on plain HTML with this markup (run 1):
+Heard on the component, in React and as a custom element
+([run](https://github.com/tenphi/uniaria/actions/runs/51684816629)):
 
-| Step               | VoiceOver                                          | NVDA                                                  |
-| ------------------ | -------------------------------------------------- | ----------------------------------------------------- |
-| Tab into the field | Security code 6 digits from the message edit text  | Security code, edit, 6 digits from the message, blank |
-| A digit            | 8. 48                                              | 8                                                     |
-| Arrow Left         | 5                                                  | 5                                                     |
-| A wrong code       | That code is wrong.                                | That code is wrong.                                   |
-| `type="password"`  | Security code … secure text field; digits: nothing | Security code, edit, protected …; digits: "star"      |
+| Step                            | VoiceOver                                         | NVDA                                                  |
+| ------------------------------- | ------------------------------------------------- | ----------------------------------------------------- |
+| Tab into the field              | Security code 6 digits from the message edit text | Security code, edit, 6 digits from the message, blank |
+| 4, then 8                       | 4. 8, 48                                          | 4. 8                                                  |
+| Arrow Left                      | 8                                                 | 8                                                     |
+| The last digit, of a wrong code | 5. That code is wrong.                            | 5. That code is wrong.                                |
+
+NVDA says the description again before the error. With `type="password"`, heard on plain
+HTML (run 1): "secure text field" and nothing for a digit (VoiceOver), "protected" and
+"star" (NVDA).
 
 **Not tested:** iOS, Android, Safari, and real password managers. What this spec says
 about them comes from the sources it names, and from UI SDK's code.
@@ -241,10 +271,11 @@ about them comes from the sources it names, and from UI SDK's code.
   markup has `autocomplete="one-time-code"` and `inputmode="numeric"`.
 - **Idle cost:** none. It follows the selection only while focused.
 - **Agent bridge:** kind `otp-input`, UI SDK's name. Actions: `setValue` and `clear`.
+  `setValue` with a text the field would refuse from a paste fails, and says so.
   An agent can fill in the code, but never sees it: the bridge already hides every
   one-time code.
-- **Default styles:** boxes for the slots, a caret in the empty one, which doesn't
-  blink with reduced motion.
+- **Default styles:** boxes for the slots, narrower where the page is, and a caret that
+  stands still.
 
 ## Deviations from the WAI-ARIA pattern
 

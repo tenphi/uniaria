@@ -25,10 +25,5 @@ it('covers the slots on a page that was painted before', async () => {
   await import('./one-time-code-field');
   expect(input.style.position).toBe('absolute');
   await expect.poll(background, { timeout: 500 }).toBe('rgba(0, 0, 0, 0)');
-  // Held, once it is there: what holds the browser's autofill color back.
-  await expect
-    .poll(() => getComputedStyle(input).transitionDuration)
-    .toBe('100000s');
-  expect(background()).toBe('rgba(0, 0, 0, 0)');
   document.body.replaceChildren();
 });

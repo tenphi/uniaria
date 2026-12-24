@@ -1,33 +1,31 @@
 /**
- * The styles of the code's input over its slots (spec, Hiding the text). The
- * input stays the one the person types in, so the browser draws its text, its
- * caret, its selection and the color of an autofilled field, each of which has
- * to be hidden in its own way.
+ * The styles of the code's input over its slots (spec, Hiding the text), part
+ * props that yield to the consumer's inline styles
+ * (`../../dom/inline-styles.ts`). The input stays the one the person types in,
+ * so the browser draws its text, its caret, its selection, an input method's
+ * mark and the color of an autofilled field.
  *
  * - **In the first HTML** goes `LAYOUT`: the input lies over the slots and shows
  *   its own text, so nothing moves once the page is interactive, and a code
  *   typed before that can be seen.
- * - **Once live** comes `COVER`, which hides the text, the caret and the
- *   outline: the slots show them.
- * - **Once the cover is drawn** comes `HOLD`. Autofill's color is the browser's
- *   and `!important`, so no rule beats it: a background transition that never
- *   ends holds it back. Any earlier, it would hold the color the input had
- *   before UniAria ran, white over the slots.
- * - **In a stylesheet** go what no inline style reaches: the selection, and
- *   `opacity` in forced colors, where Chromium draws selected text in a solid
- *   color whatever `::selection` says. It sits in an anonymous `@layer`, so any
- *   rule of the consumer's wins.
+ * - **Once live** comes `COVER`: a mask that lets nothing of it through, whatever
+ *   the page's `::selection` or the browser's `!important` autofill color says.
+ *   The transparent colors under it are for a browser without `mask`.
  *
- * The first three are part props that yield to the consumer's inline styles
- * (`../../dom/inline-styles.ts`). Not `opacity: 0` everywhere: iOS then offers
- * no paste menu, says `input-otp`'s source.
+ * Not `opacity: 0`: iOS then offers no paste menu, says `input-otp`'s source.
  */
 
 export const LAYOUT: Readonly<Record<string, string>> = {
   position: 'absolute',
   inset: '0px',
+  // Whatever a page says of every input.
+  'box-sizing': 'border-box',
   width: '100%',
+  'min-width': '0px',
+  'max-width': 'none',
   height: '100%',
+  'min-height': '0px',
+  'max-height': 'none',
   margin: '0px',
   padding: '0px',
   border: '0px',
@@ -41,55 +39,9 @@ export const LAYOUT: Readonly<Record<string, string>> = {
 };
 
 export const COVER: Readonly<Record<string, string>> = {
+  'mask-image': 'linear-gradient(transparent, transparent)',
   color: 'transparent',
   '-webkit-text-fill-color': 'transparent',
   'caret-color': 'transparent',
   outline: 'none',
-  'forced-color-adjust': 'none',
 };
-
-export const HOLD: Readonly<Record<string, string>> = {
-  transition: 'background-color 100000s step-end',
-};
-
-const INPUT = '[data-uni="one-time-code-field"] [data-element="Input"]';
-const RULES =
-  `@layer{${INPUT}::selection{background:transparent;color:transparent}` +
-  `@media (forced-colors:active){${INPUT}{opacity:0}}}`;
-
-/** Adds the stylesheet to the input's page or shadow root. */
-export function adoptRules(input: HTMLElement): (() => void) | undefined {
-  const root = input.getRootNode() as Document | ShadowRoot;
-  const view = input.ownerDocument.defaultView;
-  if (!view || !('adoptedStyleSheets' in root)) return undefined;
-  const sheet = new view.CSSStyleSheet();
-  sheet.replaceSync(RULES);
-  root.adoptedStyleSheets = [...root.adoptedStyleSheets, sheet];
-  return () => {
-    root.adoptedStyleSheets = root.adoptedStyleSheets.filter(
-      (adopted) => adopted !== sheet,
-    );
-  };
-}
-
-/**
- * Ends the browser's autofilled state, and its color with it, by writing the
- * same text again: for a page that switches all transitions off.
- */
-export function endAutofill(input: HTMLInputElement): void {
-  let isAutofilled = false;
-  for (const selector of [':autofill', ':-webkit-autofill']) {
-    try {
-      isAutofilled ||= input.matches(selector);
-    } catch {
-      // A browser that doesn't know the name throws.
-    }
-  }
-  if (!isAutofilled) return;
-  const { value, selectionStart, selectionEnd } = input;
-  input.value = '';
-  input.value = value;
-  if (input.ownerDocument.activeElement === input) {
-    input.setSelectionRange(selectionStart, selectionEnd);
-  }
-}

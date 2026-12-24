@@ -25,11 +25,10 @@ const REACHED = 50;
  */
 const AHEAD: ReadonlyMap<string, number> = new Map([
   ['drawer', 56],
-  ['form', 58],
+  ['form', 63],
   ['meter', 57],
-  ['one-time-code-field', 58],
+  ['one-time-code-field', 63],
   ['progress', 57],
-  ['form', 52],
   ['splitter', 65],
   ['tag-field', 59],
   ['combobox', 59],

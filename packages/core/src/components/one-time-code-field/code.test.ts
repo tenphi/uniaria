@@ -2,23 +2,36 @@ import { describe, expect, it } from 'vitest';
 
 import { codeOf, editCode } from './code';
 
-/** `|` is the caret after the edit. */
+/**
+ * `|` is the caret after the edit, and around what was selected before it. The
+ * result has it where the caret is then, or around what is selected.
+ */
 const edit = (
   before: string,
   typed: string,
   characters: Parameters<typeof codeOf>[1] = 'digits',
   length = 6,
 ) => {
-  const caret = typed.indexOf('|');
-  const result = editCode(
-    before,
+  const bars = before.split('|');
+  const [head = '', selected = ''] = bars;
+  const replaced =
+    bars.length === 1
+      ? undefined
+      : { start: head.length, end: head.length + selected.length };
+  const { text, selection, isWhole, isRefused } = editCode(
+    bars.join(''),
     typed.replace('|', ''),
-    caret,
+    typed.indexOf('|'),
     characters,
     length,
+    replaced,
   );
-  const { text } = result;
-  return `${text.slice(0, result.caret)}|${text.slice(result.caret)}${result.isWhole ? ' whole' : ''}`;
+  const { start, end } = selection;
+  const marked =
+    start === end
+      ? `${text.slice(0, start)}|${text.slice(start)}`
+      : `${text.slice(0, start)}|${text.slice(start, end)}|${text.slice(end)}`;
+  return `${marked}${isWhole ? ' whole' : ''}${isRefused ? ' refused' : ''}`;
 };
 
 describe('codeOf', () => {
@@ -67,9 +80,46 @@ describe('editCode', () => {
   });
 
   it('refuses anything else whole', () => {
-    expect(edit('48', '4a|8')).toBe('4|8');
-    expect(edit('', 'Code 2 of 3: 482915|')).toBe('|');
-    expect(edit('48', '48x7|')).toBe('48|');
+    expect(edit('48', '4a|8')).toBe('4|8 refused');
+    expect(edit('', 'Code 2 of 3: 482915|')).toBe('| refused');
+    expect(edit('48', '48x7|')).toBe('48| refused');
+  });
+
+  it('puts the selection back that a refused edit would have replaced', () => {
+    expect(edit('4|82|915', '4a|915')).toBe('4|82|915 refused');
+    // A space or a dash alone would delete it.
+    expect(edit('|482915|', ' |')).toBe('|482915| refused');
+    expect(edit('48|2|915', '48-|915')).toBe('48|2|915 refused');
+    expect(edit('482||', '482 |')).toBe('482| refused');
+  });
+
+  it('knows a code typed over one that starts alike', () => {
+    expect(edit('|482915|', '417203|')).toBe('417203| whole');
+    expect(edit('|4|', '41720399|')).toBe('417203| whole');
+    expect(edit('|482915|', '4|')).toBe('4|');
+    expect(edit('4|82|915', '48|915')).toBe('48|915');
+  });
+
+  it('takes the one code of a message', () => {
+    expect(edit('', 'G-482915|')).toBe('482915| whole');
+    expect(edit('48', '48Your code is 482915.|')).toBe('482915| whole');
+    expect(edit('', 'Your code is ٤٨٢٩١٥|')).toBe('482915| whole');
+    // In equal groups, as messages write it.
+    expect(edit('', 'Your code: 111-222. Tell nobody.|')).toBe('111222| whole');
+    expect(edit('', 'Use 48 29 15|')).toBe('482915| whole');
+    // Not one it can't be sure of.
+    expect(edit('', 'Order 12 3456|')).toBe('| refused');
+    expect(edit('', 'Step 2 482915|')).toBe('| refused');
+    expect(edit('', 'Use 482 915 or 111 222|')).toBe('| refused');
+    expect(edit('', 'Code 2: 482915|')).toBe('| refused');
+    expect(edit('', 'Your code is 48291|')).toBe('| refused');
+    expect(edit('', 'Your code is 4829157|')).toBe('| refused');
+    expect(edit('', 'code: 482915|', 'alphanumeric')).toBe('| refused');
+  });
+
+  it('drops the marks nobody sees', () => {
+    expect(edit('', '\u202a482915\u202c|')).toBe('482915| whole');
+    expect(edit('', '4\u200b8|')).toBe('48|');
   });
 
   it('knows a repeated digit from the one before it', () => {

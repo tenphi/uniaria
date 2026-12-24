@@ -50,7 +50,9 @@ const STYLES: Reader = {
     const names = new Set<string>();
     for (let index = 0; index < style.length; index++) {
       const name = style.item(index);
-      if (probe.getPropertyValue(name) !== style.getPropertyValue(name)) {
+      const value = style.getPropertyValue(name);
+      // Empty for a shorthand with a `var()`, which only the consumer writes.
+      if (value === '' || probe.getPropertyValue(name) !== value) {
         names.add(name);
       }
     }

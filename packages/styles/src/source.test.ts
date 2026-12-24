@@ -123,6 +123,8 @@ const UNIARIA_STATES = new Set([
   'required',
   'indeterminate',
   'complete',
+  // Where a code field's caret is (OneTimeCodeField spec).
+  'caret',
   'filled',
   'open',
   'entering',

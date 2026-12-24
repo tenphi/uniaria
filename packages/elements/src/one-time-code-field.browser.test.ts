@@ -4,8 +4,10 @@
  * in, forced colors, a Form, and what a field that goes away leaves behind.
  */
 
-import { afterEach, describe, expect, it } from 'vitest';
-import { cdp, server } from 'vitest/browser';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { cdp, page, server } from 'vitest/browser';
+
+import { createAgent } from '@uniaria/core/agent';
 
 import './form';
 import './one-time-code-field';
@@ -45,15 +47,37 @@ function show(html: string) {
   return { host, input, events, slots };
 }
 
-/** The browser's edit: the text it leaves, then its `input` event. */
+/**
+ * The browser's edit: `beforeinput`, the text it leaves, then `input`. A
+ * plain event, as for a field it filled in, has no `inputType` and no
+ * `beforeinput`.
+ */
 function edit(
   input: HTMLInputElement,
   value: string,
-  init: InputEventInit = {},
+  { inputType = 'insertText', ...init }: InputEventInit = {},
+  caret = value.length,
 ): void {
+  const event = { bubbles: true, inputType, ...init };
+  if (inputType) input.dispatchEvent(new InputEvent('beforeinput', event));
   input.value = value;
-  input.setSelectionRange(value.length, value.length);
-  input.dispatchEvent(new InputEvent('input', { bubbles: true, ...init }));
+  input.setSelectionRange(caret, caret);
+  input.dispatchEvent(new InputEvent('input', event));
+}
+
+/** How many colors a screenshot of `element` has. */
+async function colorsOf(element: Element): Promise<number> {
+  const { base64 } = await page.screenshot({ element, base64: true });
+  const image = new Image();
+  image.src = `data:image/png;base64,${base64}`;
+  await image.decode();
+  const canvas = document.createElement('canvas');
+  canvas.width = image.width;
+  canvas.height = image.height;
+  const context = canvas.getContext('2d')!;
+  context.drawImage(image, 0, 0);
+  const { data } = context.getImageData(0, 0, image.width, image.height);
+  return new Set(new Uint32Array(data.buffer)).size;
 }
 
 const wait = (ms = 0) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -84,6 +108,52 @@ describe('an input method', () => {
     expect(events).toEqual([['valuechange', '48']]);
   });
 
+  it('goes on from the code once its text was refused', () => {
+    const { input, events, slots } = show(field('default-value="48"'));
+    input.focus();
+    compose(input, 'compositionstart');
+    edit(input, '48a2', composing);
+    compose(input, 'compositionend');
+    expect(slots()).toBe('48____');
+    edit(input, '489');
+    expect(slots()).toBe('489___');
+    expect(events).toEqual([['valuechange', '489']]);
+  });
+
+  it('reports a full code once that was composed in full width', () => {
+    const { host, input, events } = show(field());
+    for (const isControlled of [false, true]) {
+      events.length = 0;
+      if (isControlled) host.value = '';
+      input.focus();
+      input.select();
+      compose(input, 'compositionstart');
+      edit(input, '４８２９１５', composing);
+      compose(input, 'compositionend');
+      expect(events).toEqual([
+        ['valuechange', '482915'],
+        ['valuecomplete', '482915'],
+      ]);
+      edit(input, '', { inputType: 'deleteContentBackward' });
+    }
+  });
+
+  it('brings no code back that the app emptied meanwhile', async () => {
+    const { host, input, events, slots } = show(
+      field('characters="alphanumeric"'),
+    );
+    input.focus();
+    compose(input, 'compositionstart');
+    edit(input, 'ab12cd', composing);
+    host.value = '';
+    await wait();
+    expect(slots()).toBe('______');
+    expect(input.value).toBe('');
+    events.length = 0;
+    edit(input, 'x');
+    expect(events).toEqual([['valuechange', 'x']]);
+  });
+
   it('drops what is no code once it is done', () => {
     const { input, events, slots } = show(field('default-value="48"'));
     input.focus();
@@ -106,6 +176,251 @@ describe('an input method', () => {
     expect(events.at(-1)).toEqual(['valuecomplete', 'ab12cd']);
     compose(input, 'compositionend');
     expect(events.filter(([name]) => name === 'valuecomplete')).toHaveLength(1);
+  });
+});
+
+describe('a second code', () => {
+  const type = (
+    input: HTMLInputElement,
+    over: [number, number],
+    value: string,
+  ) => {
+    input.setSelectionRange(...over);
+    edit(input, value);
+  };
+
+  it('is reported though it starts with the same digit', () => {
+    const { input, events, slots } = show(field('default-value="482915"'));
+    input.focus();
+    type(input, [0, 6], '417203');
+    expect(slots()).toBe('417203');
+    expect(events).toEqual([
+      ['valuechange', '417203'],
+      ['valuecomplete', '417203'],
+    ]);
+  });
+
+  it('typed fast over a full one whose owner has not answered', () => {
+    const { host, input, events } = show(field());
+    host.value = '482915';
+    input.focus();
+    type(input, [0, 6], '1');
+    for (const value of ['11', '111', '1112', '11122', '111222']) {
+      edit(input, value);
+    }
+    expect(events.at(-1)).toEqual(['valuecomplete', '111222']);
+    events.length = 0;
+    // Corrected in place, still without an answer: not the end of it.
+    input.setSelectionRange(0, 1);
+    edit(input, '211222', {}, 1);
+    expect(events).toEqual([['valuechange', '211222']]);
+    events.length = 0;
+    input.setSelectionRange(6, 6);
+    edit(input, '21122', { inputType: 'deleteContentBackward' });
+    edit(input, '211227');
+    expect(events.at(-1)).toEqual(['valuecomplete', '211227']);
+  });
+
+  it('starts at the first slot once the app emptied the last', async () => {
+    const { host, input } = show(field('default-value="482915"'));
+    input.focus();
+    input.setSelectionRange(6, 6);
+    await wait(20);
+    const caret = () =>
+      [...host.querySelectorAll('[data-element="Slot"]')].findIndex((slot) =>
+        slot.hasAttribute('data-focused'),
+      );
+    expect(caret()).toBe(5);
+    host.value = '';
+    await expect.poll(caret).toBe(0);
+  });
+});
+
+describe('dropped text', () => {
+  it('ends where its selection does', () => {
+    const { input, events, slots } = show(field('default-value="48"'));
+    input.value = '48Code 2 of 3: 482915';
+    input.setSelectionRange(2, 21);
+    input.dispatchEvent(
+      new InputEvent('input', { bubbles: true, inputType: 'insertFromDrop' }),
+    );
+    expect(slots()).toBe('48____');
+    expect(events).toEqual([]);
+  });
+});
+
+describe('a press', () => {
+  const press = (input: HTMLInputElement, x: number, detail = 1) => {
+    const box = input.getBoundingClientRect();
+    const init = {
+      bubbles: true,
+      cancelable: true,
+      clientX: box.left + x,
+      clientY: box.top + 20,
+      detail,
+    };
+    input.dispatchEvent(
+      new PointerEvent('pointerdown', { ...init, pointerType: 'mouse' }),
+    );
+    input.dispatchEvent(new MouseEvent('mousedown', init));
+  };
+  const range = (input: HTMLInputElement) => [
+    input.selectionStart,
+    input.selectionEnd,
+  ];
+  // Slots of 20 pixels with 10 between them.
+  const layout =
+    '<style>[data-element="Slot"] { display: inline-block; width: 20px; height: 40px; margin-right: 10px; vertical-align: top } [data-element="Wrapper"] { font-size: 0 }</style>';
+
+  it('selects the character of the slot, or of the nearest', () => {
+    const { input } = show(layout + field('default-value="4829"'));
+    press(input, 40);
+    expect(range(input)).toEqual([1, 2]);
+    // Between the second slot and the third, nearer to the third.
+    press(input, 58);
+    expect(range(input)).toEqual([2, 3]);
+    // An empty one: after the last character.
+    press(input, 170);
+    expect(range(input)).toEqual([4, 4]);
+  });
+
+  it('is not one on the label, nor a click from a script', () => {
+    const { host, input } = show(layout + field('default-value="4829"'));
+    input.focus();
+    input.setSelectionRange(3, 3);
+    input.click();
+    expect(range(input)).toEqual([3, 3]);
+    const label = host.querySelector('label')!;
+    const box = label.getBoundingClientRect();
+    label.dispatchEvent(
+      new MouseEvent('click', {
+        bubbles: true,
+        detail: 1,
+        clientX: box.left + 2,
+        clientY: box.top + 2,
+      }),
+    );
+    expect(range(input)).toEqual([3, 3]);
+  });
+});
+
+describe('submitting by itself', () => {
+  const inForm = (button: string, attributes = '') => {
+    document.body.innerHTML = `<form>${field(`submit-on-complete ${attributes}`)}${button}</form>`;
+    const form = document.querySelector('form')!;
+    const host = document.querySelector<UniOneTimeCodeFieldElement>(
+      'uni-one-time-code-field',
+    )!;
+    const sent: [unknown, string | undefined][] = [];
+    form.addEventListener('submit', (event) => {
+      event.preventDefault();
+      const submitter = event.submitter as HTMLButtonElement | null;
+      sent.push([new FormData(form, submitter).get('code'), submitter?.name]);
+    });
+    return { form, host, input: host.querySelector('input')!, sent };
+  };
+
+  it("goes through the form's first submit button, as Enter does", async () => {
+    const { input, sent } = inForm(
+      '<button type="button">Other</button><button name="verify">Send</button><button name="later">Later</button>',
+    );
+    input.focus();
+    edit(input, '482915');
+    await wait(20);
+    expect(sent).toEqual([['482915', 'verify']]);
+  });
+
+  it('not while that button is disabled', async () => {
+    const { input, sent } = inForm('<button disabled>Send</button>');
+    input.focus();
+    edit(input, '482915');
+    await wait(20);
+    expect(sent).toEqual([]);
+  });
+
+  it('sends the code as its owner writes it', async () => {
+    const { host, input, sent } = inForm(
+      '<button>Send</button>',
+      'characters="alphanumeric"',
+    );
+    host.value = '';
+    host.addEventListener('valuechange', (event) => {
+      host.value = (event as CustomEvent<string>).detail.toUpperCase();
+    });
+    input.focus();
+    edit(input, 'ab12cd');
+    await wait(20);
+    expect(sent.map(([code]) => code)).toEqual(['AB12CD']);
+  });
+
+  it('counts no code as sent that the form ignored while submitting', async () => {
+    document.body.innerHTML = `<uni-form><form data-uni="form" novalidate>${field('submit-on-complete')}<button>Send</button></form></uni-form>`;
+    const form = document.querySelector('uni-form')!;
+    const calls: unknown[] = [];
+    let answer: () => void = () => undefined;
+    form.handleSubmit = (values) => {
+      calls.push(values.code);
+      return new Promise<void>((resolve) => (answer = resolve));
+    };
+    const input = form.querySelector('input')!;
+    input.focus();
+    edit(input, '111222');
+    await expect.poll(() => calls).toEqual(['111222']);
+    input.setSelectionRange(0, 6);
+    edit(input, '482915');
+    await wait(30);
+    expect(calls).toEqual(['111222']);
+    answer();
+    await expect.poll(() => form.instance.getState().isSubmitting).toBe(false);
+    // The same code once more, now that the form can take it.
+    input.setSelectionRange(6, 6);
+    edit(input, '48291', { inputType: 'deleteContentBackward' });
+    edit(input, '482915');
+    await expect.poll(() => calls).toEqual(['111222', '482915']);
+  });
+});
+
+describe('an agent', () => {
+  const act = (value: string) =>
+    createAgent().act({
+      steps: [{ ref: 'Code', action: 'setValue', args: [value] }],
+    });
+
+  it('fills in a code, and hears that a sentence is none', async () => {
+    const { slots } = show(field());
+    expect((await act('Code 2 of 3: 482915')).ok).toBe(false);
+    expect(slots()).toBe('______');
+    expect((await act('482-915')).ok).toBe(true);
+    expect(slots()).toBe('482915');
+  });
+
+  it('reads nothing from a slot too many', async () => {
+    const { host, slots } = show(field('default-value="482915"'));
+    host.length = 4;
+    await wait();
+    expect(slots()).toBe('4829__');
+    expect(
+      [...host.querySelectorAll('[data-element="Slot"]')].every(
+        (slot) => slot.getAttribute('aria-hidden') === 'true',
+      ),
+    ).toBe(true);
+  });
+});
+
+describe('a mistake in the markup', () => {
+  it('a slot that is missing is told once', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    show(
+      field().replaceAll(
+        /data-key="(\d)"/g,
+        (_, key) => `data-key="${Number(key) + 1}"`,
+      ),
+    );
+    await wait(20);
+    const messages = warn.mock.calls.map(([message]) => String(message));
+    warn.mockRestore();
+    expect(messages.filter((each) => each.includes('no slot'))).toHaveLength(1);
+    expect(messages.join()).toContain('"0"');
   });
 });
 
@@ -208,23 +523,6 @@ describe('in a Form', () => {
 });
 
 describe('the input over the slots', () => {
-  const sheets = () => document.adoptedStyleSheets.length;
-
-  it('adds its rules only while it has focus or a code, and takes them away', async () => {
-    const before = sheets();
-    const { host, input } = show(field());
-    await wait();
-    expect(sheets()).toBe(before);
-    input.focus();
-    await expect.poll(sheets).toBe(before + 1);
-    input.blur();
-    await expect.poll(sheets).toBe(before);
-    edit(input, '4');
-    await expect.poll(sheets).toBe(before + 1);
-    host.remove();
-    await expect.poll(sheets).toBe(before);
-  });
-
   it('is the same after the element moves, and keeps what the page set', async () => {
     const { host, input } = show(
       field('default-value="482"', 'style="padding: 8px" autocomplete="off"'),
@@ -253,10 +551,18 @@ describe('the input over the slots', () => {
     expect(own.input.getAttribute('inputmode')).toBe('tel');
   });
 
-  it.runIf(server.browser === 'chromium')(
-    'draws nothing in forced colors, selected or not',
-    async () => {
+  it.each(['none', 'active'])(
+    'draws nothing, forced colors %s',
+    async (colors) => {
+      if (colors === 'active' && server.browser !== 'chromium') return;
+      const own = document.createElement('style');
+      // The page's own, and louder than any rule of ours.
+      own.textContent = `
+        ::selection { background: red !important; color: blue !important }
+        input { max-width: 100px; min-height: 60px }
+        [data-element='Slot'] { visibility: hidden }`;
       const { input } = show(field('default-value="482915"'));
+      document.head.append(own);
       const media = (value: string) =>
         (
           cdp() as unknown as {
@@ -266,15 +572,17 @@ describe('the input over the slots', () => {
           features: [{ name: 'forced-colors', value }],
         });
       try {
-        await media('active');
+        if (colors === 'active') await media('active');
         input.focus();
         input.select();
-        await expect
-          .poll(() => getComputedStyle(input).opacity, { timeout: 2000 })
-          .toBe('0');
-        expect(getComputedStyle(input).color).toBe('rgba(0, 0, 0, 0)');
+        await wait(100);
+        const box = input.parentElement!;
+        const over = input.getBoundingClientRect();
+        expect([over.width, over.height]).toEqual([180, 40]);
+        expect(await colorsOf(box)).toBe(1);
       } finally {
-        await media('none');
+        if (colors === 'active') await media('none');
+        own.remove();
       }
     },
   );

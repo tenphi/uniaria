@@ -33,13 +33,20 @@ function plainDigit(digit: string): string {
   return String(code - zero);
 }
 
+/** Characters nobody sees, such as the marks around a copied number. */
+const FORMAT = /\p{Cf}/gu;
+
 /**
- * Text as a code writes it: no spaces or dashes, full-width characters and
- * other scripts' digits in their plain form, unless they are taken as they are.
+ * Text as a code writes it: no spaces, dashes or format characters, full-width
+ * characters and other scripts' digits in their plain form, unless they are
+ * taken as they are.
  */
 function plain(text: string, characters: CodeCharacters): string {
   return Array.from(
-    text.normalize('NFKC').replace(/[\s\-\u2010-\u2015\u2212]/g, ''),
+    text
+      .normalize('NFKC')
+      .replace(FORMAT, '')
+      .replace(/[\s\-\u2010-\u2015\u2212]/g, ''),
     (character) =>
       !isTaken(character, characters) && DIGIT.test(character)
         ? plainDigit(character)
@@ -59,19 +66,56 @@ export function codeOf(
     .slice(0, length);
 }
 
+/** A number in one piece, or in groups with one space or dash between them. */
+const NUMBER = /\p{Nd}+(?:[\s\-\u2010-\u2015\u2212]\p{Nd}+)*/gu;
+
+/**
+ * The one code in a message: "Your code is 482-915". Digits only, since a word
+ * could be a code of letters, and only where no other number makes it unsure:
+ * groups of unequal size are two numbers, as in "Order 12 3456".
+ */
+function messageCode(
+  text: string,
+  characters: CodeCharacters,
+  length: number,
+): string | null {
+  if (typeof characters !== 'string' || characters === 'alphanumeric') {
+    return null;
+  }
+  const numbers = text.normalize('NFKC').replace(FORMAT, '').match(NUMBER);
+  if (numbers?.length !== 1) return null;
+  const sizes = numbers[0].match(/\p{Nd}+/gu)!.map((group) => group.length);
+  if (sizes.some((size) => size !== sizes[0])) return null;
+  const digits = plain(numbers[0], characters);
+  return digits.length === length ? digits : null;
+}
+
+/** A range of an input's text; a caret where both are the same. */
+export interface Range {
+  readonly start: number;
+  readonly end: number;
+}
+
 export interface CodeEdit {
   readonly text: string;
-  readonly caret: number;
+  /** What is selected then. */
+  readonly selection: Range;
   /** A whole code came in at once, so it replaced everything. */
   readonly isWhole: boolean;
+  /** The code doesn't take it, so nothing changed. */
+  readonly isRefused: boolean;
 }
 
 /**
  * What the code is after the browser made `typed` of `before`, with the caret
- * at `caret`. What was inserted ends at the caret:
+ * at `caret`. What was inserted ends at the caret, and starts no later than
+ * `replaced`, what was selected before the edit: a code typed over another may
+ * start with the same digit.
  *
  * - one with a character the code doesn't take is refused whole, since the
- *   digits of "Code 2 of 3: 482915" are a wrong code;
+ *   digits of "Code 2 of 3: 482915" are a wrong code. So is one of only spaces
+ *   and dashes, which would delete what is selected;
+ * - a message with exactly one code in it is that code;
  * - a whole code replaces everything;
  * - the rest is inserted while there is room, and replaces what follows once
  *   the code is full.
@@ -82,21 +126,42 @@ export function editCode(
   caret: number,
   characters: CodeCharacters,
   length: number,
+  replaced?: Range,
 ): CodeEdit {
   const tail = typed.slice(caret);
   // As much of the start as stayed, but none of what follows the insertion.
   const most = Math.min(
     caret,
     before.endsWith(tail) ? before.length - tail.length : 0,
+    replaced?.start ?? caret,
   );
   let start = 0;
   while (start < most && before[start] === typed[start]) start++;
-  const inserted = plain(typed.slice(start, caret), characters);
-  if (!Array.from(inserted).every((each) => isTaken(each, characters))) {
-    return { text: before, caret: start, isWhole: false };
+  const raw = typed.slice(start, caret);
+  let inserted = plain(raw, characters);
+  if (
+    (raw !== '' && inserted === '') ||
+    !Array.from(inserted).every((each) => isTaken(each, characters))
+  ) {
+    const code = messageCode(raw, characters, length);
+    if (code === null) {
+      return {
+        text: before,
+        selection: replaced ?? { start, end: start },
+        isWhole: false,
+        isRefused: true,
+      };
+    }
+    inserted = code;
   }
+  const caretAt = (at: number): Range => ({ start: at, end: at });
   if (inserted.length >= length) {
-    return { text: inserted.slice(0, length), caret: length, isWhole: true };
+    return {
+      text: inserted.slice(0, length),
+      selection: caretAt(length),
+      isWhole: true,
+      isRefused: false,
+    };
   }
   const head = codeOf(typed.slice(0, start), characters, length);
   const rest = codeOf(tail, characters, length);
@@ -106,7 +171,8 @@ export function editCode(
   );
   return {
     text: (head + inserted + rest.slice(over)).slice(0, length),
-    caret: Math.min(length, head.length + inserted.length),
+    selection: caretAt(Math.min(length, head.length + inserted.length)),
     isWhole: false,
+    isRefused: false,
   };
 }
