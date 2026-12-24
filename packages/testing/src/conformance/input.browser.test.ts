@@ -144,29 +144,33 @@ test('after a touch, releaseInput waits until the page takes the mouse for a mou
 // A click was a press command, then a release command sent from this page
 // once the press returned. On a loaded runner the round trip between them
 // lasted long enough to count as a hold, and a stepper repeated (#443). Here
-// a task the press queues keeps the page busy, as a loaded runner does: a
-// release sent from the page waits for it, one sent with the press doesn't.
-// The events' `timeStamp` is when the browser took the input, not when the
-// page got around to it.
+// the page is kept busy, as a loaded runner does: by the press itself, or by
+// a task it queues. A release sent after the press waits for that, one sent
+// with the press doesn't. The events' `timeStamp` is when the browser took
+// the input, not when the page got around to it.
 test.each([
-  ['pointer.click', 'pointerdown', 'pointerup', pointer.click],
-  ['touch.tap', 'touchstart', 'touchend', touch.tap],
+  ['pointer.click', 'the press', 'pointerdown', 'pointerup', pointer.click],
+  ['pointer.click', 'a task', 'pointerdown', 'pointerup', pointer.click],
+  ['touch.tap', 'the press', 'touchstart', 'touchend', touch.tap],
+  ['touch.tap', 'a task', 'touchstart', 'touchend', touch.tap],
 ] as const)(
-  '%s releases without waiting for the page, however busy it is',
-  async (name, down, up, press) => {
+  '%s releases without waiting for a page that %s keeps busy',
+  async (name, cause, down, up, press) => {
     if (name === 'touch.tap' && !(await isTouchSupported())) return;
     const BUSY = 600;
     document.body.innerHTML = '<button type="button">Step</button>';
     const button = document.querySelector('button')!;
     const stamps: Record<string, number> = {};
+    const keepBusy = () => {
+      const end = performance.now() + BUSY;
+      while (performance.now() < end) {
+        // Keep the main thread busy.
+      }
+    };
     button.addEventListener(down, (event) => {
       stamps.down = event.timeStamp;
-      setTimeout(() => {
-        const end = performance.now() + BUSY;
-        while (performance.now() < end) {
-          // Keep the main thread busy.
-        }
-      });
+      if (cause === 'the press') keepBusy();
+      else setTimeout(keepBusy);
     });
     button.addEventListener(up, (event) => {
       stamps.up = event.timeStamp;
