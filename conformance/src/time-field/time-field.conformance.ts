@@ -1118,6 +1118,29 @@ export const timeFieldConformance = defineConformance<
     );
 
     scenario(
+      'an arrow in AM/PM reads the other one, each time',
+      async ({ mount, screenReader }) => {
+        const mounted = await mount({
+          template: between(starts()),
+          props: { ...BASE, defaultValue: '09:30' },
+        });
+        await screenReader.startFrom(byId(mounted, 'before'));
+        for (let count = 0; count < 3; count++) {
+          await screenReader.press('Tab');
+          await screenReader.spoken();
+        }
+        await screenReader.press('ArrowUp');
+        expect.soft(await screenReader.spoken()).toMatch(/PM/i);
+        expect(mounted.state().value).toBe('21:30');
+        // A reader may say only the first change.
+        await screenReader.press('ArrowUp');
+        expect.soft(await screenReader.spoken()).toMatch(/AM/i);
+        expect(mounted.state().value).toBe('09:30');
+      },
+      NEEDS,
+    );
+
+    scenario(
       'PM typed in the hour is read',
       async ({ mount, screenReader }) => {
         const mounted = await mount({
@@ -1180,7 +1203,9 @@ export const timeFieldFormConformance = defineConformance<FormProps, FormState>(
           await pointer.click(byId(mounted, 'submit'));
           await expect.poll(() => message(mounted)).toBe('Enter a valid time');
           const period = part(mounted, 'dayPeriod');
-          expect(period.ownerDocument.activeElement).toBe(period);
+          await expect
+            .poll(() => period.ownerDocument.activeElement)
+            .toBe(period);
           await keyboard.press('p');
           expect(mounted.state().values).toEqual({ start: '14:30' });
           await expect.poll(() => message(mounted)).toBe('');
