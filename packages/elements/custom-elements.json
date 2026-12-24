@@ -12617,6 +12617,323 @@
     },
     {
       "kind": "javascript-module",
+      "path": "dist/rating.js",
+      "declarations": [
+        {
+          "kind": "class",
+          "name": "UniRating",
+          "description": "Stars a person rates with, whole or in halves, and an average shown as one image, with the preview under the mouse and no render for it.",
+          "customElement": true,
+          "tagName": "uni-rating",
+          "superclass": { "name": "HTMLElement" },
+          "attributes": [
+            {
+              "name": "default-value",
+              "description": "The rating; `null` is not rated.",
+              "type": { "text": "number | null" },
+              "default": "null",
+              "fieldName": "defaultValue"
+            },
+            {
+              "name": "max-value",
+              "description": "How many stars there are.",
+              "type": { "text": "number" },
+              "default": "5",
+              "fieldName": "maxValue"
+            },
+            {
+              "name": "step",
+              "description": "Whole or half stars.",
+              "type": { "text": "1 | 0.5" },
+              "default": "1",
+              "fieldName": "step"
+            },
+            {
+              "name": "disabled",
+              "description": "Native `disabled` on every radio.",
+              "type": { "text": "boolean" },
+              "default": "false",
+              "fieldName": "isDisabled"
+            },
+            {
+              "name": "readonly",
+              "description": "One image that shows the value.",
+              "type": { "text": "boolean" },
+              "default": "false",
+              "fieldName": "isReadOnly"
+            },
+            {
+              "name": "locale",
+              "description": "The language of the number.",
+              "type": { "text": "string" },
+              "fieldName": "locale"
+            },
+            {
+              "name": "clear-label",
+              "description": "Names the clear button.",
+              "type": { "text": "string" },
+              "default": "\"Clear\"",
+              "fieldName": "clearLabel"
+            },
+            {
+              "name": "required",
+              "description": "`aria-required=\"true\"` on the group.",
+              "type": { "text": "boolean" },
+              "default": "false",
+              "fieldName": "isRequired"
+            },
+            {
+              "name": "invalid",
+              "description": "`aria-invalid=\"true\"` on the group, and the error shown and announced.",
+              "type": { "text": "boolean" },
+              "fieldName": "isInvalid"
+            },
+            {
+              "name": "labelled-by",
+              "description": "More ids that name the group.",
+              "type": { "text": "string" },
+              "fieldName": "labelledBy"
+            },
+            {
+              "name": "described-by",
+              "description": "More ids for `aria-describedby`.",
+              "type": { "text": "string" },
+              "fieldName": "describedBy"
+            },
+            {
+              "name": "name",
+              "description": "Sets `name`.",
+              "type": { "text": "string" },
+              "fieldName": "name"
+            },
+            {
+              "name": "validation-trigger",
+              "description": "Sets `validationTrigger`.",
+              "type": { "text": "string" },
+              "fieldName": "validationTrigger"
+            },
+            {
+              "name": "validation-delay",
+              "description": "Sets `validationDelay`.",
+              "type": { "text": "number" },
+              "fieldName": "validationDelay"
+            },
+            {
+              "name": "depends-on",
+              "description": "Sets `dependsOn`.",
+              "type": { "text": "unknown[]" },
+              "default": "[]",
+              "fieldName": "dependsOn"
+            },
+            {
+              "name": "preserve",
+              "description": "Sets `shouldPreserve`.",
+              "type": { "text": "boolean" },
+              "default": "true",
+              "fieldName": "shouldPreserve"
+            },
+            {
+              "name": "form",
+              "description": "The id of the element its `form` link names; an empty value means none.",
+              "type": { "text": "string" }
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "value",
+              "type": { "text": "number | null" },
+              "description": "The rating; `null` is not rated. Reads the current value; setting it controls the value, and `undefined` lets it go."
+            },
+            {
+              "kind": "field",
+              "name": "defaultValue",
+              "type": { "text": "number | null" },
+              "description": "The rating; `null` is not rated.",
+              "default": "null",
+              "attribute": "default-value"
+            },
+            {
+              "kind": "field",
+              "name": "maxValue",
+              "type": { "text": "number" },
+              "description": "How many stars there are.",
+              "default": "5",
+              "attribute": "max-value"
+            },
+            {
+              "kind": "field",
+              "name": "step",
+              "type": { "text": "1 | 0.5" },
+              "description": "Whole or half stars.",
+              "default": "1",
+              "attribute": "step"
+            },
+            {
+              "kind": "field",
+              "name": "isDisabled",
+              "type": { "text": "boolean" },
+              "description": "Native `disabled` on every radio.",
+              "default": "false",
+              "attribute": "disabled"
+            },
+            {
+              "kind": "field",
+              "name": "isReadOnly",
+              "type": { "text": "boolean" },
+              "description": "One image that shows the value.",
+              "default": "false",
+              "attribute": "readonly"
+            },
+            {
+              "kind": "field",
+              "name": "getValueText",
+              "type": { "text": "(value, details) => string" },
+              "description": "Writes the texts. `details`: `formatted`, `maxValue`, `isReadOnly`."
+            },
+            {
+              "kind": "field",
+              "name": "locale",
+              "type": { "text": "string" },
+              "description": "The language of the number.",
+              "attribute": "locale"
+            },
+            {
+              "kind": "field",
+              "name": "clearLabel",
+              "type": { "text": "string" },
+              "description": "Names the clear button.",
+              "default": "\"Clear\"",
+              "attribute": "clear-label"
+            },
+            {
+              "kind": "field",
+              "name": "isRequired",
+              "type": { "text": "boolean" },
+              "description": "`aria-required=\"true\"` on the group.",
+              "default": "false",
+              "attribute": "required"
+            },
+            {
+              "kind": "field",
+              "name": "isInvalid",
+              "type": { "text": "boolean" },
+              "description": "`aria-invalid=\"true\"` on the group, and the error shown and announced.",
+              "attribute": "invalid"
+            },
+            {
+              "kind": "field",
+              "name": "labelElementType",
+              "type": { "text": "string" },
+              "description": "The label's tag.",
+              "default": "\"span\""
+            },
+            {
+              "kind": "field",
+              "name": "labelledBy",
+              "type": { "text": "string" },
+              "description": "More ids that name the group.",
+              "attribute": "labelled-by"
+            },
+            {
+              "kind": "field",
+              "name": "describedBy",
+              "type": { "text": "string" },
+              "description": "More ids for `aria-describedby`.",
+              "attribute": "described-by"
+            },
+            {
+              "kind": "field",
+              "name": "name",
+              "type": { "text": "string" },
+              "description": "The `name` prop.",
+              "attribute": "name"
+            },
+            {
+              "kind": "field",
+              "name": "validate",
+              "type": { "text": "string" },
+              "description": "The `validate` prop."
+            },
+            {
+              "kind": "field",
+              "name": "validationTrigger",
+              "type": { "text": "string" },
+              "description": "The `validationTrigger` prop.",
+              "attribute": "validation-trigger"
+            },
+            {
+              "kind": "field",
+              "name": "validationDelay",
+              "type": { "text": "number" },
+              "description": "The `validationDelay` prop.",
+              "attribute": "validation-delay"
+            },
+            {
+              "kind": "field",
+              "name": "validationMessages",
+              "type": { "text": "string" },
+              "description": "The `validationMessages` prop."
+            },
+            {
+              "kind": "field",
+              "name": "dependsOn",
+              "type": { "text": "unknown[]" },
+              "description": "The `dependsOn` prop.",
+              "default": "[]",
+              "attribute": "depends-on"
+            },
+            {
+              "kind": "field",
+              "name": "isEqual",
+              "type": { "text": "string" },
+              "description": "The `isEqual` prop."
+            },
+            {
+              "kind": "field",
+              "name": "shouldPreserve",
+              "type": { "text": "boolean" },
+              "description": "The `shouldPreserve` prop.",
+              "default": "true",
+              "attribute": "preserve"
+            },
+            {
+              "kind": "field",
+              "name": "instance",
+              "type": { "text": "Instance" },
+              "readonly": true,
+              "description": "The behavior instance the element drives."
+            }
+          ],
+          "events": [
+            {
+              "name": "valuechange",
+              "type": { "text": "CustomEvent<number | null>" },
+              "description": "A star was picked, the rating taken back, or a form reset. Never for a value you set. `detail` is the new `value`, and `reason`, `source` and `event` say why. Cancelable: `preventDefault()` keeps the value."
+            },
+            {
+              "name": "focuschange",
+              "type": { "text": "CustomEvent" },
+              "description": "Focus entered or left the stars."
+            }
+          ]
+        }
+      ],
+      "exports": [
+        {
+          "kind": "js",
+          "name": "UniRating",
+          "declaration": { "name": "UniRating", "module": "dist/rating.js" }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "uni-rating",
+          "declaration": { "name": "UniRating", "module": "dist/rating.js" }
+        }
+      ]
+    },
+    {
+      "kind": "javascript-module",
       "path": "dist/switch.js",
       "declarations": [
         {

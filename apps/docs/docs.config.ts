@@ -90,6 +90,7 @@ export default defineDocsConfig({
               '/components/checkbox-group',
               '/components/switch',
               '/components/radio-group',
+              '/components/rating',
               '/components/slider',
               '/components/calendar',
               '/components/date-field',

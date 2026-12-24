@@ -276,7 +276,7 @@ production build can drop it:
 ```ts
 import { isDevelopmentMode, warn } from '@uniaria/core/dom';
 
-if (isDevelopmentMode && !label) warn('rating: give it a label.');
+if (isDevelopmentMode && !label) warn('spice-level: give it a label.');
 ```
 
 A bundler that resolves the `production` condition, as Vite and webpack do

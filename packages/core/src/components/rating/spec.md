@@ -52,14 +52,14 @@ value and would submit 0. Whole and half stars then work the same way.
 
 ## Anatomy
 
-| Part                          | Element              | Attributes UniAria owns                                                                         | Notes                                                                            |
-| ----------------------------- | -------------------- | ----------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| root                          | any; usually `div`   | RadioGroup's; `role="img"` and its name when [read-only](#read-only)                            | Around the others.                                                               |
-| label                         | `span` by default    | Field's                                                                                         |                                                                                  |
-| star                          | any; usually `span`  | `--rating-fill`, state attributes                                                               | An item part. Its key is its number, from `"1"`. Give it `position: relative`.   |
-| input                         | `input type="radio"` | Radio's, `aria-label`; the inline styles that lay it invisibly over its star or its half        | An item part inside its star. Its key is its value: `"3"`, or `"2.5"` and `"3"`. |
-| clear                         | `button`             | Button's; `aria-label` (`clearLabel`), `tabindex="-1"`, `hidden` when there is nothing to clear | Optional, as DatePicker's.                                                       |
-| description, error, errorText | any                  | Field's                                                                                         | Optional.                                                                        |
+| Part                          | Element              | Attributes UniAria owns                                                                         | Notes                                                                                                               |
+| ----------------------------- | -------------------- | ----------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| root                          | any; usually `div`   | RadioGroup's; `role="img"` and its name when [read-only](#read-only)                            | Around the others.                                                                                                  |
+| label                         | `span` by default    | Field's                                                                                         |                                                                                                                     |
+| star                          | any; usually `span`  | `--rating-fill`, state attributes                                                               | An item part. Its key is its number, from `"1"`. UniAria writes `position: relative` inline, which yields to yours. |
+| input                         | `input type="radio"` | Radio's, `aria-label`; the inline styles that lay it invisibly over its star or its half        | An item part inside its star. Its key is its value: `"3"`, or `"2.5"` and `"3"`.                                    |
+| clear                         | `button`             | Button's; `aria-label` (`clearLabel`), `tabindex="-1"`, `hidden` when there is nothing to clear | Optional, as DatePicker's.                                                                                          |
+| description, error, errorText | any                  | Field's                                                                                         | Optional.                                                                                                           |
 
 `ratingValues(star, step)` gives the keys of a star's inputs: `ratingValues(3, 0.5)`
 is `[2.5, 3]`.
@@ -191,8 +191,11 @@ The image in the run took its name from a hidden text. The component names it wi
 
 ## The rest
 
-- **Server HTML:** the fill of each star, and the text of a read-only rating as its
-  `aria-label`. The reference to the label (`aria-labelledby`) comes once the page is
+- **Server HTML:** the fill of each star, the layout of the radios over their stars, and
+  the text of a read-only rating as its `aria-label`. The layout is in the part props and
+  yields to your own inline styles (decided by the coordinating session, delegated by
+  @tenphi on 2026-12-24). Custom elements have only the page's markup until they are
+  defined: the default styles lay the radios there, and the docs give a snippet. The reference to the label (`aria-labelledby`) comes once the page is
   interactive, as Field's. On a page without JavaScript, write the whole name yourself:
   `aria-label="Average 4.2 out of 5 stars"` on the root.
 - **Idle cost:** none.

@@ -1,0 +1,20 @@
+/* The page's layout. The stars' look is @uniaria/styles' default. */
+:root {
+  font:
+    1rem/1.5 system-ui,
+    sans-serif;
+}
+body {
+  margin: 1.5rem;
+  display: grid;
+  gap: 1rem;
+  background: var(--uni-surface-color);
+  color: var(--uni-text-color);
+}
+#log {
+  margin: 0;
+}
+/* Each half of a star is 24 pixels wide, for a finger. */
+.halves [data-element='Star'] {
+  inline-size: 48px;
+}
