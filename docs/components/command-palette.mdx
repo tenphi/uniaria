@@ -242,6 +242,8 @@ palette, and Tab stays inside it.
   `aria-label`.
 - **On opening,** a screen reader says the dialog, then the search field, then the
   highlighted command.
+- **The list has `role="menu"` only while the palette is open,** from 100 ms after
+  it opens. With the role from the start, NVDA often leaves out the search field.
 - **Agents.** The [agent bridge](../guide/agents.md) lists it as `command-list`,
   closed too. `activate` runs a command without opening the palette, or opens the
   palette on a command's page. `setOpen` opens it.

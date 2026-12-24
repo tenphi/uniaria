@@ -83,7 +83,7 @@ CommandList:
 | back     | `button`           | Button's; `tabindex="-1"`, `hidden` on the first page                                                                                                     | Optional, for a mouse or a finger. A press keeps focus in the field. Its name is yours. |
 | input    | `input`            | `aria-autocomplete="list"`, `aria-controls`, `aria-activedescendant`, `enterkeyhint="go"`, and Autocomplete's `autocomplete`, `autocorrect`, `spellcheck` | Use `type="search"`. No `role="combobox"` ([Read as commands](#read-as-commands)).      |
 | scroller | any                | Autocomplete's                                                                                                                                            | Optional.                                                                               |
-| list     | any; usually `div` | `role="menu"`, `aria-labelledby`, `aria-busy`, `tabindex="-1"`                                                                                            | Named like the field, and by the open page's command.                                   |
+| list     | any; usually `div` | `role="menu"` ([in a palette](#read-as-commands), from a moment after it opens), `aria-labelledby`, `aria-busy`, `tabindex="-1"`                          | Named like the field, and by the open page's command.                                   |
 | empty    | any                | Autocomplete's                                                                                                                                            | Optional. Shown while no command matches.                                               |
 
 The item parts are MenuList's: `item` (`role="menuitem"`), `itemLabel`,
@@ -166,6 +166,11 @@ This is what VoiceOver and NVDA say for the second command, on plain HTML
 Options need a rule per platform to be read right. Menu items don't, and "menu
 item" is what a command is: something to run, not a value to pick. Cube UI Kit and
 React Aria do the same.
+
+**A palette's list becomes a menu 100 ms after it opens,** or at once if a screen
+reader is told of a command sooner. It is none while the palette is closed. Chromium
+reports a hidden menu that shows as a menu that opened, and NVDA then often leaves
+out the search field ([measured](#settled-while-building)).
 
 ## The highlight
 
@@ -295,7 +300,7 @@ What both said on plain HTML with this markup and these delays:
 
 | Step                           | VoiceOver                                                                       | NVDA                                                                              |
 | ------------------------------ | ------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
-| Opening                        | Commands dialog. Search commands search text field. New file menu item (1 of 6) | Commands, dialog. Search commands, edit. Search commands, menu. New file, 1 of 6  |
+| Opening                        | Commands dialog. Search commands search text field. New file menu item (1 of 6) | Commands, dialog. Search commands, edit. New file, 1 of 6                         |
 | Arrow Down                     | New folder menu item (2 of 6)                                                   | New folder, 2 of 6                                                                |
 | Arrow Down, a disabled command | Print dimmed menu item (5 of 6)                                                 | Print, unavailable, 5 of 6                                                        |
 | Typing the "l" of "bil"        | bil. Search commands search text field. Billing menu item (1 of 1)              | Search commands, edit, bil. Billing, 1 of 1                                       |
@@ -305,11 +310,9 @@ What both said on plain HTML with this markup and these delays:
 - **CommandList says the same on the real component,** in React and the elements
   ([run 3](https://github.com/tenphi/uniaria/actions/runs/51556920575)). Both named
   the search field each of the six times focus came in.
-- **NVDA left out the search field once in four openings.** With the real component
-  it does so too, a known gap ([#536](https://github.com/tenphi/uniaria/issues/536),
-  [run 4](https://github.com/tenphi/uniaria/actions/runs/51580396986)): in 2 of 8
-  openings in React, and in 0 of 4 in the elements. The dialog, the list and the
-  highlighted command are always said, so nothing a person needs to act is lost.
+- **NVDA left out the search field once in four openings,** as long as the list was a
+  menu from the start. That is why it becomes one later
+  ([Read as commands](#read-as-commands)).
 - **VoiceOver said the search field on each of four openings** in React, with the
   real component: "Commands dialog with 6 items Search commands search text field.
   New file menu item (1 of 6)". Its run ended before the palette's element.
@@ -405,10 +408,22 @@ What a screen reader is told:
   in the elements
   ([run](https://github.com/tenphi/uniaria/actions/runs/51627824405)).
 
-- **A known gap on opening a palette**
-  ([#536](https://github.com/tenphi/uniaria/issues/536)): NVDA sometimes leaves out
-  the search field's line. The dialog, the list and the highlighted command are
-  always said. A longer wait doesn't help: the line is lost within 200 ms of focus.
+- **When a palette's list becomes a menu** ([#536](https://github.com/tenphi/uniaria/issues/536)).
+  NVDA said the search field in 77 of 100 openings with a list that is always a menu,
+  and in 100 of 100 with each later moment
+  ([run](https://github.com/tenphi/uniaria/actions/runs/51656533936)). On a slow page
+  two frames were too few: Chromium still reported a menu that opened in 18 of 60
+  openings, and in none with 100 ms
+  ([run](https://github.com/tenphi/uniaria/actions/runs/51659579631)).
+  **100 ms is measured, not guaranteed.** Chromium sends accessibility changes in
+  batches, and a menu that shows and gets its role in one batch still counts as one
+  that opened. Moving focus sends a batch at once, but not while another one is on
+  its way: then a change can wait up to 150 ms, and 350 ms while the page loads
+  ([source](https://chromium.googlesource.com/chromium/src/+/HEAD/third_party/blink/renderer/modules/accessibility/ax_object_cache_impl.cc)).
+- **Known gaps:** a CommandList in a dialog of the app's own is a menu from the start,
+  since it doesn't know when the dialog shows, so NVDA may leave out its field. And
+  NVDA doesn't say the field of a palette that is open while its page loads, whatever
+  the list is. JAWS isn't tested.
 
 The rest:
 
