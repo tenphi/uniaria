@@ -71,6 +71,7 @@ import {
 } from '../../dom';
 import type { DomHandlers, DomPartProps, DragDetail } from '../../dom';
 import { focusedElementIn } from '../../dom/focusable';
+import { watchDirection } from '../../dom/locale';
 import { createPendingCommit } from '../../dom/pending-commit';
 import { bindResizeHandle } from '../../dom/resize-handle';
 import type { ResizeHandleRegistration } from '../../dom/resize-handle';
@@ -219,6 +220,8 @@ export const splitter = defineBehavior({
     const draggingKey = ctx.state<string | null>(null);
     const focusedKey = ctx.state<string | null>(null);
     const hoveredKey = ctx.state<string | null>(null);
+    /** Side by side in a right-to-left page: Left grows the panel before. */
+    const isMirrored = ctx.state(false);
     /** Bumped when the root's inline values have been read. */
     const rootStyleVersion = ctx.state(0);
 
@@ -687,9 +690,14 @@ export const splitter = defineBehavior({
             : -step;
         }
         case 'ArrowDown':
-          return props.orientation() === 'vertical' ? step : null;
-        case 'ArrowUp':
-          return props.orientation() === 'vertical' ? -step : null;
+        case 'ArrowUp': {
+          const isDown = keyEvent.key === 'ArrowDown';
+          if (props.orientation() === 'vertical') return isDown ? step : -step;
+          // By the value in a right-to-left page, where VoiceOver's "more"
+          // is Up (#530).
+          if (!isMirrored.get()) return null;
+          return isDown ? -step : step;
+        }
         default:
           return null;
       }
@@ -858,6 +866,20 @@ export const splitter = defineBehavior({
       };
     });
     ctx.watch(props.orientation, () => ctx.afterFlush(resize));
+    partEffect(
+      ctx,
+      'root',
+      (element) => {
+        const update = () => isMirrored.set(isRtl(element));
+        update();
+        const stop = watchDirection(element, update);
+        return () => {
+          stop();
+          isMirrored.set(false);
+        };
+      },
+      () => props.orientation() === 'horizontal',
+    );
 
     // A panel came or went: the layout carried over is reported, or the one
     // saved for the new set of panels, which comes first (Saving the
@@ -952,6 +974,7 @@ export const splitter = defineBehavior({
           draggingKey.get(),
           focusedKey.get(),
           hoveredKey.get(),
+          isMirrored.get(),
           focusWithin.isFocusVisible(),
           lockedHandles(),
           percent(),
@@ -1195,6 +1218,7 @@ export const splitter = defineBehavior({
       draggingKey: () => draggingKey.get(),
       focusedKey: () => focusedKey.get(),
       hoveredKey: () => hoveredKey.get(),
+      isMirrored: () => isMirrored.get(),
       isFocusVisible: () =>
         focusWithin.isFocusWithin() && focusWithin.isFocusVisible(),
       base: () => ctx.ids.root,
@@ -1370,11 +1394,17 @@ export const splitter = defineBehavior({
         // A slider needs a value, so none until the layout is known (ARIA
         // and state attributes per state).
         tabindex: isOff || !isKnown ? undefined : '0',
-        // A vertical handle doesn't say so: WebKit turns VoiceOver's "more"
-        // into Arrow Up for a slider that does, which makes the panel before
-        // smaller, and into Arrow Right for any other (#530).
+        // WebKit turns VoiceOver's "more" into Arrow Up for a slider that says
+        // it is vertical, and into Arrow Right for any other (#530). Up would
+        // make the panel before smaller in a vertical splitter, which doesn't
+        // say so, and Right in a right-to-left page, where a horizontal one
+        // says vertical.
         'aria-orientation':
-          orientation === 'vertical' ? undefined : orientation,
+          orientation === 'vertical'
+            ? undefined
+            : api.isMirrored()
+              ? 'vertical'
+              : orientation,
         'aria-controls': itemId(api.base(), 'panel', key),
         'aria-valuenow': range ? String(Math.round(sizes[index]!)) : undefined,
         'aria-valuemin': range ? String(Math.round(range.min)) : undefined,
