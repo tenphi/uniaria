@@ -1,6 +1,6 @@
 # Rating spec
 
-Status: proposed
+Status: approved by @tenphi on 2026-12-24
 
 ## Summary
 
@@ -227,21 +227,22 @@ styles. It depends on none of the other small components, and comes last.
 
 React Aria and Cube UI Kit have none.
 
-## Open questions
+## Resolved questions
+
+Decided by @tenphi on 2026-12-24, all as recommended (✅):
 
 1. **Is Rating a component?**
-   - (a) A small component. **Recommended.**
+   - ✅ (a) A small component.
    - (b) A docs page: RadioGroup with CSS.
    - Why (a): (b) covers whole stars and the preview, but not half stars, taking the
      rating back, or an average.
 2. **How does a person take a rating back?**
-   - (a) An optional `clear` button, and Backspace or Delete. **Recommended.**
+   - ✅ (a) An optional `clear` button, and Backspace or Delete.
    - (b) Pressing the chosen star again, as UI SDK's option.
    - Why (a): the button can be seen, and TextField and DatePicker have the same.
      Nobody is told that (b) works, and a double click clears the rating.
 3. **What is a read-only rating?**
-   - (a) One image with a name. It takes no focus and submits nothing.
-     **Recommended.**
+   - ✅ (a) One image with a name. It takes no focus and submits nothing.
    - (b) Read-only radios, focusable and submitted, as RadioGroup's.
    - Why (a): it is read in one stop, and radios can't show 4.2. But it differs from
      our other read-only fields, which submit their value.

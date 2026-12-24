@@ -1,6 +1,6 @@
 # Progress and Meter spec
 
-Status: proposed
+Status: approved by @tenphi on 2026-12-24
 
 The spec of two components on shared code:
 
@@ -192,10 +192,12 @@ and FileInput can use it.
 
 Cube UI Kit has neither. Its toast for a running task takes a loading state.
 
-## Open questions
+## Resolved questions
+
+Decided by @tenphi on 2026-12-24, all as recommended (✅):
 
 1. **Are Progress and Meter worth a component?**
-   - (a) Both, sharing their code. **Recommended.**
+   - ✅ (a) Both, sharing their code.
    - (b) A docs page with the markup only.
    - Why (a): a bar that fills without a render, and a value text in the page's
      language, are what people don't get by hand. (b) saves two entries in the

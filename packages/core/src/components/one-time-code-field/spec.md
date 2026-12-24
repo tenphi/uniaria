@@ -1,6 +1,6 @@
 # OneTimeCodeField spec
 
-Status: proposed
+Status: approved by @tenphi on 2026-12-24
 
 ## Summary
 
@@ -258,17 +258,19 @@ styles. It depends on none of the other small components.
 
 Cube UI Kit has none.
 
-## Open questions
+## Resolved questions
+
+Decided by @tenphi on 2026-12-24, all as recommended (✅):
 
 1. **What is it called?**
-   - (a) `OneTimeCodeField`, `<uni-one-time-code-field>`. **Recommended.**
+   - ✅ (a) `OneTimeCodeField`, `<uni-one-time-code-field>`.
    - (b) `CodeField`.
    - (c) `OTPField`, as Base UI.
    - Why (a): it is HTML's own name (`autocomplete="one-time-code"`). (b) is
      shorter, but can be taken for a field for source code. (c) is an abbreviation
      that only developers know.
 2. **Can a full code submit its form by itself?**
-   - (a) Yes, with a prop that is off by default. **Recommended.**
+   - ✅ (a) Yes, with a prop that is off by default.
    - (b) No. The app does it in `onValueComplete`.
    - Why (a): people ask for it, and by hand it also submits after a reset, or
      twice. Off by default, because a page that acts while you type surprises people.
