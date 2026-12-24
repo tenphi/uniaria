@@ -1595,6 +1595,12 @@ const GALLERIES: readonly Gallery[] = [
     isFocused: true,
   },
   {
+    // Tab selects the code, and the rest stays as it is.
+    name: 'one-time-code-field-selected',
+    html: codeField('Security code', '4829'),
+    isFocused: true,
+  },
+  {
     name: 'progress',
     html: [
       gauge('progress', 'Report.pdf', 37),
