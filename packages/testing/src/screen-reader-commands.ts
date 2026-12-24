@@ -24,10 +24,15 @@ import type { BrowserCommand, BrowserCommandContext } from 'vitest/node';
 import type { ScreenReaderName } from './conformance/scenario';
 import {
   hearNvda,
+  inOrder,
   listenToNvda,
   listenToVoiceOver,
 } from './screen-reader-listening';
-import type { Listening, SpeakingClient } from './screen-reader-listening';
+import type {
+  Heard,
+  Listening,
+  SpeakingClient,
+} from './screen-reader-listening';
 
 type Guidepup = typeof GuidepupModule;
 type Reader = Guidepup['voiceOver'] | Guidepup['nvda'];
@@ -46,7 +51,7 @@ interface Running {
   /** Hearing what it says on its own, until the next key. */
   listening?: Listening | undefined;
   /** What it heard, until `spoken` returns it. */
-  heard: string[];
+  heard: Heard[];
   /** When NVDA last reported the focus. */
   reportedAt: number;
 }
@@ -369,7 +374,8 @@ async function hear(current: Running): Promise<void> {
   const { listening, reader, heard, hidden } = current;
   if (!listening) return;
   const from = (await reader.spokenPhraseLog()).length;
-  heard.push(...(await listening.heard()));
+  for (const phrase of await listening.heard())
+    heard.push({ at: from, phrase });
   // Asking VoiceOver puts its answer in the log as well.
   const { length } = await reader.spokenPhraseLog();
   for (let index = from; index < length; index++) hidden.add(index);
@@ -456,7 +462,20 @@ async function reportFocus(current: Running, after: string): Promise<void> {
  */
 const UNTIL_SILENT = { capture: true } as const;
 
-/** Presses a key through the screen reader and waits until it stops speaking. */
+/**
+ * Listens on after a key. NVDA's recording ends a second after its last
+ * words, and what a component tells later is still that key's: CommandList
+ * tells its highlighted command a second after focus. VoiceOver isn't asked
+ * again, since that takes a while.
+ */
+function listenOn(current: Running): void {
+  if (current.name === 'nvda') current.listening = listen(current, '');
+}
+
+/**
+ * Presses a key through the screen reader, waits until it stops speaking and
+ * goes on listening to NVDA.
+ */
 export const uniScreenReaderPress: BrowserCommand<[key: string]> = async (
   _context,
   key,
@@ -464,6 +483,7 @@ export const uniScreenReaderPress: BrowserCommand<[key: string]> = async (
   const current = active();
   await stopListening(current);
   await current.reader.press(key, UNTIL_SILENT);
+  listenOn(current);
   await reportFocus(current, key);
 };
 
@@ -478,6 +498,7 @@ export const uniScreenReaderType: BrowserCommand<[text: string]> = async (
   const current = active();
   await stopListening(current);
   await current.reader.type(text, UNTIL_SILENT);
+  listenOn(current);
   await reportFocus(current, JSON.stringify(text));
 };
 
@@ -493,18 +514,17 @@ export const uniScreenReaderNext: BrowserCommand<[]> = async () => {
 };
 
 /**
- * The phrases spoken since the last call, in order. With no key pressed
- * since `uniScreenReaderSettle`, it goes on listening for more.
+ * The phrases spoken since the last call, in order. It goes on listening for
+ * more: after `uniScreenReaderSettle` until a key, and with NVDA after a
+ * key too.
  */
 export const uniScreenReaderSpoken: BrowserCommand<[]> = async () => {
   const current = active();
   await hear(current);
   const log = await current.reader.spokenPhraseLog();
-  const fresh = log
-    .slice(current.read)
-    .filter((_, index) => !current.hidden.has(current.read + index));
+  const from = current.read;
   current.read = log.length;
-  return [...current.heard.splice(0), ...fresh];
+  return inOrder(log, from, current.hidden, current.heard.splice(0));
 };
 
 /**

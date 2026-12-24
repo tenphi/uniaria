@@ -116,7 +116,9 @@ export interface ScreenReaderInput {
   readFocus(): Promise<string>;
   /**
    * What it has said since `startFrom` or the last call: each key's phrases
-   * in order, joined with ` / `.
+   * in order, joined with ` / `. NVDA is heard after the key too, so collect
+   * what a component tells late in an `expect.poll`. VoiceOver is heard only
+   * until it stops speaking after the key.
    */
   spoken(): Promise<string>;
 }
