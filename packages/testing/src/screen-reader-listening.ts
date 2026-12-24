@@ -110,6 +110,19 @@ export function listenToNvda(phrases: readonly string[]): Listening {
   };
 }
 
+/**
+ * What NVDA `said` while it was asked for its `report` of the focus, without
+ * that report: Guidepup stops what is being said before it asks, which takes
+ * over half a second, and records only the first phrase after.
+ */
+export function withoutReport(
+  said: readonly string[],
+  report: string,
+): string[] {
+  const place = said.lastIndexOf(report);
+  return said.filter((_, index) => index !== place);
+}
+
 /** Asks VoiceOver for its last phrase; `last` is the one it said before. */
 export function listenToVoiceOver(
   reader: CapturingReader,

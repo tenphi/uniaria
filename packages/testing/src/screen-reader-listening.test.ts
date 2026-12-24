@@ -9,6 +9,7 @@ import {
   inOrder,
   listenToNvda,
   listenToVoiceOver,
+  withoutReport,
 } from './screen-reader-listening';
 import type { VoiceOverPace } from './screen-reader-listening';
 
@@ -48,6 +49,58 @@ describe('hearNvda', () => {
       'Undo available, press F8',
     ]);
     expect(await listening.heard()).toEqual([]);
+  });
+});
+
+describe('withoutReport', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('keeps what the page says while NVDA is asked for the focus', async () => {
+    vi.useFakeTimers();
+    // Guidepup's own client, with no NVDA behind it: the test speaks.
+    const { NVDAClient } = createRequire(import.meta.url)(
+      '@guidepup/guidepup/lib/windows/NVDA/NVDAClient.js',
+    ) as {
+      NVDAClient: new () => EventEmitter & {
+        enqueueAndTap(
+          action: () => Promise<void>,
+          options: { capture: 'initial' },
+        ): Promise<{ spokenPhrase: string }>;
+      };
+    };
+    const phrases: string[] = [];
+    hearNvda(NVDAClient.prototype, (phrase) => phrases.push(phrase));
+    const client = new NVDAClient();
+    const says = (phrase: string, ms: number) =>
+      setTimeout(() => client.emit('speak', phrase), ms);
+    const listening = listenToNvda(phrases);
+    const report = client.enqueueAndTap(
+      () => {
+        says('New file, menu item, focused', 20);
+        says('6 commands', 40);
+        return Promise.resolve();
+      },
+      { capture: 'initial' },
+    );
+    // 10 ms after a key's recording ended, as it was on Windows.
+    says('New file, 1 of 6', 10);
+    await vi.advanceTimersByTimeAsync(10_000);
+    const { spokenPhrase } = await report;
+    expect(spokenPhrase).toBe('New file, menu item, focused');
+    expect(withoutReport(await listening.heard(), spokenPhrase)).toEqual([
+      'New file, 1 of 6',
+      '6 commands',
+    ]);
+  });
+
+  it('leaves out one report, and nothing when there was none', () => {
+    expect(withoutReport(['Saved', 'Save', 'Save'], 'Save')).toEqual([
+      'Saved',
+      'Save',
+    ]);
+    expect(withoutReport(['Saved'], '')).toEqual(['Saved']);
   });
 });
 

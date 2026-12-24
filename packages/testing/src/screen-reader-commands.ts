@@ -28,6 +28,7 @@ import {
   inOrder,
   listenToNvda,
   listenToVoiceOver,
+  withoutReport,
 } from './screen-reader-listening';
 import type {
   Heard,
@@ -433,12 +434,15 @@ const REPORT_INTERVAL = 700;
  * What the screen reader holds for the element with keyboard focus: NVDA
  * reads it again (NVDA+Tab), VoiceOver gives the text of the item in its
  * cursor, which follows keyboard focus (a key to describe it would turn
- * that tracking off). `spoken` leaves NVDA's report out.
+ * that tracking off). `spoken` leaves NVDA's report out, not what the page
+ * says while NVDA is asked: that is still the last key's.
  */
 async function readFocus(current: Running): Promise<string> {
-  const { guidepup } = current;
-  await stopListening(current);
-  if (current.name === 'voiceover') return guidepup.voiceOver.itemText();
+  const { guidepup, listening } = current;
+  if (current.name === 'voiceover') {
+    await stopListening(current);
+    return guidepup.voiceOver.itemText();
+  }
   await delay(
     Math.max(0, current.reportedAt + REPORT_INTERVAL - performance.now()),
   );
@@ -447,7 +451,11 @@ async function readFocus(current: Running): Promise<string> {
   current.reportedAt = performance.now();
   const log = await current.reader.spokenPhraseLog();
   for (let index = from; index < log.length; index++) current.hidden.add(index);
-  return log.slice(from).join(' / ');
+  const report = log.slice(from).join(' / ');
+  const said = (await listening?.heard()) ?? [];
+  for (const phrase of withoutReport(said, report))
+    current.heard.push({ at: from, phrase });
+  return report;
 }
 
 /**
