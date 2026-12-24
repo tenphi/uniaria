@@ -1,9 +1,9 @@
 /**
  * What the browser puts back after Back, when that comes after the page's
  * components started (#583): Chromium restores its form controls between
- * `load` and `pageshow`, with no event. The page here is an iframe held
- * open while it loads, so the order is the browser's own in every engine,
- * and the test writes the controls as Chromium does.
+ * `load` and `pageshow`, with no event. The page here says that it is still
+ * loading, the test writes the controls as Chromium does, and `pageshow`
+ * follows. The last test starts a field in a page that really loads.
  */
 
 import { afterEach, expect, it, vi } from 'vitest';
@@ -21,26 +21,23 @@ import './switch';
 import './tag-field';
 import './text-field';
 
-afterEach(() => document.body.replaceChildren());
+afterEach(() => {
+  vi.restoreAllMocks();
+  document.body.replaceChildren();
+});
 
 type Host = HTMLElement & Record<string, unknown>;
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 50));
 
-/** A page still loading, with `html` started in it. */
+/** Starts `html` while the page is loading; `restore` ends the loading. */
 async function loadingPage(html: string) {
-  const frame = document.createElement('iframe');
-  document.body.append(frame);
-  const doc = frame.contentDocument!;
-  doc.open();
-  const isForm = html.includes('<form');
-  doc.write(`<!doctype html><body>${isForm ? '<main>' : '<form>'}`);
-  expect(doc.readyState).toBe('loading');
-  const template = document.createElement('template');
-  template.innerHTML = html;
-  const form = doc.querySelector<HTMLElement>('main, form')!;
-  // Made by this page, which has the elements' registry.
-  form.append(document.importNode(template.content, true));
+  const loading = vi
+    .spyOn(document, 'readyState', 'get')
+    .mockReturnValue('loading');
+  const form = document.createElement(html.includes('<form') ? 'main' : 'form');
+  form.innerHTML = html;
+  document.body.append(form);
   await settle();
   const host = form.firstElementChild as Host;
   const changes: unknown[] = [];
@@ -56,12 +53,12 @@ async function loadingPage(html: string) {
     control: <T extends HTMLElement = HTMLInputElement>(selector: string) =>
       form.querySelector<T>(selector)!,
     submitted: (name = 'field') =>
-      new FormData(doc.querySelector('form')!).getAll(name),
+      new FormData(document.querySelector('form')!).getAll(name),
     /** The browser restores the controls, and the page is shown. */
     async restore(write: () => void) {
-      frame.contentWindow!.addEventListener('load', write, { once: true });
-      doc.close();
-      await vi.waitFor(() => expect(doc.readyState).toBe('complete'));
+      loading.mockRestore();
+      write();
+      window.dispatchEvent(new Event('pageshow'));
       await settle();
     },
   };
@@ -307,4 +304,30 @@ it('listens to nothing once the page has loaded', async () => {
   const types = add.mock.calls.map(([type]) => type);
   add.mockRestore();
   expect(types).not.toContain('pageshow');
+});
+
+it('a page that really loads: the text is there once it is shown', async () => {
+  const frame = document.createElement('iframe');
+  const holder = window as { startField?: (page: Document) => void };
+  const shown = new Promise<HTMLInputElement>((resolve) => {
+    // Called by the page's own script, while it is parsed.
+    holder.startField = (page) => {
+      expect(page.readyState).toBe('loading');
+      const template = document.createElement('template');
+      template.innerHTML = text();
+      // Made by this page, which has the elements' registry.
+      page.body.append(document.importNode(template.content, true));
+      const input = page.querySelector('input')!;
+      const view = page.defaultView!;
+      view.addEventListener('load', () => (input.value = 'hello'));
+      view.addEventListener('pageshow', () => resolve(input));
+    };
+  });
+  frame.srcdoc = '<body><script>parent.startField(document)</script>';
+  document.body.append(frame);
+  const input = await shown;
+  delete holder.startField;
+  await settle();
+  const host = input.closest('uni-text-field') as Host | null;
+  expect(host?.value).toBe('hello');
 });

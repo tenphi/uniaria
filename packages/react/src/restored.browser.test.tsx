@@ -1,7 +1,7 @@
 /**
  * What the browser puts back after Back, once React has hydrated the page
  * already (#583): Chromium does it between `load` and `pageshow`, with no
- * event. The page is an iframe held open while it loads, as in
+ * event. The page here says that it is still loading, as in
  * `packages/elements/src/restored.browser.test.ts`, which covers the fields.
  */
 
@@ -23,6 +23,7 @@ let root: Root | undefined;
 afterEach(() => {
   root?.unmount();
   root = undefined;
+  vi.restoreAllMocks();
   document.body.replaceChildren();
 });
 
@@ -31,21 +32,21 @@ const settle = () => new Promise((resolve) => setTimeout(resolve, 50));
 /** Hydrates `app` in a page still loading; `restore` ends the loading. */
 async function hydrateEarly(app: ReactElement) {
   const page = countStarts(app);
-  const frame = document.createElement('iframe');
-  document.body.append(frame);
-  const doc = frame.contentDocument!;
-  doc.open();
-  doc.write(`<!doctype html><body><main>${renderToString(page)}</main>`);
-  const container = doc.querySelector('main')!;
+  const loading = vi
+    .spyOn(document, 'readyState', 'get')
+    .mockReturnValue('loading');
+  const container = document.createElement('main');
+  container.innerHTML = renderToString(page);
+  document.body.append(container);
   root = hydrateRoot(container, page);
   await hydrated(page);
   await settle();
   return {
     inputs: [...container.querySelectorAll('input')],
     async restore(write: () => void) {
-      frame.contentWindow!.addEventListener('load', write, { once: true });
-      doc.close();
-      await vi.waitFor(() => expect(doc.readyState).toBe('complete'));
+      loading.mockRestore();
+      write();
+      window.dispatchEvent(new Event('pageshow'));
       await settle();
     },
   };

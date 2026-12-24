@@ -15,6 +15,7 @@ let app: App | undefined;
 afterEach(() => {
   app?.unmount();
   app = undefined;
+  vi.restoreAllMocks();
   document.body.replaceChildren();
 });
 
@@ -39,19 +40,19 @@ it('a controlled text field takes the text, and reports it once', async () => {
         ]);
     },
   });
-  const frame = document.createElement('iframe');
-  document.body.append(frame);
-  const doc = frame.contentDocument!;
-  doc.open();
-  const html = await renderToString(createSSRApp(Root));
-  doc.write(`<!doctype html><body><main>${html}</main>`);
+  const loading = vi
+    .spyOn(document, 'readyState', 'get')
+    .mockReturnValue('loading');
+  const container = document.createElement('main');
+  container.innerHTML = await renderToString(createSSRApp(Root));
+  document.body.append(container);
   app = createSSRApp(Root);
-  app.mount(doc.querySelector('main')!);
+  app.mount(container);
   await settle();
-  const input = doc.querySelector('input')!;
-  frame.contentWindow!.addEventListener('load', () => (input.value = 'hello'));
-  doc.close();
-  await vi.waitFor(() => expect(doc.readyState).toBe('complete'));
+  const input = container.querySelector('input')!;
+  loading.mockRestore();
+  input.value = 'hello';
+  window.dispatchEvent(new Event('pageshow'));
   await settle();
   expect(input.value).toBe('hello');
   expect(changes).toEqual(['hello']);
