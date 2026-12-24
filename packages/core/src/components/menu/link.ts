@@ -47,6 +47,8 @@ export interface MenuLinkApi {
   registerSubmenu(key: string, submenu: MenuSubmenu): () => void;
   /** A registered submenu opened or closed. */
   submenuOpenChange(key: string, isOpen: boolean): void;
+  /** Runs what may move focus out of this menu and those it opened from. */
+  letFocusLeave<Result>(run: () => Result): Result;
   /** Closes this menu and every menu it opened from (an item ran). */
   closeTree(change?: ChangeOptions): void;
   /**

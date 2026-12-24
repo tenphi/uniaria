@@ -349,7 +349,8 @@ would give the host that role.
 
 Pass `isOpen` and `onOpenChange` to open the dialog from anywhere: a menu item,
 a keyboard shortcut, a route. Without a trigger part, focus returns to the
-element focused before the dialog opened. A dismissal, the close part and a
+element focused before the dialog opened, or to the trigger of the menu,
+popover or dialog that element was in, once that has closed. A dismissal, the close part and a
 dialog form only report the change; the dialog stays open until you set
 `isOpen` to `false`.
 
@@ -763,7 +764,9 @@ it closes.
   surprise. Focus is visible when the dialog opened from the keyboard.
 - **Focus on close**, after the exit animation: the trigger, when there is
   one and it can take focus; else the element focused before the dialog
-  opened; else the dialog below, for a nested one. To send focus elsewhere,
+  opened; else the dialog below, for a nested one. When that element was in
+  an overlay that has closed since, such as the menu item that opened the
+  dialog, focus goes where that overlay returns it: to its trigger. To send focus elsewhere,
   move it in the `<dialog>`'s `close` event, which fires after that, or turn
   off `shouldRestoreFocus`.
 - **The page behind** is inert natively, in the browser and the accessibility

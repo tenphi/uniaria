@@ -227,7 +227,10 @@ ignored; probed), as React Aria and UI Kit also leave it off.
      allows);
   2. the trigger part, when there is one and it can take focus;
   3. else the element focused before the dialog opened, when it is still
-     connected and focusable;
+     connected and focusable. One in an overlay that has closed since, such
+     as the menu item or the dialog's button that opened this one, stands
+     for where that overlay returns focus: the menu's trigger, the first
+     dialog's (#523);
   4. else the dialog below, when this one was nested, or the body.
 
   Natively, WebKit restores focus to the body after a dialog opened by a

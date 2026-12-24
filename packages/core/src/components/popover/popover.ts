@@ -62,6 +62,7 @@ import type {
   PositionArea,
   PressEvent,
 } from '../../dom';
+import { focusOrigin, noteReturn, returnFocus } from '../../dom/return-focus';
 import type { ChangeOptions, PartProps } from '../../runtime';
 import { bindable, defineBehavior, event, prop } from '../../runtime';
 import { NO_ITEM_PARTS, TRIGGER_PARTS, button } from '../button/button';
@@ -456,10 +457,12 @@ export const popover = defineBehavior({
     // through does (Resolved questions 5 and 13). A non-modal one
     // restores while open only for its Tab-out rule: UniAria restores focus
     // itself, after the closing phase.
+    let mayFocusLeave = false;
     createFocusScope(ctx, {
       part: 'root',
       isActive: isShown,
-      shouldContain: () => isModal() && isOpenNow() && !layer.isClosingPress(),
+      shouldContain: () =>
+        isModal() && isOpenNow() && !mayFocusLeave && !layer.isClosingPress(),
       shouldRestoreFocus: () => !isModal() && !isNested() && isOpenNow(),
       tabOrigin: () => tabOrigin?.() ?? null,
     });
@@ -639,7 +642,7 @@ export const popover = defineBehavior({
         const document = root.ownerDocument;
         const view = document.defaultView;
         if (!view || !root.isConnected) return;
-        const before = document.activeElement as HTMLElement | null;
+        const before = focusOrigin(document);
         const isNative = supportsPopover(view);
         if (isNative) {
           toggleItself(() => {
@@ -691,27 +694,19 @@ export const popover = defineBehavior({
           }
           // The invoker that opened it, else the trigger, else where focus
           // was (spec, Focus; native markup spec, Focus).
-          const restore = () => {
-            for (const target of [invoker, trigger, before]) {
-              if (!target?.isConnected || !isFocusable(target)) continue;
-              restoreFocus(target);
-              if (document.activeElement === target) return;
-            }
-          };
-          if (
-            props.shouldRestoreFocus() &&
-            !props.isInline() &&
-            !isHandedOff &&
-            !isClosedByScroll
-          ) {
+          const targets = [invoker, trigger, before];
+          const shouldRestore = props.shouldRestoreFocus() && !props.isInline();
+          // For what an action in it opened (Focus).
+          if (shouldRestore) noteReturn(root, targets);
+          if (shouldRestore && !isHandedOff && !isClosedByScroll) {
             // On stop, once the other cleanups have ended the focus scope,
             // unless it started again meanwhile (React's Strict Mode).
             if (isStopping) {
               queueMicrotask(() => {
-                if (!isShown()) restore();
+                if (!isShown()) returnFocus(targets);
               });
             } else {
-              restore();
+              returnFocus(targets);
             }
           }
           if (isRemoved) requestClose('browser');
@@ -817,6 +812,15 @@ export const popover = defineBehavior({
        * the one that had focus as it opened. For composers only.
        */
       tabOutFrom: (read: () => HTMLElement | null) => void (tabOrigin = read),
+      /** Runs what may move focus out of an open modal one (composers only). */
+      letFocusLeave<Result>(run: () => Result): Result {
+        mayFocusLeave = true;
+        try {
+          return run();
+        } finally {
+          mayFocusLeave = false;
+        }
+      },
       /** Closes it as the user would, reporting `dismiss` (composers only). */
       dismiss: (reason: PopoverDismissReason, event?: unknown) =>
         requestClose(reason, event),

@@ -771,6 +771,7 @@ property of each element class:
 | `@uniaria/pressables/v1`                               | Every pressable element, so only the innermost one handles a press                   | `dom/press.ts`                   |
 | `@uniaria/text-selection/v1`                           | Text selection turned off during touch presses                                       | `dom/text-selection.ts`          |
 | `@uniaria/restoring-focus/v1`                          | The element an overlay is giving focus back to                                       | `dom/restore-focus.ts`           |
+| `@uniaria/return-focus/v1`                             | Where a closed overlay returned focus, on its root; the menu about to return it      | `dom/return-focus.ts`            |
 | `@uniaria/anchors/v1`                                  | A counter for unique anchor names in CSS mode                                        | `dom/position.ts`                |
 | `@uniaria/settings/v1`                                 | The page-wide settings from `configure()`                                            | `dom/settings.ts`                |
 | `@uniaria/fallbacks/v1`                                | The development switch that forces a fallback: `{ popover: false }`                  | `dom/support.ts`                 |

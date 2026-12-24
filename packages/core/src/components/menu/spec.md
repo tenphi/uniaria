@@ -308,7 +308,10 @@ so browsers count them (React Aria writes them only while virtualized).
   list does, and the `empty` part is read through `aria-describedby`.
 - **Closing** returns focus to the trigger, a task later, unless an item's
   action moved focus elsewhere first, like a "Rename" that focuses a field
-  (UI Kit's fix: focus restored over it was a bug). A context menu returns
+  (UI Kit's fix: focus restored over it was a bug). The menu is still open
+  while the action runs, so it lets focus leave until the action returns
+  (#524). A dialog the action opened returns focus to the trigger when it
+  closes (Dialog's Focus, #523). A context menu returns
   focus to where it was before it opened. A press outside that the menu
   swallows moves no focus, so focus returns as after Escape; one that
   `shouldBlockOutsidePress` lets through leaves focus where the press put

@@ -269,7 +269,8 @@ and that wins over an explicit `aria-expanded` (probed in Chromium).
   focus where it was inside.
 - **On close**, after the closing phase, when `shouldRestoreFocus`: Dialog's
   order (the native invoker that opened it, else the trigger, else the
-  element focused before it opened), unless focus
+  element focused before it opened, or where the closed overlay around that
+  one returns focus), unless focus
   has already moved to an element outside the popover and its trigger. So a
   press outside that only closed the popover returns focus to the trigger, as
   Escape does. After a press that went through (non-modal, or let through by
