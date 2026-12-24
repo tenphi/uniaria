@@ -3,8 +3,9 @@
  * events and methods, and its name from the markup.
  */
 
+import { createAgent } from '@uniaria/core/agent';
 import { keyboard, releaseInput } from '@uniaria/testing/browser';
-import { afterEach, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 
 import './date-picker';
 import type { UniChangeEvent } from './define-element';
@@ -215,4 +216,35 @@ it('has a preset for no date, and disables one with nothing to pick', async () =
   await settle();
   // Half a range that is the value isn't a preset's either.
   expect(states()[3]).toEqual([true, 'false']);
+});
+
+describe('an agent', () => {
+  const set = (value: readonly string[]) =>
+    createAgent().act({
+      steps: [{ ref: 'Due date', action: 'setValue', args: [value] }],
+    });
+  const HELD = ['2026-12-08T09:00', '2026-12-11T18:00'];
+
+  it.each([
+    ['as it is', HELD],
+    ['with seconds', ['2026-12-08T09:00:00', '2026-12-11T18:00:00']],
+    ['end first', ['2026-12-11T18:00', '2026-12-08T09:00']],
+    ['end first, with seconds', ['2026-12-11T18:00:00', '2026-12-08T09:00:00']],
+  ])('may send the range that is there %s', async (_how, sent) => {
+    const { host } = render(
+      `selection-mode="range" granularity="minute" default-value='${JSON.stringify(HELD)}'`,
+    );
+    await settle();
+    const changes: unknown[] = [];
+    host.addEventListener('valuechange', (event) =>
+      changes.push((event as UniChangeEvent<unknown>).detail),
+    );
+    const answer = await set(sent);
+    expect(answer.error).toBeUndefined();
+    expect(answer.steps[0]!.result).toMatch(
+      /^Due date \(c\d+\) is already \[.+\], so nothing changed\.$/,
+    );
+    expect(changes).toEqual([]);
+    expect(host.value).toEqual(HELD);
+  });
 });
