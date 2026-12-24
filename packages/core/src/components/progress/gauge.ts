@@ -200,7 +200,9 @@ export function connectGauge(
       },
       style: { [variable]: percent === null ? undefined : `${percent}%` },
     },
-    label: { attrs: { id: labelId, ...state } },
+    // Hidden, it still names the root. NVDA leaves a visible label's name out,
+    // to read the label by itself, and never does inside this role.
+    label: { attrs: { id: labelId, 'aria-hidden': 'true', ...state } },
     // The root says it already, through `aria-valuetext`.
     valueText: {
       attrs: { 'aria-hidden': 'true', ...state },

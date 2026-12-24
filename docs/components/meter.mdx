@@ -123,13 +123,13 @@ const storage = useMeter({
 
 ## Anatomy
 
-| Part        | Element             | Notes                                                                                                                                                    |
-| ----------- | ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `root`      | any; usually `div`  | Around the other parts. Gets `role="meter"`, `aria-valuemin`, `aria-valuemax`, `aria-valuenow`, `aria-valuetext`, `aria-labelledby` and `--meter-value`. |
-| `label`     | any; usually `span` | Optional. Names the root through `aria-labelledby`. Without it, give the root an `aria-label`, or pass `labelledBy`.                                     |
-| `valueText` | any; usually `span` | Optional. UniAria writes the value's text into it, and `aria-hidden="true"`, since the root already says it. Leave it empty.                             |
-| `track`     | any; usually `div`  | Optional. The bar's background.                                                                                                                          |
-| `fill`      | any; usually `div`  | Optional, inside `track`. Its width is yours to draw from `--meter-value`.                                                                               |
+| Part        | Element             | Notes                                                                                                                                                                                                            |
+| ----------- | ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `root`      | any; usually `div`  | Around the other parts. Gets `role="meter"`, `aria-valuemin`, `aria-valuemax`, `aria-valuenow`, `aria-valuetext`, `aria-labelledby` and `--meter-value`.                                                         |
+| `label`     | any; usually `span` | Optional. Names the root through `aria-labelledby`. Without it, give the root an `aria-label`, or pass `labelledBy`. Gets `aria-hidden="true"`, since the root says it: NVDA would leave the name out otherwise. |
+| `valueText` | any; usually `span` | Optional. UniAria writes the value's text into it, and `aria-hidden="true"`, since the root already says it. Leave it empty.                                                                                     |
+| `track`     | any; usually `div`  | Optional. The bar's background.                                                                                                                                                                                  |
+| `fill`      | any; usually `div`  | Optional, inside `track`. Its width is yours to draw from `--meter-value`.                                                                                                                                       |
 
 Keep buttons and links out of the root. A screen reader takes what is inside a
 meter as part of its picture, so a control there would take focus without being

@@ -56,13 +56,20 @@ The same for both:
 | Part      | Element            | Attributes UniAria owns                                                                                          | Notes                                                  |
 | --------- | ------------------ | ---------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
 | root      | any; usually `div` | `role`, `aria-valuemin`, `aria-valuemax`, `aria-valuenow`, `aria-valuetext`, `aria-labelledby`, the CSS variable | Around the others.                                     |
-| label     | `span` by default  | `id` (unless it has one)                                                                                         | Optional. Without it, give the root an `aria-label`.   |
+| label     | `span` by default  | `id` (unless it has one), `aria-hidden="true"`                                                                   | Optional. Without it, give the root an `aria-label`.   |
 | valueText | any                | `aria-hidden="true"`; **element-owned content**: the value text                                                  | Optional. The root already says it to a screen reader. |
 | track     | any                | state attributes                                                                                                 | Optional.                                              |
 | fill      | any                | state attributes                                                                                                 | Optional, inside the track.                            |
 
 **No controls inside the root.** ARIA makes the children of a `progressbar` and a `meter`
 presentational, so a button there would take focus and have no role.
+
+**The label is hidden from the reader's own cursor,** and still names the root (decided
+while building, 2026-12-24). With a visible label, NVDA said "progress bar, 37 percent"
+without the name ([run 4](https://github.com/tenphi/uniaria/actions/runs/51662450390)): it
+expects to read the label by itself, which it never does inside these roles. That is in
+[its source](https://github.com/nvaccess/nvda/blob/master/nvdaHelper/vbufBackends/gecko_ia2/gecko_ia2.cpp)
+(`alwaysReportName`).
 
 ## Props
 
