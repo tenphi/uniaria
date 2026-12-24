@@ -31,6 +31,9 @@ export default {
     '$slider-start',
     '$slider-end',
     '$slider-position',
+    // How full a progress bar and a meter are, which UniAria writes on them.
+    '$progress-value',
+    '$meter-value',
     // A disclosure panel's height, which UniAria measures and writes on it.
     '$panel-height',
     // How far a toast is swiped, which UniAria writes on it.

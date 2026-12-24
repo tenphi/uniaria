@@ -63,6 +63,8 @@ import { radioStyles } from './radio';
 import { radioGroupStyles } from './radio-group';
 import { selectStyles } from './select';
 import { sliderStyles } from './slider';
+import { progressStyles } from './progress';
+import { meterStyles } from './meter';
 import { splitterStyles } from './splitter';
 import { switchStyles } from './switch';
 import { tabsStyles } from './tabs';
@@ -142,6 +144,8 @@ export const COMPONENTS = {
   tooltip: { styles: tooltipStyles },
   tabs: { styles: tabsStyles },
   slider: { styles: sliderStyles },
+  progress: { styles: progressStyles },
+  meter: { styles: meterStyles },
   splitter: { styles: splitterStyles },
   toolbar: { styles: toolbarStyles },
   disclosure: { styles: disclosureStyles },

@@ -79,6 +79,8 @@ and field layouts that compose them.
 | `radio-group`      | `radioGroup`      | `<uni-radio-group>`      | [RadioGroup](../components/radio-group.mdx)                                          |
 | `radio`            | `radio`           | `<uni-radio>`            | [RadioGroup](../components/radio-group.mdx)                                          |
 | `slider`           | `slider`          | `<uni-slider>`           | [Slider](../components/slider.mdx)                                                   |
+| `progress`         | `progress`        | `<uni-progress>`         | [Progress](../components/progress.mdx)                                               |
+| `meter`            | `meter`           | `<uni-meter>`            | [Meter](../components/meter.mdx)                                                     |
 | `calendar`         | `calendar`        | `<uni-calendar>`         | [Calendar](../components/calendar.mdx)                                               |
 | `date-input`       | `dateInput`       | None                     | [Custom components](../guide/custom-components.md#build-on-the-controls)             |
 | `time-input`       | `timeInput`       | None                     | [Custom components](../guide/custom-components.md#build-on-the-controls)             |

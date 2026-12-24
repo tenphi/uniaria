@@ -190,6 +190,16 @@
       "types": "./dist/toast-region.d.ts",
       "default": "./dist/toast-region.js"
     },
+    "./progress": {
+      "uniaria-source": "./src/progress.ts",
+      "types": "./dist/progress.d.ts",
+      "default": "./dist/progress.js"
+    },
+    "./meter": {
+      "uniaria-source": "./src/meter.ts",
+      "types": "./dist/meter.d.ts",
+      "default": "./dist/meter.js"
+    },
     "./calendar": {
       "uniaria-source": "./src/calendar.ts",
       "types": "./dist/calendar.d.ts",

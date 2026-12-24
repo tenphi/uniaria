@@ -8200,6 +8200,280 @@
     },
     {
       "kind": "javascript-module",
+      "path": "dist/progress.js",
+      "declarations": [
+        {
+          "kind": "class",
+          "name": "UniProgress",
+          "description": "How far a task has come, as a bar with a name and a text in the page's language, which fills without rendering your component.",
+          "customElement": true,
+          "tagName": "uni-progress",
+          "superclass": { "name": "HTMLElement" },
+          "attributes": [
+            {
+              "name": "default-value",
+              "description": "How far it is. `null` is an unknown amount. Shown between the bounds.",
+              "type": { "text": "number | null" },
+              "default": "null",
+              "fieldName": "defaultValue"
+            },
+            {
+              "name": "min-value",
+              "description": "The lowest value.",
+              "type": { "text": "number" },
+              "default": "0",
+              "fieldName": "minValue"
+            },
+            {
+              "name": "max-value",
+              "description": "The highest value.",
+              "type": { "text": "number" },
+              "default": "100",
+              "fieldName": "maxValue"
+            },
+            {
+              "name": "locale",
+              "description": "A BCP 47 tag, such as `de-DE`.",
+              "type": { "text": "string" },
+              "fieldName": "locale"
+            },
+            {
+              "name": "labelled-by",
+              "description": "More ids that name the root, after the label's.",
+              "type": { "text": "string" },
+              "fieldName": "labelledBy"
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "value",
+              "type": { "text": "number | null" },
+              "description": "How far it is. `null` is an unknown amount. Shown between the bounds. Reads the current value; setting it controls the value, and `undefined` lets it go."
+            },
+            {
+              "kind": "field",
+              "name": "defaultValue",
+              "type": { "text": "number | null" },
+              "description": "How far it is. `null` is an unknown amount. Shown between the bounds.",
+              "default": "null",
+              "attribute": "default-value"
+            },
+            {
+              "kind": "field",
+              "name": "getValueText",
+              "type": { "text": "(value, details) => string" },
+              "description": "Writes the value's text. `details` has `formatted`, `percent`, `minValue` and `maxValue`."
+            },
+            {
+              "kind": "field",
+              "name": "minValue",
+              "type": { "text": "number" },
+              "description": "The lowest value.",
+              "default": "0",
+              "attribute": "min-value"
+            },
+            {
+              "kind": "field",
+              "name": "maxValue",
+              "type": { "text": "number" },
+              "description": "The highest value.",
+              "default": "100",
+              "attribute": "max-value"
+            },
+            {
+              "kind": "field",
+              "name": "formatOptions",
+              "type": { "text": "Intl.NumberFormatOptions" },
+              "description": "How the value's text is formatted. A percent is the share of the range; any other style formats the value itself."
+            },
+            {
+              "kind": "field",
+              "name": "locale",
+              "type": { "text": "string" },
+              "description": "A BCP 47 tag, such as `de-DE`.",
+              "attribute": "locale"
+            },
+            {
+              "kind": "field",
+              "name": "labelledBy",
+              "type": { "text": "string" },
+              "description": "More ids that name the root, after the label's.",
+              "attribute": "labelled-by"
+            },
+            {
+              "kind": "field",
+              "name": "instance",
+              "type": { "text": "Instance" },
+              "readonly": true,
+              "description": "The behavior instance the element drives."
+            },
+            {
+              "kind": "method",
+              "name": "setValue",
+              "description": "The `setValue` action, as `instance.actions.setValue()`."
+            }
+          ],
+          "events": [
+            {
+              "name": "valuechange",
+              "type": { "text": "CustomEvent<number | null>" },
+              "description": "`setValue()` was called. Never for a value you set through props. `detail` is the new `value`, and `reason`, `source` and `event` say why. Cancelable: `preventDefault()` keeps the value."
+            }
+          ]
+        }
+      ],
+      "exports": [
+        {
+          "kind": "js",
+          "name": "UniProgress",
+          "declaration": { "name": "UniProgress", "module": "dist/progress.js" }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "uni-progress",
+          "declaration": { "name": "UniProgress", "module": "dist/progress.js" }
+        }
+      ]
+    },
+    {
+      "kind": "javascript-module",
+      "path": "dist/meter.js",
+      "declarations": [
+        {
+          "kind": "class",
+          "name": "UniMeter",
+          "description": "A measurement in a known range, such as the storage in use, as a bar with a name and a text in the page's language.",
+          "customElement": true,
+          "tagName": "uni-meter",
+          "superclass": { "name": "HTMLElement" },
+          "attributes": [
+            {
+              "name": "default-value",
+              "description": "The measurement. Shown between the bounds.",
+              "type": { "text": "number" },
+              "fieldName": "defaultValue"
+            },
+            {
+              "name": "min-value",
+              "description": "The lowest value.",
+              "type": { "text": "number" },
+              "default": "0",
+              "fieldName": "minValue"
+            },
+            {
+              "name": "max-value",
+              "description": "The highest value.",
+              "type": { "text": "number" },
+              "default": "100",
+              "fieldName": "maxValue"
+            },
+            {
+              "name": "locale",
+              "description": "A BCP 47 tag, such as `de-DE`.",
+              "type": { "text": "string" },
+              "fieldName": "locale"
+            },
+            {
+              "name": "labelled-by",
+              "description": "More ids that name the root, after the label's.",
+              "type": { "text": "string" },
+              "fieldName": "labelledBy"
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "value",
+              "type": { "text": "number" },
+              "description": "The measurement. Shown between the bounds. Reads the current value; setting it controls the value, and `undefined` lets it go."
+            },
+            {
+              "kind": "field",
+              "name": "defaultValue",
+              "type": { "text": "number" },
+              "description": "The measurement. Shown between the bounds.",
+              "attribute": "default-value"
+            },
+            {
+              "kind": "field",
+              "name": "getValueText",
+              "type": { "text": "(value, details) => string" },
+              "description": "Writes the value's text. `details` has `formatted`, `percent`, `minValue` and `maxValue`."
+            },
+            {
+              "kind": "field",
+              "name": "minValue",
+              "type": { "text": "number" },
+              "description": "The lowest value.",
+              "default": "0",
+              "attribute": "min-value"
+            },
+            {
+              "kind": "field",
+              "name": "maxValue",
+              "type": { "text": "number" },
+              "description": "The highest value.",
+              "default": "100",
+              "attribute": "max-value"
+            },
+            {
+              "kind": "field",
+              "name": "formatOptions",
+              "type": { "text": "Intl.NumberFormatOptions" },
+              "description": "How the value's text is formatted. A percent is the share of the range; any other style formats the value itself."
+            },
+            {
+              "kind": "field",
+              "name": "locale",
+              "type": { "text": "string" },
+              "description": "A BCP 47 tag, such as `de-DE`.",
+              "attribute": "locale"
+            },
+            {
+              "kind": "field",
+              "name": "labelledBy",
+              "type": { "text": "string" },
+              "description": "More ids that name the root, after the label's.",
+              "attribute": "labelled-by"
+            },
+            {
+              "kind": "field",
+              "name": "instance",
+              "type": { "text": "Instance" },
+              "readonly": true,
+              "description": "The behavior instance the element drives."
+            },
+            {
+              "kind": "method",
+              "name": "setValue",
+              "description": "The `setValue` action, as `instance.actions.setValue()`."
+            }
+          ],
+          "events": [
+            {
+              "name": "valuechange",
+              "type": { "text": "CustomEvent<number>" },
+              "description": "`setValue()` was called. Never for a value you set through props. `detail` is the new `value`, and `reason`, `source` and `event` say why. Cancelable: `preventDefault()` keeps the value."
+            }
+          ]
+        }
+      ],
+      "exports": [
+        {
+          "kind": "js",
+          "name": "UniMeter",
+          "declaration": { "name": "UniMeter", "module": "dist/meter.js" }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "uni-meter",
+          "declaration": { "name": "UniMeter", "module": "dist/meter.js" }
+        }
+      ]
+    },
+    {
+      "kind": "javascript-module",
       "path": "dist/calendar.js",
       "declarations": [
         {

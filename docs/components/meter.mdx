@@ -1,0 +1,227 @@
+---
+title: Meter
+description: A measurement in a known range, such as the storage in use, as a bar with a name and a text in the page's language.
+---
+
+import { Preview, Tab, Tabs } from '@tenphi/cookbook/components';
+
+import css from './demos/meter.css?raw';
+import html from './demos/meter.html?raw';
+import javascript from './demos/meter.js?raw';
+
+Meter shows a measurement in a known range: the storage in use, a battery, the
+strength of a password. It always has a value.
+
+For a task that is under way, use [Progress](./progress.mdx). It follows the
+WAI-ARIA [Meter pattern](https://www.w3.org/WAI/ARIA/apg/patterns/meter/).
+
+<Preview
+  title="Meter"
+  scripts={['/demo/meter.js']}
+  html={html}
+  css={css}
+  javascript={javascript}
+/>
+
+## Usage
+
+<Tabs label="Usage">
+<Tab label="React">
+
+```tsx
+import { useMeter } from '@uniaria/react/meter';
+
+export function Storage(props: { used: number }) {
+  const storage = useMeter({
+    value: props.used,
+    maxValue: 5,
+    formatOptions: { style: 'unit', unit: 'gigabyte' },
+    getValueText: (_value, { formatted }) => `${formatted} of 5 GB`,
+  });
+  return (
+    <div {...storage.parts.root}>
+      <span {...storage.parts.label}>Storage</span>
+      <span {...storage.parts.valueText} />
+      <div {...storage.parts.track}>
+        <div {...storage.parts.fill} />
+      </div>
+    </div>
+  );
+}
+```
+
+</Tab>
+<Tab label="Vue">
+
+```vue
+<script setup lang="ts">
+import { useMeter } from '@uniaria/vue/meter';
+
+const props = defineProps<{ used: number }>();
+
+const storage = useMeter(() => ({
+  value: props.used,
+  maxValue: 5,
+  formatOptions: { style: 'unit', unit: 'gigabyte' },
+  getValueText: (_value, { formatted }) => `${formatted} of 5 GB`,
+}));
+</script>
+
+<template>
+  <div v-bind="storage.parts.root">
+    <span v-bind="storage.parts.label">Storage</span>
+    <span v-bind="storage.parts.valueText" />
+    <div v-bind="storage.parts.track">
+      <div v-bind="storage.parts.fill" />
+    </div>
+  </div>
+</template>
+```
+
+</Tab>
+<Tab label="HTML">
+
+```html
+<uni-meter default-value="64">
+  <div data-uni="meter">
+    <span data-element="Label">Storage</span>
+    <span data-element="ValueText"></span>
+    <div data-element="Track"><div data-element="Fill"></div></div>
+  </div>
+</uni-meter>
+
+<script type="module">
+  import '@uniaria/elements/meter';
+</script>
+```
+
+</Tab>
+</Tabs>
+
+### A value that moves often
+
+For a level that changes many times a second, such as a microphone's, call
+`setValue()` instead of passing `value`. It writes to the elements and doesn't
+render your component.
+
+### Low and high
+
+ARIA has no attributes for a low, a high or a best value. Say it in the text,
+and style it with an attribute of your own:
+
+```tsx
+const isAlmostFull = used / total > 0.9;
+const storage = useMeter({
+  value: used,
+  maxValue: total,
+  getValueText: (_value, { formatted }) =>
+    isAlmostFull ? `${formatted}, almost full` : formatted,
+});
+
+<div {...storage.parts.root} data-almost-full={isAlmostFull ? '' : undefined}>
+```
+
+## Anatomy
+
+| Part        | Element             | Notes                                                                                                                                                    |
+| ----------- | ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `root`      | any; usually `div`  | Around the other parts. Gets `role="meter"`, `aria-valuemin`, `aria-valuemax`, `aria-valuenow`, `aria-valuetext`, `aria-labelledby` and `--meter-value`. |
+| `label`     | any; usually `span` | Optional. Names the root through `aria-labelledby`. Without it, give the root an `aria-label`, or pass `labelledBy`.                                     |
+| `valueText` | any; usually `span` | Optional. UniAria writes the value's text into it, and `aria-hidden="true"`, since the root already says it. Leave it empty.                             |
+| `track`     | any; usually `div`  | Optional. The bar's background.                                                                                                                          |
+| `fill`      | any; usually `div`  | Optional, inside `track`. Its width is yours to draw from `--meter-value`.                                                                               |
+
+A part keeps an `id` you give it, and everything that refers to the part
+follows it (see [Ids](../guide/accessibility.md#ids)).
+
+## Props
+
+| Prop                     | Attribute                                                 | Type                         | Default                | Description                                                                                                       |
+| ------------------------ | --------------------------------------------------------- | ---------------------------- | ---------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `value` / `defaultValue` | `default-value`; the `value` property makes it controlled | `number`                     | `minValue`             | The measurement. Shown between the bounds.                                                                        |
+| `minValue`               | `min-value`                                               | `number`                     | `0`                    | The lowest value.                                                                                                 |
+| `maxValue`               | `max-value`                                               | `number`                     | `100`                  | The highest value.                                                                                                |
+| `formatOptions`          | — (property only)                                         | `Intl.NumberFormatOptions`   | `{ style: 'percent' }` | How the value's text is formatted. A percent is the share of the range; any other style formats the value itself. |
+| `locale`                 | `locale`                                                  | `string`                     | the root's language    | A BCP 47 tag, such as `de-DE`.                                                                                    |
+| `getValueText`           | — (property only)                                         | `(value, details) => string` | the formatted value    | Writes the value's text. `details` has `formatted`, `percent`, `minValue` and `maxValue`.                         |
+| `labelledBy`             | `labelled-by`                                             | `string`                     | —                      | More ids that name the root, after the label's.                                                                   |
+
+## Events
+
+| Event         | Callback prop   | Detail   | When                                                              |
+| ------------- | --------------- | -------- | ----------------------------------------------------------------- |
+| `valuechange` | `onValueChange` | `number` | `setValue()` was called. Never for a value you set through props. |
+
+The callback gets `(value, details)`, and the reason is always `action`. See
+[Why a value changed](../guide/state.md#why-a-value-changed).
+
+## Actions
+
+| Action            | What it does                                                                                                                              |
+| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `setValue(value)` | Sets the value and writes it to the elements, without rendering your component. While you control `value`, it only reports `valueChange`. |
+
+Call it as `meter.actions.setValue(40)` in React and Vue, or
+`element.setValue(40)` on the element.
+
+## State
+
+| Field       | Type     | Meaning                           |
+| ----------- | -------- | --------------------------------- |
+| `value`     | `number` | The value, between the bounds.    |
+| `percent`   | `number` | Its share of the range, 0 to 100. |
+| `valueText` | `string` | The text.                         |
+
+Select what you need with `useMeterState`, and the component renders again
+only when it changes. On the custom element, read
+`element.instance.getState()`. See [State](../guide/state.md).
+
+## Styling
+
+| Attribute or variable | On               | When                                   |
+| --------------------- | ---------------- | -------------------------------------- |
+| `data-uni="meter"`    | root             | Always.                                |
+| `data-element`        | every other part | Always.                                |
+| `--meter-value`       | root             | `64%`: the value's share of the range. |
+
+```css
+[data-uni='meter'] [data-element='Track'] {
+  height: 8px;
+  background: #ccc;
+}
+[data-uni='meter'] [data-element='Fill'] {
+  height: 100%;
+  width: var(--meter-value);
+  background: #06c;
+}
+```
+
+The variable is inherited, so a ring or a gradient can follow it as well.
+
+### Default styles
+
+The optional [`@uniaria/styles`](../guide/default-styles.md) package styles
+every part, as in the demo above, whose CSS tab holds only the page's layout.
+The name and the text share a row over an 8-pixel bar.
+
+## Keyboard
+
+None: it takes no focus.
+
+## Accessibility
+
+- **A name.** Render a `label` part, or put an `aria-label` on the root.
+- **Spoken output.** VoiceOver says "3.2 GB of 5 GB Storage level indicator".
+  NVDA has no word of its own for a meter: "Storage, progress bar, 3.2 GB of
+  5 GB". It says the same for a native `<meter>`.
+- **Changes** aren't announced. For one that matters ("Storage is full"), use
+  [`announce()`](../api/dom.md) or a [toast](./toast-region.mdx).
+- **Agents.** The [agent bridge](../guide/agents.md#components) lists it as
+  `meter`, with `value`, `min`, `max` and `text`. An agent can only read it.
+
+## Compared with other libraries
+
+- **`setValue()`** moves the bar without a render. React Aria and UI SDK render
+  for each value.
+- **A native `<meter>`** reads the same, but can't hold a label or a text, and
+  each browser styles its bar through its own pseudo-elements.

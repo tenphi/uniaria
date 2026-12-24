@@ -157,14 +157,15 @@ Heard on plain HTML with this markup (run 1):
 ## The rest
 
 - **Keyboard, focus, pointer:** none. Neither takes focus.
-- **Server HTML:** complete, with the text in `locale`, or in English until the page
-  is interactive, as Slider's.
+- **Server HTML:** the value, its text and the variable, with the text in `locale`, or
+  in English until the page is interactive, as Slider's. The reference to the label comes
+  then too, as Field's.
 - **Idle cost:** none. It follows the page's language, as Slider does.
 - **Agent bridge:** kinds `progress` and `meter`. State: `value`, `min`, `max` and
   `text`. No actions: an agent reads the value, and only the app knows it.
 - **Default styles:** a track and a fill. In forced colors the fill is a system
-  color, since backgrounds go away. With reduced motion an unknown amount doesn't
-  move.
+  color, since backgrounds go away. An unknown amount is striped, so
+  it doesn't look complete, and stands still: the default styles have no animations.
 
 ## Deviations from the WAI-ARIA pattern
 

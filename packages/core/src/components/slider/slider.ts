@@ -40,9 +40,6 @@
  * held key reached.
  */
 
-import { NumberFormatter } from '@internationalized/number';
-
-import { canonicalLocale } from '../../collections';
 import {
   changeOf,
   createDrag,
@@ -50,13 +47,11 @@ import {
   elementEffect,
   isDevelopmentMode,
   isRtl,
-  localeOf,
   mergeHandlers,
   modalityTrackerFor,
   partEffect,
   partElement,
   warn,
-  watchLanguage,
 } from '../../dom';
 import type { DomHandlers, DomPartProps, DragDetail } from '../../dom';
 import { isEdited } from '../../dom/edited';
@@ -72,6 +67,7 @@ import {
   validityProps,
 } from '../field/labelling';
 import { formLink } from '../form/link';
+import { createValueFormat } from '../value-format';
 import type { SliderValue } from './values';
 import {
   displayOptions,
@@ -127,14 +123,6 @@ const enteredNode = (event: PointerEvent): Node | null =>
   (event.type === 'pointerout'
     ? event.relatedTarget
     : event.target) as Node | null;
-
-/** Formatter options as a key that is equal for equal options. */
-const optionsKey = (options: Intl.NumberFormatOptions): string =>
-  JSON.stringify(
-    Object.entries(options ?? {})
-      .filter(([, value]) => value !== undefined)
-      .sort(([a], [b]) => (a < b ? -1 : 1)),
-  );
 
 /** A drag in progress, from the press on a thumb or the track. */
 interface Gesture {
@@ -239,30 +227,21 @@ export const slider = defineBehavior({
     const sameValue = (a: unknown, b: unknown) =>
       sameValues(valuesOf(a, range()), valuesOf(b, range()));
 
-    // The value text, in the input's language once it is attached. The
-    // server formats for `en-US`.
-    const inherited = ctx.state('en-US');
-    partEffect(ctx, 'root', (root) => {
-      const read = () => inherited.set(localeOf(root) ?? 'en-US');
-      read();
-      return watchLanguage(root.ownerDocument, () => ctx.batch(read));
-    });
-    const locale = () => canonicalLocale(props.locale()) ?? inherited.get();
-    const options = ctx.memo(
-      () => [optionsKey(props.formatOptions()), range().step] as const,
-      (key, step): Intl.NumberFormatOptions => {
-        const given = Object.fromEntries(
-          JSON.parse(key) as [string, unknown][],
-        ) as Intl.NumberFormatOptions;
-        const defaults = new Intl.NumberFormat('en-US', given).resolvedOptions()
-          .maximumFractionDigits;
-        return displayOptions(given, step, defaults ?? 0);
+    // The value text, in the slider's language once it is attached.
+    const formatter = createValueFormat(ctx, {
+      locale: props.locale,
+      formatOptions: props.formatOptions,
+      forStep: {
+        step: () => range().step,
+        adjust: (given, step) =>
+          displayOptions(
+            given,
+            step,
+            new Intl.NumberFormat('en-US', given).resolvedOptions()
+              .maximumFractionDigits ?? 0,
+          ),
       },
-    );
-    const formatter = ctx.memo(
-      () => [locale(), options()] as const,
-      (tag, formatOptions) => new NumberFormatter(tag, formatOptions),
-    );
+    });
     const format = (value: number) => formatter().format(value);
     /**
      * The output's text: the value, a pair as one range ("$20 – $80"), or

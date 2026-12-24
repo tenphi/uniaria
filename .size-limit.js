@@ -63,6 +63,8 @@ const COMPONENTS = {
   'command-palette': 'commandPalette',
   'tag-group': 'tagGroup',
   'toast-region': 'toastRegion',
+  progress: 'progress',
+  meter: 'meter',
   calendar: 'calendar',
   'date-field': 'dateField',
   'time-field': 'timeField',

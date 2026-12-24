@@ -33,6 +33,8 @@ import '@uniaria/elements/popover';
 import '@uniaria/elements/radio';
 import '@uniaria/elements/radio-group';
 import '@uniaria/elements/select';
+import '@uniaria/elements/meter';
+import '@uniaria/elements/progress';
 import '@uniaria/elements/slider';
 import '@uniaria/elements/splitter';
 import '@uniaria/elements/switch';
@@ -889,6 +891,15 @@ const slider = (label: string, props: SliderProps) => `
     </div>
   </uni-slider>`;
 
+const gauge = (name: 'progress' | 'meter', label: string, value?: number) => `
+  <uni-${name}${value === undefined ? '' : ` default-value="${value}"`}>
+    <div data-uni="${name}" style="inline-size: 240px">
+      <span data-element="Label">${label}</span>
+      <span data-element="ValueText"></span>
+      <div data-element="Track"><div data-element="Fill"></div></div>
+    </div>
+  </uni-${name}>`;
+
 // Panels from markup, padded as a consumer's content would be: the first
 // at 40 percent, the second taking the rest.
 const splitter = (props: { isVertical?: boolean; isDisabled?: boolean }) => `
@@ -1552,6 +1563,22 @@ const GALLERIES: readonly Gallery[] = [
       },
       { title: 'Message deleted', action: { label: 'Undo' } },
     ],
+  },
+  {
+    name: 'progress',
+    html: [
+      gauge('progress', 'Report.pdf', 37),
+      gauge('progress', 'Photos.zip'),
+      gauge('progress', 'Notes.txt', 100),
+    ].join(''),
+  },
+  {
+    name: 'meter',
+    html: [
+      gauge('meter', 'Storage', 64),
+      gauge('meter', 'Memory', 8),
+      gauge('meter', 'Trash', 0),
+    ].join(''),
   },
   {
     name: 'slider',

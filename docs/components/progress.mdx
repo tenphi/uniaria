@@ -1,0 +1,287 @@
+---
+title: Progress
+description: How far a task has come, as a bar with a name and a text in the page's language, which fills without rendering your component.
+---
+
+import { Preview, Tab, Tabs } from '@tenphi/cookbook/components';
+
+import css from './demos/progress.css?raw';
+import html from './demos/progress.html?raw';
+import javascript from './demos/progress.js?raw';
+
+Progress shows how far a task has come: an upload, an import, a list of steps.
+The amount can be unknown. The bar fills from a CSS variable that UniAria
+writes, so an upload that reports its progress hundreds of times renders
+nothing in React or Vue.
+
+For a measurement, such as the storage in use, use [Meter](./meter.mdx). ARIA
+keeps the two apart. The APG has no pattern for a progress bar, so Progress
+follows ARIA's [`progressbar`](https://www.w3.org/TR/wai-aria-1.2/#progressbar)
+role.
+
+<Preview
+  title="Progress"
+  scripts={['/demo/progress.js']}
+  html={html}
+  css={css}
+  javascript={javascript}
+/>
+
+## Usage
+
+<Tabs label="Usage">
+<Tab label="React">
+
+```tsx
+import { useProgress } from '@uniaria/react/progress';
+
+export function Upload(props: { file: File }) {
+  const progress = useProgress();
+
+  function send() {
+    const request = new XMLHttpRequest();
+    request.upload.onprogress = (event) => {
+      progress.actions.setValue((event.loaded / event.total) * 100);
+    };
+    request.open('POST', '/upload');
+    request.send(props.file);
+  }
+
+  return (
+    <div {...progress.parts.root}>
+      <span {...progress.parts.label}>{props.file.name}</span>
+      <span {...progress.parts.valueText} />
+      <div {...progress.parts.track}>
+        <div {...progress.parts.fill} />
+      </div>
+      <button type="button" onClick={send}>
+        Upload
+      </button>
+    </div>
+  );
+}
+```
+
+However often `onprogress` fires, the component doesn't render again.
+
+</Tab>
+<Tab label="Vue">
+
+```vue
+<script setup lang="ts">
+import { useProgress } from '@uniaria/vue/progress';
+
+const props = defineProps<{ file: File }>();
+const progress = useProgress();
+
+function send() {
+  const request = new XMLHttpRequest();
+  request.upload.onprogress = (event) => {
+    progress.actions.setValue((event.loaded / event.total) * 100);
+  };
+  request.open('POST', '/upload');
+  request.send(props.file);
+}
+</script>
+
+<template>
+  <div v-bind="progress.parts.root">
+    <span v-bind="progress.parts.label">{{ file.name }}</span>
+    <span v-bind="progress.parts.valueText" />
+    <div v-bind="progress.parts.track">
+      <div v-bind="progress.parts.fill" />
+    </div>
+    <button type="button" @click="send">Upload</button>
+  </div>
+</template>
+```
+
+However often `onprogress` fires, the component doesn't render again.
+
+</Tab>
+<Tab label="HTML">
+
+```html
+<uni-progress id="upload">
+  <div data-uni="progress">
+    <span data-element="Label">Report.pdf</span>
+    <span data-element="ValueText"></span>
+    <div data-element="Track"><div data-element="Fill"></div></div>
+  </div>
+</uni-progress>
+
+<script type="module">
+  import '@uniaria/elements/progress';
+
+  document.querySelector('#upload').setValue(40);
+</script>
+```
+
+</Tab>
+</Tabs>
+
+The value can come from a prop as well: `useProgress({ value })`. Then every
+change is a render of yours.
+
+### An unknown amount
+
+Without a value, or with `null`, the amount is unknown. `data-indeterminate` is
+on every part then, and `--progress-value` is gone. A value that isn't a number
+counts as unknown too, such as nothing loaded of nothing.
+
+To animate it, move the fill yourself, and leave it still for people who ask
+for less motion:
+
+```css
+@media (prefers-reduced-motion: no-preference) {
+  [data-element='Fill'][data-indeterminate] {
+    width: 40%;
+    animation: slide 1.2s infinite alternate ease-in-out;
+  }
+}
+@keyframes slide {
+  to {
+    transform: translateX(150%);
+  }
+}
+```
+
+### The text
+
+The text is a percentage in the page's language: "37%" in English, "37 %" in
+German. Write your own with `getValueText`:
+
+```tsx
+const progress = useProgress({
+  maxValue: 12,
+  getValueText: (value, { maxValue }) =>
+    value === null ? 'Waiting' : `${value} of ${maxValue} files`,
+});
+```
+
+### Saying that it ended
+
+Progress announces nothing: it doesn't know what ended, or whether it worked.
+Say it yourself, with [`announce()`](../api/dom.md) or a
+[toast](./toast-region.mdx):
+
+```ts
+import { announce } from '@uniaria/core/dom';
+
+announce('Report.pdf uploaded', { politeness: 'polite' });
+```
+
+Don't announce the percentage as it grows. A screen reader would read every
+step.
+
+## Anatomy
+
+| Part        | Element             | Notes                                                                                                                                                             |
+| ----------- | ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `root`      | any; usually `div`  | Around the other parts. Gets `role="progressbar"`, `aria-valuemin`, `aria-valuemax`, `aria-valuenow`, `aria-valuetext`, `aria-labelledby` and `--progress-value`. |
+| `label`     | any; usually `span` | Optional. Names the root through `aria-labelledby`. Without it, give the root an `aria-label`, or pass `labelledBy`.                                              |
+| `valueText` | any; usually `span` | Optional. UniAria writes the value's text into it, and `aria-hidden="true"`, since the root already says it. Leave it empty.                                      |
+| `track`     | any; usually `div`  | Optional. The bar's background.                                                                                                                                   |
+| `fill`      | any; usually `div`  | Optional, inside `track`. Its width is yours to draw from `--progress-value`.                                                                                     |
+
+A part keeps an `id` you give it, and everything that refers to the part
+follows it (see [Ids](../guide/accessibility.md#ids)).
+
+## Props
+
+| Prop                     | Attribute                                                 | Type                         | Default                | Description                                                                                                       |
+| ------------------------ | --------------------------------------------------------- | ---------------------------- | ---------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `value` / `defaultValue` | `default-value`; the `value` property makes it controlled | `number \| null`             | `null`                 | How far it is. `null` is an unknown amount. Shown between the bounds.                                             |
+| `minValue`               | `min-value`                                               | `number`                     | `0`                    | The lowest value.                                                                                                 |
+| `maxValue`               | `max-value`                                               | `number`                     | `100`                  | The highest value.                                                                                                |
+| `formatOptions`          | — (property only)                                         | `Intl.NumberFormatOptions`   | `{ style: 'percent' }` | How the value's text is formatted. A percent is the share of the range; any other style formats the value itself. |
+| `locale`                 | `locale`                                                  | `string`                     | the root's language    | A BCP 47 tag, such as `de-DE`.                                                                                    |
+| `getValueText`           | — (property only)                                         | `(value, details) => string` | the formatted value    | Writes the value's text. `details` has `formatted`, `percent`, `minValue` and `maxValue`.                         |
+| `labelledBy`             | `labelled-by`                                             | `string`                     | —                      | More ids that name the root, after the label's.                                                                   |
+
+## Events
+
+| Event         | Callback prop   | Detail           | When                                                              |
+| ------------- | --------------- | ---------------- | ----------------------------------------------------------------- |
+| `valuechange` | `onValueChange` | `number \| null` | `setValue()` was called. Never for a value you set through props. |
+
+The callback gets `(value, details)`, and the reason is always `action`. See
+[Why a value changed](../guide/state.md#why-a-value-changed).
+
+## Actions
+
+| Action            | What it does                                                                                                                              |
+| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `setValue(value)` | Sets the value and writes it to the elements, without rendering your component. While you control `value`, it only reports `valueChange`. |
+
+Call it as `progress.actions.setValue(40)` in React and Vue, or
+`element.setValue(40)` on the element.
+
+## State
+
+| Field             | Type             | Meaning                                                            |
+| ----------------- | ---------------- | ------------------------------------------------------------------ |
+| `value`           | `number \| null` | The value, between the bounds. `null` while the amount is unknown. |
+| `percent`         | `number \| null` | Its share of the range, 0 to 100.                                  |
+| `valueText`       | `string`         | The text.                                                          |
+| `isIndeterminate` | `boolean`        | The amount is unknown.                                             |
+| `isComplete`      | `boolean`        | The value has reached `maxValue`.                                  |
+
+Select what you need with `useProgressState`, and the component renders again
+only when it changes. On the custom element, read
+`element.instance.getState()`. See [State](../guide/state.md).
+
+## Styling
+
+| Attribute or variable | On               | When                                       |
+| --------------------- | ---------------- | ------------------------------------------ |
+| `data-uni="progress"` | root             | Always.                                    |
+| `data-element`        | every other part | Always.                                    |
+| `--progress-value`    | root             | `37%`. Absent while the amount is unknown. |
+| `data-indeterminate`  | every part       | The amount is unknown.                     |
+| `data-complete`       | every part       | The value has reached `maxValue`.          |
+
+```css
+[data-uni='progress'] [data-element='Track'] {
+  height: 8px;
+  background: #ccc;
+}
+[data-uni='progress'] [data-element='Fill'] {
+  height: 100%;
+  width: var(--progress-value);
+  background: #06c;
+}
+```
+
+The variable is inherited, so a ring or a gradient can follow it as well.
+
+### Default styles
+
+The optional [`@uniaria/styles`](../guide/default-styles.md) package styles
+every part, as in the demo above, whose CSS tab holds only the page's layout.
+The name and the text share a row over an 8-pixel bar. An unknown amount shows as stripes, which stand still: the default styles have no animations.
+
+## Keyboard
+
+None: it takes no focus.
+
+## Accessibility
+
+- **A name.** Render a `label` part, or put an `aria-label` on the root.
+- **Spoken output.** NVDA says "Report.pdf, progress bar, 37 percent", and
+  "busy indicator" while the amount is unknown. VoiceOver says "37% Report.pdf
+  37% progress indicator" and "indeterminate progress indicator". It adds the
+  percentage by itself.
+- **While it grows,** nothing is announced. NVDA has a setting of its own for
+  progress bars: it can beep or speak as they change.
+- **A region that loads.** Set `aria-busy="true"` on it until it is ready.
+- **Agents.** The [agent bridge](../guide/agents.md#components) lists it as
+  `progress`, with `value`, `min`, `max` and `text`. An agent can only read it.
+
+## Compared with other libraries
+
+- **`setValue()`** moves the bar without a render. React Aria, UI SDK and Zag
+  render for each value.
+- **An unknown amount is `null`,** as in UI SDK and Zag. React Aria has
+  `isIndeterminate`.
+- **The percentage isn't a live region.** Zag's value text is one.

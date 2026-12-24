@@ -191,8 +191,10 @@ The image in the run took its name from a hidden text. The component names it wi
 
 ## The rest
 
-- **Server HTML:** complete, the fill of each star included. A read-only rating needs
-  no JavaScript.
+- **Server HTML:** the fill of each star, and the text of a read-only rating as its
+  `aria-label`. The reference to the label (`aria-labelledby`) comes once the page is
+  interactive, as Field's. On a page without JavaScript, write the whole name yourself:
+  `aria-label="Average 4.2 out of 5 stars"` on the root.
 - **Idle cost:** none.
 - **Agent bridge:** kind `rating`. State: `value`, `max`. Actions: `setValue`, and
   `clear` with the `clear` part. None when read-only.

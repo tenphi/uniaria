@@ -47,6 +47,8 @@ const entries = {
     import('./components/command-palette/index'),
   '@uniaria/core/tag-group': () => import('./components/tag-group/index'),
   '@uniaria/core/toast-region': () => import('./components/toast-region/index'),
+  '@uniaria/core/progress': () => import('./components/progress/index'),
+  '@uniaria/core/meter': () => import('./components/meter/index'),
   '@uniaria/core/calendar': () => import('./components/calendar/index'),
   '@uniaria/core/date-input': () => import('./components/date-input/index'),
   '@uniaria/core/date-field': () => import('./components/date-field/index'),
