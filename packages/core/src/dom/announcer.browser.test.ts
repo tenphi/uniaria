@@ -280,21 +280,95 @@ describe('hostAnnouncer', () => {
   });
 
   it('waits 100 ms after a move, for Safari', () => {
-    announce('Before');
+    prepareAnnouncer();
     vi.advanceTimersByTime(100);
     const release = hostAnnouncer(dialog('first'));
     announce('Moved');
     vi.advanceTimersByTime(99);
-    expect(messages('assertive')).toEqual(['Before']);
+    expect(messages('assertive')).toEqual([]);
     vi.advanceTimersByTime(1);
-    expect(messages('assertive')).toEqual(['Before', 'Moved']);
+    expect(messages('assertive')).toEqual(['Moved']);
 
     release();
     announce('Back');
     vi.advanceTimersByTime(99);
-    expect(messages('assertive')).toEqual(['Before', 'Moved']);
+    expect(messages('assertive')).not.toContain('Back');
     vi.advanceTimersByTime(1);
-    expect(messages('assertive')).toEqual(['Before', 'Moved', 'Back']);
+    expect(messages('assertive')).toContain('Back');
+  });
+
+  it('takes no message along that was heard, since NVDA would read it again', () => {
+    prepareAnnouncer();
+    vi.advanceTimersByTime(100);
+    announce('Saved', { politeness: 'polite' });
+    announce('Failed');
+    vi.advanceTimersByTime(500);
+    const release = hostAnnouncer(dialog('first'));
+    vi.advanceTimersByTime(100);
+    expect(messages('polite')).toEqual([]);
+    expect(messages('assertive')).toEqual([]);
+
+    announce('Inside');
+    vi.advanceTimersByTime(500);
+    release();
+    vi.advanceTimersByTime(100);
+    expect(messages('assertive')).toEqual([]);
+  });
+
+  it('announces a message from just before a move again after it, in order', () => {
+    prepareAnnouncer();
+    const release = hostAnnouncer(dialog('first'));
+    vi.advanceTimersByTime(100);
+    announce('Heard', { politeness: 'polite' });
+    vi.advanceTimersByTime(500);
+    announce('Saved', { politeness: 'polite' });
+    const before = log('polite')!.lastElementChild;
+    vi.advanceTimersByTime(100);
+    release();
+    announce('Closed', { politeness: 'polite' });
+    expect(messages('polite')).toEqual([]);
+
+    vi.advanceTimersByTime(100);
+    expect(messages('polite')).toEqual(['Saved', 'Closed']);
+    expect(log('polite')!.firstElementChild).not.toBe(before);
+    // Its timeout starts over.
+    vi.advanceTimersByTime(6999);
+    expect(messages('polite')).toEqual(['Saved', 'Closed']);
+    vi.advanceTimersByTime(1);
+    expect(messages('polite')).toEqual([]);
+  });
+
+  it.each(['keydown', 'pointerdown'])(
+    'takes no message along that a %s came after',
+    (type) => {
+      prepareAnnouncer();
+      vi.advanceTimersByTime(100);
+      announce('Saved');
+      const first = dialog('first');
+      first.dispatchEvent(new Event(type, { bubbles: true }));
+      announce('Opening');
+      const release = hostAnnouncer(first);
+      vi.advanceTimersByTime(100);
+      expect(messages('assertive')).toEqual(['Opening']);
+      release();
+    },
+  );
+
+  it('listens for input only while a message is in a region', () => {
+    const added = vi.spyOn(window, 'addEventListener');
+    const removed = vi.spyOn(window, 'removeEventListener');
+    const types = (spy: typeof added | typeof removed) =>
+      spy.mock.calls.map(([type]) => type);
+    prepareAnnouncer();
+    vi.advanceTimersByTime(100);
+    expect(types(added)).not.toContain('keydown');
+    announce('Saved');
+    expect(types(added)).toContain('keydown');
+    expect(types(removed)).not.toContain('keydown');
+    vi.advanceTimersByTime(7000);
+    expect(types(removed)).toContain('keydown');
+    added.mockRestore();
+    removed.mockRestore();
   });
 
   it('stays in the topmost host still in the document', () => {

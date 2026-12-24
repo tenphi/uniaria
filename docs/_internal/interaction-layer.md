@@ -1292,6 +1292,13 @@ These are decided; follow them rather than the catalogue.
   element until the returned function releases it; hosts stack, the topmost
   one still in the document has it, and the container goes back to the start
   of `<body>` after the last. A move waits the 100 ms Safari delay again.
+  A move takes the messages out of the container, since NVDA reads one that
+  moves along again (#266, probed: every message of the last 7 s, each time
+  a dialog opened or closed). A message that went in less than 500 ms before
+  the move goes in again after it, unless a key or a pointer was pressed
+  since: VoiceOver lost most messages sent as a dialog with a 200 ms exit
+  animation closed. Of messages dropped at the move, VoiceOver had read none
+  at 100 ms, 5 of 8 at 200 ms and all from 350 ms on, and NVDA all from 50 ms.
 - **Persistent layers** (owner, 2026-12-08, #362).
   `bindPersistentLayer(element)` keeps a region, such as a toast region,
   live above every layer, after UI SDK's function of that name. React Aria
