@@ -331,6 +331,27 @@ function byId(mounted: MountedCombobox, id: string): HTMLElement {
   return mounted.container.querySelector<HTMLElement>(`#${id}`)!;
 }
 
+/**
+ * Composes `text` as a phone's keyboard does, which composes every word and
+ * keeps the composition open while the user taps elsewhere: synthetic, since
+ * Playwright drives no input method.
+ */
+function compose(field: HTMLInputElement, text: string): void {
+  field.focus();
+  field.dispatchEvent(
+    new CompositionEvent('compositionstart', { bubbles: true }),
+  );
+  field.value = text;
+  field.dispatchEvent(
+    new InputEvent('input', {
+      bubbles: true,
+      isComposing: true,
+      inputType: 'insertCompositionText',
+      data: text,
+    }),
+  );
+}
+
 function input(mounted: MountedCombobox): HTMLInputElement {
   return mounted.part('input') as HTMLInputElement;
 }
@@ -1770,6 +1791,24 @@ export const comboboxConformance = defineConformance<
         expect(input(mounted).value).toBe('Date');
         expect(active(mounted)).toBe(input(mounted));
         expect(details(mounted, 'focusChange')).toEqual([true]);
+      },
+      PHASE,
+    );
+
+    scenario(
+      'a press on an option shows its text at once, though an input method composes what was typed',
+      async ({ mount }) => {
+        const mounted = await mount({
+          template: fruit(),
+          props: { items: FRUIT },
+          events: EVENTS,
+        });
+        compose(input(mounted), 'dat');
+        await expect.poll(() => isOpen(mounted)).toBe(true);
+        // A screen reader's click, which ends no composition.
+        option(mounted, 'date').click();
+        await expect.poll(() => changes(mounted)).toEqual([['date']]);
+        await expect.poll(() => input(mounted).value).toBe('Date');
       },
       PHASE,
     );

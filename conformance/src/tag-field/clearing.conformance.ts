@@ -87,6 +87,8 @@ const LAYOUT = h(
    .tc-root p { margin: 0 }
    .tc-pop { width: 260px; margin: 4px 0 0; padding: 0; border: 0 }
    .tc-scroller { height: 96px; overflow: auto }
+   .tc-grows { height: auto; max-height: 96px }
+   .tc-grows .tc-list { overflow: auto }
    .tc-list { margin: 0; padding: 0 }
    .tc-option { display: block; box-sizing: border-box; height: 24px; margin: 0; padding: 0; font: 12px/24px sans-serif; inset-inline-end: 0; overflow: hidden }
    .tc-root [hidden] { display: none }
@@ -103,6 +105,8 @@ interface RecipientsOptions {
   readonly hasCreate?: boolean;
   /** Render the options from `renderedKeys`, in a scroller. */
   readonly isVirtualized?: boolean;
+  /** The scroller is as high as its rows, up to four of them. */
+  readonly doesScrollerGrow?: boolean;
 }
 
 /**
@@ -115,6 +119,7 @@ function recipients({
   hasEmpty = true,
   hasCreate = true,
   isVirtualized = false,
+  doesScrollerGrow = false,
 }: RecipientsOptions = {}): TemplateNode[] {
   const tag = (key: string): TemplateElement =>
     h(
@@ -179,7 +184,16 @@ function recipients({
               'div',
               { part: 'popover', class: 'tc-pop' },
               isVirtualized
-                ? h('div', { part: 'scroller', class: 'tc-scroller' }, list)
+                ? h(
+                    'div',
+                    {
+                      part: 'scroller',
+                      class: doesScrollerGrow
+                        ? 'tc-scroller tc-grows'
+                        : 'tc-scroller',
+                    },
+                    list,
+                  )
                 : list,
               ...(hasEmpty ? [h('p', { part: 'empty' }, 'No one')] : []),
             ),
@@ -249,6 +263,48 @@ async function typeIn(
     await keyboard.press(character === ' ' ? 'Space' : character);
   }
 }
+
+/**
+ * Composes `text` as a phone's keyboard does, which composes every word and
+ * keeps the composition open while the user taps elsewhere: synthetic, since
+ * Playwright drives no input method.
+ */
+function compose(field: HTMLInputElement, text: string): void {
+  field.focus();
+  field.dispatchEvent(
+    new CompositionEvent('compositionstart', { bubbles: true }),
+  );
+  field.value = text;
+  field.dispatchEvent(
+    new InputEvent('input', {
+      bubbles: true,
+      isComposing: true,
+      inputType: 'insertCompositionText',
+      data: text,
+    }),
+  );
+}
+
+/** The rows that show a focus ring: options' keys, or `'create'`. */
+const rings = (mounted: MountedField): string[] =>
+  [...mounted.parts('option'), create(mounted)]
+    .filter((row) => row.hasAttribute('data-focus-visible'))
+    .map((row) => (row === create(mounted) ? 'create' : row.dataset.key!));
+
+/** The scroller shows a row whole. */
+function isInView(mounted: MountedField, row: HTMLElement): boolean {
+  const view = mounted.part('scroller').getBoundingClientRect();
+  const box = row.getBoundingClientRect();
+  return (
+    box.height > 0 && box.top >= view.top - 1 && box.bottom <= view.bottom + 1
+  );
+}
+
+/** Two hundred people, named by their number. */
+const CROWD: readonly TagFieldItem[] = Array.from(
+  { length: 200 },
+  (_, index) => ({ key: `p${index}`, textValue: `Person ${index}` }),
+);
 
 /** The live-region phrases heard so far that carry `text`. */
 const heardOf = async (heard: () => Promise<string[]>, text: string) =>
@@ -415,6 +471,40 @@ export const tagFieldClearingConformance = defineConformance<
     );
 
     scenario(
+      'emptying the text takes the highlight away, so Enter adds nothing',
+      async ({ mount, keyboard, pointer }) => {
+        const mounted = await mount({
+          template: recipients({ hasList: true }),
+          props: { ...CREATING, shouldHighlightFirstMatch: true },
+          events: EVENTS,
+        });
+        await typeIn(mounted, keyboard, 'da');
+        await expect.poll(() => mounted.state().focusedKey).toBe(DAN);
+        await pointer.click(clear(mounted));
+        await expect.poll(() => input(mounted).value).toBe('');
+        await pause(50);
+        expect(mounted.state().focusedKey).toBe(null);
+        await keyboard.press('Enter');
+        expect(changes(mounted)).toEqual([]);
+      },
+      PHASE,
+    );
+
+    scenario(
+      'text that an input method composes leaves the input as the button clears it',
+      async ({ mount }) => {
+        const mounted = await mount({ template: recipients() });
+        compose(input(mounted), 'an');
+        await expect.poll(() => clear(mounted).hidden).toBe(false);
+        // A screen reader's click, which ends no composition.
+        clear(mounted).click();
+        await expect.poll(() => mounted.state().inputValue).toBe('');
+        await expect.poll(() => input(mounted).value).toBe('');
+      },
+      PHASE,
+    );
+
+    scenario(
       'controlled, the values stay until the consumer changes them, and nothing is announced before',
       async ({ mount, pointer, listen }) => {
         const mounted = await mount({
@@ -574,6 +664,31 @@ export const tagFieldClearingConformance = defineConformance<
     );
 
     scenario(
+      "a screen reader's click on the button, or ArrowDown, opens the list on it when no option can be highlighted",
+      async ({ mount, keyboard }) => {
+        const mounted = await mount({
+          template: recipients({ hasList: true }),
+          props: {
+            ...CREATING,
+            popoverTrigger: 'manual',
+            disabledKeys: PEOPLE.map((person) => person.key),
+          },
+        });
+        await typeIn(mounted, keyboard, 'zed');
+        expect(isOpen(mounted)).toBe(false);
+        mounted.part('button').click();
+        await expect.poll(() => isOpen(mounted)).toBe(true);
+        await expect.poll(() => highlighted(mounted)).toBe('create');
+        await keyboard.press('Escape');
+        await expect.poll(() => isOpen(mounted)).toBe(false);
+        await keyboard.press('ArrowDown');
+        await expect.poll(() => isOpen(mounted)).toBe(true);
+        await expect.poll(() => highlighted(mounted)).toBe('create');
+      },
+      PHASE,
+    );
+
+    scenario(
       'Enter on it adds the text as typed, not the only option the filter shows; the text leaves and the list stays open',
       async ({ mount, keyboard }) => {
         const mounted = await mount({
@@ -657,6 +772,58 @@ export const tagFieldClearingConformance = defineConformance<
         await pointer.move(option(mounted, DAN));
         await pause(100);
         expect(highlighted(mounted)).toBe('create');
+      },
+      PHASE,
+    );
+
+    scenario(
+      'it shows a focus ring only while the keys highlight it, however the field was focused',
+      async ({ mount, keyboard, pointer }) => {
+        const mounted = await mount({
+          template: recipients({ hasList: true }),
+          props: CREATING,
+        });
+        byId(mounted, 'before').focus();
+        await keyboard.tab();
+        expect(active(mounted)).toBe(input(mounted));
+        await typeIn(mounted, keyboard, 'b');
+        expect(create(mounted).hidden).toBe(false);
+        expect(rings(mounted)).toEqual([]);
+        await keyboard.press('ArrowDown');
+        expect(rings(mounted)).toEqual([BO]);
+        await keyboard.press('ArrowDown');
+        expect(rings(mounted)).toEqual(['create']);
+
+        byId(mounted, 'before').focus();
+        await pointer.click(input(mounted));
+        input(mounted).select();
+        await typeIn(mounted, keyboard, 'b');
+        await keyboard.press('ArrowUp');
+        expect(highlighted(mounted)).toBe('create');
+        expect(rings(mounted)).toEqual(['create']);
+      },
+      PHASE,
+    );
+
+    scenario(
+      'text that an input method composes leaves the input as a press adds it, or picks an option',
+      async ({ mount }) => {
+        const mounted = await mount({
+          template: recipients({ hasList: true }),
+          props: CREATING,
+        });
+        compose(input(mounted), 'an');
+        await expect.poll(() => create(mounted).hidden).toBe(false);
+        // A screen reader's click, which ends no composition.
+        create(mounted).click();
+        await expect.poll(() => mounted.state().value).toEqual(['an']);
+        await expect.poll(() => input(mounted).value).toBe('');
+
+        compose(input(mounted), 'da');
+        await expect.poll(() => option(mounted, ANA).hidden).toBe(true);
+        option(mounted, DAN).click();
+        await expect.poll(() => mounted.state().value).toEqual(['an', DAN]);
+        await expect.poll(() => input(mounted).value).toBe('');
       },
       PHASE,
     );
@@ -773,6 +940,97 @@ export const tagFieldClearingConformance = defineConformance<
         expect(row.getBoundingClientRect().bottom).toBeLessThanOrEqual(
           Math.ceil(view.bottom),
         );
+      },
+      PHASE,
+    );
+
+    scenario(
+      'virtualized with an empty part, a list where nothing matches is as high as it',
+      async ({ mount, keyboard }) => {
+        const mounted = await mount({
+          template: recipients({
+            hasList: true,
+            hasEmpty: true,
+            isVirtualized: true,
+            doesScrollerGrow: true,
+          }),
+          props: {
+            ...CREATING,
+            items: CROWD,
+            virtualizer: VIRTUALIZER,
+            itemSize: 24,
+          },
+        });
+        await typeIn(mounted, keyboard, 'zed');
+        await expect.poll(() => isOpen(mounted)).toBe(true);
+        await expect
+          .poll(() =>
+            Math.round(mounted.part('scroller').getBoundingClientRect().height),
+          )
+          .toBe(24);
+        expect(isInView(mounted, create(mounted))).toBe(true);
+      },
+      PHASE,
+    );
+
+    scenario(
+      'virtualized without an empty part, a list where nothing matches is as high as it',
+      async ({ mount, keyboard }) => {
+        const mounted = await mount({
+          template: recipients({
+            hasList: true,
+            hasEmpty: false,
+            isVirtualized: true,
+            doesScrollerGrow: true,
+          }),
+          props: {
+            ...CREATING,
+            items: CROWD,
+            virtualizer: VIRTUALIZER,
+            itemSize: 24,
+          },
+        });
+        await typeIn(mounted, keyboard, 'zed');
+        await expect.poll(() => isOpen(mounted)).toBe(true);
+        await expect
+          .poll(() =>
+            Math.round(mounted.part('scroller').getBoundingClientRect().height),
+          )
+          .toBe(24);
+        expect(isInView(mounted, create(mounted))).toBe(true);
+      },
+      PHASE,
+    );
+
+    scenario(
+      'virtualized, the first option is in view again after it',
+      async ({ mount, keyboard }) => {
+        const mounted = await mount({
+          template: recipients({
+            hasList: true,
+            isVirtualized: true,
+            doesScrollerGrow: true,
+          }),
+          props: {
+            ...CREATING,
+            items: CROWD,
+            virtualizer: VIRTUALIZER,
+            itemSize: 24,
+          },
+        });
+        await typeIn(mounted, keyboard, 'Person');
+        await expect.poll(() => isOpen(mounted)).toBe(true);
+        await keyboard.press('ArrowUp');
+        expect(highlighted(mounted)).toBe('create');
+        await expect.poll(() => isInView(mounted, create(mounted))).toBe(true);
+        // The scroller scrolls, never the list inside it.
+        expect(mounted.part('list').scrollTop).toBe(0);
+        await keyboard.press('Home');
+        await keyboard.press('ArrowDown');
+        await expect.poll(() => highlighted(mounted)).toBe('p0');
+        await expect
+          .poll(() => isInView(mounted, option(mounted, 'p0')))
+          .toBe(true);
       },
       PHASE,
     );
