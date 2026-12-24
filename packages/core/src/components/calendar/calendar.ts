@@ -1020,6 +1020,8 @@ export const calendar = defineBehavior({
         }
         range.drop();
         const next = [...new Set(dates as ISODate[])].sort();
+        // A new list with the same dates is no change.
+        if (next[0] && next.join() === values().join()) return true;
         settle();
         return props.value.set(
           isMultiple() ? next : (next[0] ?? null),

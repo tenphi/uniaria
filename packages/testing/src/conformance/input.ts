@@ -3,9 +3,9 @@
  * touch input through the Playwright commands in `../commands.ts`. Held
  * buttons, keys and fingers are tracked so the runner can release them after
  * each scenario, even one that failed mid-press, a native drag WebKit left
- * open so the next scenario's press starts with a `pointerdown`, and a
- * lifted finger so the next scenario's mouse isn't taken for the one iOS
- * emulates after a touch.
+ * open so the next scenario's press starts with a `pointerdown`, a lifted
+ * finger so the next scenario's mouse isn't taken for the one iOS emulates
+ * after a touch, and a mouse that would hover what the next one renders.
  * The first key after focus moves to another frame waits until WebKit sends
  * keys there.
  */
@@ -47,6 +47,8 @@ const heldButtons = new Set<MouseButton>();
 const heldKeys = new Set<string>();
 let isFingerDown = false;
 let hasLiftedFinger = false;
+/** Whether the mouse was moved since it was last taken to the corner. */
+let hasMovedMouse = false;
 let touchSupport: Promise<boolean> | undefined;
 
 /**
@@ -141,6 +143,7 @@ const down: PointerInput['down'] = async (target, options) => {
   const view = target.ownerDocument.defaultView ?? window;
   watchNativeDrags(view);
   const { arrival, stop } = pressArrival(view);
+  hasMovedMouse = true;
   const command = commands.uniPointerDown(selectorFor(target), button);
   try {
     await (button === 'left' ? Promise.race([command, arrival]) : command);
@@ -197,9 +200,14 @@ export function wheelArrival(): Promise<void> {
 export const pointer: PointerInput = {
   down,
   up,
-  move: (target) => commands.uniPointerMove(selectorFor(target), 'center'),
-  moveOutside: (target) =>
-    commands.uniPointerMove(selectorFor(target), 'outside'),
+  move(target) {
+    hasMovedMouse = true;
+    return commands.uniPointerMove(selectorFor(target), 'center');
+  },
+  moveOutside(target) {
+    hasMovedMouse = true;
+    return commands.uniPointerMove(selectorFor(target), 'outside');
+  },
   async wheel({ deltaX = 0, deltaY = 0 }) {
     const arrival = wheelArrival();
     await commands.uniWheel(deltaX, deltaY);
@@ -210,6 +218,7 @@ export const pointer: PointerInput = {
   // a hold (#443). A scenario that means to hold uses `down` and `up`.
   async click(target, options) {
     watchNativeDrags(target.ownerDocument.defaultView ?? window);
+    hasMovedMouse = true;
     await commands.uniPointerClick(
       selectorFor(target),
       options?.button ?? 'left',
@@ -318,7 +327,9 @@ export const touch: TouchInput = {
  * left down, so it presses nothing in the next scenario. After a native drag
  * WebKit left open, it releases the button once more, which gives the page
  * the `pointerup` it missed. After a finger lifted, it also waits until the
- * page takes the mouse for a mouse again.
+ * page takes the mouse for a mouse again. Last, it takes the mouse to the
+ * page's corner: the next scenario often renders its own element in the same
+ * place, and a browser may report a hover there that nobody made (#505).
  */
 export async function releaseInput(): Promise<void> {
   for (const button of [...heldButtons]) await up({ button });
@@ -334,6 +345,10 @@ export async function releaseInput(): Promise<void> {
   if (hasLiftedFinger) {
     hasLiftedFinger = false;
     await waitOutEmulatedMouse();
+  }
+  if (hasMovedMouse) {
+    hasMovedMouse = false;
+    await commands.uniPointerReset();
   }
 }
 

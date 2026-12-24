@@ -7,7 +7,7 @@
 
 import { modalityTracker } from '@uniaria/core/dom';
 import { afterEach, expect, test, vi } from 'vitest';
-import { commands } from 'vitest/browser';
+import { commands, server } from 'vitest/browser';
 
 import {
   isTouchSupported,
@@ -107,6 +107,27 @@ test('after a native drag the browser left open, releaseInput lets the next pres
   expect(pressed).toEqual(['pointerdown']);
 });
 
+test('releaseInput takes the mouse off what is next to come under it', async () => {
+  // The next test often puts its own element in the same place. WebKit then
+  // reported a hover nobody made, and a tooltip opened (#505).
+  const PLACE =
+    '<button type="button" style="position: fixed; left: 100px; top: 100px">Here</button>';
+  document.body.innerHTML = PLACE;
+  await pointer.move(document.querySelector('button')!);
+  expect(document.querySelector('button:hover')).not.toBeNull();
+  await releaseInput();
+  document.body.innerHTML = PLACE;
+  const heard: string[] = [];
+  const next = document.querySelector('button')!;
+  for (const type of ['pointerover', 'pointermove', 'mouseover']) {
+    next.addEventListener(type, () => heard.push(type));
+  }
+  // A page looks for what is under the mouse again as it renders.
+  await new Promise((resolve) => setTimeout(resolve, 100));
+  expect(heard).toEqual([]);
+  expect(document.querySelector('button:hover')).toBeNull();
+});
+
 test('after a touch, releaseInput waits until the page takes the mouse for a mouse', async (context) => {
   if (!(await isTouchSupported())) context.skip('touch is Chromium only');
   // In a fast run, the next scenario's mouse came while the page still took
@@ -123,29 +144,38 @@ test('after a touch, releaseInput waits until the page takes the mouse for a mou
 // A click was a press command, then a release command sent from this page
 // once the press returned. On a loaded runner the round trip between them
 // lasted long enough to count as a hold, and a stepper repeated (#443). Here
-// a task the press queues keeps the page busy, as a loaded runner does: a
-// release sent from the page waits for it, one sent with the press doesn't.
-// The events' `timeStamp` is when the browser took the input, not when the
-// page got around to it.
-test.each([
-  ['pointer.click', 'pointerdown', 'pointerup', pointer.click],
-  ['touch.tap', 'touchstart', 'touchend', touch.tap],
+// the page is kept busy, as a loaded runner does: by the press itself, or by
+// a task it queues. A release sent after the press waits for that, one sent
+// with the press doesn't. The events' `timeStamp` is when the browser took
+// the input, not when the page got around to it.
+test.for([
+  ['pointer.click', 'the press', 'pointerdown', 'pointerup', pointer.click],
+  ['pointer.click', 'a task', 'pointerdown', 'pointerup', pointer.click],
+  ['touch.tap', 'the press', 'touchstart', 'touchend', touch.tap],
+  ['touch.tap', 'a task', 'touchstart', 'touchend', touch.tap],
 ] as const)(
-  '%s releases without waiting for the page, however busy it is',
-  async (name, down, up, press) => {
-    if (name === 'touch.tap' && !(await isTouchSupported())) return;
+  '%s releases without waiting for a page that %s keeps busy',
+  async ([name, cause, down, up, press], context) => {
+    if (name === 'touch.tap' && !(await isTouchSupported())) {
+      context.skip('touch is Chromium only');
+    }
+    if (cause === 'the press' && server.browser === 'firefox') {
+      context.skip("Playwright's Firefox takes one input at a time");
+    }
     const BUSY = 600;
     document.body.innerHTML = '<button type="button">Step</button>';
     const button = document.querySelector('button')!;
     const stamps: Record<string, number> = {};
+    const keepBusy = () => {
+      const end = performance.now() + BUSY;
+      while (performance.now() < end) {
+        // Keep the main thread busy.
+      }
+    };
     button.addEventListener(down, (event) => {
       stamps.down = event.timeStamp;
-      setTimeout(() => {
-        const end = performance.now() + BUSY;
-        while (performance.now() < end) {
-          // Keep the main thread busy.
-        }
-      });
+      if (cause === 'the press') keepBusy();
+      else setTimeout(keepBusy);
     });
     button.addEventListener(up, (event) => {
       stamps.up = event.timeStamp;

@@ -57,7 +57,11 @@ export const uniPointerDown: BrowserCommand<
  * command. Two commands, `uniPointerDown` then `uniPointerUp`, put a round
  * trip through the test page between the press and the release, and on a
  * loaded runner that gap can last long enough to count as a hold, so a
- * stepper repeats (#443).
+ * stepper repeats (#443). Both go to the browser before either is handled,
+ * as Playwright's own `mouse.click()` sends them: a release sent after the
+ * press waits for a page that is slow to handle it. Playwright's Firefox
+ * takes them one at a time anyway, so a page that needs 400 ms for a press
+ * still repeats there.
  */
 export const uniPointerClick: BrowserCommand<
   [selector: string, button: MouseButton]
@@ -65,8 +69,7 @@ export const uniPointerClick: BrowserCommand<
   const box = await boxOf(context, selector);
   const { mouse } = context.page;
   await mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-  await mouse.down({ button });
-  await mouse.up({ button });
+  await Promise.all([mouse.down({ button }), mouse.up({ button })]);
 };
 
 export const uniPointerMove: BrowserCommand<
@@ -89,8 +92,8 @@ export const uniPointerUp: BrowserCommand<[button: MouseButton]> = async (
 
 /**
  * Moves the pointer to the page's corner, where nothing rests. The page
- * keeps it where the test file before left it, and what opens there counts
- * as hovered.
+ * keeps it where the scenario or the test file before left it, and what
+ * opens there counts as hovered.
  */
 export const uniPointerReset: BrowserCommand<[]> = async (context) => {
   await context.page.mouse.move(0, 0);

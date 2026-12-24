@@ -81,3 +81,9 @@ export function sameValue(now: unknown, asked: unknown): boolean {
   }
   return fold(String(held).trim()) === fold(String(asked).trim());
 }
+
+/** Whether two lists have the same entries, in whatever order. */
+export const sameEntries = (now: unknown, asked: unknown): boolean =>
+  Array.isArray(now) &&
+  Array.isArray(asked) &&
+  !differs([...now].sort(), [...asked].sort());
