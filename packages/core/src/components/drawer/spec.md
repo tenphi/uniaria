@@ -366,10 +366,15 @@ default styles do:
   bottom: var(--keyboard-inset, 0px);
   max-height: calc(100dvh - var(--keyboard-inset, 0px) - 1rem);
 }
+[data-uni='drawer'][data-side='bottom'][data-keyboard] {
+  max-height: calc(var(--visual-viewport-height) - 1rem);
+}
 ```
 
-- **Not by `--visual-viewport-height`,** as this spec said first: it gets smaller when a person zooms
-  in, and the drawer with it (#552).
+- **By `--visual-viewport-height` only with a keyboard** (#554). Without one it gets smaller when a
+  person zooms in, and the drawer with it. With one it is right also when iOS has panned the page to
+  show the field: `100dvh` less the inset is too much then, and puts the drawer's top out of sight.
+  Zoomed in while typing, the drawer does get smaller, so all of it stays on the screen.
 - **Sizes count from the edge the drawer stands on** (#552): the keyboard's top if your CSS lifts it
   above the keyboard, else the screen's. That goes for `px`, `rem`, a percentage (of what is left
   above the keyboard), `--drawer-hidden-size` and what the handle says. So `'50%'` still says 50.
@@ -379,6 +384,8 @@ default styles do:
   of it works as without a keyboard.
 - **A field with focus that the keyboard would hide** grows the drawer (reason `focus`), and then
   scrolls into view.
+- **Panned by the whole keyboard,** the page has an inset of 0 with the keyboard open. The drawer
+  stands on the keyboard's top then, and its sizes count from there (#554).
 - **At the other edges** nothing moves. The variables are there for your CSS.
 
 ## Keyboard and focus

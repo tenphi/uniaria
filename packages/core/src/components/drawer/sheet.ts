@@ -135,6 +135,8 @@ const axisOf = (side: SheetSide, element: Element): Axis => {
   };
 };
 
+const NO_KEYBOARD = { isOpen: false, inset: 0, height: 0, offsetTop: 0 };
+
 /** Sizes a layout can't tell apart. */
 const isSame = (one: number, other: number) => Math.abs(one - other) < 0.5;
 
@@ -286,8 +288,11 @@ export function createSheet(
   let spring: ElementSpring | null = null;
   let axis: Axis = { isUpright: true, sign: 1 };
   const layout = ctx.state<Layout | null>(null);
-  /** How much of the screen's bottom a keyboard covers, and what is left. */
-  let keyboard = { inset: 0, height: 0 };
+  /**
+   * A phone's keyboard: how much of the page's bottom it covers, and what
+   * shows above it, `offsetTop` px down a page that iOS has panned.
+   */
+  let keyboard = NO_KEYBOARD;
   /**
    * From the edge it stands on to its far side, at the place its CSS gives it.
    * That edge is the screen's, or the top of a keyboard it is lifted above.
@@ -441,6 +446,21 @@ export function createSheet(
     return value.endsWith('px') ? Number.parseFloat(value) : 0;
   };
 
+  /**
+   * Where boxes are measured from: the page's top, except that iOS measures
+   * them from the top of what shows while the page is panned
+   * (`avoidKeyboard()` meets the same).
+   */
+  const originOf = (doc: Document): number => {
+    if (!keyboard.offsetTop) return 0;
+    const probe = doc.createElement('div');
+    probe.style.cssText = 'position:fixed;top:0;visibility:hidden';
+    doc.body.append(probe);
+    const { top } = probe.getBoundingClientRect();
+    probe.remove();
+    return top;
+  };
+
   const setLayout = (next: Layout | null) => {
     const handle = partElement(ctx, options.handle);
     // With one size the handle loses its tab stop, and focus would be nowhere.
@@ -459,12 +479,13 @@ export function createSheet(
   const measure = (element: HTMLElement) => {
     axis = axisOf(options.side(), element);
     const box = element.getBoundingClientRect();
-    const { clientWidth, clientHeight } = element.ownerDocument.documentElement;
-    const away = movedBy(element);
+    const doc = element.ownerDocument;
+    const { clientWidth, clientHeight } = doc.documentElement;
+    const away = movedBy(element) + (axis.isUpright ? originOf(doc) : 0);
     standing = Math.max(0, distanceOf(box, away, clientWidth, clientHeight));
     const isLifted =
       options.side() === 'bottom' &&
-      keyboard.inset > 0 &&
+      keyboard.isOpen &&
       box.bottom - away <= clientHeight - keyboard.inset + 0.5;
     reach = isLifted ? Math.max(0, standing - keyboard.inset) : standing;
     gap = Math.max(0, reach - (axis.isUpright ? box.height : box.width));
@@ -931,13 +952,14 @@ export function createSheet(
         ctx.batch(() => ask(stop, 'focus', event));
       };
       const stopViewport = trackViewport(element, {
-        onChange({ keyboardInset: inset, scale, ...viewport }) {
-          // Zoomed in, less of the page shows, but there is as much of it.
-          const height =
-            scale > 1.01 ? view.innerHeight - inset : viewport.height;
-          const isOpening = inset > keyboard.inset;
-          keyboard = { inset, height };
-          if (!inset) asked = '';
+        onChange({ keyboardHeight, keyboardInset: inset, height, offsetTop }) {
+          const before = keyboard;
+          // Its inset is 0 once iOS has panned the page by all of it.
+          const isOpen = keyboardHeight > 0 || inset > 0;
+          keyboard = { isOpen, inset, height, offsetTop };
+          const isOpening =
+            isOpen && (!before.isOpen || height < before.height);
+          if (!isOpen) asked = '';
           onResize();
           const target = element.ownerDocument.activeElement;
           if (!isOpening || !target || !element.contains(target)) return;
@@ -952,7 +974,7 @@ export function createSheet(
       return () => {
         observer.disconnect();
         stopViewport();
-        keyboard = { inset: 0, height: 0 };
+        keyboard = NO_KEYBOARD;
         view.removeEventListener('resize', onResize);
         element.removeEventListener('focusin', onFocusIn);
         element.removeEventListener('pointerdown', onPress, true);
@@ -988,8 +1010,9 @@ export function createSheet(
   /** Scrolls a field that has focus above the keyboard, if it is behind it. */
   const reveal = (target: Element, element: Element) => {
     const doc = element.ownerDocument;
-    if (!keyboard.inset || doc.activeElement !== target) return;
-    const edge = doc.documentElement.clientHeight - keyboard.inset;
+    if (!keyboard.isOpen || doc.activeElement !== target) return;
+    const edge =
+      doc.documentElement.clientHeight - keyboard.inset + originOf(doc);
     for (const node of [...pathTo(target, element).slice(1), element]) {
       if (!isScroller(node, true)) continue;
       const limit = Math.min(edge, node.getBoundingClientRect().bottom);

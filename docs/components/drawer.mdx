@@ -171,6 +171,9 @@ lifts it:
   bottom: var(--keyboard-inset, 0px);
   max-height: calc(100dvh - var(--keyboard-inset, 0px) - 1rem);
 }
+[data-uni='drawer'][data-side='bottom'][data-keyboard] {
+  max-height: calc(var(--visual-viewport-height) - 1rem);
+}
 ```
 
 - **Without this CSS** the drawer stays where it is, behind the keyboard.

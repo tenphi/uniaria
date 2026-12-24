@@ -820,6 +820,10 @@ describe('the keyboard on a phone', () => {
   const KEYBOARD = 200;
   const seenAbove = (edge: number) => edge - root.getBoundingClientRect().top;
   const field = () => root.querySelector<HTMLElement>('#field')!;
+  const handleValue = () =>
+    root
+      .querySelector('[data-element="Handle"]')!
+      .getAttribute('aria-valuenow');
   const rest = (size: () => number, edge: () => number) =>
     expect
       .poll(
@@ -1045,6 +1049,125 @@ describe('the keyboard on a phone', () => {
       () => window.innerHeight,
     );
     expect(asked).toEqual([['full', 'focus']]);
+  });
+
+  describe('on a page that iOS has panned', () => {
+    /** Pans it so that the keyboard covers less of its bottom. */
+    const pan = (by: number) => show({ height: above(), offsetTop: by });
+    const PANS = [0, 60, KEYBOARD - 1, KEYBOARD];
+
+    it('has all of a tall drawer on the screen', async () => {
+      mountLifted('');
+      root.insertAdjacentHTML(
+        'beforeend',
+        `<style>
+          [data-uni='drawer'][data-side='bottom'] {
+            height: auto !important;
+            overflow: auto;
+            max-height: calc(100dvh - var(--keyboard-inset, 0px) - 1rem) !important;
+          }
+          [data-uni='drawer'][data-side='bottom'][data-keyboard] {
+            max-height: calc(var(--visual-viewport-height) - 1rem) !important;
+          }
+        </style><div style="height: 2000px"></div>`,
+      );
+      host.open();
+      await rest(
+        () => root.offsetHeight,
+        () => window.innerHeight,
+      );
+      openKeyboard();
+      for (const by of PANS) {
+        pan(by);
+        await rest(
+          () => root.offsetHeight,
+          () => above() + by,
+        );
+        expect(root.getBoundingClientRect().top).toBeGreaterThanOrEqual(by);
+      }
+    });
+
+    it('stays at half of what shows, however far', async () => {
+      mountLifted('snap-points="50% full"');
+      root.style.height = `${Math.round(window.innerHeight * 0.6)}px`;
+      host.open();
+      await rest(
+        () => window.innerHeight / 2,
+        () => window.innerHeight,
+      );
+      openKeyboard();
+      for (const by of PANS) {
+        pan(by);
+        await rest(
+          () => above() / 2,
+          () => above() + by,
+        );
+        expect(handleValue()).toBe('50');
+      }
+    });
+
+    it('stays there where the browser measures boxes from what shows', async () => {
+      const measured = Element.prototype.getBoundingClientRect;
+      mountLifted('snap-points="50% full"');
+      root.style.height = `${Math.round(window.innerHeight * 0.6)}px`;
+      host.open();
+      await rest(
+        () => window.innerHeight / 2,
+        () => window.innerHeight,
+      );
+      vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(
+        function (this: Element) {
+          const { x, y, width, height } = measured.call(this);
+          return new DOMRect(x, y - left.offsetTop, width, height);
+        },
+      );
+      openKeyboard();
+      for (const by of PANS) {
+        pan(by);
+        await rest(() => above() / 2, above);
+      }
+    });
+
+    it('does not ask an owner that never answers again', async () => {
+      const asked = await openAtHalf();
+      host.snapPoint = '50%';
+      host.open();
+      await rest(
+        () => window.innerHeight / 2,
+        () => window.innerHeight,
+      );
+      await glideIn();
+      for (const by of [...PANS, 60, 0]) {
+        pan(by);
+        await wait(20);
+      }
+      expect(asked).toEqual([['full', 'focus']]);
+    });
+
+    it('scrolls a field into view when it opens with the page panned', async () => {
+      mountLifted('');
+      root.style.cssText += '; height: auto; overflow: auto; max-height: 300px';
+      field().style.cssText = 'display: block; margin: 200px 0 400px';
+      root.insertAdjacentHTML(
+        'beforeend',
+        `<style>[data-uni='drawer'][data-keyboard] { max-height: 150px !important }</style>`,
+      );
+      host.open();
+      await rest(
+        () => 300,
+        () => window.innerHeight,
+      );
+      field().focus();
+      root.scrollTop = 0;
+      show({ height: above(), offsetTop: KEYBOARD });
+      expect(root.style.getPropertyValue('--keyboard-inset')).toBe('0px');
+      await expect
+        .poll(() => field().getBoundingClientRect().bottom)
+        .toBeLessThanOrEqual(window.innerHeight);
+      expect(field().getBoundingClientRect().top).toBeGreaterThanOrEqual(
+        root.getBoundingClientRect().top,
+      );
+    });
   });
 
   it.each(['top', 'start', 'end'])(

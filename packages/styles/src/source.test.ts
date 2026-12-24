@@ -104,6 +104,7 @@ const OWN_ELEMENTS: Partial<Record<ComponentName, readonly string[]>> = {
 
 /** The state attributes UniAria writes, in Tasty's names. */
 const UNIARIA_STATES = new Set([
+  'keyboard',
   'selected',
   'hovered',
   'pressed',
@@ -386,6 +387,7 @@ describe('the built CSS', () => {
       '--drawer-hidden-size',
       // How much a phone's keyboard covers (`trackViewport`).
       '--keyboard-inset',
+      '--visual-viewport-height',
       '--swipe-y',
       // A toast's place in a stack, which UniAria measures (as above).
       '--toast-index',
