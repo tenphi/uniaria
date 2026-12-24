@@ -304,6 +304,54 @@ export const commandPaletteConformance = defineConformance<
     );
 
     scenario(
+      'a dialog that only fades out pauses it no longer, and leaves focus in the palette as it goes',
+      async ({ mount, keyboard }) => {
+        const mounted = await mount({
+          template: palette({
+            page: [
+              nested(
+                'dialog',
+                null,
+                h('button', { part: 'trigger', id: 'open' }, 'Rename'),
+                h(
+                  'dialog',
+                  { part: 'root', class: 'cp-exits', 'aria-label': 'Rename' },
+                  h('input', {
+                    id: 'name',
+                    'aria-label': 'Name',
+                    'data-autofocus': '',
+                  }),
+                ),
+              ),
+            ],
+          }),
+          props: { items: COMMANDS, shortcut: SHORTCUT },
+        });
+        byId(mounted, 'open').focus();
+        await keyboard.press('Enter');
+        const other = byId(mounted, 'name').closest('dialog')!;
+        await expect
+          .poll(() => activeElement(mounted))
+          .toBe(byId(mounted, 'name'));
+        await keyboard.press('Escape');
+        await chord(keyboard, ['Control'], 'k');
+        await expect.poll(() => activeElement(mounted)).toBe(input(mounted));
+        expect(other.open).toBe(true);
+
+        await expect.poll(() => other.getAnimations().length).toBe(1);
+        other.getAnimations()[0]!.finish();
+        await expect.poll(() => other.open).toBe(false);
+        await pause(50);
+        expect(activeElement(mounted)).toBe(input(mounted));
+        await keyboard.press('Escape');
+        await expect
+          .poll(() => activeElement(mounted))
+          .toBe(byId(mounted, 'open'));
+      },
+      PHASE,
+    );
+
+    scenario(
       'another modal dialog on the page pauses it',
       async ({ mount, keyboard }) => {
         const mounted = await mount({
@@ -771,6 +819,36 @@ export const commandPaletteConformance = defineConformance<
           await expect
             .poll(() => activeElement(mounted), { message: from })
             .toBe(start);
+        }
+      },
+      PHASE,
+    );
+
+    scenario(
+      'opened by its owner after the shortcut had opened and closed it, focus goes to the trigger',
+      async ({ mount, keyboard }) => {
+        const mounted = await mount({
+          template: palette(),
+          props: { items: COMMANDS, shortcut: SHORTCUT, isOpen: false },
+          events: ['openChange'],
+        });
+        byId(mounted, 'before').focus();
+        await chord(keyboard, ['Control'], 'k');
+        expect(opens(mounted)).toEqual([true]);
+        // The first opening is the shortcut's, the second the owner's own.
+        for (const target of ['before', 'trigger']) {
+          await mounted.setProps({ isOpen: true });
+          await expect.poll(() => activeElement(mounted)).toBe(input(mounted));
+          await keyboard.press('Escape');
+          await mounted.setProps({ isOpen: false });
+          await expect
+            .poll(() => activeElement(mounted), { message: target })
+            .toBe(
+              target === 'before'
+                ? byId(mounted, 'before')
+                : mounted.part('trigger'),
+            );
+          byId(mounted, 'before').focus();
         }
       },
       PHASE,

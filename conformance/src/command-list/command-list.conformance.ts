@@ -39,6 +39,7 @@ import {
   GROUPED,
   KEYS,
   LINKS,
+  PAGES_PHASE,
   PHASE,
   highlighted,
   input,
@@ -55,6 +56,13 @@ import type { CommandItem, CommandListProps, CommandListState } from './types';
 
 const TOUCH = { ...PHASE, needs: ['touch'] } as const;
 const READER = { ...PHASE, needs: ['screenReader'] } as const;
+
+/**
+ * `page` and `pageName` in the public state (spec, Pages; the third build
+ * step): the exact public-state scenario lists them, so it waits for the
+ * phase the pages' scenarios run at (`./pages.conformance.ts`).
+ */
+const PAGES_STATE = PAGES_PHASE;
 
 /** The parts that carry the state attributes. */
 const PARTS = ['root', 'label', 'input', 'list', 'empty'];
@@ -1057,6 +1065,8 @@ export const commandListConformance = defineConformance<
           renderedKeys: KEYS,
           renderedSections: [],
           pendingKeys: [],
+          page: null,
+          pageName: null,
         });
         input(mounted).focus();
         await typeText(keyboard, 'bil');
@@ -1069,7 +1079,7 @@ export const commandListConformance = defineConformance<
           renderedKeys: ['billing'],
         });
       },
-      PHASE,
+      PAGES_STATE,
     );
 
     scenario(
