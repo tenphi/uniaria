@@ -173,13 +173,16 @@ Heard on plain HTML with this markup (run 1):
 - NVDA calls a meter a progress bar. It does so for `<meter>` too.
 - VoiceOver adds a percentage of its own.
 - Beeps can't be heard in these runs.
-- **The component says the same.** The scenarios
-  ([run 3](https://github.com/tenphi/uniaria/actions/runs/51654853406)) heard in
-  VoiceOver, with React and with the elements alike: "37% Storage 37% progress
-  indicator", "Storage indeterminate progress indicator" and "3.2 GB of 5 GB Storage
-  level indicator".
+- **The component says the same,** in the scenarios, with React and with the elements
+  alike:
+  - VoiceOver ([run 3](https://github.com/tenphi/uniaria/actions/runs/51654853406)): "37%
+    Storage 37% progress indicator", "Storage indeterminate progress indicator" and "3.2
+    GB of 5 GB Storage level indicator".
+  - NVDA ([run 5](https://github.com/tenphi/uniaria/actions/runs/51667880274)): "Storage,
+    progress bar, 37 percent", "Storage, busy indicator" and "Storage, progress bar, 3.2
+    GB of 5 GB".
 - **While the bar grew** from 38 to 100 in six steps, with focus elsewhere and no key
-  pressed, neither reader said a word (run 3).
+  pressed, neither reader said a word (runs 3 and 5).
 
 ## The rest
 
