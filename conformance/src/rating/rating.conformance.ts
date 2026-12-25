@@ -31,6 +31,7 @@ const LAYOUT = h(
 );
 
 interface StarsOptions {
+  readonly count?: number;
   readonly isHalf?: boolean;
   readonly hasClear?: boolean;
   readonly hasInputs?: boolean;
@@ -39,6 +40,7 @@ interface StarsOptions {
 }
 
 function stars({
+  count = 5,
   isHalf = false,
   hasClear = true,
   hasInputs = true,
@@ -53,7 +55,7 @@ function stars({
     h(
       'div',
       { class: 'stars' },
-      ...[1, 2, 3, 4, 5].map((star) =>
+      ...[1, 2, 3, 4, 5].slice(0, count).map((star) =>
         h(
           'span',
           { part: 'star', 'data-key': String(star), class: 'star' },
@@ -308,6 +310,49 @@ export const ratingConformance = defineConformance<RatingProps, RatingState>(
           await pointer.click(mounted.parts('star')[3]!);
           expect(changes(mounted)).toEqual([4]);
           expect(checked(mounted)).toEqual(['4']);
+        },
+        PHASE,
+      );
+
+      scenario(
+        'the mouse previews and picks each half of a star',
+        async ({ mount, pointer }) => {
+          const mounted = await mount({
+            template: page(stars({ isHalf: true })),
+            props: { step: 0.5 },
+            events: EVENTS,
+          });
+          await pointer.move(radio(mounted, 2.5));
+          expect(mounted.state().previewValue).toBe(2.5);
+          expect(fills(mounted)).toEqual(['1', '1', '0.5', '0', '0']);
+          await pointer.click(radio(mounted, 2.5));
+          expect(changes(mounted)).toEqual([2.5]);
+          expect(checked(mounted)).toEqual(['2.5']);
+          await pointer.click(radio(mounted, 3));
+          expect(changes(mounted)).toEqual([2.5, 3]);
+          expect(checked(mounted)).toEqual(['3']);
+        },
+        PHASE,
+      );
+
+      scenario(
+        'maxValue says how many stars there are',
+        async ({ mount, keyboard }) => {
+          const mounted = await mount({
+            template: page(stars({ count: 3 })),
+            props: { maxValue: 3, defaultValue: 9 },
+            events: EVENTS,
+          });
+          expect(mounted.state().value).toBe(3);
+          expect(checked(mounted)).toEqual(['3']);
+          radio(mounted, 3).focus();
+          await keyboard.press('ArrowRight');
+          expect(changes(mounted)).toEqual([1]);
+          await mounted.setProps({ value: 2.5, isReadOnly: true });
+          expect(mounted.part('root').getAttribute('aria-label')).toBe(
+            '2.5 out of 3 stars',
+          );
+          expect(fills(mounted)).toEqual(['1', '1', '0.5']);
         },
         PHASE,
       );
