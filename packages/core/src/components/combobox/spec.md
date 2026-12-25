@@ -212,6 +212,7 @@ Listbox's `action` closes the list and isn't reported.
 | value          | `readonly string[]` | The selected key, or the custom text.                        |
 | inputValue     | `string`            | The input's text.                                            |
 | isOpen         | `boolean`           |                                                              |
+| isExiting      | `boolean`           | Closed, but still shown until its exit animations end.       |
 | focusedKey     | `string \| null`    | The highlighted option (`aria-activedescendant`), or `null`. |
 | isEmpty        | `boolean`           | No option matches the text (or there are no items).          |
 | isDisabled     | `boolean`           |                                                              |

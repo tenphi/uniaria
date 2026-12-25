@@ -619,11 +619,16 @@ change to you.
 
 ## State
 
+Read only the fields you need: a component that reads the whole state renders for
+each change. As the popup closes that is twice, the second time once its exit has
+ended.
+
 | Field                                                 | Type                | Meaning                                                            |
 | ----------------------------------------------------- | ------------------- | ------------------------------------------------------------------ |
 | `value`                                               | `readonly string[]` | The selected key, or the custom text.                              |
 | `inputValue`                                          | `string`            | The input's text.                                                  |
 | `isOpen`                                              | `boolean`           | The list is open.                                                  |
+| `isExiting`                                           | `boolean`           | Closed, but still shown until its exit animations end.             |
 | `focusedKey`                                          | `string \| null`    | The highlighted option, or `null`. Always `null` while closed.     |
 | `isEmpty`                                             | `boolean`           | No option matches the text, or there are no items.                 |
 | `isDisabled`, `isReadOnly`, `isRequired`, `isInvalid` | `boolean`           | The props of the same names; disabled in a disabled fieldset too.  |

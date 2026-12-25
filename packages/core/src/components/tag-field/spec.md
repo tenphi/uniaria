@@ -280,6 +280,7 @@ a removal is a `valueChange`. The callbacks are `onValueChange`,
 | inputValue       | `string`                    | The text on screen.                                                                                                   |
 | tags             | `readonly TagFieldTag[]`    | One per value, in order: `{ key, textValue, isDisabled, error }`, where `error` is `validateTag`'s message or `null`. |
 | isOpen           | `boolean`                   | With suggestions, the list shows.                                                                                     |
+| isExiting        | `boolean`                   | With suggestions, the list closed, but still shows until its exit animations end.                                     |
 | focusedKey       | `string \| null`            | The highlighted option, or `null`, also while the create option is highlighted: it has no key.                        |
 | isEmpty          | `boolean`                   | No option matches the text, or there are no items. Autocomplete's; not "no values" (`value.length` says that).        |
 | isFiltered       | `boolean`                   | Autocomplete's.                                                                                                       |
