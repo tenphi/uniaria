@@ -104,6 +104,8 @@ export interface FocusRecoveryOptions {
 export interface FocusRecovery {
   /** The item that holds focus, kept while its element leaves the page. */
   heldKey(): string | null;
+  /** An item took focus unheard: `active` is the item, or a control in it. */
+  enter(active: HTMLElement | null, key: string): void;
   /** `focusin` and `focusout` for the item part, the same for every item. */
   readonly handlers: DomItemHandlers;
   /** An item's part props: the handlers. */
@@ -190,13 +192,13 @@ export function createFocusRecovery(
     });
   });
 
+  const enter = (active: HTMLElement | null, key: string) => {
+    held = key;
+    heldElement = options.element(key) ?? active;
+    if (heldElement) markRecoverable(heldElement);
+  };
   const handlers: DomItemHandlers = {
-    focusin(event, key) {
-      held = key;
-      heldElement =
-        options.element(key) ?? (event.target as HTMLElement | null);
-      if (heldElement) markRecoverable(heldElement);
-    },
+    focusin: (event, key) => enter(event.target as HTMLElement | null, key),
     focusout(_event, key) {
       if (held !== key) return;
       const element = heldElement;
@@ -211,6 +213,7 @@ export function createFocusRecovery(
   };
   return {
     heldKey: () => held,
+    enter,
     handlers,
     itemProps: (key) => ({ key, attrs: {}, on: handlers }),
   };

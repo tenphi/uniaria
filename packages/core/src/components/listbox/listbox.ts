@@ -336,7 +336,21 @@ export const listbox = defineBehavior({
 
     // Each change an option shows names its keys (see the module notes).
     followItems(ctx, tabStop);
-    followFocusedItem(ctx, focusedKey, optionElement);
+    /** An option took focus. */
+    const enterOption = (active: EventTarget | null, key: string) => {
+      const element = optionElement(key);
+      if (!element || active !== element) return;
+      focusedKey.set(key);
+      lastFocused.set(key);
+      // Recovery moves focus on from it once it leaves (below).
+      markRecoverable(element);
+    };
+    followFocusedItem(ctx, focusedKey, {
+      keys: () => collection().keys,
+      element: optionElement,
+      root: () => partElement(ctx, 'list'),
+      enter: enterOption,
+    });
     followItems(ctx, highlightedKey.get);
     followItems(ctx, value);
     followItems(ctx, () =>
@@ -596,14 +610,7 @@ export const listbox = defineBehavior({
             mouseEvent.preventDefault();
           }
         },
-        focusin(focusEvent, key) {
-          const element = optionElement(key);
-          if (!element || focusEvent.target !== element) return;
-          focusedKey.set(key);
-          lastFocused.set(key);
-          // Recovery moves focus on from it once it leaves (below).
-          markRecoverable(element);
-        },
+        focusin: (focusEvent, key) => enterOption(focusEvent.target, key),
         focusout(focusEvent, key) {
           const element = optionElement(key);
           if (!element || focusEvent.target !== element) return;

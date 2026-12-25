@@ -917,7 +917,17 @@ export function createRovingFocus(
   };
 
   // An item may show that it has focus.
-  followFocusedItem(ctx, focused, options.element);
+  followFocusedItem(ctx, focused, {
+    keys: () => options.collection().keys,
+    element: options.element,
+    root: rootElement,
+    enter(active, key) {
+      recovery.enter(active, key);
+      focused.set(key);
+      last.set(key);
+    },
+    isPassing: () => isLeaving,
+  });
 
   const handlers = mergeHandlers(recovery.handlers, {
     focusin(event, key) {
