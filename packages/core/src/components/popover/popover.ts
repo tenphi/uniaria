@@ -302,6 +302,8 @@ export const popover = defineBehavior({
     // popover several buttons share goes back to the one that opened it.
     let cameFrom: HTMLElement | null = null;
     let isReopened = false;
+    /** Until the end of the task in which focus moved in. */
+    let isArriving = false;
     const isModal = () => !props.isNonModal() && !isNested();
 
     const trigger = ctx.use(
@@ -483,6 +485,7 @@ export const popover = defineBehavior({
       // Focus may go back to the trigger of a non-modal popover, or to the
       // item a nested one opened from.
       shouldCloseOnBlur: (next) =>
+        !isTakenBack(next) &&
         !isModal() &&
         !mayFocusLeave &&
         props.isDismissable() &&
@@ -516,6 +519,20 @@ export const popover = defineBehavior({
       const root = partElement(ctx, 'root');
       const button = target.closest('button, input');
       return root !== null && button !== null && isInvokerOf(button, root);
+    }
+
+    /**
+     * Focus went straight back to where it was as this opened. React does it
+     * at the end of a commit, when its refs opened the popover in the middle
+     * of one (#621): focus moves in again.
+     */
+    function isTakenBack(next: Element): boolean {
+      if (!isArriving || next !== cameFrom) return false;
+      queueMicrotask(() => {
+        const root = partElement(ctx, 'root');
+        if (root && isOpenNow() && !holdsFocus(root)) focusInside(root);
+      });
+      return true;
     }
 
     /** Focus on open: the marked element, else the root (spec, Focus). */
@@ -680,6 +697,10 @@ export const popover = defineBehavior({
         if (focused?.isConnected && containsDeep(root, focused)) {
           focused.focus({ preventScroll: true });
         } else if (props.shouldFocusOnOpen()) {
+          isArriving = true;
+          queueMicrotask(() => {
+            isArriving = false;
+          });
           focusInside(root);
         }
         // A custom element may get its title after its root: check later.
