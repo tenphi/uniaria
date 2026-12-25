@@ -36,6 +36,8 @@ function plainDigit(digit: string): string {
 /** Characters nobody sees, such as the marks around a copied number. */
 const FORMAT = /\p{Cf}/gu;
 
+const visible = (text: string) => text.normalize('NFKC').replace(FORMAT, '');
+
 /**
  * Text as a code writes it: no spaces, dashes or format characters, full-width
  * characters and other scripts' digits in their plain form, unless they are
@@ -43,10 +45,7 @@ const FORMAT = /\p{Cf}/gu;
  */
 function plain(text: string, characters: CodeCharacters): string {
   return Array.from(
-    text
-      .normalize('NFKC')
-      .replace(FORMAT, '')
-      .replace(/[\s\-\u2010-\u2015\u2212]/g, ''),
+    visible(text).replace(/[\s\-\u2010-\u2015\u2212]/g, ''),
     (character) =>
       !isTaken(character, characters) && DIGIT.test(character)
         ? plainDigit(character)
@@ -72,7 +71,8 @@ const NUMBER = /\p{Nd}+(?:[\s\-\u2010-\u2015\u2212]\p{Nd}+)*/gu;
 /**
  * The one code in a message: "Your code is 482-915". Digits only, since a word
  * could be a code of letters, and only where no other number makes it unsure:
- * groups of unequal size are two numbers, as in "Order 12 3456".
+ * groups of unequal size are two numbers, as in "Order 12 3456". The same
+ * number twice is one: WebOTP's messages end in "@example.com #482915".
  */
 function messageCode(
   text: string,
@@ -82,12 +82,24 @@ function messageCode(
   if (typeof characters !== 'string' || characters === 'alphanumeric') {
     return null;
   }
-  const numbers = text.normalize('NFKC').replace(FORMAT, '').match(NUMBER);
-  if (numbers?.length !== 1) return null;
-  const sizes = numbers[0].match(/\p{Nd}+/gu)!.map((group) => group.length);
-  if (sizes.some((size) => size !== sizes[0])) return null;
-  const digits = plain(numbers[0], characters);
-  return digits.length === length ? digits : null;
+  const codes = new Set<string>();
+  for (const number of visible(text).match(NUMBER) ?? []) {
+    const sizes = number.match(/\p{Nd}+/gu)!.map((group) => group.length);
+    if (sizes.some((size) => size !== sizes[0])) return null;
+    codes.add(plain(number, characters));
+  }
+  const [code] = codes;
+  return codes.size === 1 && code?.length === length ? code : null;
+}
+
+/** Whether a text is a whole code at least, with nothing else in it. */
+export function holdsCode(
+  text: string,
+  characters: CodeCharacters,
+  length: number,
+): boolean {
+  const all = Array.from(plain(text, characters));
+  return all.length >= length && all.every((each) => isTaken(each, characters));
 }
 
 /** A range of an input's text; a caret where both are the same. */
@@ -100,6 +112,8 @@ export interface CodeEdit {
   readonly text: string;
   /** What is selected then. */
   readonly selection: Range;
+  /** Where what came in begins; it ends at the selection. */
+  readonly from: number;
   /** A whole code came in at once, so it replaced everything. */
   readonly isWhole: boolean;
   /** The code doesn't take it, so nothing changed. */
@@ -115,6 +129,8 @@ export interface CodeEdit {
  * - one with a character the code doesn't take is refused whole, since the
  *   digits of "Code 2 of 3: 482915" are a wrong code. So is one of only spaces
  *   and dashes, which would delete what is selected;
+ * - so is one of several words that together are longer than a code: a phone
+ *   number, or "Your code is AB12CD" where letters are taken;
  * - a message with exactly one code in it is that code;
  * - a whole code replaces everything;
  * - the rest is inserted while there is room, and replaces what follows once
@@ -141,6 +157,7 @@ export function editCode(
   let inserted = plain(raw, characters);
   if (
     (raw !== '' && inserted === '') ||
+    (inserted.length > length && /\s/.test(visible(raw).trim())) ||
     !Array.from(inserted).every((each) => isTaken(each, characters))
   ) {
     const code = messageCode(raw, characters, length);
@@ -148,6 +165,7 @@ export function editCode(
       return {
         text: before,
         selection: replaced ?? { start, end: start },
+        from: start,
         isWhole: false,
         isRefused: true,
       };
@@ -159,6 +177,7 @@ export function editCode(
     return {
       text: inserted.slice(0, length),
       selection: caretAt(length),
+      from: 0,
       isWhole: true,
       isRefused: false,
     };
@@ -172,6 +191,7 @@ export function editCode(
   return {
     text: (head + inserted + rest.slice(over)).slice(0, length),
     selection: caretAt(Math.min(length, head.length + inserted.length)),
+    from: head.length,
     isWhole: false,
     isRefused: false,
   };

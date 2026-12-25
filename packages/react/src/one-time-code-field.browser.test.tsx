@@ -17,8 +17,13 @@ Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
 const SLOTS = ['0', '1', '2', '3', '4', '5'];
 
+const completed: string[] = [];
+
 function Code({ style, hint }: { style?: CSSProperties; hint?: string }) {
-  const code = useOneTimeCodeField({ defaultValue: '482' });
+  const code = useOneTimeCodeField({
+    defaultValue: '482',
+    onValueComplete: (value) => completed.push(value),
+  });
   const input = code.parts.input as { style?: CSSProperties };
   return (
     <div {...code.parts.root} style={{ color: 'rgb(200, 200, 200)' }}>
@@ -92,5 +97,20 @@ describe('server HTML', () => {
     expect(slot.textContent).toBe('4');
     expect(error).not.toHaveBeenCalled();
     expect(warn).not.toHaveBeenCalled();
+  });
+
+  it('reports no code with the next key that was full before', async () => {
+    completed.length = 0;
+    const input = serve(<Code />);
+    input.value = '482915';
+    await act(async () => {
+      root = hydrateRoot(container, <Code />);
+    });
+    input.focus();
+    input.select();
+    document.execCommand('insertText', false, '7');
+    const slot = container.querySelector('[data-element="Slot"]')!;
+    await expect.poll(() => slot.textContent).toBe('7');
+    expect(completed).toEqual([]);
   });
 });

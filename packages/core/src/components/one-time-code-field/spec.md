@@ -111,7 +111,11 @@ phone still offers a code from a message there is not tested.
 - **Pasted text loses its spaces and dashes.** "482-915" is `482915`.
 - **A message with one code in it gives that code:** "Your code is 482-915." is `482915`.
   Only for `digits`, and only where the text has exactly one number: `length` digits, in
-  one piece or in groups of equal size with one space or dash between them.
+  one piece or in groups of equal size with one space or dash between them. The same number
+  twice is one, as in WebOTP's "Your code is 482915. @example.com #482915".
+- **Text of several words that is longer than the code** is refused, whatever characters
+  the field takes: "1 800 555 0199", or "Your code is AB12CD" for letters. One word is cut:
+  "41720399" is `417203`.
 - **Pasted text with anything else is refused whole.** Taking only the digits of "Order
   12 3456" or "Code 2 of 3: 482915" would give a wrong code.
 - **A space or a dash alone** changes nothing, and what was selected stays selected.
@@ -120,9 +124,14 @@ phone still offers a code from a message there is not tested.
 - **A whole code** pasted or filled in replaces everything, wherever the caret is.
 - **A character is inserted** while there is room, and **replaces the next one** once
   the code is full. At the end of a full code it does nothing.
-- **An input method** keeps its text until it is done, and the code is cleaned then.
+- **An input method** keeps its text until it is done, and the code is cleaned then. Until
+  then the slots may show cut text.
+- **Undo** doesn't go back over an edit that the field had to clean, since a script wrote
+  the text.
+- **Text put in without a `beforeinput`,** as scripts and password managers do, counts as
+  put in whole if the field then holds a whole code with the caret at its end.
 
-The message, the space and what nobody sees were decided by the coordinating session,
+The message, the several words, the space and what nobody sees were decided by the coordinating session,
 delegated by @tenphi on 2026-12-24.
 
 All of it works from the `input` event, with `beforeinput` for what was selected before.
@@ -134,7 +143,8 @@ The caret stays the browser's, and the slots show where it is.
 
 - **A press on a slot** selects its character, so typing replaces it. On an empty slot
   the caret goes after the last character. A press between the slots takes the nearest
-  one. A second click selects as in any text field.
+  one.
+- **A double click** selects the whole code. Two quick presses on two slots stay two.
 - **Arrows, Home, End, Backspace and Delete** work as in any text field.
 - **Tab into the field** selects the whole code, as the browser does. Where the browser
   puts a caret back instead, as WebKit can, the field selects it. Typing
@@ -153,20 +163,25 @@ caret it says "5", "1".
 
 ## When the code is complete
 
-`valueComplete` is reported when a person's edit **fills the last empty slot**, or
-**replaces the whole code at once** (a paste, autofill). After `valueChange`.
+`valueComplete` is reported when a person's edit **fills the last empty slot**,
+**replaces the whole code at once** (a paste, autofill), or ends **a code typed over a
+full one, from the first slot to the last**. After `valueChange`.
 
-| What happens                                       | Reported?                                    |
-| -------------------------------------------------- | -------------------------------------------- |
-| One digit corrected in a full code                 | No. A second one may be wrong too.           |
-| A digit deleted, and one typed in its place        | Yes, the code is full again.                 |
-| Another code pasted over a full one                | Yes.                                         |
-| The same code pasted again                         | No, nothing changed.                         |
-| A value from props, a form's `setValue()` or reset | No.                                          |
-| A code typed before the page was interactive       | No, but `valueChange` is.                    |
-| An agent's `setValue`                              | Yes, but the form isn't submitted by itself. |
-| A change the app cancelled                         | No.                                          |
-| A change the owner of `value` answers later        | Yes, at once, with what was typed.           |
+| What happens                                       | Reported?                                                                                                       |
+| -------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| One digit corrected in a full code                 | No. A second one may be wrong too.                                                                              |
+| A code typed over a full one, from the first slot  | Yes, once, with the last digit. A digit equal to the old one counts too. Any other edit starts the count again. |
+| A digit deleted, and one typed in its place        | Yes, the code is full again.                                                                                    |
+| Another code pasted over a full one                | Yes.                                                                                                            |
+| The same code pasted again                         | No, nothing changed.                                                                                            |
+| A value from props, a form's `setValue()` or reset | No.                                                                                                             |
+| A code typed before the page was interactive       | No, but `valueChange` is.                                                                                       |
+| An agent's `setValue`                              | Yes, but the form isn't submitted by itself.                                                                    |
+| A change the app cancelled                         | No.                                                                                                             |
+| A change the owner of `value` answers later        | Yes, at once, with what was typed.                                                                              |
+
+A code typed over a full one was decided by the coordinating session, delegated by @tenphi
+on 2026-12-24: after a wrong code, people press the first slot and type.
 
 ## Submitting by itself
 
@@ -174,11 +189,13 @@ With `shouldSubmitOnComplete`, a complete code submits the field's form, as Ente
 does. It comes after `valueComplete`.
 
 - **Outside a form** it does nothing.
-- **It goes through the form's first submit button,** as Enter does. While that is
-  disabled, nothing is sent.
+- **It clicks the form's first submit button,** as Enter does, so the button's own
+  handlers run. While that is disabled, nothing is sent, nor when the click is prevented,
+  as a pending Button does. The code then doesn't count as sent.
 - **The form's checks run,** as for any submit. A field that is still invalid
   because of the last code submits the new one.
-- **The same code is never sent twice by itself.** To try again, press Enter or the
+- **The same code is never sent twice by itself,** whatever was sent in between, until the
+  form is reset. To try again, press Enter or the
   button.
 - **While the form is submitting,** it sends nothing, and the code doesn't count as sent.
 - **Enter right after it does nothing** for one second, while the code is the same.
@@ -271,7 +288,8 @@ about them comes from the sources it names, and from UI SDK's code.
   markup has `autocomplete="one-time-code"` and `inputmode="numeric"`.
 - **Idle cost:** none. It follows the selection only while focused.
 - **Agent bridge:** kind `otp-input`, UI SDK's name. Actions: `setValue` and `clear`.
-  `setValue` with a text the field would refuse from a paste fails, and says so.
+  `setValue` with a text the field would refuse from a paste fails. The bridge hides why, as
+  for every secret field.
   An agent can fill in the code, but never sees it: the bridge already hides every
   one-time code.
 - **Default styles:** boxes for the slots, narrower where the page is, and a caret that

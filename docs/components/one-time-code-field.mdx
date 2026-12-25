@@ -184,7 +184,10 @@ The slots are yours to draw. This is all it takes, without the
 ```css
 [data-uni='one-time-code-field'] {
   [data-element='Wrapper'] {
-    display: flex;
+    /* From 36 pixels down to 24, where the page is narrow. */
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(24px, 36px);
     gap: 8px;
     width: fit-content;
   }
@@ -193,7 +196,6 @@ The slots are yours to draw. This is all it takes, without the
     display: flex;
     align-items: center;
     justify-content: center;
-    width: 36px;
     height: 44px;
     border: 1px solid;
     border-radius: 4px;
@@ -205,6 +207,8 @@ The slots are yours to draw. This is all it takes, without the
   [data-element='Slot'][data-selected] {
     background: Highlight;
     color: HighlightText;
+    /* Else forced colors paint the page's color behind the character. */
+    forced-color-adjust: none;
   }
   /* The caret: a border, which forced colors keep. */
   [data-element='Slot'][data-caret='before']::before,
@@ -225,9 +229,9 @@ time before your scripts run.
 character. Digits ask a phone for its number keys.
 
 Letters stay as they are typed, so a `RegExp` takes both cases:
-`/[0-9a-f]/i`, not `/[0-9A-F]/`, which would refuse an "a" without a word. To show
-capitals, use `text-transform: uppercase` on the slots, and compare the code
-without its case.
+`/[0-9a-f]/i`, not `/[0-9A-F]/`, which would refuse an "a" without a word. To show capitals, use `text-transform: uppercase` on the slots, and compare the code
+without its case. Don't write capitals into `value` as a person types: that moves the
+caret to the end.
 
 ### What typing and pasting do
 
@@ -236,7 +240,8 @@ without its case.
 - **A whole message** gives its code where the code can't be mistaken: "Your code is
   482-915." is `482915`. That needs a code of digits, and exactly one number in the
   text, in one piece or in groups of equal size. Other text, such as "Order 12 3456"
-  or "Code 2 of 3: 482915", is refused whole.
+  or "Code 2 of 3: 482915", is refused whole. The same number twice counts as one.
+- **Several words longer than the code** are refused too, such as a phone number.
 - **A whole code** replaces everything, wherever the caret is.
 - **In a code with room,** a character is inserted at the caret. In a full one it
   replaces the next one.
@@ -249,21 +254,22 @@ Don't put `maxlength` on the input: the browser would cut a pasted "482-915" to
 
 A press on a filled slot selects its character, so what is typed next replaces it.
 On an empty one, the caret goes after the last character. A press beside the slots
-takes the nearest.
+takes the nearest. A double click selects the whole code.
 
 ### When the code is complete
 
-`onValueComplete` runs when a person fills the last slot, or puts in a whole
-code at once. It doesn't run for a digit corrected in a full code, since the next
-one may be wrong too, nor for a value that you set or a form's reset.
+`onValueComplete` runs when a person fills the last slot, puts in a whole code at
+once, or types a code over a full one, from the first slot to the last. It doesn't
+run for a digit corrected in a full code, since the next one may be wrong too, nor for a value that you set or a form's reset.
 
 ### Submitting by itself
 
 `shouldSubmitOnComplete` submits the form once the code is complete, after
 `onValueComplete`, as Enter does:
 
-- **Through the form's first submit button,** and not at all while that is
-  disabled.
+- **With a click on the form's first submit button,** so the button's own click
+  handlers run. Nothing is sent while it is disabled or
+  [pending](./button.mdx), or when a handler prevents the click.
 - **Not while a UniAria [Form](./form.mdx) is submitting.**
 - **The same code is never sent twice by itself.** Enter does nothing for one second
   after it, so the habit of pressing Enter doesn't send it again. After that, Enter
@@ -318,13 +324,19 @@ opens.
 
 A phone's keyboard offers the code from a message by itself. In Chromium on Android
 you can also read it with the
-[WebOTP API](https://developer.mozilla.org/docs/Web/API/WebOTP_API), and set `value`:
+[WebOTP API](https://developer.mozilla.org/docs/Web/API/WebOTP_API), and set `value`.
+Abort it when the field goes away or the code is typed:
 
-```ts
-const message = await navigator.credentials.get({
-  otp: { transport: ['sms'] },
-});
-if (message) setValue(message.code);
+```js
+const controller = new AbortController();
+if ('OTPCredential' in window) {
+  navigator.credentials
+    .get({ otp: { transport: ['sms'] }, signal: controller.signal })
+    .then((message) => message && setValue(message.code))
+    // Aborted, or the person said no.
+    .catch(() => {});
+}
+// Later: controller.abort();
 ```
 
 A value you set is not reported by `onValueComplete`, so go on from there.
@@ -426,8 +438,14 @@ colors. Its styles are inline, and an inline style of yours wins. In React,
 `mergeProps` adds yours to them:
 
 ```tsx
-<input {...mergeProps(code.parts.input, { style: { fontSize: 20 } })} />
+<div {...mergeProps(code.parts.wrapper, { style: { gap: 4 } })}>
+  …
+  <input {...mergeProps(code.parts.input, { style: { fontSize: 20 } })} />
+</div>
 ```
+
+A `style` of your own after the spread would replace UniAria's. Without the wrapper's
+`position`, the input covers the page until your scripts run.
 
 ### Before the page is interactive
 

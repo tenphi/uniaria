@@ -5,10 +5,11 @@
  */
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cdp, page, server } from 'vitest/browser';
+import { cdp, page, server, userEvent } from 'vitest/browser';
 
 import { createAgent } from '@uniaria/core/agent';
 
+import './button';
 import './form';
 import './one-time-code-field';
 import type { UniOneTimeCodeFieldElement } from './one-time-code-field';
@@ -177,6 +178,38 @@ describe('an input method', () => {
     compose(input, 'compositionend');
     expect(events.filter(([name]) => name === 'valuecomplete')).toHaveLength(1);
   });
+
+  it('reports a whole code once that it put over another', () => {
+    const { host, input, events } = show(field('default-value="482915"'));
+    host.characters = 'alphanumeric';
+    input.focus();
+    input.select();
+    compose(input, 'compositionstart');
+    edit(input, '4b12cd', composing);
+    compose(input, 'compositionend');
+    expect(events).toEqual([
+      ['valuechange', '4b12cd'],
+      ['valuecomplete', '4b12cd'],
+    ]);
+    // The same again is no new one.
+    input.select();
+    compose(input, 'compositionstart');
+    edit(input, '4b12cd', composing);
+    compose(input, 'compositionend');
+    expect(events).toHaveLength(2);
+  });
+
+  it('puts the selection back that a refused text was over', () => {
+    const { input, events } = show(field('default-value="482915"'));
+    input.focus();
+    input.setSelectionRange(1, 3);
+    compose(input, 'compositionstart');
+    edit(input, '4か915', composing, 2);
+    compose(input, 'compositionend');
+    expect(input.value).toBe('482915');
+    expect([input.selectionStart, input.selectionEnd]).toEqual([1, 3]);
+    expect(events).toEqual([]);
+  });
 });
 
 describe('a second code', () => {
@@ -219,6 +252,68 @@ describe('a second code', () => {
     edit(input, '21122', { inputType: 'deleteContentBackward' });
     edit(input, '211227');
     expect(events.at(-1)).toEqual(['valuecomplete', '211227']);
+  });
+
+  /** Types each digit over the one at the caret, or the selected one. */
+  const retype = (input: HTMLInputElement, digits: string, from = 0) => {
+    [...digits].forEach((digit, index) => {
+      const at = from + index;
+      const isFirst = index === 0;
+      if (isFirst) input.setSelectionRange(at, at + 1);
+      const { value } = input;
+      edit(
+        input,
+        value.slice(0, at) + digit + value.slice(isFirst ? at + 1 : at),
+        {},
+        at + 1,
+      );
+    });
+  };
+  const completed = (events: [string, unknown][]) =>
+    events.filter(([name]) => name === 'valuecomplete').map(([, code]) => code);
+
+  it('typed over a full one from the first slot on is reported once', () => {
+    const { input, events, slots } = show(field('default-value="482915"'));
+    input.focus();
+    // Digits like the old ones count, the first and the last too.
+    retype(input, '411115');
+    expect(slots()).toBe('411115');
+    expect(completed(events)).toEqual(['411115']);
+    retype(input, '222222');
+    expect(completed(events)).toEqual(['411115', '222222']);
+    // The same code once more is no new one.
+    retype(input, '222222');
+    expect(completed(events)).toHaveLength(2);
+  });
+
+  it('but not once a digit elsewhere came between, or from the second on', () => {
+    const { input, events } = show(field('default-value="482915"'));
+    input.focus();
+    retype(input, '111');
+    retype(input, '7', 5);
+    retype(input, '111', 3);
+    retype(input, '33333', 1);
+    expect(completed(events)).toEqual([]);
+  });
+
+  it('put in by a script, without a word before it', () => {
+    const { input, events, slots } = show(field('default-value="482915"'));
+    input.focus();
+    for (const inputType of ['insertText', 'insertReplacementText']) {
+      const code = inputType === 'insertText' ? '417203' : '417299';
+      if (inputType === 'insertReplacementText') {
+        input.setSelectionRange(6, 6);
+        input.dispatchEvent(
+          new InputEvent('beforeinput', { bubbles: true, inputType }),
+        );
+      }
+      input.value = code;
+      input.dispatchEvent(
+        new InputEvent('input', { bubbles: true, inputType }),
+      );
+      expect(slots()).toBe(code);
+      expect(completed(events).at(-1)).toBe(code);
+    }
   });
 
   it('starts at the first slot once the app emptied the last', async () => {
@@ -284,6 +379,36 @@ describe('a press', () => {
     expect(range(input)).toEqual([4, 4]);
   });
 
+  it('twice on one slot selects the whole code, and on two only the second', () => {
+    const { host, input } = show(layout + field('default-value="4829"'));
+    press(input, 10);
+    press(input, 40, 2);
+    expect(range(input)).toEqual([1, 2]);
+    press(input, 40, 2);
+    expect(range(input)).toEqual([0, 4]);
+    expect(
+      host.querySelectorAll('[data-element="Slot"][data-selected]'),
+    ).toHaveLength(4);
+  });
+
+  it('of a real mouse, twice, selects the whole code, and typing replaces it', async () => {
+    const { host, input, slots } = show(
+      layout + field('default-value="482915"'),
+    );
+    const box = page.elementLocator(
+      host.querySelector('[data-element="Wrapper"]')!,
+    );
+    const position = { x: 40, y: 20 };
+    await userEvent.click(box, { position });
+    expect(range(input)).toEqual([1, 2]);
+    // Longer than a double click may take.
+    await wait(700);
+    await userEvent.dblClick(box, { position });
+    expect(range(input)).toEqual([0, 6]);
+    await userEvent.keyboard('7');
+    expect(slots()).toBe('7_____');
+  });
+
   it('is not one on the label, nor a click from a script', () => {
     const { host, input } = show(layout + field('default-value="4829"'));
     input.focus();
@@ -336,6 +461,42 @@ describe('submitting by itself', () => {
     edit(input, '482915');
     await wait(20);
     expect(sent).toEqual([]);
+  });
+
+  it('without a button it goes all the same', async () => {
+    const { input, sent } = inForm('');
+    input.focus();
+    edit(input, '482915');
+    await wait(20);
+    expect(sent).toEqual([['482915', undefined]]);
+  });
+
+  it('sends nothing through a pending button, and the code once it is ready', async () => {
+    const { form, input, sent } = inForm(
+      '<uni-button type="submit" pending><button data-uni="button">Send</button></uni-button>',
+    );
+    await wait();
+    input.focus();
+    edit(input, '482915');
+    await wait(20);
+    expect(sent).toEqual([]);
+    form.querySelector('uni-button')!.isPending = false;
+    await wait();
+    edit(input, '48291', { inputType: 'deleteContentBackward' });
+    edit(input, '482915');
+    await wait(20);
+    expect(sent.map(([code]) => code)).toEqual(['482915']);
+  });
+
+  it('never sends a code twice, whatever came between', async () => {
+    const { input, sent } = inForm('<button>Send</button>');
+    input.focus();
+    for (const code of ['111111', '222222', '111111']) {
+      input.select();
+      edit(input, code);
+      await wait(20);
+    }
+    expect(sent.map(([code]) => code)).toEqual(['111111', '222222']);
   });
 
   it('sends the code as its owner writes it', async () => {
@@ -421,6 +582,15 @@ describe('a mistake in the markup', () => {
     warn.mockRestore();
     expect(messages.filter((each) => each.includes('no slot'))).toHaveLength(1);
     expect(messages.join()).toContain('"0"');
+  });
+
+  it('so are slots whose keys are all others', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    show(field().replaceAll('data-key="', 'data-key="digit-'));
+    await wait(20);
+    const messages = warn.mock.calls.map(([message]) => String(message));
+    warn.mockRestore();
+    expect(messages.join()).toContain('needs the keys "0" to "5"');
   });
 });
 

@@ -91,8 +91,8 @@ export const oneTimeCodeFieldStyles = {
     // eslint-disable-next-line tasty/prefer-shorthand-property -- as above
     backgroundPosition: {
       '': 'center',
-      '@own(filled) & @own(caret=before)': '(50% - 0.75ch) center',
-      '@own(filled) & @own(caret=after)': '(50% + 0.75ch) center',
+      '@own(filled) & @own(caret=before)': '(50% - 1ch) center',
+      '@own(filled) & @own(caret=after)': '(50% + 1ch) center',
     },
     // eslint-disable-next-line tasty/prefer-shorthand-property -- as above
     backgroundRepeat: 'no-repeat',

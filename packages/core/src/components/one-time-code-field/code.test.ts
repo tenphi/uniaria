@@ -117,6 +117,23 @@ describe('editCode', () => {
     expect(edit('', 'code: 482915|', 'alphanumeric')).toBe('| refused');
   });
 
+  it('takes a code that a message says twice, as WebOTP writes it', () => {
+    expect(edit('', 'Your code is 482-915.\n\n@example.com #482915|')).toBe(
+      '482915| whole',
+    );
+    expect(edit('', 'Use 482915 or 111222|')).toBe('| refused');
+    expect(edit('', 'Order 12 3456 #123456|')).toBe('| refused');
+  });
+
+  it('refuses several words that are longer than a code', () => {
+    expect(edit('', 'Your code is AB12CD|', 'alphanumeric')).toBe('| refused');
+    expect(edit('', 'Your code is ab12cd|', /[a-z\d]/i)).toBe('| refused');
+    expect(edit('|11|', '1 800 555 0199|')).toBe('|11| refused');
+    // One word is cut, and a code in groups is none too long.
+    expect(edit('', ' 41720399 |')).toBe('417203| whole');
+    expect(edit('', 'AB12 CD34|', 'alphanumeric', 8)).toBe('AB12CD34| whole');
+  });
+
   it('drops the marks nobody sees', () => {
     expect(edit('', '\u202a482915\u202c|')).toBe('482915| whole');
     expect(edit('', '4\u200b8|')).toBe('48|');

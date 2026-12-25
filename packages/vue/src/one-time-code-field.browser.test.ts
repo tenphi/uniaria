@@ -20,8 +20,13 @@ import { useOneTimeCodeField } from './one-time-code-field';
 
 const padding = ref<string>();
 
+const completed: string[] = [];
+
 const Code = defineComponent(() => {
-  const code = useOneTimeCodeField({ defaultValue: '482' });
+  const code = useOneTimeCodeField({
+    defaultValue: '482',
+    onValueComplete: (value) => completed.push(value),
+  });
   return () =>
     h(
       'div',
@@ -100,5 +105,20 @@ describe('server HTML', () => {
       '4',
     );
     expect(warn).not.toHaveBeenCalled();
+  });
+
+  it('reports no code with the next key that was full before', async () => {
+    completed.length = 0;
+    const input = await serve();
+    input.value = '482915';
+    app = createSSRApp(Code);
+    app.mount(container);
+    await nextTick();
+    input.focus();
+    input.select();
+    document.execCommand('insertText', false, '7');
+    const slot = container.querySelector('[data-element="Slot"]')!;
+    await expect.poll(() => slot.textContent).toBe('7');
+    expect(completed).toEqual([]);
   });
 });
