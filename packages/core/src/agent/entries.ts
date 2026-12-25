@@ -17,6 +17,7 @@
 
 import { isDevelopmentMode, warn } from '#dev';
 import { pageInstances } from '../dom/registry';
+import { hostOf } from '../dom/shadow';
 import type {
   AgentItem,
   AgentMember,
@@ -419,12 +420,8 @@ function read(instance: Instance): Entry | undefined {
 function composedOrder(a: Node, b: Node): number {
   const path = (node: Node) => {
     const nodes = [node];
-    for (
-      let root = node.getRootNode() as Node & { host?: Element };
-      root.host;
-      root = root.host.getRootNode()
-    ) {
-      nodes.unshift(root.host);
+    for (let host = hostOf(node); host; host = hostOf(host)) {
+      nodes.unshift(host);
     }
     return nodes;
   };

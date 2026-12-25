@@ -8,6 +8,7 @@ import {
   isFocusable,
   isTabbable,
   lastFocusable,
+  nextTabStop,
   passingFocus,
   settleFocus,
 } from './focusable';
@@ -133,6 +134,105 @@ describe('focusable and tabbable', () => {
     ).toBe('b');
     expect(firstFocusable(render('<p>Nothing</p>'))).toBeNull();
   });
+});
+
+it('nextTabStop goes through shadow roots and slots, both ways', () => {
+  const root = render(`
+    <button id="a"></button>
+    <div id="host"><button id="s1"></button><i slot="none"><button></button></i>
+      <button id="s2"></button></div>
+    <div inert><button></button></div>
+    <button id="z"></button>`);
+  const shadow = root.querySelector('#host')!.attachShadow({ mode: 'open' });
+  shadow.innerHTML = `<button id="h1"></button><div id="deep"><slot></slot></div>
+    <slot name="empty"><button id="fallback"></button></slot>`;
+  shadow.querySelector('#deep')!.attachShadow({ mode: 'open' }).innerHTML =
+    '<button id="d1"></button><slot></slot><button id="d2"></button>';
+  const order = ['a', 'h1', 'd1', 's1', 's2', 'd2', 'fallback', 'z'];
+  const walk = (isBackward: boolean) => {
+    const ids: string[] = [];
+    let at = nextTabStop(root, null, { isBackward });
+    for (; at; at = nextTabStop(root, at, { isBackward })) ids.push(at.id);
+    return ids;
+  };
+  expect(walk(false)).toEqual(order);
+  expect(walk(true)).toEqual([...order].reverse());
+  const z = root.querySelector('#z')!;
+  expect(nextTabStop(root, z, { isWrapping: true })?.id).toBe('a');
+  expect(
+    nextTabStop(root, z, { isWrapping: true, accept: ({ id }) => id === 's2' })
+      ?.id,
+  ).toBe('s2');
+  // Around once, and nothing else there.
+  expect(
+    nextTabStop(root, z, { isWrapping: true, accept: ({ id }) => id === 'z' }),
+  ).toBeNull();
+});
+
+it('nextTabStop follows two slots, and the order a script assigned', () => {
+  const root = render(
+    '<div id="host"><button id="b1" slot="b"></button><button id="a1"></button><button id="b2" slot="b"></button><button id="a2"></button></div>',
+  );
+  const walk = (isBackward: boolean) => {
+    const ids: string[] = [];
+    let at = nextTabStop(root, null, { isBackward });
+    for (; at; at = nextTabStop(root, at, { isBackward })) ids.push(at.id);
+    return ids;
+  };
+  const host = root.querySelector('#host')!;
+  host.attachShadow({ mode: 'open' }).innerHTML =
+    '<slot></slot><slot name="b"></slot>';
+  expect(walk(false)).toEqual(['a1', 'a2', 'b1', 'b2']);
+  expect(walk(true)).toEqual(['b2', 'b1', 'a2', 'a1']);
+
+  root.innerHTML =
+    '<div id="host"><button id="one"></button><button id="two"></button></div>';
+  const manual = root.querySelector('#host')!;
+  const slot = document.createElement('slot');
+  manual.attachShadow({ mode: 'open', slotAssignment: 'manual' }).append(slot);
+  slot.assign(...[...manual.children].reverse());
+  const shown = slot.assignedElements().map(({ id }) => id);
+  expect(walk(false)).toEqual(shown);
+  // As on screen, on purpose: Chromium's own Tab follows the markup here.
+  expect(walk(true)).toEqual([...shown].reverse());
+});
+
+it('nextTabStop goes on past a link and a form that has a field named host', () => {
+  const root = render(`
+    <a id="l" href="https://example.com/"><b>Icon</b></a>
+    <form id="f"><label><input id="p" name="port" /></label>
+      <label><input id="h" name="host" /></label></form>
+    <a><b>No link</b></a><button id="z"></button>`);
+  const order = ['l', 'p', 'h', 'z'];
+  for (const isBackward of [false, true]) {
+    const expected = isBackward ? [...order].reverse() : order;
+    const seen: (string | undefined)[] = [];
+    let from: Element | null = null;
+    for (let step = 0; step < 5; step++) {
+      from = nextTabStop(root, from, { isBackward, isWrapping: true });
+      seen.push(from?.id);
+    }
+    expect(seen).toEqual([...expected, expected[0]]);
+  }
+});
+
+it('nextTabStop takes radios of one name in two forms as two groups', () => {
+  const root = render(`
+    <form><input type="radio" name="x" id="a" /></form><button id="m"></button>
+    <form><input type="radio" name="x" id="b" /></form>`);
+  const [a, b] = ['#a', '#b'].map((id) => root.querySelector(id)!);
+  expect(nextTabStop(root, b!, { isWrapping: true })?.id).toBe('a');
+  expect(
+    nextTabStop(root, a!, { isBackward: true, isWrapping: true })?.id,
+  ).toBe('b');
+});
+
+it('nextTabStop takes any radio when it looks for what a script can focus', () => {
+  const root = render(`
+    <input type="radio" name="x" id="a" tabindex="-1" />
+    <input type="radio" name="x" id="b" tabindex="-1" checked />`);
+  expect(nextTabStop(root, null)).toBe(null);
+  expect(nextTabStop(root, null, { isTabbable: false })?.id).toBe('a');
 });
 
 describe('holdsFocus', () => {

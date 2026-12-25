@@ -40,18 +40,11 @@
  */
 
 import { isComposing } from './events';
-import {
-  firstFocusable,
-  focusableWalker,
-  focusedElementIn,
-  isFocusable,
-  isTabbable,
-  lastFocusable,
-} from './focusable';
+import { isFocusable, isTabbable, nextTabStop } from './focusable';
 import { modalityTrackerFor } from './modality';
 import { isInPersistentLayerApart } from './persistent-layer';
 import { restoreFocus } from './restore-focus';
-import { containsDeep, deepestActive, hostOf, rootsAround } from './shadow';
+import { containsDeep, deepestActive, rootsAround } from './shadow';
 import type { InteractionContext } from './types';
 import { partEffect } from './types';
 
@@ -169,8 +162,8 @@ function focus(element: HTMLElement, shouldScroll = false): void {
 /** The first tabbable element, else the first focusable one, else the scope itself (a dialog with `tabindex="-1"`). */
 function firstInScope(element: HTMLElement): HTMLElement | null {
   return (
-    firstFocusable(element, { isTabbable: true }) ??
-    firstFocusable(element) ??
+    nextTabStop(element, null) ??
+    nextTabStop(element, null, { isTabbable: false }) ??
     (isFocusable(element) ? element : null)
   );
 }
@@ -319,16 +312,12 @@ function activate(element: HTMLElement, options: FocusScopeOptions) {
   const onContainKey = (event: KeyboardEvent) => {
     if (!isTabNavigation(event) || event.defaultPrevented) return;
     if (!shouldContainOwn() || !shouldContain(registry, scope)) return;
-    if (!isInScope(focusedNow(), scope)) return;
-    const walker = focusableWalker(element, { isTabbable: true });
-    walker.currentNode = focusedElementIn(element)!;
-    const next =
-      ((event.shiftKey
-        ? walker.previousNode()
-        : walker.nextNode()) as HTMLElement | null) ??
-      (event.shiftKey
-        ? lastFocusable(element, { isTabbable: true })
-        : firstFocusable(element, { isTabbable: true }));
+    const focused = focusedNow();
+    if (!focused || !isInScope(focused, scope)) return;
+    const next = nextTabStop(element, focused, {
+      isBackward: event.shiftKey,
+      isWrapping: true,
+    });
     // With nothing tabbable inside, Tab goes nowhere.
     event.preventDefault();
     if (!next) return;
@@ -344,9 +333,6 @@ function activate(element: HTMLElement, options: FocusScopeOptions) {
       return;
     }
     if (!shouldContain(registry, scope)) return;
-    // The walker below sees one tree, so in a shadow root it would pass over
-    // web components: the browser takes Tab from there (#610).
-    if (element.getRootNode() !== document) return;
     const focused = focusedNow();
     if (!isInChildScope(registry, focused, scope)) return;
     if (!shouldRestore(registry, scope)) return;
@@ -355,17 +341,9 @@ function activate(element: HTMLElement, options: FocusScopeOptions) {
       scope.nodeToRestore = null;
       return;
     }
-    const step = (walker: TreeWalker) =>
-      (event.shiftKey
-        ? walker.previousNode()
-        : walker.nextNode()) as HTMLElement | null;
-    const walker = focusableWalker(body, { isTabbable: true });
-    // The walker sees one tree: the scope's, or the one focus is in.
-    const start = isInScope(focused, scope)
-      ? focusedElementIn(element)
-      : focused;
-    walker.currentNode = start!;
-    if (isInChildScope(registry, step(walker), scope)) return;
+    const isBackward = event.shiftKey;
+    const isOwn = (node: Node | null) => isInChildScope(registry, node, scope);
+    if (isOwn(nextTabStop(body, focused, { isBackward }))) return;
     const place = options.tabOrigin?.();
     const origin = place?.isConnected ? place : scope.nodeToRestore;
     // Shift+Tab goes back to the element itself, as the Popover API's
@@ -375,16 +353,10 @@ function activate(element: HTMLElement, options: FocusScopeOptions) {
       focus(origin, true);
       return;
     }
-    // It ends with a shadow root: on from the host then.
-    let next: HTMLElement | null = null;
-    let from: Node | null = origin;
-    while (from && !next) {
-      walker.currentNode = from;
-      do {
-        next = step(walker);
-      } while (isInChildScope(registry, next, scope));
-      from = (from.getRootNode() as Partial<ShadowRoot>).host ?? null;
-    }
+    const next = nextTabStop(body, origin, {
+      isBackward,
+      accept: (element) => !isOwn(element) && !containsDeep(origin, element),
+    });
     event.preventDefault();
     if (next) focus(next, true);
     // Nothing after the trigger: leave the page if the trigger is in no
@@ -479,26 +451,12 @@ export function tabFrom(
   isBackward: boolean,
 ): HTMLElement | null {
   const container = containingScopeOf(element);
-  const options = {
-    isTabbable: true,
-    accept: (candidate: Element) => !popup.contains(candidate),
-  };
-  const walker = focusableWalker(
-    container ?? element.ownerDocument.body,
-    options,
-  );
-  let from: Element | null = element;
-  while (from) {
-    walker.currentNode = from;
-    const next = isBackward ? walker.previousNode() : walker.nextNode();
-    if (next) return next as HTMLElement;
-    // A shadow root ends here: on from its host, up to the container's tree.
-    from = container?.contains(from) ? null : hostOf(from);
-  }
-  if (!container) return null;
-  return isBackward
-    ? lastFocusable(container, options)
-    : firstFocusable(container, options);
+  return nextTabStop(container ?? element.ownerDocument.body, element, {
+    isBackward,
+    isWrapping: container !== null,
+    accept: (candidate) =>
+      !containsDeep(popup, candidate) && !containsDeep(element, candidate),
+  });
 }
 
 /** Runs a focus scope on a part while `isActive()` holds. */

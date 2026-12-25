@@ -378,3 +378,98 @@ it.each(['dialog', 'drawer'])(
     expect(root.activeElement?.id).toBe('first');
   },
 );
+
+/** Presses Tab, and tells where focus went each time. */
+async function tabs(times: number, isBackward = false) {
+  const seen: (string | null)[] = [];
+  for (let time = 0; time < times; time++) {
+    await keyboard.tab({ isBackward });
+    seen.push(deepId());
+  }
+  return seen;
+}
+
+it.each(KINDS)(
+  'Tab in a %s visits what comes through a slot, and focus there stays (#610)',
+  async (kind) => {
+    const { find, ...page } = inShadow(
+      overlay(
+        kind,
+        '<button id="own">Own</button><slot></slot><button id="end">End</button>',
+      ),
+    );
+    const host = document.querySelector('#host')!;
+    host.innerHTML = '<button id="a">A</button><button id="b">B</button>';
+    page.overlay().open();
+    await expect.poll(() => page.overlay().isOpen).toBe(true);
+    await pause(100);
+    host.querySelector<HTMLElement>('#b')!.focus();
+    expect(await moves()).toBe(0);
+    expect(deepId()).toBe('b');
+    find('own').focus();
+    expect(await tabs(4)).toEqual(['a', 'b', 'end', 'own']);
+    expect(await tabs(4, true)).toEqual(['end', 'b', 'a', 'own']);
+    // Gone, focus comes back inside.
+    host.querySelector<HTMLElement>('#a')!.focus();
+    host.replaceChildren();
+    await expect.poll(deepId).toBe('own');
+  },
+);
+
+it.each(KINDS)(
+  'Tab in a %s visits the controls of a shadow root inside it (#610)',
+  async (kind) => {
+    document.body.innerHTML = overlay(
+      kind,
+      '<button id="first">First</button><div id="host"><button id="lost">Not slotted</button></div><button id="end">End</button>',
+    );
+    const root = document
+      .querySelector('#host')!
+      .attachShadow({ mode: 'open' });
+    root.innerHTML = `
+      <button id="one">One</button>
+      <input type="radio" name="r" id="r1" /><input type="radio" name="r" id="r2" />
+      <div inert><button>Inert</button></div>
+      <button id="two" disabled>Two</button><button id="three">Three</button>`;
+    document.querySelector<Overlay>('#overlay')!.open();
+    await pause(150);
+    document.querySelector<HTMLElement>('#first')!.focus();
+    expect(await tabs(5)).toEqual(['one', 'r1', 'three', 'end', 'first']);
+    expect(await tabs(5, true)).toEqual(['end', 'three', 'r2', 'one', 'first']);
+  },
+);
+
+it('Tab leaves a popover for the shadow root that follows its trigger (#610)', async () => {
+  document.body.innerHTML = `${overlay(
+    'popover',
+    '<button id="in">In</button><div id="inner"></div>',
+  ).replace('modal', 'non-modal')}<div id="host"></div>`;
+  const inner = document
+    .querySelector('#inner')!
+    .attachShadow({ mode: 'open' });
+  inner.innerHTML =
+    '<button id="one">One</button><button id="two">Two</button>';
+  const host = document.querySelector('#host')!.attachShadow({ mode: 'open' });
+  host.innerHTML = '<button id="next">Next</button>';
+  await pointer.click(document.querySelector('#overlay-trigger')!);
+  await pause(150);
+  document.querySelector<HTMLElement>('#in')!.focus();
+  expect(await tabs(3)).toEqual(['one', 'two', 'next']);
+});
+
+it.each(LISTS)(
+  'Tab from an open %s goes on past its trigger, out of the shadow root (#610)',
+  async (_, html) => {
+    const page = inShadow(html);
+    page.find('trigger').focus();
+    await keyboard.press('ArrowDown');
+    await expect.poll(() => page.overlay().isOpen).toBe(true);
+    await pause(100);
+    expect(await tabs(1)).toEqual(['after']);
+    await expect.poll(() => page.overlay().isOpen).toBe(false);
+    page.find('trigger').focus();
+    await keyboard.press('ArrowDown');
+    await pause(100);
+    expect(await tabs(1, true)).toEqual(['before']);
+  },
+);

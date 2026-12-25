@@ -54,7 +54,7 @@
 
 import { focusedElementIn } from './focusable';
 import { restoreFocus } from './restore-focus';
-import { containsDeep } from './shadow';
+import { containsDeep, rootsAround } from './shadow';
 
 /** How long focus that a change in the tree drops is still put back, in ms. */
 const KEEP_FOCUS_MS = 10_000;
@@ -119,14 +119,7 @@ export function keepFocus(
   // The target's tree and the trees around it: a framework may move the
   // host of the shadow root the target sits in.
   const observer = new view.MutationObserver(restore);
-  const roots = new Set<Node>([element.ownerDocument]);
-  for (
-    let root: Node | undefined = element.getRootNode();
-    root;
-    root = (root as Partial<ShadowRoot>).host?.getRootNode()
-  ) {
-    roots.add(root);
-  }
+  const roots = new Set([element.ownerDocument, ...rootsAround(element)]);
   for (const root of roots) {
     observer.observe(root, { childList: true, subtree: true });
   }

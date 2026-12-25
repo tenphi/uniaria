@@ -297,7 +297,10 @@ step the value. Each step commits at once: the value, the text and
   the field (Resolved questions 4). Enter commits before the form submits; a
   press on a submit button blurs the input first, which commits. Code that
   submits (`requestSubmit()`) commits on the form's `submit` event, before anything
-  on the form reads the value.
+  on the form reads the value. A controlled field in a plain form still sends the
+  value its owner holds, since the owner renders after that event: by design,
+  or a value the owner refuses would be sent. In UniAria's Form it sends the
+  typed one.
 - **Reset.** On the form's `reset` event (skipped when any listener cancels it) the
   value goes back to its default as TextField's does: an uncontrolled field
   follows `defaultValue` again (empty without one), and a controlled one asks
