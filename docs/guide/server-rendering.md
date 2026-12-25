@@ -110,9 +110,11 @@ These start from their default again:
 - A select and a tag field on a page from the server. Their hidden `<select>` has no
   options in the HTML.
 - In a slider with two thumbs, one that was past the other's default stops there.
-- A group of radios or checkboxes, or a [Field](../components/field.mdx) around a
-  native control, whose values came back before React or Vue started
-  ([#595](https://github.com/tenphi/uniaria/issues/595)).
+- Values that came back before React or Vue started
+  ([#595](https://github.com/tenphi/uniaria/issues/595)), which is usual on a page
+  with one module script: in a group of radios or checkboxes, in a
+  [Field](../components/field.mdx) around a native control, and in several controlled
+  fields that write one state object, where only the last one stays.
 
 If a custom element's script can run after the page has loaded, write the `name` on
 its inner input too: the browser finds the control by it.

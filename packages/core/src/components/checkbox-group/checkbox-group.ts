@@ -299,6 +299,8 @@ export const checkboxGroup = defineBehavior({
         return canAsk;
       },
       write: () => undefined,
+      // The group may hold other fields too.
+      owns: (changed) => children().some(({ input }) => input() === changed),
     });
     /** The values a parent counts: `allValues`, else its checkboxes'. */
     const childValues = (): readonly string[] => {

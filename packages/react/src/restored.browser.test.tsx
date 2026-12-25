@@ -270,6 +270,95 @@ it('a slow owner is waited for, one that refuses not for long, and what a person
   expect(changes.last).toBe('old after old');
 });
 
+it.each([false, true])(
+  'a field that another one wrote is waited for too (a callback throws: %s)',
+  async (isThrowing) => {
+    const onError = vi.fn((event: ErrorEvent) => event.preventDefault());
+    window.addEventListener('error', onError);
+    let held = {};
+    function Article() {
+      const [form, setForm] = useState({ title: '', slug: '', city: '' });
+      held = form;
+      return (['title', 'slug', 'city'] as const).map((name) => (
+        <Name
+          key={name}
+          value={form[name]}
+          onValueChange={(value) => {
+            const own = { ...form, [name]: value };
+            setForm(name === 'title' ? { ...own, slug: 'made-up' } : own);
+            if (isThrowing) throw new Error('a consumer threw');
+          }}
+        />
+      ));
+    }
+    const page = await hydrateEarly(<Article />);
+    await page.restore(() => {
+      ['Title', 'own', 'City'].forEach((text, index) => {
+        page.inputs[index]!.value = text;
+      });
+    });
+    await new Promise((resolve) => setTimeout(resolve, 350));
+    window.removeEventListener('error', onError);
+    expect(held).toEqual({ title: 'Title', slug: 'own', city: 'City' });
+    expect(onError).toHaveBeenCalledTimes(isThrowing ? 3 : 0);
+  },
+);
+
+it('an owner that refuses stops nobody while the clock stands still', async () => {
+  const now = vi.spyOn(Date, 'now').mockReturnValue(1);
+  const onLast = vi.fn();
+  const page = await hydrateEarly(
+    <>
+      <Name value="fixed" />
+      <Name onValueChange={onLast} />
+    </>,
+  );
+  await page.restore(() => {
+    for (const input of page.inputs) input.value = 'old';
+  });
+  await new Promise((resolve) => setTimeout(resolve, 200));
+  now.mockRestore();
+  expect(page.inputs.map((input) => input.value)).toEqual(['fixed', 'old']);
+  expect(onLast).toHaveBeenCalledOnce();
+});
+
+it('text typed inside a group leaves its ticks alone', async () => {
+  function Topics() {
+    const [value, setValue] = useState<readonly string[]>([]);
+    const group = useCheckboxGroup({ value, onValueChange: setValue });
+    return (
+      <OwnerProvider owner={group}>
+        <div {...group.parts.root}>
+          <Channel value="mail" />
+          <Channel value="sms" />
+          <Name />
+        </div>
+      </OwnerProvider>
+    );
+  }
+  const page = await hydrateEarly(
+    <>
+      <Name value="fixed" />
+      <Topics />
+    </>,
+  );
+  const [first, mail, , other] = page.inputs;
+  await page.restore(
+    () => {
+      first!.value = 'old';
+      mail!.checked = true;
+    },
+    () =>
+      setTimeout(() => {
+        other!.value = 'else';
+        other!.dispatchEvent(new InputEvent('input', { bubbles: true }));
+      }, 20),
+  );
+  await new Promise((resolve) => setTimeout(resolve, 200));
+  expect(mail!.checked).toBe(true);
+  expect(other!.value).toBe('else');
+});
+
 it('a callback that writes another field keeps what that one held', async () => {
   function Pair() {
     const [name, setName] = useState('');

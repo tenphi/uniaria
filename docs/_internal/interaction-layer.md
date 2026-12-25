@@ -421,7 +421,9 @@ controlled one whose owner hasn't answered holds the next ones back, for 100 ms
 at most, or the fields of one state object would each write over the last one's
 change: React rendered later than two nested timeouts in 1 of 600 Backs at a
 sixth of the speed. A field that a person changes meanwhile, told by its
-`input` or `change`, is left alone. A value that changed between
+`input` or `change`, is left alone. A Select's option, a tag, a slider, a clear
+button and Reset fire neither, so one used in that tenth of a second is
+overwritten. A value that changed between
 `DOMContentLoaded` and the read wins too. A form checks what came back
 without announcing the errors. The browser saves no
 control with `autocomplete="off"` and no hidden input (measured, #586). With a

@@ -213,6 +213,42 @@ it('a tag field drops the values its hidden select lost', async () => {
   expect(page.submitted()).toEqual(['ana']);
 });
 
+it('a tag field that a person types into while it waits sends what it shows', async () => {
+  const page = await loadingPage(
+    `<form>${text().replace('"field"', '"first"')}<uni-tag-field><div data-uni="tag-field">
+      <label data-element="Label">To</label>
+      <div data-element="Wrapper"><input data-element="Input" /></div>
+      <div data-element="TagList">${['ana', 'bo']
+        .map(
+          (key) => `<div data-element="Tag" data-key="${key}">
+            <div data-element="TagCell" data-key="${key}">${key}</div></div>`,
+        )
+        .join('')}</div>
+      <select data-element="HiddenSelect" name="field"></select></div></uni-tag-field></form>`,
+  );
+  // Its owner refuses, so the tag field waits.
+  const first = page.control<Host>('uni-text-field');
+  first.value = 'fixed';
+  await settle();
+  const hidden = page.control<HTMLSelectElement>('select');
+  const typed = page.control('uni-tag-field input');
+  await page.restore(
+    () => {
+      first.querySelector('input')!.value = 'old';
+      hidden.options[1]!.selected = false;
+    },
+    () =>
+      setTimeout(() => {
+        typed.value = 'c';
+        typed.dispatchEvent(new InputEvent('input', { bubbles: true }));
+      }, 20),
+  );
+  await new Promise((resolve) => setTimeout(resolve, 150));
+  const { value } = page.control<Host>('uni-tag-field');
+  expect(value).toEqual(['ana', 'bo']);
+  expect(page.submitted()).toEqual(value);
+});
+
 it('a field around a native control holds what it holds', async () => {
   const page = await loadingPage(
     `<uni-field name="field"><div data-uni="field"><label data-element="Label">Plan</label>

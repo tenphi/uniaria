@@ -115,9 +115,13 @@ function settleAll(
       if (!isAsking || queue.length === 0) continue;
       if (!isListening) listen('addEventListener');
       isListening = true;
-      const end = Date.now() + ANSWER_TIME;
+      // Not by the clock, which a test may have stopped.
+      let isLate = false;
+      setTimeout(() => {
+        isLate = true;
+      }, ANSWER_TIME);
       const look = () =>
-        attempt(isAsking) && Date.now() < end ? afterTwoTimeouts(look) : next();
+        !isLate && attempt(isAsking) ? afterTwoTimeouts(look) : next();
       afterTwoTimeouts(look);
       return;
     }
@@ -219,15 +223,22 @@ export function followRestored<Held>(
         return (touched) => {
           // Gone, or changed by the person, while another's owner answered.
           if (!isFollowing) return undefined;
-          if ([...touched].some((changed) => owns(changed))) return undefined;
-          let hasAsked = false;
-          ctx.batch(() => {
-            if (hasChanged) write();
-            else hasAsked = take(now);
-          });
+          if (hasChanged || [...touched].some((changed) => owns(changed))) {
+            ctx.batch(write);
+            return undefined;
+          }
+          // Another field's callback may have changed it since.
+          const asked = JSON.stringify(value());
+          // One that throws may have set its state before.
+          let hasAsked = true;
+          attempt(() =>
+            ctx.batch(() => {
+              hasAsked = take(now);
+            }),
+          );
           if (!hasAsked || !isControlled()) return undefined;
           const isAsking = () =>
-            isFollowing && JSON.stringify(value()) === before;
+            isFollowing && JSON.stringify(value()) === asked;
           return isAsking() ? isAsking : undefined;
         };
       },
