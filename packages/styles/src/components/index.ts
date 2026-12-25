@@ -62,6 +62,7 @@ import {
 } from './popover';
 import { radioStyles } from './radio';
 import { radioGroupStyles } from './radio-group';
+import { ratingStyles } from './rating';
 import { selectStyles } from './select';
 import { sliderStyles } from './slider';
 import { progressStyles } from './progress';
@@ -104,6 +105,7 @@ export const COMPONENTS = {
   radio: { styles: radioStyles },
   'checkbox-group': { styles: checkboxGroupStyles },
   'radio-group': { styles: radioGroupStyles },
+  rating: { styles: ratingStyles },
   field: { styles: fieldStyles },
   fieldset: { styles: fieldsetStyles },
   'text-field': { styles: textFieldStyles },

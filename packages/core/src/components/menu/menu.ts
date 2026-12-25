@@ -63,12 +63,9 @@ import {
   createDescription,
   createFieldsetDisabled,
   createSafeArea,
-  firstFocusable,
-  focusableWalker,
   getSettings,
   isComposing,
   isRtl,
-  lastFocusable,
   mergeHandlers,
   partEffect,
   partElement,
@@ -84,10 +81,12 @@ import type {
   PositionArea,
   PressEvent,
 } from '../../dom';
+import { focusedElementIn } from '../../dom/focusable';
 import { addLongPress } from '../../dom/press';
-import { containingScopeOf } from '../../dom/focus-scope';
+import { tabFrom } from '../../dom/focus-scope';
 import { pinToPoint } from '../../dom/position';
 import { awaitReturn, noteReturn } from '../../dom/return-focus';
+import { containsDeep, deepActiveElement } from '../../dom/shadow';
 import type {
   ActionDetails,
   ChangeDetails,
@@ -392,9 +391,9 @@ export const menu = defineBehavior({
     /** What has focus, unless that is nothing or inside the popup. */
     const focusedOutside = (): HTMLElement | null => {
       const doc = (targetElement() ?? popupElement())?.ownerDocument;
-      const active = doc?.activeElement as HTMLElement | null | undefined;
+      const active = doc && (deepActiveElement(doc) as HTMLElement | null);
       if (!doc || !active || active === doc.body) return null;
-      return popupElement()?.contains(active) ? null : active;
+      return containsDeep(popupElement(), active) ? null : active;
     };
 
     /**
@@ -501,8 +500,10 @@ export const menu = defineBehavior({
       const parent = parentMenu();
       const doc = returnTo.ownerDocument;
       const isLost = () => {
-        const active = doc.activeElement;
-        return active === null || active === doc.body || popup.contains(active);
+        const active = deepActiveElement(doc);
+        return (
+          active === null || active === doc.body || containsDeep(popup, active)
+        );
       };
       if (!isLost()) return;
       const stopAwaiting = awaitReturn(popup);
@@ -525,20 +526,6 @@ export const menu = defineBehavior({
           isPlaced = false;
           list.api.setTabStop(edgeKey(openEdge));
           openEdge = 'first';
-          // Popover moves focus in as its popup shows. One reopened while
-          // still exiting, as a submenu right after the arrow back closed
-          // it and focus went back to its item, stays shown, so focus moves
-          // in here (Focus).
-          if (shouldFocusOnOpen) {
-            ctx.afterFlush(() => {
-              const popup = popupElement();
-              const active = popup?.ownerDocument.activeElement;
-              if (!isOpen.get() || !popup || popup.contains(active ?? null)) {
-                return;
-              }
-              partElement(ctx, 'list')?.focus();
-            });
-          }
         } else {
           isPlaced = false;
           isOpeningPlaced = false;
@@ -762,7 +749,7 @@ export const menu = defineBehavior({
     /** Focuses the trigger without scrolling, unless it has focus. */
     const focusTrigger = () => {
       const trigger = triggerElement();
-      if (trigger && trigger.ownerDocument.activeElement !== trigger) {
+      if (trigger && focusedElementIn(trigger) !== trigger) {
         trigger.focus({ preventScroll: true });
       }
     };
@@ -1166,25 +1153,7 @@ export const menu = defineBehavior({
       close(changeOf('blur', keyEvent));
       // Inside an open dialog or a modal popover, Tab wraps within it, as
       // it would from the closed trigger.
-      const container = containingScopeOf(element);
-      const options = {
-        isTabbable: true,
-        accept: (candidate: Element) => !popup.contains(candidate),
-      };
-      const walker = focusableWalker(
-        container ?? element.ownerDocument.body,
-        options,
-      );
-      walker.currentNode = element;
-      let next = (
-        keyEvent.shiftKey ? walker.previousNode() : walker.nextNode()
-      ) as HTMLElement | null;
-      if (!next && container) {
-        next = keyEvent.shiftKey
-          ? lastFocusable(container, options)
-          : firstFocusable(container, options);
-      }
-      (next ?? element).focus();
+      (tabFrom(element, popup, keyEvent.shiftKey) ?? element).focus();
     };
 
     return {

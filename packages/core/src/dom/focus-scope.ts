@@ -43,6 +43,7 @@ import { isComposing } from './events';
 import {
   firstFocusable,
   focusableWalker,
+  focusedElementIn,
   isFocusable,
   isTabbable,
   lastFocusable,
@@ -50,6 +51,7 @@ import {
 import { modalityTrackerFor } from './modality';
 import { isInPersistentLayerApart } from './persistent-layer';
 import { restoreFocus } from './restore-focus';
+import { containsDeep, deepestActive, hostOf, rootsAround } from './shadow';
 import type { InteractionContext } from './types';
 import { partEffect } from './types';
 
@@ -96,7 +98,7 @@ function registryFor(view: Window): Registry {
 }
 
 const isInScope = (node: Node | null, scope: Scope) =>
-  node !== null && scope.element.contains(node);
+  containsDeep(scope.element, node);
 
 /** `ancestor` is a strict logical ancestor of `scope`. */
 function isAncestor(ancestor: Scope, scope: Scope): boolean {
@@ -131,8 +133,8 @@ export function containingScopeOf(node: Element): HTMLElement | null {
   let found: Scope | null = null;
   for (const scope of registryFor(view).scopes) {
     if (!scope.options.isActive() || !scope.options.shouldContain?.()) continue;
-    if (!scope.element.contains(node)) continue;
-    if (!found || found.element.contains(scope.element)) found = scope;
+    if (!isInScope(node, scope)) continue;
+    if (!found || isInScope(scope.element, found)) found = scope;
   }
   return found?.element ?? null;
 }
@@ -202,13 +204,25 @@ function activate(element: HTMLElement, options: FocusScopeOptions) {
   // placed elsewhere, opened from inside a dialog).
   let parent: Scope | null = null;
   for (const other of registry.scopes) {
-    if (other.element !== element && other.element.contains(element)) {
-      if (!parent || parent.element.contains(other.element)) parent = other;
+    if (other.element !== element && isInScope(element, other)) {
+      if (!parent || isInScope(other.element, parent)) parent = other;
     }
   }
   parent ??= registry.active;
 
-  const previous = document.activeElement as HTMLElement | null;
+  const roots = rootsAround(element);
+  /**
+   * What has focus, in shadow roots too. The scope's own roots are asked
+   * first: from outside, a closed one shows only its host.
+   */
+  const focusedNow = () => {
+    for (const root of roots) {
+      const { activeElement } = root as Document | ShadowRoot;
+      if (activeElement) return deepestActive(activeElement) as HTMLElement;
+    }
+    return null;
+  };
+  const previous = focusedNow();
   const scope: Scope = {
     element,
     parent,
@@ -216,7 +230,7 @@ function activate(element: HTMLElement, options: FocusScopeOptions) {
       shouldRestoreOwn() &&
       previous &&
       previous !== document.body &&
-      !element.contains(previous)
+      !containsDeep(element, previous)
         ? previous
         : null,
     options,
@@ -228,7 +242,7 @@ function activate(element: HTMLElement, options: FocusScopeOptions) {
   let frame = 0;
 
   const onFocusIn = (event: FocusEvent) => {
-    const target = event.target as HTMLElement;
+    const target = event.composedPath()[0] as HTMLElement;
     if (isInPersistentLayerApart(target, [element])) return;
     const { active } = registry;
     const isEntering = !active || isAncestor(active, scope);
@@ -249,7 +263,7 @@ function activate(element: HTMLElement, options: FocusScopeOptions) {
         focusedNode = target;
       }
     } else if (shouldRestoreOwn()) {
-      if (isEntering && isInScope(document.activeElement, scope)) {
+      if (isEntering && isInScope(focusedNow(), scope)) {
         registry.active = scope;
       }
     } else if (isInScope(target, scope)) {
@@ -260,7 +274,7 @@ function activate(element: HTMLElement, options: FocusScopeOptions) {
   };
 
   // Focus lost to the body (a removed element, a press on a backdrop) comes
-  // back after a frame. Reading activeElement rather than relatedTarget lets
+  // back after a frame. Reading what has focus rather than relatedTarget lets
   // a click into an iframe inside the scope through.
   const refocusSoon = (target: HTMLElement | null) => {
     view.cancelAnimationFrame(frame);
@@ -268,7 +282,7 @@ function activate(element: HTMLElement, options: FocusScopeOptions) {
       const modality = modalityTrackerFor(element)?.get() ?? null;
       const isTalkBack =
         (modality === 'virtual' || modality === null) && isAndroidChrome(view);
-      const active = document.activeElement;
+      const active = focusedNow();
       if (
         isTalkBack ||
         !active ||
@@ -291,13 +305,13 @@ function activate(element: HTMLElement, options: FocusScopeOptions) {
   };
 
   const onFocusOut = (event: FocusEvent) => {
-    if (shouldContainOwn()) refocusSoon(event.target as HTMLElement);
+    if (shouldContainOwn()) refocusSoon(event.composedPath()[0] as HTMLElement);
   };
 
   // WebKit fires no focusout when the focused element is removed.
   const observer = new view.MutationObserver(() => {
     if (!shouldContainOwn() || !focusedNode || focusedNode.isConnected) return;
-    const current = document.activeElement;
+    const current = focusedNow();
     if (!current || current === document.body) refocusSoon(focusedNode);
   });
   observer.observe(element, { childList: true, subtree: true });
@@ -305,10 +319,9 @@ function activate(element: HTMLElement, options: FocusScopeOptions) {
   const onContainKey = (event: KeyboardEvent) => {
     if (!isTabNavigation(event) || event.defaultPrevented) return;
     if (!shouldContainOwn() || !shouldContain(registry, scope)) return;
-    const focused = document.activeElement;
-    if (!focused || !isInScope(focused, scope)) return;
+    if (!isInScope(focusedNow(), scope)) return;
     const walker = focusableWalker(element, { isTabbable: true });
-    walker.currentNode = focused;
+    walker.currentNode = focusedElementIn(element)!;
     const next =
       ((event.shiftKey
         ? walker.previousNode()
@@ -331,7 +344,10 @@ function activate(element: HTMLElement, options: FocusScopeOptions) {
       return;
     }
     if (!shouldContain(registry, scope)) return;
-    const focused = document.activeElement as HTMLElement | null;
+    // The walker below sees one tree, so in a shadow root it would pass over
+    // web components: the browser takes Tab from there (#610).
+    if (element.getRootNode() !== document) return;
+    const focused = focusedNow();
     if (!isInChildScope(registry, focused, scope)) return;
     if (!shouldRestore(registry, scope)) return;
     const { body } = document;
@@ -344,9 +360,12 @@ function activate(element: HTMLElement, options: FocusScopeOptions) {
         ? walker.previousNode()
         : walker.nextNode()) as HTMLElement | null;
     const walker = focusableWalker(body, { isTabbable: true });
-    walker.currentNode = focused!;
-    let next = step(walker);
-    if (next && isInChildScope(registry, next, scope)) return;
+    // The walker sees one tree: the scope's, or the one focus is in.
+    const start = isInScope(focused, scope)
+      ? focusedElementIn(element)
+      : focused;
+    walker.currentNode = start!;
+    if (isInChildScope(registry, step(walker), scope)) return;
     const place = options.tabOrigin?.();
     const origin = place?.isConnected ? place : scope.nodeToRestore;
     // Shift+Tab goes back to the element itself, as the Popover API's
@@ -356,10 +375,16 @@ function activate(element: HTMLElement, options: FocusScopeOptions) {
       focus(origin, true);
       return;
     }
-    walker.currentNode = origin;
-    do {
-      next = step(walker);
-    } while (next && isInChildScope(registry, next, scope));
+    // It ends with a shadow root: on from the host then.
+    let next: HTMLElement | null = null;
+    let from: Node | null = origin;
+    while (from && !next) {
+      walker.currentNode = from;
+      do {
+        next = step(walker);
+      } while (isInChildScope(registry, next, scope));
+      from = (from.getRootNode() as Partial<ShadowRoot>).host ?? null;
+    }
     event.preventDefault();
     if (next) focus(next, true);
     // Nothing after the trigger: leave the page if the trigger is in no
@@ -368,28 +393,34 @@ function activate(element: HTMLElement, options: FocusScopeOptions) {
     else focus(origin, true);
   };
 
-  document.addEventListener('focusin', onFocusIn);
+  // Focus that moves inside a shadow root is heard nowhere above it, so every
+  // root from the scope's own up to the document listens.
+  for (const root of roots) {
+    root.addEventListener('focusin', onFocusIn as EventListener);
+  }
   element.addEventListener('focusout', onFocusOut);
   document.addEventListener('keydown', onContainKey);
   document.addEventListener('keydown', onRestoreKey, true);
 
   if (options.shouldAutoFocus?.()) {
     registry.active = scope;
-    if (!element.contains(document.activeElement)) {
+    if (!containsDeep(element, focusedNow())) {
       const first = firstInScope(element);
       if (first) focus(first);
     }
   }
 
   return () => {
-    document.removeEventListener('focusin', onFocusIn);
+    for (const root of roots) {
+      root.removeEventListener('focusin', onFocusIn as EventListener);
+    }
     element.removeEventListener('focusout', onFocusOut);
     document.removeEventListener('keydown', onContainKey);
     document.removeEventListener('keydown', onRestoreKey, true);
     observer.disconnect();
     view.cancelAnimationFrame(frame);
 
-    const active = document.activeElement;
+    const active = focusedNow();
     const isRestoring =
       shouldRestoreOwn() &&
       scope.nodeToRestore !== null &&
@@ -417,9 +448,9 @@ function activate(element: HTMLElement, options: FocusScopeOptions) {
 
     if (!isRestoring) return;
     view.requestAnimationFrame(() => {
-      const current = document.activeElement;
+      const current = focusedNow();
       // Something else took focus on purpose meanwhile.
-      if (current !== document.body && !element.contains(current)) return;
+      if (current !== document.body && !containsDeep(element, current)) return;
       for (const step of path) {
         if (step.nodeToRestore?.isConnected) {
           restoreFocus(step.nodeToRestore, { preventScroll: true });
@@ -436,6 +467,38 @@ function activate(element: HTMLElement, options: FocusScopeOptions) {
       }
     });
   };
+}
+
+/**
+ * Where Tab goes from `element`, past the `popup` opened from it: around the
+ * end of the dialog or modal popover it is in, else on through the page.
+ */
+export function tabFrom(
+  element: HTMLElement,
+  popup: Element,
+  isBackward: boolean,
+): HTMLElement | null {
+  const container = containingScopeOf(element);
+  const options = {
+    isTabbable: true,
+    accept: (candidate: Element) => !popup.contains(candidate),
+  };
+  const walker = focusableWalker(
+    container ?? element.ownerDocument.body,
+    options,
+  );
+  let from: Element | null = element;
+  while (from) {
+    walker.currentNode = from;
+    const next = isBackward ? walker.previousNode() : walker.nextNode();
+    if (next) return next as HTMLElement;
+    // A shadow root ends here: on from its host, up to the container's tree.
+    from = container?.contains(from) ? null : hostOf(from);
+  }
+  if (!container) return null;
+  return isBackward
+    ? lastFocusable(container, options)
+    : firstFocusable(container, options);
 }
 
 /** Runs a focus scope on a part while `isActive()` holds. */

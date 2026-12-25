@@ -1,0 +1,414 @@
+---
+title: Rating
+description: Stars a person rates with, whole or in halves, and an average shown as one image, with the preview under the mouse and no render for it.
+---
+
+import { Preview, Tab, Tabs } from '@tenphi/cookbook/components';
+
+import css from './demos/rating.css?raw';
+import html from './demos/rating.html?raw';
+import javascript from './demos/rating.js?raw';
+
+A person gives one to five stars, or halves. Each star is a native radio button
+underneath, or two for halves, so keys, forms and screen readers work as in a
+[RadioGroup](./radio-group.mdx). The value is a number, and `null` means not
+rated. Read-only, the same component shows an average, such as 4.2.
+
+It follows the WAI-ARIA
+[radio group pattern](https://www.w3.org/WAI/ARIA/apg/patterns/radio/), as the
+APG's [rating example](https://www.w3.org/WAI/ARIA/apg/patterns/radio/examples/radio-rating/)
+does.
+
+<Preview
+  title="Rating"
+  scripts={['/demo/rating.js']}
+  html={html}
+  css={css}
+  javascript={javascript}
+/>
+
+## Usage
+
+<Tabs label="Usage">
+<Tab label="React">
+
+```tsx
+import { ratingValues } from '@uniaria/core/rating';
+import { useRating } from '@uniaria/react/rating';
+
+const STARS = [1, 2, 3, 4, 5];
+
+export function Quality(props: { onRate(value: number | null): void }) {
+  const rating = useRating({
+    name: 'quality',
+    onValueChange: (value) => props.onRate(value),
+  });
+  return (
+    <div {...rating.parts.root}>
+      <span {...rating.parts.label}>Quality</span>
+      <div>
+        {STARS.map((star) => (
+          <span key={star} {...rating.getItemProps('star', String(star))}>
+            {ratingValues(star).map((value) => (
+              <input
+                key={value}
+                {...rating.getItemProps('input', String(value))}
+              />
+            ))}
+          </span>
+        ))}
+        <button {...rating.parts.clear}>×</button>
+      </div>
+    </div>
+  );
+}
+```
+
+</Tab>
+<Tab label="Vue">
+
+```vue
+<script setup lang="ts">
+import { ratingValues } from '@uniaria/core/rating';
+import { useRating } from '@uniaria/vue/rating';
+
+const emit = defineEmits<{ rate: [value: number | null] }>();
+const STARS = [1, 2, 3, 4, 5];
+
+const rating = useRating({
+  name: 'quality',
+  onValueChange: (value) => emit('rate', value),
+});
+</script>
+
+<template>
+  <div v-bind="rating.parts.root">
+    <span v-bind="rating.parts.label">Quality</span>
+    <div>
+      <span
+        v-for="star in STARS"
+        :key="star"
+        v-bind="rating.getItemProps('star', String(star))"
+      >
+        <input
+          v-for="value in ratingValues(star)"
+          :key="value"
+          v-bind="rating.getItemProps('input', String(value))"
+        />
+      </span>
+      <button v-bind="rating.parts.clear">×</button>
+    </div>
+  </div>
+</template>
+```
+
+</Tab>
+<Tab label="HTML">
+
+```html
+<uni-rating id="quality" name="quality">
+  <div data-uni="rating">
+    <span data-element="Label">Quality</span>
+    <div>
+      <span data-element="Star" data-key="1">
+        <input data-element="Input" data-key="1" type="radio" />
+      </span>
+      <span data-element="Star" data-key="2">
+        <input data-element="Input" data-key="2" type="radio" />
+      </span>
+      <span data-element="Star" data-key="3">
+        <input data-element="Input" data-key="3" type="radio" />
+      </span>
+      <span data-element="Star" data-key="4">
+        <input data-element="Input" data-key="4" type="radio" />
+      </span>
+      <span data-element="Star" data-key="5">
+        <input data-element="Input" data-key="5" type="radio" />
+      </span>
+      <button data-element="Clear" type="button">×</button>
+    </div>
+  </div>
+</uni-rating>
+
+<script type="module">
+  import '@uniaria/elements/rating';
+
+  document
+    .querySelector('#quality')
+    .addEventListener('valuechange', (event) => {
+      console.log('Rated', event.detail);
+    });
+</script>
+```
+
+</Tab>
+</Tabs>
+
+A star's key is its number, from `"1"`. A radio's key is its value.
+
+In a custom element, `checked` on a radio gives the default, as in a
+[RadioGroup](./radio-group.mdx). `default-value` wins over it.
+
+### Half stars
+
+Set `step` to `0.5` and give each star two radios. `ratingValues(3, 0.5)` gives
+their keys: `[2.5, 3]`. UniAria lays each over its half, and swaps them in a
+right-to-left page.
+
+A half is half as wide a target. For the 24 pixels WCAG asks for, make a star 48
+pixels wide.
+
+### Taking a rating back
+
+Render the `clear` part, and a person can take the rating back with it, or with
+Backspace or Delete on a star. It is hidden while there is nothing to clear. A
+screen reader hears "No rating".
+
+Without the part, the keys do nothing, since nobody could tell that they do.
+
+### An average
+
+`isReadOnly` turns the rating into one image, named by its label and the value:
+"Average 4.2 out of 5 stars". It takes no focus and submits nothing, and you can
+leave its radios out:
+
+```html
+<uni-rating default-value="4.2" readonly>
+  <div data-uni="rating" aria-label="4.2 out of 5 stars">
+    <span data-element="Label">Average</span>
+    <div>
+      <span data-element="Star" data-key="1"></span>
+      <span data-element="Star" data-key="2"></span>
+      <span data-element="Star" data-key="3"></span>
+      <span data-element="Star" data-key="4"></span>
+      <span data-element="Star" data-key="5"></span>
+    </div>
+  </div>
+</uni-rating>
+```
+
+Name a rating with its `label` part or `labelledBy`. Read-only replaces an
+`aria-label` on the root, which comes back once the rating can be changed again. One
+that you change or remove once the rating has been read-only may go unnoticed. In
+React and Vue, write it after the root's props.
+
+To let a person change an average, leave `isReadOnly` out: 4.2 then counts as the
+nearest star, 4, until they pick one. Halfway goes up.
+
+### In another language
+
+`getValueText` writes every text: a star's name, the average, and the one for no
+rating. `Intl.PluralRules` picks the plural:
+
+```ts
+const rules = new Intl.PluralRules('pl');
+const words: Record<string, string> = {
+  one: 'gwiazdka',
+  few: 'gwiazdki',
+  many: 'gwiazdek',
+};
+
+useRating({
+  getValueText: (value, { formatted, maxValue, isReadOnly }) => {
+    if (value === null) return 'Brak oceny';
+    if (isReadOnly) return `${formatted} na ${maxValue} gwiazdek`;
+    return `${formatted} ${words[rules.select(value)] ?? 'gwiazdki'}`;
+  },
+});
+```
+
+`formatted` follows the page's language: "4,2" in Polish.
+
+## Anatomy
+
+| Part          | Element              | Notes                                                                                                                                                                                    |
+| ------------- | -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `root`        | any; usually `div`   | The group, around the others. An image while read-only.                                                                                                                                  |
+| `label`       | `span` by default    | As [Field](./field.mdx)'s.                                                                                                                                                               |
+| `star`        | any; usually `span`  | One per star: `getItemProps('star', '3')`, or `data-key="3"` on the element. Render as many as `maxValue`: one above it is `hidden`. Gets `position: relative` and `isolation: isolate`. |
+| `input`       | `input type="radio"` | Inside its star, one or two: `getItemProps('input', '2.5')`. UniAria lays it invisibly over the star.                                                                                    |
+| `clear`       | `button`             | Optional. Takes the rating back.                                                                                                                                                         |
+| `description` | any                  | As Field's.                                                                                                                                                                              |
+| `error`       | any                  | As Field's error: hidden until `isInvalid`.                                                                                                                                              |
+| `errorText`   | any, inside `error`  | Optional. In a [Form](./form.mdx), UniAria writes the first error's text here.                                                                                                           |
+
+A part keeps an `id` you give it, and everything that refers to the part
+follows it (see [Ids](../guide/accessibility.md#ids)).
+
+## Props
+
+| Prop                     | Attribute                                                 | Type                         | Default    | Description                                                            |
+| ------------------------ | --------------------------------------------------------- | ---------------------------- | ---------- | ---------------------------------------------------------------------- |
+| `value` / `defaultValue` | `default-value`; the `value` property makes it controlled | `number \| null`             | `null`     | The rating; `null` is not rated.                                       |
+| `maxValue`               | `max-value`                                               | `number`                     | `5`        | How many stars there are.                                              |
+| `step`                   | `step`                                                    | `1 \| 0.5`                   | `1`        | Whole or half stars.                                                   |
+| `isDisabled`             | `disabled`                                                | `boolean`                    | `false`    | Native `disabled` on every radio.                                      |
+| `isReadOnly`             | `readonly`                                                | `boolean`                    | `false`    | One image that shows the value.                                        |
+| `isRequired`             | `required`                                                | `boolean`                    | `false`    | `aria-required="true"` on the group.                                   |
+| `isInvalid`              | `invalid`                                                 | `boolean`                    | —          | `aria-invalid="true"` on the group, and the error shown and announced. |
+| `getValueText`           | — (property only)                                         | `(value, details) => string` | English    | Writes the texts. `details`: `formatted`, `maxValue`, `isReadOnly`.    |
+| `locale`                 | `locale`                                                  | `string`                     | the page's | The language of the number.                                            |
+| `clearLabel`             | `clear-label`                                             | `string`                     | `'Clear'`  | Names the clear button.                                                |
+| `labelElementType`       | — (read from the label's tag)                             | `string`                     | `'span'`   | The label's tag.                                                       |
+| `labelledBy`             | `labelled-by`                                             | `string`                     | —          | More ids that name the group.                                          |
+| `describedBy`            | `described-by`                                            | `string`                     | —          | More ids for `aria-describedby`.                                       |
+
+In a [Form](./form.mdx), it also takes `name`, `form`, `validate` and the rest of
+[Field's props for the form](./form.mdx#field-props-for-the-form). A form keeps an
+average you gave it, such as 4.2, until the person picks a star.
+
+## Events
+
+| Event         | Callback prop   | Detail           | When                                                                                  |
+| ------------- | --------------- | ---------------- | ------------------------------------------------------------------------------------- |
+| `valuechange` | `onValueChange` | `number \| null` | A star was picked, the rating taken back, or a form reset. Never for a value you set. |
+| `focuschange` | `onFocusChange` | `boolean`        | Focus entered or left the stars.                                                      |
+
+`onValueChange` gets `(value, details)`, and `details.cancel()` refuses the
+change, or `preventDefault()` on the element's `valuechange`. Its reasons are `press`,
+`navigation` (a key), `clear`, `reset` and `action` (an agent). See [Why a value changed](../guide/state.md#why-a-value-changed).
+
+## State
+
+| Field            | Type             | Meaning                                                       |
+| ---------------- | ---------------- | ------------------------------------------------------------- |
+| `value`          | `number \| null` | The rating shown: 4 for 4.2, unless read-only.                |
+| `previewValue`   | `number \| null` | The star under the mouse.                                     |
+| `valueText`      | `string`         | The rating's text: "4 stars".                                 |
+| `isDisabled`     | `boolean`        | The `isDisabled` prop, the form's, or a disabled fieldset.    |
+| `isReadOnly`     | `boolean`        | The `isReadOnly` prop, or the form's.                         |
+| `isRequired`     | `boolean`        | The `isRequired` prop.                                        |
+| `isInvalid`      | `boolean`        | The `isInvalid` prop, else in a form whether it holds errors. |
+| `isErrorShown`   | `boolean`        | The error is shown: invalid and not disabled.                 |
+| `isFocusWithin`  | `boolean`        | Focus is on a star.                                           |
+| `isFocusVisible` | `boolean`        | It got there from the keyboard.                               |
+
+Neither a pick nor the preview renders your component. To show a word beside the
+stars, such as "Good", select `previewValue` and `value` with `useRatingState` in
+a small component of its own: it renders as the mouse moves, and the stars don't.
+On the custom element, read `element.instance.getState()`. See
+[State](../guide/state.md).
+
+## Styling
+
+| Attribute or variable                                             | On               | When                                                     |
+| ----------------------------------------------------------------- | ---------------- | -------------------------------------------------------- |
+| `data-uni="rating"`                                               | root             | Always.                                                  |
+| `data-element`                                                    | every other part | Always.                                                  |
+| `--rating-fill`                                                   | a star           | How much of it is lit, from 0 to 1. Follows the preview. |
+| `data-filled`                                                     | a star           | It is lit in full.                                       |
+| `data-focused`, `data-focus-visible`                              | a star, a radio  | Focus is on it, or on one of the star's radios.          |
+| `data-selected`                                                   | a radio          | It is the rating.                                        |
+| `data-previewing`                                                 | every part       | The stars show the one under the mouse, not the rating.  |
+| `data-empty`                                                      | every part       | Not rated.                                               |
+| `data-focus-within`                                               | every part       | Focus is on a star.                                      |
+| `data-disabled`, `data-readonly`, `data-invalid`, `data-required` | every part       | As on every field.                                       |
+
+Cut a lit star at `--rating-fill`, and CSS draws wholes, halves, averages and the
+preview:
+
+```css
+/* The box around the stars, without the gaps that line breaks make. */
+[data-uni='rating'] > div {
+  display: flex;
+  align-items: center;
+}
+[data-uni='rating'] [data-element='Star'] {
+  inline-size: 32px;
+  block-size: 32px;
+}
+/* The radio is invisible, so its star shows the focus. */
+[data-uni='rating'] [data-element='Star'][data-focus-visible] {
+  outline: 2px solid Highlight;
+}
+[data-uni='rating'] [data-element='Star']::before {
+  content: '★';
+  font-size: 28px;
+  color: transparent;
+  background: linear-gradient(
+      to right,
+      goldenrod calc(var(--rating-fill, 0) * 100%),
+      lightgray 0
+    )
+    text;
+}
+[data-uni='rating'] [data-element='Star']:dir(rtl)::before {
+  background-image: linear-gradient(
+    to left,
+    goldenrod calc(var(--rating-fill, 0) * 100%),
+    lightgray 0
+  );
+}
+```
+
+Leave no gap between the stars, or the preview drops in it. In HTML, a line break
+between two of them is a gap, which `display: flex` on the box around them takes out.
+
+That gradient isn't drawn in forced colors: give the stars
+`forced-color-adjust: none` there, and system colors.
+
+UniAria lays each radio over its star, in the server's HTML too, and an inline
+style of yours wins: in React, add it with
+[`mergeProps`](../api/react.md#mergeprops). In a custom element that goes for
+`inset-inline-start`, `top`, `width` and `height`.
+
+A custom element has only your markup until it is defined, so an average shows unlit
+stars until then, unless you write `--rating-fill` on them yourself. The default
+styles lay the radios over the stars; with your own CSS, add:
+
+```css
+[data-uni='rating'] [data-element='Star'] {
+  position: relative;
+  /* Keeps the radios under what lies over the page, such as a sticky header. */
+  isolation: isolate;
+}
+[data-uni='rating'] [data-element='Input'] {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  /* Chromium takes a press on a native radio only in its ellipse. */
+  appearance: none;
+  border-radius: 0;
+}
+```
+
+### Default styles
+
+The optional [`@uniaria/styles`](../guide/default-styles.md) package styles
+every part, as in the demo above. An unlit star is a line, so a lit one differs by
+more than its color, in forced colors too.
+
+## Keyboard
+
+| Key                     | Behavior                                                                       |
+| ----------------------- | ------------------------------------------------------------------------------ |
+| Tab                     | Goes to the chosen star, or to the first one. Then leaves.                     |
+| Arrow Right, Arrow Down | Selects the next star or half. From the last to the first.                     |
+| Arrow Left, Arrow Up    | Selects the previous one.                                                      |
+| Space                   | Selects the star in focus.                                                     |
+| Backspace, Delete       | [Take the rating back](#taking-a-rating-back), when the `clear` part is there. |
+
+In a right-to-left page, Arrow Left and Arrow Right swap.
+
+## Accessibility
+
+- **Each star has a name:** "3 stars, radio button, 3 of 5".
+- **An average is read once.** With radios, VoiceOver stops seven times on the way
+  through it.
+- **Disabled is not read-only.** A disabled rating keeps its radios, disabled.
+- **Agents.** The [agent bridge](../guide/agents.md#components) lists it as
+  `rating`, with `setValue`, and `clear` when the part is there. Read-only, an agent
+  can only read it.
+
+## Compared with other libraries
+
+- **Half stars** are two radios per star, as in UI SDK. Zag has one per star, and
+  the position of the press decides.
+- **Taking it back** is a button and two keys. UI SDK has an option to press the
+  chosen star again, which a double click triggers too.
+- **React Aria** has no rating.

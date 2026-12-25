@@ -653,12 +653,12 @@ instead, and spreading both on the input, doesn't work:
 ### A field of your own
 
 A control UniAria doesn't have gets its label, description, error and form
-binding by composing Field. This star rating is a spin button: the arrows
-change the rating, Home and End go to the ends, and in a form it is required
+binding by composing Field. This spice level is a spin button: the arrows
+change the level, Home and End go to the ends, and in a form it is required
 and submitted under its `name`:
 
 ```ts
-// rating.ts
+// spice-level.ts
 import { defineBehavior, prop } from '@uniaria/core';
 import { mergeHandlers } from '@uniaria/core/dom';
 import type { DomPartProps } from '@uniaria/core/dom';
@@ -667,9 +667,9 @@ import { formLink } from '@uniaria/core/form';
 
 const MAX = 5;
 
-export const rating = defineBehavior({
-  name: 'rating',
-  parts: ['root', 'label', 'stars', 'description', 'error', 'errorText'],
+export const spiceLevel = defineBehavior({
+  name: 'spice-level',
+  parts: ['root', 'label', 'chillies', 'description', 'error', 'errorText'],
   links: [formLink],
   props: {
     name: prop<string | undefined>(undefined, { type: 'string' }),
@@ -684,16 +684,16 @@ export const rating = defineBehavior({
         isRequired: props.isRequired(),
         labelElementType: 'span',
       }),
-      { parts: { control: 'stars' }, links: [formLink] },
+      { parts: { control: 'chillies' }, links: [formLink] },
     );
-    const stars = () => {
+    const chillies = () => {
       const value = labelling.state().value;
       return typeof value === 'number' ? value : 0;
     };
     const onKeyDown = (event: KeyboardEvent) => {
       const next = {
-        ArrowUp: Math.min(stars() + 1, MAX),
-        ArrowDown: Math.max(stars() - 1, 1),
+        ArrowUp: Math.min(chillies() + 1, MAX),
+        ArrowDown: Math.max(chillies() - 1, 1),
         Home: 1,
         End: MAX,
       }[event.key];
@@ -701,16 +701,16 @@ export const rating = defineBehavior({
       event.preventDefault();
       labelling.actions.setValue(next);
     };
-    return { labelling, stars, onKeyDown };
+    return { labelling, chillies, onKeyDown };
   },
   expose: ({ api }) => api.labelling.state(),
   connect: ({ api }) => {
     const { control, ...parts } = api.labelling.connect();
     const own = control as DomPartProps;
-    const count = api.stars();
+    const count = api.chillies();
     return {
       ...parts,
-      stars: {
+      chillies: {
         ...own,
         attrs: {
           ...own.attrs,
@@ -719,9 +719,11 @@ export const rating = defineBehavior({
           'aria-valuemin': '1',
           'aria-valuemax': String(MAX),
           'aria-valuenow': count ? String(count) : undefined,
-          'aria-valuetext': count ? `${count} of ${MAX} stars` : 'No rating',
+          'aria-valuetext': count
+            ? `${count} of ${MAX} chillies`
+            : 'Not chosen',
         },
-        style: { '--stars': String(count) },
+        style: { '--chillies': String(count) },
         on: mergeHandlers(own.on ?? {}, { keydown: api.onKeyDown }),
       },
     };
@@ -730,15 +732,15 @@ export const rating = defineBehavior({
 ```
 
 In React it renders like any field, and inside a form's `OwnerProvider`,
-`<Rating name="score" isRequired />` submits `{ score: 3 }`:
+`<SpiceLevel name="spice" isRequired />` submits `{ spice: 3 }`:
 
 ```tsx
-function Rating(props: { name?: string; isRequired?: boolean }) {
-  const ui = useBehavior(rating, props);
+function SpiceLevel(props: { name?: string; isRequired?: boolean }) {
+  const ui = useBehavior(spiceLevel, props);
   return (
     <div {...ui.parts.root}>
-      <span {...ui.parts.label}>Your rating</span>
-      <div {...ui.parts.stars} />
+      <span {...ui.parts.label}>How spicy?</span>
+      <div {...ui.parts.chillies} />
       <p {...ui.parts.error}>
         <span {...ui.parts.errorText} />
       </p>
@@ -747,18 +749,18 @@ function Rating(props: { name?: string; isRequired?: boolean }) {
 }
 ```
 
-- **Parts.** `{ parts: { control: 'stars' } }` puts Field's control on the
-  spin button. Field's other parts render on the rating's parts of the same
+- **Parts.** `{ parts: { control: 'chillies' } }` puts Field's control on the
+  spin button. Field's other parts render on the spice level's parts of the same
   name; a part you don't render, map to `null`.
 - **The form link.** A composed definition reads only the links its composer
-  passes on, so the rating declares `links: [formLink]` and passes it to
-  Field. Without it, the rating never finds its form.
+  passes on, so the spice level declares `links: [formLink]` and passes it to
+  Field. Without it, the spice level never finds its form.
 - **The value is Field's.** Render it from `labelling.state().value`, the
   form's while bound, and report each change with
   `labelling.actions.setValue()`. Outside a form, Field holds it.
 - **Field's control props.** Merge your attributes and handlers with them,
   as `connect()` does: Field's handlers follow focus, so a form checks the
-  rating when focus leaves it.
+  level when focus leaves it.
 - **The label.** A `<label>` names only a native control, so the label is a
   `<span>` (`labelElementType: 'span'`), linked through `aria-labelledby`.
 - **More of Field.** Declare the other props you need, such as

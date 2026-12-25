@@ -15,6 +15,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { useDialog } from './dialog';
 import { useMenu } from './menu';
 import { usePopover } from './popover';
+import { useSelect } from './select';
 
 let root: Root | undefined;
 let container: HTMLElement;
@@ -326,4 +327,42 @@ describe('focus an action moves to a field stays there (#524)', () => {
     await keyboard.press('Enter');
     await expectInField('option', 'parent');
   });
+});
+
+function Region() {
+  const { parts, getItemProps } = useSelect({ items: FILE });
+  return (
+    <div {...parts.root}>
+      <style>{`@keyframes leave { to { opacity: 0; } }
+        [data-exiting] { animation: leave 400ms; }`}</style>
+      <span {...parts.label}>Region</span>
+      <button {...parts.trigger}>
+        <span {...parts.value} />
+      </button>
+      <div {...parts.popover}>
+        <div {...parts.list}>
+          {FILE.map(({ key, textValue }) => (
+            <div key={key} {...getItemProps('option', key)}>
+              {textValue}
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+it('a select opened again while it plays its exit takes focus again', async () => {
+  render(<Region />);
+  const trigger = container.querySelector('button')!;
+  trigger.focus();
+  await keyboard.press('ArrowDown');
+  await expect.poll(focused).toBe('Rename');
+  await keyboard.press('Escape');
+  await expect.poll(() => document.activeElement).toBe(trigger);
+  expect(container.querySelector('[data-exiting]')).not.toBeNull();
+  await keyboard.press('ArrowDown');
+  await expect.poll(focused).toBe('Rename');
+  await keyboard.press('ArrowDown');
+  expect(focused()).toBe('Share');
 });

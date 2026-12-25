@@ -27,6 +27,7 @@ import { oneTimeCodeField } from '@uniaria/core/one-time-code-field';
 import { popover } from '@uniaria/core/popover';
 import { radio } from '@uniaria/core/radio';
 import { radioGroup } from '@uniaria/core/radio-group';
+import { rating } from '@uniaria/core/rating';
 import { select } from '@uniaria/core/select';
 import { slider } from '@uniaria/core/slider';
 import { progress } from '@uniaria/core/progress';
@@ -67,6 +68,7 @@ const DEFINITIONS: Record<
   radio,
   'checkbox-group': checkboxGroup,
   'radio-group': radioGroup,
+  rating,
   field,
   fieldset,
   'text-field': textField,
@@ -390,6 +392,7 @@ describe('the built CSS', () => {
       '--slider-position',
       // How full a bar is (Progress and Meter spec).
       '--progress-value',
+      '--rating-fill',
       '--meter-value',
       // A disclosure panel's height, which UniAria measures (Disclosure spec).
       '--panel-height',

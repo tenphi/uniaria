@@ -47,6 +47,7 @@ a `<uni-number-field>` without a label part is the number input.
 | `@uniaria/elements/checkbox-group`      | `<uni-checkbox-group>`      | `UniCheckboxGroup`    |
 | `@uniaria/elements/switch`              | `<uni-switch>`              | `UniSwitch`           |
 | `@uniaria/elements/radio-group`         | `<uni-radio-group>`         | `UniRadioGroup`       |
+| `@uniaria/elements/rating`              | `<uni-rating>`              | `UniRating`           |
 | `@uniaria/elements/radio`               | `<uni-radio>`               | `UniRadio`            |
 | `@uniaria/elements/dialog`              | `<uni-dialog>`              | `UniDialog`           |
 | `@uniaria/elements/drawer`              | `<uni-drawer>`              | `UniDrawer`           |

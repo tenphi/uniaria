@@ -169,7 +169,8 @@ and these are the only members of it consumers may call. They are
   `data-exiting`, off the layer stack (Escape and presses go to what's below),
   focus no longer contained, the page exposed again. When its animations end,
   UniAria calls `hidePopover()` and restores focus. Reopening while closing
-  cancels it.
+  cancels it, and moves focus inside as any opening does, when it went out
+  meanwhile.
 - **Controlled.** A dismissal, the trigger or the close part only reports
   `dismiss` and `openChange(false)`; the popover stays open until the
   consumer sets `isOpen` to `false`.

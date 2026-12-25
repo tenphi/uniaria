@@ -23,6 +23,7 @@ const entries = {
   '@uniaria/core/switch': () => import('./components/switch/index'),
   '@uniaria/core/radio': () => import('./components/radio/index'),
   '@uniaria/core/radio-group': () => import('./components/radio-group/index'),
+  '@uniaria/core/rating': () => import('./components/rating/index'),
   '@uniaria/core/dialog': () => import('./components/dialog/index'),
   '@uniaria/core/drawer': () => import('./components/drawer/index'),
   '@uniaria/core/popover': () => import('./components/popover/index'),

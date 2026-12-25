@@ -20,6 +20,7 @@ const entries = {
   '@uniaria/react/switch': () => import('./switch'),
   '@uniaria/react/radio': () => import('./radio'),
   '@uniaria/react/radio-group': () => import('./radio-group'),
+  '@uniaria/react/rating': () => import('./rating'),
   '@uniaria/react/dialog': () => import('./dialog'),
   '@uniaria/react/drawer': () => import('./drawer'),
   '@uniaria/react/popover': () => import('./popover'),
