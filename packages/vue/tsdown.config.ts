@@ -19,6 +19,7 @@ export default defineConfig({
     switch: 'src/switch.ts',
     radio: 'src/radio.ts',
     'radio-group': 'src/radio-group.ts',
+    rating: 'src/rating.ts',
     dialog: 'src/dialog.ts',
     drawer: 'src/drawer.ts',
     popover: 'src/popover.ts',

@@ -562,64 +562,77 @@ it('after a real Back, fields report and send what their controls show, before t
   check();
 });
 
-it('a radio comes back in a form whose group has a default of its own', async () => {
-  function Plan({ value }: { readonly value: string }) {
-    const { parts } = useRadio({ value });
-    return (
-      <label {...parts.root}>
-        <input {...parts.input} />
-        <span {...parts.label}>{value}</span>
-      </label>
+it.each([
+  ['', false],
+  [', in StrictMode', true],
+])(
+  'a radio comes back in a form whose group has a default%s',
+  async (_name, isStrict) => {
+    function Plan({ value }: { readonly value: string }) {
+      const { parts } = useRadio({ value });
+      return (
+        <label {...parts.root}>
+          <input {...parts.input} />
+          <span {...parts.label}>{value}</span>
+        </label>
+      );
+    }
+    function Plans() {
+      const group = useRadioGroup({ name: 'plan', defaultValue: 'free' });
+      return (
+        <OwnerProvider owner={group}>
+          <div {...group.parts.root}>
+            <span {...group.parts.label}>Plan</span>
+            <Plan value="free" />
+            <Plan value="pro" />
+          </div>
+        </OwnerProvider>
+      );
+    }
+    let form!: FormHandle;
+    function App() {
+      form = useForm({});
+      // The browser's own task, before the second of UniAria's two timeouts.
+      useLayoutEffect(() => {
+        setTimeout(() => {
+          const pro = document.querySelectorAll('input')[1]!;
+          pro.checked = true;
+        });
+      }, []);
+      return (
+        <OwnerProvider owner={form}>
+          <form {...form.parts.root}>
+            <Plans />
+          </form>
+        </OwnerProvider>
+      );
+    }
+    // Hydrated after `DOMContentLoaded`, just before the values come back.
+    comeBack();
+    vi.spyOn(document, 'readyState', 'get').mockReturnValue('interactive');
+    vi.spyOn(performance, 'getEntriesByType').mockReturnValue([
+      {
+        type: 'back_forward',
+        domContentLoadedEventStart: 1,
+        loadEventEnd: 0,
+      } as unknown as PerformanceEntry,
+    ]);
+    const app = isStrict ? (
+      <StrictMode>
+        <App />
+      </StrictMode>
+    ) : (
+      <App />
     );
-  }
-  function Plans() {
-    const group = useRadioGroup({ name: 'plan', defaultValue: 'free' });
-    return (
-      <OwnerProvider owner={group}>
-        <div {...group.parts.root}>
-          <span {...group.parts.label}>Plan</span>
-          <Plan value="free" />
-          <Plan value="pro" />
-        </div>
-      </OwnerProvider>
-    );
-  }
-  let form!: FormHandle;
-  function App() {
-    form = useForm({});
-    // The browser's own task, before the second of UniAria's two timeouts.
-    useLayoutEffect(() => {
-      setTimeout(() => {
-        const pro = document.querySelectorAll('input')[1]!;
-        pro.checked = true;
-      });
-    }, []);
-    return (
-      <OwnerProvider owner={form}>
-        <form {...form.parts.root}>
-          <Plans />
-        </form>
-      </OwnerProvider>
-    );
-  }
-  // Hydrated after `DOMContentLoaded`, just before the values come back.
-  comeBack();
-  vi.spyOn(document, 'readyState', 'get').mockReturnValue('interactive');
-  vi.spyOn(performance, 'getEntriesByType').mockReturnValue([
-    {
-      type: 'back_forward',
-      domContentLoadedEventStart: 1,
-      loadEventEnd: 0,
-    } as unknown as PerformanceEntry,
-  ]);
-  const page = countStarts(<App />);
-  const container = document.createElement('main');
-  container.innerHTML = renderToString(page);
-  document.body.append(container);
-  root = hydrateRoot(container, page);
-  await hydrated(page);
-  await settle();
-  const inputs = [...container.querySelectorAll('input')];
-  expect(inputs.map((input) => input.checked)).toEqual([false, true]);
-  expect(form.instance.getState().values).toEqual({ plan: 'pro' });
-});
+    const page = countStarts(app);
+    const container = document.createElement('main');
+    container.innerHTML = renderToString(page);
+    document.body.append(container);
+    root = hydrateRoot(container, page);
+    await hydrated(page);
+    await settle();
+    const inputs = [...container.querySelectorAll('input')];
+    expect(inputs.map((input) => input.checked)).toEqual([false, true]);
+    expect(form.instance.getState().values).toEqual({ plan: 'pro' });
+  },
+);

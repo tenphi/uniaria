@@ -11,6 +11,7 @@
  * `triggerDescription`, `triggerFrame` and `triggerExtras` (items spec).
  */
 
+import { settleFocus } from '../../dom/focusable';
 import {
   changeOf,
   createFocusScope,
@@ -26,9 +27,10 @@ import {
   warn,
 } from '../../dom';
 import type { DomPartProps, PressEvent } from '../../dom';
-import { settleFocus } from '../../dom/focusable';
 import { settleEscape } from '../../dom/layers';
+import { dialogsAround } from '../../dom/modal-dialogs';
 import { focusOrigin, noteReturn, returnFocus } from '../../dom/return-focus';
+import { containsDeep, deepActiveElement } from '../../dom/shadow';
 import type { ChangeOptions, PartProps } from '../../runtime';
 import {
   bindable,
@@ -332,7 +334,7 @@ export const dialog = defineBehavior({
         const isFromKey = keyOrigin === before;
         keyOrigin = undefined;
         // A dialog opened from inside another returns focus there at last.
-        const below = before?.closest('dialog');
+        const below = before && dialogsAround(before)[0];
         let isClosedByBrowser = false;
         const show = () => {
           isClosedByBrowser = false;
@@ -410,14 +412,14 @@ export const dialog = defineBehavior({
           release();
           const isRemoved = !element.isConnected && isShown() && !isStopping;
           // Read before `close()`, which moves focus itself.
-          const active = document.activeElement;
+          const active = deepActiveElement(document);
           const triggerElement = partElement(ctx, 'trigger');
           // Where the browser's own close put focus is no handoff.
           const isHandedOff =
             active !== null &&
             active !== document.body &&
-            !element.contains(active) &&
-            !triggerElement?.contains(active) &&
+            !containsDeep(element, active) &&
+            !containsDeep(triggerElement, active) &&
             !(isClosedByBrowser && active === before);
           if (element.open) element.close(returnValue);
           keyOrigin = undefined;

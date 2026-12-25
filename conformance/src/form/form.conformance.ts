@@ -55,6 +55,8 @@ const PHASE_51 = { phase: 51 } as const;
 const PHASE_52 = { phase: 52 } as const;
 /** A value that is only too short yet waits for the blur (#590). */
 const PHASE_67 = { phase: 67 } as const;
+/** A submit by code sends what is still being typed (#603). */
+const PHASE_68 = { phase: 68 } as const;
 
 const EVENTS = ['submitted', 'submitFailed', 'valuesChange'];
 
@@ -144,6 +146,32 @@ function numberField(
         h('button', { part: 'increment' }, '+'),
       ),
       h('input', { part: 'hiddenInput' }),
+      fieldError(),
+    ),
+  );
+}
+
+/** A DateField or a DatePicker in English, with its segments. */
+function dateField(
+  key: string,
+  component: 'date-field' | 'date-picker' = 'date-field',
+): TemplateComponent {
+  return nested(
+    component,
+    { name: key, locale: 'en-US' },
+    h(
+      'div',
+      { part: 'root', 'data-field': key },
+      h('span', { part: 'label' }, 'Due date'),
+      h(
+        'div',
+        { part: 'wrapper' },
+        ...['0', '1', '2'].flatMap((index) => [
+          h('input', { part: 'segment', 'data-key': index }),
+          h('span', { part: 'separator', 'data-key': index }),
+        ]),
+      ),
+      h('input', { part: 'hiddenInput', type: 'hidden' }),
       fieldError(),
     ),
   );
@@ -2093,6 +2121,75 @@ export const formConformance = defineConformance<FormProps, FormState>(
           expect(calls).toHaveLength(1);
         },
         PHASE,
+      );
+
+      scenario(
+        'a submit by code sends the number and the dates still being typed; an autosave leaves them',
+        async ({ mount, keyboard }) => {
+          const { calls, handleSubmit } = recorder();
+          const mounted = await mount({
+            template: signUp([
+              numberField('quantity', 'Quantity', { isRequired: true }),
+              dateField('due'),
+              dateField('start', 'date-picker'),
+            ]),
+            props: { handleSubmit, defaultValues: { due: '2026-04-05' } },
+          });
+          const segment = (key: string, index: number) =>
+            document.querySelectorAll<HTMLInputElement>(
+              `[data-field="${key}"] input:not([type="hidden"])`,
+            )[index]!;
+          const quantity = controlOf(mounted, 'quantity') as HTMLInputElement;
+
+          // An autosave, which moves no focus: the typing goes on.
+          await focusEnd(keyboard, quantity);
+          await typeText(keyboard, '1.');
+          expect(
+            await mounted.call('submit', { shouldFocus: false }),
+          ).toMatchObject({ status: 'invalid' });
+          expect(quantity.value).toBe('1.');
+          await typeText(keyboard, '5');
+          expect(await mounted.call('submit')).toMatchObject({
+            status: 'submitted',
+          });
+          expect(document.activeElement).toBe(quantity);
+          expect(calls.at(-1)!.values).toMatchObject({ quantity: 1.5 });
+
+          // The year is only half typed for a year of four digits.
+          segment('due', 2).focus();
+          await typeText(keyboard, '31');
+          expect(await mounted.call('submit')).toMatchObject({
+            status: 'submitted',
+          });
+          expect(calls.at(-1)!.values).toMatchObject({ due: '2031-04-05' });
+
+          segment('start', 0).focus();
+          await typeText(keyboard, '122526');
+          expect(await mounted.call('submit')).toMatchObject({
+            status: 'submitted',
+          });
+          expect(calls.at(-1)!.values).toMatchObject({ start: '2026-12-25' });
+        },
+        PHASE_68,
+      );
+
+      scenario(
+        'requestSubmit() sends the number still being typed',
+        async ({ mount, keyboard }) => {
+          const { calls, handleSubmit } = recorder();
+          const mounted = await mount({
+            template: signUp([numberField('quantity', 'Quantity')]),
+            props: { handleSubmit, defaultValues: { quantity: 5 } },
+          });
+          const quantity = controlOf(mounted, 'quantity') as HTMLInputElement;
+          quantity.focus();
+          quantity.select();
+          await typeText(keyboard, '12');
+          quantity.form!.requestSubmit();
+          await expect.poll(() => calls.length).toBe(1);
+          expect(calls[0]!.values).toMatchObject({ quantity: 12 });
+        },
+        PHASE_68,
       );
 
       scenario(

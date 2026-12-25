@@ -20,6 +20,7 @@ import { numberInput } from '../components/number-input/number-input';
 import { popover } from '../components/popover/popover';
 import { radio } from '../components/radio/radio';
 import { radioGroup } from '../components/radio-group/radio-group';
+import { rating } from '../components/rating/rating';
 import { select } from '../components/select/select';
 import { slider } from '../components/slider/slider';
 import { progress } from '../components/progress/progress';
@@ -108,6 +109,7 @@ describe('each surface declares the protocol the spec lists', () => {
     [tabs, 'tabs', ['value'], ['setValue']],
     [slider, 'slider', ['value', 'min', 'max', 'step'], ['setValue']],
     [oneTimeCodeField, 'otp-input', ['value'], ['setValue', 'clear']],
+    [rating, 'rating', ['value', 'max'], ['setValue', 'clear']],
     [progress, 'progress', ['value', 'min', 'max', 'text'], []],
     [meter, 'meter', ['value', 'min', 'max', 'text'], []],
     [

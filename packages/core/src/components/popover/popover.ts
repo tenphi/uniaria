@@ -62,7 +62,9 @@ import type {
   PositionArea,
   PressEvent,
 } from '../../dom';
+import { focusedElementIn, holdsFocus } from '../../dom/focusable';
 import { focusOrigin, noteReturn, returnFocus } from '../../dom/return-focus';
+import { containsDeep, deepActiveElement } from '../../dom/shadow';
 import type { ChangeOptions, PartProps } from '../../runtime';
 import { bindable, defineBehavior, event, prop } from '../../runtime';
 import { NO_ITEM_PARTS, TRIGGER_PARTS, button } from '../button/button';
@@ -296,6 +298,10 @@ export const popover = defineBehavior({
     // Where Tab out of a non-modal one goes on from, when a composer opens
     // it with focus elsewhere than on its trigger (`tabOutFrom()`).
     let tabOrigin: (() => HTMLElement | null) | undefined;
+    // Where focus was as it opened, or as it opened again while it closed: a
+    // popover several buttons share goes back to the one that opened it.
+    let cameFrom: HTMLElement | null = null;
+    let isReopened = false;
     const isModal = () => !props.isNonModal() && !isNested();
 
     const trigger = ctx.use(
@@ -402,10 +408,12 @@ export const popover = defineBehavior({
         !isOpenNow() &&
         root.matches(':popover-open')
       ) {
-        const active = root.ownerDocument.activeElement as HTMLElement | null;
+        const active = deepActiveElement(
+          root.ownerDocument,
+        ) as HTMLElement | null;
         shownAtStart = {
           root,
-          focused: active && root.contains(active) ? active : null,
+          focused: containsDeep(root, active) ? active : null,
         };
       }
       return () => {
@@ -430,7 +438,7 @@ export const popover = defineBehavior({
         // Nothing opens it: the binder removed its `popover`, which hid it
         // and moved focus out, and it shows again as content.
         const { focused } = shown;
-        if (focused?.isConnected && root.contains(focused)) {
+        if (focused?.isConnected && containsDeep(root, focused)) {
           focused.focus({ preventScroll: true });
         }
         return;
@@ -464,7 +472,7 @@ export const popover = defineBehavior({
       shouldContain: () =>
         isModal() && isOpenNow() && !mayFocusLeave && !layer.isClosingPress(),
       shouldRestoreFocus: () => !isModal() && !isNested() && isOpenNow(),
-      tabOrigin: () => tabOrigin?.() ?? null,
+      tabOrigin: () => tabOrigin?.() ?? (isReopened ? cameFrom : null),
     });
     // Off the stack while exiting: Escape and presses go to what's below.
     const layer = createLayer(ctx, {
@@ -620,13 +628,15 @@ export const popover = defineBehavior({
     ctx.watch(props.isInline, (isInline) => {
       const root = partElement(ctx, 'root');
       const document = root?.ownerDocument;
-      const active = document?.activeElement as HTMLElement | null | undefined;
-      const focused = root && active && root.contains(active) ? active : null;
+      const active = document && deepActiveElement(document);
+      const focused = containsDeep(root, active)
+        ? (active as HTMLElement)
+        : null;
       if (isInline && isOpen.get()) isOpen.set(false);
       if (!focused) return;
       ctx.afterFlush(() => {
         if (isInline) {
-          if (focused.isConnected && document?.activeElement !== focused) {
+          if (focused.isConnected && focusedElementIn(focused) !== focused) {
             focused.focus({ preventScroll: true });
           }
           return;
@@ -643,7 +653,8 @@ export const popover = defineBehavior({
         const document = root.ownerDocument;
         const view = document.defaultView;
         if (!view || !root.isConnected) return;
-        const before = focusOrigin(document);
+        cameFrom = focusOrigin(document);
+        isReopened = false;
         const isNative = supportsPopover(view);
         if (isNative) {
           toggleItself(() => {
@@ -666,7 +677,7 @@ export const popover = defineBehavior({
         // element, as Select's, needn't.
         const focused = focusAtStart;
         focusAtStart = null;
-        if (focused?.isConnected && root.contains(focused)) {
+        if (focused?.isConnected && containsDeep(root, focused)) {
           focused.focus({ preventScroll: true });
         } else if (props.shouldFocusOnOpen()) {
           focusInside(root);
@@ -680,22 +691,23 @@ export const popover = defineBehavior({
           clearTimeout(checks);
           const isRemoved = !root.isConnected && isShown() && !isStopping;
           // Read before hiding, which drops focus inside to the body.
-          const active = document.activeElement;
+          const active = deepActiveElement(document);
           const trigger = triggerElement();
           const invoker = openedBy;
           openedBy = null;
           const isHandedOff =
             active !== null &&
             active !== document.body &&
-            !root.contains(active) &&
-            !trigger?.contains(active) &&
-            !invoker?.contains(active);
+            !containsDeep(root, active) &&
+            !containsDeep(trigger, active) &&
+            !containsDeep(invoker, active);
           if (isNative && root.matches(':popover-open')) {
             toggleItself(() => root.hidePopover());
           }
           // The invoker that opened it, else the trigger, else where focus
           // was (spec, Focus; native markup spec, Focus).
-          const targets = [invoker, trigger, before];
+          const targets = [invoker, trigger, cameFrom];
+          cameFrom = null;
           const shouldRestore = props.shouldRestoreFocus() && !props.isInline();
           // For what an action in it opened (Focus).
           if (shouldRestore) noteReturn(root, targets);
@@ -720,6 +732,23 @@ export const popover = defineBehavior({
       return () => {
         isStopping = true;
       };
+    });
+    // Opened again while it still exits, it stays shown, so nothing above
+    // runs. Focus may be back outside already: Select and Menu give it back
+    // as the closing starts.
+    ctx.watch(isOpenNow, (isOpening) => {
+      const root = partElement(ctx, 'root');
+      if (!isOpening || !root?.hasAttribute('data-exiting')) return;
+      ctx.afterFlush(() => {
+        if (!isOpenNow() || holdsFocus(root)) return;
+        // Safari focuses no button on a click: the first place stays then.
+        const from = focusOrigin(root.ownerDocument);
+        if (from && from !== root.ownerDocument.body) {
+          cameFrom = from;
+          isReopened = true;
+        }
+        if (props.shouldFocusOnOpen()) focusInside(root);
+      });
     });
 
     // A modal popover hides the page from assistive technology while open

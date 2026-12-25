@@ -16,8 +16,9 @@
  * so every copy of UniAria on a page sees them.
  */
 
-import { isFocusable } from './focusable';
+import { focusedElementIn, isFocusable } from './focusable';
 import { restoreFocus } from './restore-focus';
+import { deepActiveElement, parentAcross } from './shadow';
 
 const RETURN = Symbol.for('@uniaria/return-focus/v1');
 
@@ -28,7 +29,7 @@ export function noteReturn(root: Element, targets: readonly Target[]): void {
   Reflect.set(root, RETURN, targets);
 }
 
-const notedAt = (root: Element) =>
+const notedAt = (root: Node) =>
   Reflect.get(root, RETURN) as readonly Target[] | undefined;
 
 /**
@@ -49,7 +50,7 @@ export function awaitReturn(root: Element): () => void {
  * overlay that is about to return focus.
  */
 export function focusOrigin(doc: Document): HTMLElement | null {
-  const active = doc.activeElement as HTMLElement | null;
+  const active = deepActiveElement(doc) as HTMLElement | null;
   if (active && active !== doc.body) return active;
   const view = doc.defaultView;
   const closing = view && (Reflect.get(view, RETURN) as HTMLElement | null);
@@ -58,9 +59,11 @@ export function focusOrigin(doc: Document): HTMLElement | null {
 
 /** The closest closed overlay around `element` that left a note. */
 function closedAround(element: Element): Element | null {
-  let root: Element | null = element;
-  while (root && !notedAt(root)) root = root.parentElement;
-  return root && !root.checkVisibility() ? root : null;
+  let root: Node | null = element;
+  while (root && !notedAt(root)) root = parentAcross(root);
+  return root && !(root as Element).checkVisibility()
+    ? (root as Element)
+    : null;
 }
 
 /**
@@ -75,7 +78,7 @@ export function returnFocus(
     if (!target) continue;
     if (target.isConnected && isFocusable(target)) {
       restoreFocus(target as HTMLElement);
-      if (target.ownerDocument.activeElement === target) return true;
+      if (focusedElementIn(target) === target) return true;
     }
     const root = closedAround(target);
     if (!root || followed.has(root)) continue;

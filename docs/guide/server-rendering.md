@@ -86,7 +86,7 @@ their own callback for it. This covers:
 
 - text typed into a text field, a number field, a combo box, a tag field or a
   command list;
-- a checkbox or a switch turned on or off, and a radio picked;
+- a checkbox or a switch turned on or off, a radio picked, and a star of a rating;
 - a slider moved with the keyboard;
 - what a person picked or typed in a native control in a [Field](../components/field.mdx).
 
@@ -107,8 +107,8 @@ Two things to know when you control the values:
   function. Otherwise each field writes over the last one's change:
   `setForm((form) => ({ ...form, name }))`.
 - **Keep a field in the same place in the tree.** If one field's answer moves another
-  one to a new parent, key or branch, React makes that field anew, and its early text
-  is lost.
+  one to a new parent, key or branch, React and Vue make that field anew, and its early
+  text is lost.
 
 A native control in a Field counts only if Field can tell that the server rendered it:
 by the `id` it gives the control or its label. If the control has an `id` of your own,

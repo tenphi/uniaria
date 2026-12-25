@@ -80,6 +80,11 @@
       "types": "./dist/radio-group.d.ts",
       "default": "./dist/radio-group.js"
     },
+    "./rating": {
+      "uniaria-source": "./src/rating.ts",
+      "types": "./dist/rating.d.ts",
+      "default": "./dist/rating.js"
+    },
     "./dialog": {
       "uniaria-source": "./src/dialog.ts",
       "types": "./dist/dialog.d.ts",

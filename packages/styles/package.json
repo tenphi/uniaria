@@ -47,6 +47,11 @@
       "types": "./dist/radio-group.d.ts",
       "default": "./dist/radio-group.js"
     },
+    "./rating": {
+      "uniaria-source": "./src/components/rating.ts",
+      "types": "./dist/rating.d.ts",
+      "default": "./dist/rating.js"
+    },
     "./field": {
       "uniaria-source": "./src/components/field.ts",
       "types": "./dist/field.d.ts",

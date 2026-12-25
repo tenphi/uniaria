@@ -275,17 +275,23 @@ export function followRestored<Held>(
     },
     () => undefined,
   );
+  // Kept while it stops and starts on the same control, as React's StrictMode
+  // does right after hydration.
+  let noted: HTMLElement | undefined;
+  let written: string | undefined;
+  let before: string | undefined;
+  /** What came back, before the component wrote over it. */
+  let seen: { readonly held: Held } | undefined;
   elementEffect(ctx, element, (control) => {
     const view = control.ownerDocument.defaultView;
     const followers = view && followersOf(view);
     if (!followers) return;
-    let written: string | undefined;
-    let before: string | undefined;
     const shared = sharedOf(view);
-    /** What came back, before the component wrote over it. */
-    let seen: { readonly held: Held } | undefined;
+    if (noted !== control) written = seen = undefined;
+    noted = control;
     const follower: Follower = {
       note() {
+        if (seen) return;
         written = JSON.stringify(held());
         before = JSON.stringify(value());
       },
@@ -321,6 +327,7 @@ export function followRestored<Held>(
     followers.add(follower);
     following = shared;
     return () => {
+      seeAll(shared);
       following = undefined;
       followers.delete(follower);
     };

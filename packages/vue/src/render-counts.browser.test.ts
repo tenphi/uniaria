@@ -16,6 +16,7 @@ import { combobox } from '@uniaria/core/combobox';
 import { commandList } from '@uniaria/core/command-list';
 import { commandPalette } from '@uniaria/core/command-palette';
 import { disclosure } from '@uniaria/core/disclosure';
+import { rating } from '@uniaria/core/rating';
 import { select } from '@uniaria/core/select';
 import { textField } from '@uniaria/core/text-field';
 import { createToastQueue, toastRegion } from '@uniaria/core/toast-region';
@@ -56,6 +57,9 @@ const options = (item: Item, part = 'option') =>
   );
 const click = (selector: string) => (root: HTMLElement) =>
   pointer.click(root.querySelector(selector)!);
+/** A rating's first star, beside its label. */
+const STAR = '[data-element="Star"]:nth-of-type(2)';
+
 const press = (key: string) => () => keyboard.press(key);
 /**
  * A key no component acts on, which shows the focus the mouse hid. A step
@@ -98,6 +102,34 @@ const CASES: Record<string, Case> = {
       ['click', click('input'), 2],
       ['a character', press('a'), 1],
       ['another', press('b'), 1],
+    ],
+  },
+  rating: {
+    definition: rating,
+    render: (parts, item) =>
+      h('div', parts.root, [
+        h('span', parts.label, 'Quality'),
+        ...['1', '2', '3', '4', '5'].map((star) =>
+          h('span', { key: star, ...item('star', star) }, [
+            '★',
+            h('input', item('input', star)),
+          ]),
+        ),
+        h('button', parts.clear, '×'),
+      ]),
+    steps: [
+      ['hover a star', (root) => pointer.move(root.querySelector(STAR)!), 1],
+      // Its focus, then its value.
+      ['click it', click(STAR), 2],
+      // A key would end the preview too.
+      [
+        'leave the stars',
+        (root) => pointer.move(root.querySelector('[data-element="Label"]')!),
+        1,
+      ],
+      ['show focus', showFocus, 1],
+      ['ArrowRight', press('ArrowRight'), 1],
+      ['Backspace', press('Backspace'), 1],
     ],
   },
   select: {

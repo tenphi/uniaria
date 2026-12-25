@@ -43,6 +43,7 @@ const COMPONENTS = {
   switch: 'toggleSwitch',
   radio: 'radio',
   'radio-group': 'radioGroup',
+  rating: 'rating',
   dialog: 'dialog',
   drawer: 'drawer',
   popover: 'popover',

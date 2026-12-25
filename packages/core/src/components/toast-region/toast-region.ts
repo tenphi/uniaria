@@ -64,7 +64,7 @@ import type {
 import { afterFrame } from '../../dom/after-frame';
 import { focusedElementIn } from '../../dom/focusable';
 import { isOpenLayer } from '../../dom/layers';
-import { deepActiveElement } from '../../dom/modal-dialogs';
+import { deepActiveElement } from '../../dom/shadow';
 import { animationsBefore, exitAnimations } from '../../dom/presence';
 import { createPlainItemPress } from '../../dom/press';
 import type { ChangeOptions, ItemPartProps, PartProps } from '../../runtime';

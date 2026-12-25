@@ -84,6 +84,7 @@ import {
   persistentLayersIn,
 } from './persistent-layer';
 import { restoreFocus } from './restore-focus';
+import { deepActiveElement } from './shadow';
 import { supportsPopover } from './support';
 import type { InteractionContext } from './types';
 import { partEffect } from './types';
@@ -556,15 +557,6 @@ function isModalDialogOpen(doc: Document, stack: Stack): boolean {
     doc.querySelector('dialog:modal') !== null ||
     stack.entries.some((entry) => entry.element.matches('dialog:modal'))
   );
-}
-
-/** The focused element, inside any shadow root. */
-function deepActiveElement(doc: Document): Element | null {
-  let active = doc.activeElement;
-  while (active?.shadowRoot?.activeElement) {
-    active = active.shadowRoot.activeElement;
-  }
-  return active;
 }
 
 /**

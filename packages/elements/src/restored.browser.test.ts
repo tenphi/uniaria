@@ -18,6 +18,7 @@ import './form';
 import './number-field';
 import './radio';
 import './radio-group';
+import './rating';
 import './select';
 import './slider';
 import './switch';
@@ -153,6 +154,28 @@ it.each([
     expect(page.host.value).toBe(picked);
     expect(page.submitted()).toEqual([picked]);
     expect(page.changes).toEqual([[picked, 'press']]);
+  },
+);
+
+it.each(['', 'default-value="2"'])(
+  'a rating with "%s" takes the star that was picked',
+  async (attributes) => {
+    const page = await loadingPage(
+      `<uni-rating name="field" ${attributes}><div data-uni="rating">
+        <span data-element="Label">Quality</span>
+        ${[1, 2, 3]
+          .map(
+            (star) => `<span data-element="Star" data-key="${star}">
+              <input data-element="Input" data-key="${star}" type="radio" /></span>`,
+          )
+          .join('')}
+      </div></uni-rating>`,
+    );
+    const input = page.control('input[data-key="3"]');
+    await page.restore(() => (input.checked = true));
+    expect(page.host.value).toBe(3);
+    expect(page.submitted()).toEqual(['3']);
+    expect(page.changes).toEqual([[3, 'press']]);
   },
 );
 

@@ -51,5 +51,6 @@
   "@uniaria/react/command-palette": 45,
   "@uniaria/react/progress": 13.5,
   "@uniaria/react/meter": 13.5,
-  "@uniaria/react/one-time-code-field": 25
+  "@uniaria/react/one-time-code-field": 25,
+  "@uniaria/react/rating": 29
 }

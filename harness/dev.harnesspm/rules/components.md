@@ -121,6 +121,9 @@ value text, which `setValue()` moves without a render.
 OneTimeCodeField joined on 2026-12-24 (owner, its spec), a field with its element
 `<uni-one-time-code-field>`: one native input shown as a slot for each character.
 There is no OneTimeCodeInput, since nothing is built from one.
+Rating joined on 2026-12-24 (owner, its spec), a field with its element
+`<uni-rating>`: stars as radios, in whole or half steps, or one image of an
+average. Its radios are item parts, not Radio instances.
 
 Button also covers navigation (link mode with `href`); there is no separate
 Link component. Field plus a text control is `<Name>Field` (TextField,

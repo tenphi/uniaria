@@ -63,52 +63,53 @@ name in `@uniaria/elements`. TextInput is the native input inside the text
 fields, NumberInput the number input inside NumberField, and DateInput and TimeInput the segments inside DateField and TimeField, for definitions
 and field layouts that compose them.
 
-| Subpath               | Definition            | Element                     | Page                                                                                 |
-| --------------------- | --------------------- | --------------------------- | ------------------------------------------------------------------------------------ |
-| `button`              | `button`              | `<uni-button>`              | [Button](../components/button.mdx)                                                   |
-| `toggle-button`       | `toggleButton`        | `<uni-toggle-button>`       | [ToggleButton](../components/toggle-button.mdx)                                      |
-| `form`                | `form`                | `<uni-form>`                | [Form](../components/form.mdx)                                                       |
-| `field`               | `field`               | `<uni-field>`               | [Field](../components/field.mdx)                                                     |
-| `text-input`          | `textInput`           | None                        | [Custom components](../guide/custom-components.md#build-on-the-controls)             |
-| `text-field`          | `textField`           | `<uni-text-field>`          | [TextField](../components/text-field.mdx)                                            |
-| `number-input`        | `numberInput`         | None                        | [Custom components](../guide/custom-components.md#a-number-in-your-own-field-layout) |
-| `number-field`        | `numberField`         | `<uni-number-field>`        | [NumberField](../components/number-field.mdx)                                        |
-| `one-time-code-field` | `one-time-code-field` | `<uni-one-time-code-field>` | [OneTimeCodeField](../components/one-time-code-field.mdx)                            |
-| `checkbox`            | `checkbox`            | `<uni-checkbox>`            | [Checkbox](../components/checkbox.mdx)                                               |
-| `checkbox-group`      | `checkboxGroup`       | `<uni-checkbox-group>`      | [CheckboxGroup](../components/checkbox-group.mdx)                                    |
-| `switch`              | `toggleSwitch`        | `<uni-switch>`              | [Switch](../components/switch.mdx)                                                   |
-| `radio-group`         | `radioGroup`          | `<uni-radio-group>`         | [RadioGroup](../components/radio-group.mdx)                                          |
-| `radio`               | `radio`               | `<uni-radio>`               | [RadioGroup](../components/radio-group.mdx)                                          |
-| `slider`              | `slider`              | `<uni-slider>`              | [Slider](../components/slider.mdx)                                                   |
-| `progress`            | `progress`            | `<uni-progress>`            | [Progress](../components/progress.mdx)                                               |
-| `meter`               | `meter`               | `<uni-meter>`               | [Meter](../components/meter.mdx)                                                     |
-| `calendar`            | `calendar`            | `<uni-calendar>`            | [Calendar](../components/calendar.mdx)                                               |
-| `date-input`          | `dateInput`           | None                        | [Custom components](../guide/custom-components.md#build-on-the-controls)             |
-| `time-input`          | `timeInput`           | None                        | [Custom components](../guide/custom-components.md#build-on-the-controls)             |
-| `date-field`          | `dateField`           | `<uni-date-field>`          | [DateField](../components/date-field.mdx)                                            |
-| `time-field`          | `timeField`           | `<uni-time-field>`          | [TimeField](../components/time-field.mdx)                                            |
-| `date-picker`         | `datePicker`          | `<uni-date-picker>`         | [DatePicker](../components/date-picker.mdx)                                          |
-| `splitter`            | `splitter`            | `<uni-splitter>`            | [Splitter](../components/splitter.mdx)                                               |
-| `toolbar`             | `toolbar`             | `<uni-toolbar>`             | [Toolbar](../components/toolbar.mdx)                                                 |
-| `disclosure`          | `disclosure`          | `<uni-disclosure>`          | [Disclosure](../components/disclosure.mdx)                                           |
-| `disclosure-group`    | `disclosureGroup`     | `<uni-disclosure-group>`    | [Disclosure](../components/disclosure.mdx)                                           |
-| `dialog`              | `dialog`              | `<uni-dialog>`              | [Dialog](../components/dialog.mdx)                                                   |
-| `drawer`              | `drawer`              | `<uni-drawer>`              | [Drawer](../components/drawer.mdx)                                                   |
-| `popover`             | `popover`             | `<uni-popover>`             | [Popover](../components/popover.mdx)                                                 |
-| `tooltip`             | `tooltip`             | `<uni-tooltip>`             | [Tooltip](../components/tooltip.mdx)                                                 |
-| `toast-region`        | `toastRegion`         | `<uni-toast-region>`        | [ToastRegion](../components/toast-region.mdx)                                        |
-| `listbox`             | `listbox`             | `<uni-listbox>`             | [Listbox](../components/listbox.mdx)                                                 |
-| `autocomplete`        | `autocomplete`        | `<uni-autocomplete>`        | [Autocomplete](../components/autocomplete.mdx)                                       |
-| `select`              | `select`              | `<uni-select>`              | [Select](../components/select.mdx)                                                   |
-| `combobox`            | `combobox`            | `<uni-combobox>`            | [Combobox](../components/combobox.mdx)                                               |
-| `tabs`                | `tabs`                | `<uni-tabs>`                | [Tabs](../components/tabs.mdx)                                                       |
-| `menu-list`           | `menuList`            | `<uni-menu-list>`           | [MenuList](../components/menu-list.mdx)                                              |
-| `menu`                | `menu`                | `<uni-menu>`                | [Menu](../components/menu.mdx)                                                       |
-| `command-list`        | `commandList`         | `<uni-command-list>`        | [CommandList](../components/command-list.mdx)                                        |
-| `command-palette`     | `commandPalette`      | `<uni-command-palette>`     | [CommandPalette](../components/command-palette.mdx)                                  |
-| `tag-group`           | `tagGroup`            | `<uni-tag-group>`           | [TagGroup](../components/tag-group.mdx)                                              |
-| `tag-field`           | `tagField`            | `<uni-tag-field>`           | [TagField](../components/tag-field.mdx)                                              |
-| `tree`                | `tree`                | `<uni-tree>`                | [Tree](../components/tree.mdx)                                                       |
+| Subpath               | Definition               | Element                     | Page                                                                                 |
+| --------------------- | ------------------------ | --------------------------- | ------------------------------------------------------------------------------------ |
+| `button`              | `button`                 | `<uni-button>`              | [Button](../components/button.mdx)                                                   |
+| `toggle-button`       | `toggleButton`           | `<uni-toggle-button>`       | [ToggleButton](../components/toggle-button.mdx)                                      |
+| `form`                | `form`                   | `<uni-form>`                | [Form](../components/form.mdx)                                                       |
+| `field`               | `field`                  | `<uni-field>`               | [Field](../components/field.mdx)                                                     |
+| `text-input`          | `textInput`              | None                        | [Custom components](../guide/custom-components.md#build-on-the-controls)             |
+| `text-field`          | `textField`              | `<uni-text-field>`          | [TextField](../components/text-field.mdx)                                            |
+| `number-input`        | `numberInput`            | None                        | [Custom components](../guide/custom-components.md#a-number-in-your-own-field-layout) |
+| `number-field`        | `numberField`            | `<uni-number-field>`        | [NumberField](../components/number-field.mdx)                                        |
+| `one-time-code-field` | `one-time-code-field`    | `<uni-one-time-code-field>` | [OneTimeCodeField](../components/one-time-code-field.mdx)                            |
+| `checkbox`            | `checkbox`               | `<uni-checkbox>`            | [Checkbox](../components/checkbox.mdx)                                               |
+| `checkbox-group`      | `checkboxGroup`          | `<uni-checkbox-group>`      | [CheckboxGroup](../components/checkbox-group.mdx)                                    |
+| `switch`              | `toggleSwitch`           | `<uni-switch>`              | [Switch](../components/switch.mdx)                                                   |
+| `radio-group`         | `radioGroup`             | `<uni-radio-group>`         | [RadioGroup](../components/radio-group.mdx)                                          |
+| `radio`               | `radio`                  | `<uni-radio>`               | [RadioGroup](../components/radio-group.mdx)                                          |
+| `rating`              | `rating`, `ratingValues` | `<uni-rating>`              | [Rating](../components/rating.mdx)                                                   |
+| `slider`              | `slider`                 | `<uni-slider>`              | [Slider](../components/slider.mdx)                                                   |
+| `progress`            | `progress`               | `<uni-progress>`            | [Progress](../components/progress.mdx)                                               |
+| `meter`               | `meter`                  | `<uni-meter>`               | [Meter](../components/meter.mdx)                                                     |
+| `calendar`            | `calendar`               | `<uni-calendar>`            | [Calendar](../components/calendar.mdx)                                               |
+| `date-input`          | `dateInput`              | None                        | [Custom components](../guide/custom-components.md#build-on-the-controls)             |
+| `time-input`          | `timeInput`              | None                        | [Custom components](../guide/custom-components.md#build-on-the-controls)             |
+| `date-field`          | `dateField`              | `<uni-date-field>`          | [DateField](../components/date-field.mdx)                                            |
+| `time-field`          | `timeField`              | `<uni-time-field>`          | [TimeField](../components/time-field.mdx)                                            |
+| `date-picker`         | `datePicker`             | `<uni-date-picker>`         | [DatePicker](../components/date-picker.mdx)                                          |
+| `splitter`            | `splitter`               | `<uni-splitter>`            | [Splitter](../components/splitter.mdx)                                               |
+| `toolbar`             | `toolbar`                | `<uni-toolbar>`             | [Toolbar](../components/toolbar.mdx)                                                 |
+| `disclosure`          | `disclosure`             | `<uni-disclosure>`          | [Disclosure](../components/disclosure.mdx)                                           |
+| `disclosure-group`    | `disclosureGroup`        | `<uni-disclosure-group>`    | [Disclosure](../components/disclosure.mdx)                                           |
+| `dialog`              | `dialog`                 | `<uni-dialog>`              | [Dialog](../components/dialog.mdx)                                                   |
+| `drawer`              | `drawer`                 | `<uni-drawer>`              | [Drawer](../components/drawer.mdx)                                                   |
+| `popover`             | `popover`                | `<uni-popover>`             | [Popover](../components/popover.mdx)                                                 |
+| `tooltip`             | `tooltip`                | `<uni-tooltip>`             | [Tooltip](../components/tooltip.mdx)                                                 |
+| `toast-region`        | `toastRegion`            | `<uni-toast-region>`        | [ToastRegion](../components/toast-region.mdx)                                        |
+| `listbox`             | `listbox`                | `<uni-listbox>`             | [Listbox](../components/listbox.mdx)                                                 |
+| `autocomplete`        | `autocomplete`           | `<uni-autocomplete>`        | [Autocomplete](../components/autocomplete.mdx)                                       |
+| `select`              | `select`                 | `<uni-select>`              | [Select](../components/select.mdx)                                                   |
+| `combobox`            | `combobox`               | `<uni-combobox>`            | [Combobox](../components/combobox.mdx)                                               |
+| `tabs`                | `tabs`                   | `<uni-tabs>`                | [Tabs](../components/tabs.mdx)                                                       |
+| `menu-list`           | `menuList`               | `<uni-menu-list>`           | [MenuList](../components/menu-list.mdx)                                              |
+| `menu`                | `menu`                   | `<uni-menu>`                | [Menu](../components/menu.mdx)                                                       |
+| `command-list`        | `commandList`            | `<uni-command-list>`        | [CommandList](../components/command-list.mdx)                                        |
+| `command-palette`     | `commandPalette`         | `<uni-command-palette>`     | [CommandPalette](../components/command-palette.mdx)                                  |
+| `tag-group`           | `tagGroup`               | `<uni-tag-group>`           | [TagGroup](../components/tag-group.mdx)                                              |
+| `tag-field`           | `tagField`               | `<uni-tag-field>`           | [TagField](../components/tag-field.mdx)                                              |
+| `tree`                | `tree`                   | `<uni-tree>`                | [Tree](../components/tree.mdx)                                                       |
 
 Switch's definition is `toggleSwitch` because `switch` is a reserved word.
 `@uniaria/core/tooltip` also exports `tooltipLink`, the key other components

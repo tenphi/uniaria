@@ -126,7 +126,7 @@
     },
     "uniaria-dev:rules/components": {
       "kind": "rules",
-      "hash": "e7019a0642897dce"
+      "hash": "4a11411bd8d91d99"
     },
     "uniaria-dev:rules/conformance": {
       "kind": "rules",
@@ -138,7 +138,7 @@
     },
     "uniaria-dev:rules/definitions": {
       "kind": "rules",
-      "hash": "96ac93ee4939f84e"
+      "hash": "b8069c99844795a5"
     },
     "uniaria-dev:rules/dependencies": {
       "kind": "rules",
@@ -174,7 +174,7 @@
     },
     "uniaria:skills/uniaria-build": {
       "kind": "skills",
-      "hash": "9b251cfebefbda69"
+      "hash": "839a83917fce3568"
     }
   },
   "patches": {

@@ -98,6 +98,7 @@ paths:
   DateInput, Calendar and Popover; owner, 2026-12-23), Select, Combobox,
   TagField (Autocomplete, Popover and TagGroup; owner, 2026-12-08, #362),
   OneTimeCodeField (Field and TextInput over slots; owner, 2026-12-24),
+  Rating (Field and radios of its own, as item parts; owner, 2026-12-24),
   Slider (Field around its track and
   thumbs; owner, 2026-12-06, #123), and the checkbox, switch and radio
   components. One Field per control: TextInput, NumberInput, DateInput and TimeInput have no

@@ -1,0 +1,67 @@
+<uni-rating id="quality" name="quality" default-value="3">
+  <div data-uni="rating">
+    <span data-element="Label">Quality</span>
+    <div>
+      <span data-element="Star" data-key="1">
+        <input data-element="Input" data-key="1" type="radio" />
+      </span>
+      <span data-element="Star" data-key="2">
+        <input data-element="Input" data-key="2" type="radio" />
+      </span>
+      <span data-element="Star" data-key="3">
+        <input data-element="Input" data-key="3" type="radio" />
+      </span>
+      <span data-element="Star" data-key="4">
+        <input data-element="Input" data-key="4" type="radio" />
+      </span>
+      <span data-element="Star" data-key="5">
+        <input data-element="Input" data-key="5" type="radio" />
+      </span>
+      <button data-element="Clear" type="button">×</button>
+    </div>
+    <p data-element="Description">Backspace takes the rating back too.</p>
+  </div>
+</uni-rating>
+<p id="log"></p>
+
+<uni-rating step="0.5" default-value="2.5" class="halves">
+  <div data-uni="rating">
+    <span data-element="Label">Speed, in half stars</span>
+    <div>
+      <span data-element="Star" data-key="1">
+        <input data-element="Input" data-key="0.5" type="radio" />
+        <input data-element="Input" data-key="1" type="radio" />
+      </span>
+      <span data-element="Star" data-key="2">
+        <input data-element="Input" data-key="1.5" type="radio" />
+        <input data-element="Input" data-key="2" type="radio" />
+      </span>
+      <span data-element="Star" data-key="3">
+        <input data-element="Input" data-key="2.5" type="radio" />
+        <input data-element="Input" data-key="3" type="radio" />
+      </span>
+      <span data-element="Star" data-key="4">
+        <input data-element="Input" data-key="3.5" type="radio" />
+        <input data-element="Input" data-key="4" type="radio" />
+      </span>
+      <span data-element="Star" data-key="5">
+        <input data-element="Input" data-key="4.5" type="radio" />
+        <input data-element="Input" data-key="5" type="radio" />
+      </span>
+      <button data-element="Clear" type="button">×</button>
+    </div>
+  </div>
+</uni-rating>
+
+<uni-rating default-value="4.2" readonly>
+  <div data-uni="rating">
+    <span data-element="Label">Average</span>
+    <div>
+      <span data-element="Star" data-key="1"></span>
+      <span data-element="Star" data-key="2"></span>
+      <span data-element="Star" data-key="3"></span>
+      <span data-element="Star" data-key="4"></span>
+      <span data-element="Star" data-key="5"></span>
+    </div>
+  </div>
+</uni-rating>

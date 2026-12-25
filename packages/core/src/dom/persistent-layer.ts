@@ -12,6 +12,8 @@
  * `Map` from each element to how many bindings hold it.
  */
 
+import { containsDeep, parentAcross } from './shadow';
+
 const KEY = Symbol.for('@uniaria/persistent-layers/v1');
 
 type RegistryWindow = Window & { [KEY]?: Map<Element, number> };
@@ -27,18 +29,6 @@ export function persistentLayersIn(view: Window): Element[] {
   return registry ? [...registry.keys()] : [];
 }
 
-/** A shadow root's host, or the parent node. */
-const parentOf = (node: Node): Node | null =>
-  node.parentNode ?? (node as Partial<ShadowRoot>).host ?? null;
-
-/** Whether `ancestor` holds `node`, across shadow roots. */
-function holds(ancestor: Node, node: Node): boolean {
-  for (let current: Node | null = node; current; current = parentOf(current)) {
-    if (current === ancestor) return true;
-  }
-  return false;
-}
-
 /**
  * The outermost persistent layer that holds `node`, across shadow roots, or
  * `null`.
@@ -48,7 +38,11 @@ function persistentLayerOf(node: Node): Element | null {
   const registry = (doc.defaultView as RegistryWindow | null)?.[KEY];
   if (!registry?.size) return null;
   let found: Element | null = null;
-  for (let current: Node | null = node; current; current = parentOf(current)) {
+  for (
+    let current: Node | null = node;
+    current;
+    current = parentAcross(current)
+  ) {
     if (registry.has(current as Element)) found = current as Element;
   }
   return found;
@@ -74,5 +68,5 @@ export function isInPersistentLayerApart(
 ): boolean {
   const layer = persistentLayerOf(node);
   if (!layer) return false;
-  return !elements.some((element) => element && holds(layer, element));
+  return !elements.some((element) => element && containsDeep(layer, element));
 }

@@ -36,6 +36,7 @@ import '@uniaria/elements/select';
 import '@uniaria/elements/meter';
 import '@uniaria/elements/one-time-code-field';
 import '@uniaria/elements/progress';
+import '@uniaria/elements/rating';
 import '@uniaria/elements/slider';
 import '@uniaria/elements/splitter';
 import '@uniaria/elements/switch';
@@ -918,6 +919,29 @@ const gauge = (name: 'progress' | 'meter', label: string, value?: number) => `
     </div>
   </uni-${name}>`;
 
+const rating = (label: string, attributes = '', isHalf = false) => `
+  <uni-rating${attributes}${isHalf ? ' step="0.5"' : ''}>
+    <div data-uni="rating">
+      <span data-element="Label">${label}</span>
+      <div>${[1, 2, 3, 4, 5]
+        .map(
+          (star) =>
+            `<span data-element="Star" data-key="${star}">${(isHalf
+              ? [star - 0.5, star]
+              : [star]
+            )
+              .map(
+                (key) =>
+                  `<input data-element="Input" data-key="${key}" type="radio" />`,
+              )
+              .join('')}</span>`,
+        )
+        .join('')}<button data-element="Clear" type="button">×</button></div>
+      <p data-element="Description">How was it?</p>
+      <p data-element="Error">Rate it first.</p>
+    </div>
+  </uni-rating>`;
+
 // Panels from markup, padded as a consumer's content would be: the first
 // at 40 percent, the second taking the rest.
 const splitter = (props: { isVertical?: boolean; isDisabled?: boolean }) => `
@@ -1615,6 +1639,19 @@ const GALLERIES: readonly Gallery[] = [
       gauge('meter', 'Memory', 8),
       gauge('meter', 'Trash', 0),
     ].join(''),
+  },
+  {
+    name: 'rating',
+    html: [
+      rating('Quality', ' default-value="3"'),
+      rating('Speed', ' default-value="2.5"', true),
+      rating('Average', ' default-value="4.2" readonly'),
+      rating('Price', ' invalid'),
+      rating('Service', ' default-value="4" disabled'),
+      `<div dir="rtl">${rating('Right to left', ' default-value="2.7" readonly')}</div>`,
+    ].join(''),
+    columns: 2,
+    isFocused: true,
   },
   {
     name: 'slider',
