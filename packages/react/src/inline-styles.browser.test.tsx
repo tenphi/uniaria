@@ -86,7 +86,14 @@ const box = defineBehavior({
       );
     };
     return {
-      styles: () => ({ style: pick(false), yieldedStyle: pick(true) }),
+      styles: () => {
+        const style = pick(false);
+        const yieldedStyle = pick(true);
+        // A part whose styles are all yielded may return no `style`.
+        return Object.keys(style).length > 0
+          ? { style, yieldedStyle }
+          : { yieldedStyle };
+      },
     };
   },
   expose: ({ props }) => ({ count: props.count.get() }),
@@ -255,6 +262,20 @@ describe.each(MODES)("the consumer's inline style%s", (_mode, wrap) => {
       [keyof CSSStyleDeclaration, string],
     ];
     expect(find('p').style[name]).toBe(value);
+    expect(errors).not.toHaveBeenCalled();
+  });
+
+  it('stays when UniAria yields every property, and returns no style', async () => {
+    const yields = ['padding', 'border-bottom', 'flex-grow', '--size'];
+    for (let turn = 0; turn < 4; turn++) {
+      await render(
+        wrap(<Box own={{ flex: '0 0 120px' }} yields={yields} turn={turn} />),
+      );
+      for (const selector of ['[data-uni="box"]', 'p']) {
+        const { flex, padding } = find(selector).style;
+        expect([flex, padding], `turn ${turn}`).toEqual(['0 0 120px', '10px']);
+      }
+    }
     expect(errors).not.toHaveBeenCalled();
   });
 

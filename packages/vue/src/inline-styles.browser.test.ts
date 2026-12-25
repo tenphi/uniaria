@@ -65,7 +65,14 @@ const box = defineBehavior({
         ),
       );
     return {
-      styles: () => ({ style: pick(false), yieldedStyle: pick(true) }),
+      styles: () => {
+        const style = pick(false);
+        const yieldedStyle = pick(true);
+        // A part whose styles are all yielded may return no `style`.
+        return Object.keys(style).length > 0
+          ? { style, yieldedStyle }
+          : { yieldedStyle };
+      },
     };
   },
   expose: () => ({}),
@@ -185,5 +192,36 @@ it("nothing of UniAria's stays behind, once both took theirs away", async () => 
     state.turn = turn;
     await nextTick();
     expect(find('p').style.padding, `turn ${turn}`).toBe('');
+  }
+});
+
+it('stays when UniAria yields every property, and returns no style', async () => {
+  const state = reactive({ turn: 0 });
+  app = createApp(
+    defineComponent(() => {
+      const ui = useBehavior(box, { yields: ['padding', 'color'] });
+      return () =>
+        [ui.parts.root, ui.getItemProps('row', 'a')].map((part, index) =>
+          h(
+            index === 0 ? 'div' : 'p',
+            mergeProps(part as never, {
+              style: 'padding-left: 3px',
+              title: String(state.turn),
+            }),
+          ),
+        );
+    }),
+  );
+  app.mount(container);
+  for (let turn = 0; turn < 4; turn++) {
+    state.turn = turn;
+    await nextTick();
+    for (const selector of ['[data-uni="box"]', 'p']) {
+      const { padding, color } = find(selector).style;
+      expect([padding, color], `turn ${turn}`).toEqual([
+        '10px 10px 10px 3px',
+        'red',
+      ]);
+    }
   }
 });

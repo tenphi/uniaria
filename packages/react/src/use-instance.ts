@@ -318,7 +318,7 @@ export function toReactAttrs(
     const prop = reactPropName(name);
     result[prop] = reactPropValue(prop, value);
   }
-  if (props.style) {
+  if (props.style || props.yieldedStyle) {
     const style: Record<string, string> = {};
     const all = { ...props.yieldedStyle, ...props.style };
     for (const [name, value] of Object.entries(all)) {
