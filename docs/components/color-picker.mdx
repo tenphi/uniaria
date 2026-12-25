@@ -1,0 +1,322 @@
+---
+title: ColorPicker
+description: A color shared by an area and any sliders you put inside, in your own layout, with a label, an error and a form value.
+---
+
+import { Preview, Tab, Tabs } from '@tenphi/cookbook/components';
+
+import css from './demos/color-picker.css?raw';
+import html from './demos/color-picker.html?raw';
+import javascript from './demos/color-picker.js?raw';
+
+A ColorPicker holds one color for the pieces inside: a [ColorArea](./color-area.mdx) and any
+number of [ColorSliders](./color-slider.mdx). You choose them, and place them as you like. The value is a
+string such as `#7a4dbf`, or `null` for no color.
+
+<Preview
+  title="ColorPicker"
+  scripts={['/demo/color-picker.js']}
+  html={html}
+  css={css}
+  javascript={javascript}
+/>
+
+## Usage
+
+<Tabs label="Usage">
+<Tab label="React">
+
+```tsx
+import { OwnerProvider } from '@uniaria/react';
+import { useColorArea } from '@uniaria/react/color-area';
+import { useColorPicker } from '@uniaria/react/color-picker';
+import { useColorSlider } from '@uniaria/react/color-slider';
+
+function Area() {
+  const area = useColorArea();
+  return (
+    <div {...area.parts.root}>
+      <div {...area.parts.thumb}>
+        <input {...area.parts.xInput} />
+        <input {...area.parts.yInput} />
+      </div>
+    </div>
+  );
+}
+
+function ChannelSlider(props: { channel: string; label: string }) {
+  const slider = useColorSlider({ channel: props.channel });
+  return (
+    <div {...slider.parts.root}>
+      <span {...slider.parts.label}>{props.label}</span>
+      <output {...slider.parts.output} />
+      <div {...slider.parts.track}>
+        <div {...slider.parts.thumb}>
+          <input {...slider.parts.input} />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function AccentColor(props: { onSave(color: string | null): void }) {
+  const picker = useColorPicker({
+    name: 'accent',
+    defaultValue: '#7a4dbf',
+    onValueCommit: (color) => props.onSave(color),
+  });
+  return (
+    <div {...picker.parts.root}>
+      <span {...picker.parts.label}>Accent color</span>
+      <OwnerProvider owner={picker}>
+        <Area />
+        <ChannelSlider channel="hue" label="Hue" />
+      </OwnerProvider>
+      <input {...picker.parts.hiddenInput} />
+    </div>
+  );
+}
+```
+
+</Tab>
+<Tab label="Vue">
+
+```vue
+<script setup lang="ts">
+import { useColorPicker } from '@uniaria/vue/color-picker';
+
+// Each calls `useColorArea()` or `useColorSlider()`, and finds the picker.
+import Area from './Area.vue';
+import ChannelSlider from './ChannelSlider.vue';
+
+const emit = defineEmits<{ save: [color: string | null] }>();
+
+const picker = useColorPicker({
+  name: 'accent',
+  defaultValue: '#7a4dbf',
+  onValueCommit: (color) => emit('save', color),
+});
+</script>
+
+<template>
+  <div v-bind="picker.parts.root">
+    <span v-bind="picker.parts.label">Accent color</span>
+    <Area />
+    <ChannelSlider channel="hue" label="Hue" />
+    <input v-bind="picker.parts.hiddenInput" />
+  </div>
+</template>
+```
+
+</Tab>
+<Tab label="HTML">
+
+```html
+<uni-color-picker name="accent" default-value="#7a4dbf">
+  <div data-uni="color-picker">
+    <span data-element="Label">Accent color</span>
+    <uni-color-area>
+      <div data-uni="color-area">
+        <div data-element="Thumb">
+          <input data-element="XInput" type="range" />
+          <input data-element="YInput" type="range" />
+        </div>
+      </div>
+    </uni-color-area>
+    <uni-color-slider channel="hue">
+      <div data-uni="color-slider">
+        <span data-element="Label">Hue</span>
+        <output data-element="Output"></output>
+        <div data-element="Track">
+          <div data-element="Thumb">
+            <input data-element="Input" type="range" />
+          </div>
+        </div>
+      </div>
+    </uni-color-slider>
+    <input data-element="HiddenInput" type="hidden" />
+  </div>
+</uni-color-picker>
+
+<script type="module">
+  import '@uniaria/elements/color-area';
+  import '@uniaria/elements/color-picker';
+  import '@uniaria/elements/color-slider';
+
+  document
+    .querySelector('uni-color-picker')
+    .addEventListener('valuecommit', (event) => {
+      console.log('Save', event.detail);
+    });
+</script>
+```
+
+</Tab>
+</Tabs>
+
+- **A piece finds the picker around it,** however deep. One elsewhere on the page takes it as
+  `picker`: the handle in React and Vue, the picker's id on an element.
+- **The picker reports the color,** and the pieces report nothing themselves.
+- **In a popover,** put the picker inside a [Popover](./popover.mdx) of your own. A trigger of its
+  own, a text field and swatches are still to come.
+
+### Formats
+
+A color that a person changed is written in `format`:
+
+| `format`  | Example                                                     |
+| --------- | ----------------------------------------------------------- |
+| `'hex'`   | `#7a4dbf`, `#7a4dbf80` with alpha                           |
+| `'rgb'`   | `rgb(122 77 191)`, `rgb(122 77 191 / 0.5)`                  |
+| `'hsl'`   | `hsl(263.7 47.1% 52.5%)`                                    |
+| an object | [A space of your own](../api/colors.md#a-space-of-your-own) |
+
+- **Your value stays as you wrote it** until then, and nothing is reported on mount.
+- **Set `format` to what you store.** If you round each value you get, small steps can
+  end where they began.
+
+### No color
+
+`null`, an empty text and a text that is no color are all "no color". The pieces then stand
+at red with `data-empty`, and the first press or key takes a color from there. `clear()` takes it away:
+`picker.actions.clear()` in React and Vue, `element.clear()` on the element.
+
+### Transparency
+
+Set `hasAlpha`, and add a slider for `alpha`. Without it the color is opaque, and an alpha in the
+value is ignored.
+
+### A value you control
+
+Pass `value` with `onValueChange`, and the picker shows what you give back. It keeps the hue
+of a gray for as long as the color you give back is the one it asked for, also when your answer comes
+late.
+
+### In a form
+
+Give the picker a `name` and render `hiddenInput`. It submits the color's text, or an empty
+one. A form's reset gives back the default. In a [Form](./form.mdx), the form holds the
+text or `null`, and checks it when focus leaves the picker.
+
+### In another language
+
+`channelLabels` names the channels, `emptyLabel` is for no color, and `getColorName` writes what a color
+looks like:
+
+```ts
+useColorPicker({
+  channelLabels: { hue: 'Farbton', saturation: 'Sättigung' },
+  emptyLabel: 'Keine Farbe',
+  getColorName: (color, { hue, lightness, chroma, isHueOnly }) =>
+    nameInGerman(hue, lightness, chroma, isHueOnly),
+});
+```
+
+`hue`, `lightness` and `chroma` are OKLCH's, where the same lightness looks equally light in every
+hue. A hue slider asks with `isHueOnly`, and says "purple" for a gray too.
+
+## Anatomy
+
+| Part          | Element               | Notes                                                                          |
+| ------------- | --------------------- | ------------------------------------------------------------------------------ |
+| `root`        | any; usually `div`    | Around the pieces. `role="group"`, named by the label.                         |
+| `label`       | `span` by default     | As [Field](./field.mdx)'s. A press on it goes to the first control inside.     |
+| `hiddenInput` | `input type="hidden"` | Optional. Submits the color.                                                   |
+| `description` | any                   | As Field's.                                                                    |
+| `error`       | any                   | As Field's error: hidden until `isInvalid`.                                    |
+| `errorText`   | any, inside `error`   | Optional. In a [Form](./form.mdx), UniAria writes the first error's text here. |
+
+## Props
+
+| Prop                     | Attribute                                                 | Type                                        | Default      | Description                                                            |
+| ------------------------ | --------------------------------------------------------- | ------------------------------------------- | ------------ | ---------------------------------------------------------------------- |
+| `value` / `defaultValue` | `default-value`; the `value` property makes it controlled | `string \| null`                            | `null`       | The color, as [any text UniAria reads](../api/colors.md#what-is-read). |
+| `format`                 | `format`                                                  | `'hex' \| 'rgb' \| 'hsl' \| ColorTextSpace` | `'hex'`      | What a changed color is written in.                                    |
+| `hasAlpha`               | `has-alpha`                                               | `boolean`                                   | `false`      | Colors may be transparent.                                             |
+| `isDisabled`             | `disabled`                                                | `boolean`                                   | `false`      | No focus and no change, for every piece inside.                        |
+| `isReadOnly`             | `readonly`                                                | `boolean`                                   | `false`      | It takes focus and is read, and nothing changes it.                    |
+| `locale`                 | `locale`                                                  | `string`                                    | the page's   | The language of the numbers.                                           |
+| `channelLabels`          | — (property only)                                         | `Record<string, string>`                    | English      | The channels' names: `{ hue: 'Farbton' }`.                             |
+| `emptyLabel`             | `empty-label`                                             | `string`                                    | `'No color'` | What it says without a color.                                          |
+| `getColorName`           | — (property only)                                         | `(color, details) => string`                | English      | [Names colors in your language](#in-another-language).                 |
+| `isRequired`             | `required`                                                | `boolean`                                   | `false`      | A [Form](./form.mdx) asks for a color.                                 |
+| `isInvalid`              | `invalid`                                                 | `boolean`                                   | —            | Shows and announces the error.                                         |
+| `labelElementType`       | — (read from the label's tag)                             | `string`                                    | `'span'`     | The label's tag.                                                       |
+| `labelledBy`             | `labelled-by`                                             | `string`                                    | —            | More ids that name the group.                                          |
+| `describedBy`            | `described-by`                                            | `string`                                    | —            | More ids for `aria-describedby`.                                       |
+
+In a [Form](./form.mdx), it also takes `name`, `form`, `validate` and the rest of
+[Field's props for the form](./form.mdx#field-props-for-the-form).
+
+## Events
+
+| Event         | Callback prop   | Detail           | When                                                                                                                  |
+| ------------- | --------------- | ---------------- | --------------------------------------------------------------------------------------------------------------------- |
+| `valuechange` | `onValueChange` | `string \| null` | Each step of a piece inside, a form's reset, or an action. Never for a value you set.                                 |
+| `valuecommit` | `onValueCommit` | `string \| null` | The change is done: a press or a drag ends, or a key is let go. Save here. Not if the color is the one it began with. |
+
+Both callbacks get `(value, details)`. `details.cancel()` refuses a change, as
+`preventDefault()` on the element's `valuechange` does. The reason is `press`, `drag` (also for Escape,
+which puts the color back), `step` (a key), `input` (a phone's screen reader), `reset`,
+`clear` (an agent's) or `action`. See [Why a value changed](../guide/state.md#why-a-value-changed).
+
+## State
+
+| Field          | Type             | Meaning                                                       |
+| -------------- | ---------------- | ------------------------------------------------------------- |
+| `value`        | `string \| null` | The color.                                                    |
+| `isEmpty`      | `boolean`        | There is none.                                                |
+| `isDisabled`   | `boolean`        | The `isDisabled` prop, the form's, or a disabled fieldset.    |
+| `isReadOnly`   | `boolean`        | The `isReadOnly` prop, or the form's.                         |
+| `isRequired`   | `boolean`        | The `isRequired` prop.                                        |
+| `isInvalid`    | `boolean`        | The `isInvalid` prop, else in a form whether it holds errors. |
+| `isErrorShown` | `boolean`        | The error is shown: invalid and not disabled.                 |
+
+A drag renders neither the picker nor its pieces. To show the color's text, select `value` with
+`useColorPickerState` in a small component of its own. For a preview, use `--color-value`, which renders
+nothing. See [State](../guide/state.md).
+
+## Styling
+
+| Attribute or variable                                             | On               | When                                                |
+| ----------------------------------------------------------------- | ---------------- | --------------------------------------------------- |
+| `data-uni="color-picker"`                                         | root             | Always.                                             |
+| `data-element`                                                    | every other part | Always.                                             |
+| `--color-value`                                                   | root             | The color, with its alpha. Not set without a color. |
+| `--color-opaque`                                                  | root             | The color without its alpha.                        |
+| `data-empty`                                                      | every part       | There is no color.                                  |
+| `data-focus-within`, `data-focus-visible`                         | every part       | Focus is inside, from the keyboard.                 |
+| `data-disabled`, `data-readonly`, `data-invalid`, `data-required` | every part       | As on every field.                                  |
+
+```css
+.preview {
+  background: var(--color-value);
+  /* Forced colors drop backgrounds. */
+  forced-color-adjust: none;
+}
+```
+
+[`@uniaria/styles`](../guide/default-styles.md) has no look for it yet. The demo above
+has all the CSS it needs.
+
+## Keyboard
+
+Tab goes from piece to piece. Their keys are on the pages of [ColorArea](./color-area.mdx#keyboard)
+and [ColorSlider](./color-slider.mdx#keyboard).
+
+## Accessibility
+
+- **The label names the group,** so a screen reader says "Accent color" on the way in.
+- **Colors have names:** "264°, purple". See [In another language](#in-another-language).
+- **The error** belongs to the group. A form that finds one puts focus on the first control inside.
+- **Whether two colors go together** is for you to check, with
+  [`contrastRatio()`](../api/colors.md).
+- **Agents.** The [agent bridge](../guide/agents.md#components) lists it as `color-picker`, with
+  `setValue` for a color's text, and `clear`. The pieces inside aren't listed.
+
+## Compared with other libraries
+
+- **React Aria** shares a color between pieces too. Its value is a `Color` object, and ours a
+  string.
+- **Zag** has one component with all the parts.
+- **`<input type="color">`** always has a color, black at first, and looks different in each browser.

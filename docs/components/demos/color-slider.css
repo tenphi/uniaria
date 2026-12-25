@@ -1,0 +1,58 @@
+/* The page's own look. @uniaria/styles gives these no default yet. */
+:root {
+  font:
+    1rem/1.5 system-ui,
+    sans-serif;
+}
+body {
+  display: grid;
+  gap: 1.5rem;
+  max-width: 20rem;
+  margin: 1.5rem;
+  background: var(--uni-surface-color);
+  color: var(--uni-text-color);
+}
+[data-uni='color-slider'] {
+  display: grid;
+  grid-template-columns: 1fr auto;
+}
+[data-uni='color-slider'] [data-element='Track'] {
+  position: relative;
+  grid-column: 1 / -1;
+  height: 24px;
+  /* Half a thumb at each end, so it never hangs over. */
+  margin-inline: 12px;
+}
+/* The colors, and a checkerboard that shows through what is transparent. */
+[data-uni='color-slider'] [data-element='Track']::before {
+  content: '';
+  position: absolute;
+  inset: 0 -12px;
+  border-radius: 12px;
+  background:
+    linear-gradient(to right, var(--color-stops)),
+    repeating-conic-gradient(#ccc 0 25%, #fff 0 50%) 0 0 / 12px 12px;
+  forced-color-adjust: none;
+}
+[data-uni='color-slider'] [data-element='Thumb'] {
+  position: absolute;
+  inset-inline-start: var(--slider-position);
+  translate: -50% 0;
+}
+[data-element='Thumb'] {
+  box-sizing: border-box;
+  width: 24px;
+  height: 24px;
+  border: 3px solid #fff;
+  border-radius: 50%;
+  background: var(--thumb-color);
+  box-shadow: 0 0 0 1px #0008;
+  forced-color-adjust: none;
+}
+[data-element='Thumb']:focus-within:has(:focus-visible) {
+  outline: 2px solid var(--uni-focus-ring-color, Highlight);
+  outline-offset: 2px;
+}
+[data-disabled] {
+  opacity: 0.5;
+}
