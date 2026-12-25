@@ -178,8 +178,10 @@ describe.each(MODES)('rows under index keys%s', (_mode, wrap) => {
                 key={index}
                 {...ui.getItemProps('tab', key)}
                 data-tab={key}
-                style={{ width: 50, flex: 'none' }}
-              />
+                style={{ width: 50, height: 20, flex: 'none' }}
+              >
+                {key}
+              </div>
             ))}
           </div>
         </div>
