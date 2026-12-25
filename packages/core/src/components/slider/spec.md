@@ -516,7 +516,9 @@ Decided by @tenphi on 2026-12-06, each as recommended.
 margin: 0; opacity: 0; pointer-events: none` (UI SDK sizes it to the
    thumb, so a screen reader's focus ring matches the thumb). (b) The
    consumer hides it, as Radio's input. Decided: (a), as "CSS only
-   where a behavior can't work without it".
+   where a behavior can't work without it". They are the input's
+   `baseStyle`, so the consumer's win under any name (`left`,
+   `inset-inline-start`) and side by side (#616).
 4. **`valueCommit`.** (a) A second event, as UI SDK's `onValueCommit` and
    React Aria's `onChangeEnd`. (b) Only `valueChange`, with the details
    telling a drag's last report apart. Decided: (a): UI Kit's

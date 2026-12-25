@@ -55,6 +55,17 @@ export type PartHandler = (event: never) => void;
  */
 export type ItemPartHandler = (event: never, key: string) => void;
 
+/** Constant inline styles that know how to lie under the consumer's. */
+export interface BaseStyle {
+  readonly styles: Readonly<Record<string, string>>;
+  /** Whether one of them sets `name`, itself or by a shorthand. */
+  has(name: string): boolean;
+  /** Lays them on an element; returns what it wrote, by name. */
+  lay(element: unknown): ReadonlyMap<string, string>;
+  /** Takes them away, where the element holds them still. */
+  lift(element: unknown): void;
+}
+
 /** Framework-neutral props for one part (root AGENTS.md → Part props). */
 export interface PartProps {
   /** ARIA values are strings; `undefined` removes the attribute. */
@@ -62,19 +73,19 @@ export interface PartProps {
   /** Handlers keyed by DOM event name: `click`, `keydown`, `focusin`. */
   readonly on?: Readonly<Record<string, PartHandler | undefined>>;
   /**
-   * CSS custom properties, and the kebab-case properties a definition lays
-   * its parts out with (a virtualized list's rows: `position`, `translate`).
-   * `undefined` removes one.
+   * What changes, and is always the part's: CSS custom properties, and the
+   * kebab-case properties a definition lays its parts out with (a virtualized
+   * list's rows: `position`, `translate`). `undefined` removes one.
    */
   readonly style?: Readonly<Record<string, string | undefined>>;
   /**
-   * The properties a definition left to the consumer's inline style, each
-   * with the value its element was rendered with. React and Vue keep rendering them,
-   * under the consumer's: one that left the style would be cleared, and what
-   * overlaps it too, as `flex-grow` does the consumer's `flex` (#589). The
-   * binder ignores them.
+   * What never changes, and lies under the consumer's own inline style:
+   * one object per part, from `createBaseStyle()`, with `var()` for a value
+   * that does change, given in `style`. So nothing has to tell whose a value is: React and Vue never
+   * write one again, and the binder lays them once, where an element has
+   * none (#589, #601, #616).
    */
-  readonly yieldedStyle?: Readonly<Record<string, string>>;
+  readonly baseStyle?: BaseStyle | undefined;
   /**
    * Live DOM properties no attribute holds once the user acts: an input's
    * `value`, a checkbox's `checked` and `indeterminate`. The binder sets each

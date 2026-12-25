@@ -951,7 +951,7 @@ export function createInstance<D extends AnyDefinition>(
   /** A part's props as adapters get them: marked, each handler in a batch. */
   const finished = (
     part: string,
-    { attrs, style, yieldedStyle, properties }: ItemPartProps,
+    { attrs, style, baseStyle, properties }: ItemPartProps,
     handlers: PartProps['on'],
   ): PartProps => {
     const [attribute, value] = markers.get(part)!;
@@ -959,7 +959,7 @@ export function createInstance<D extends AnyDefinition>(
       attrs: { ...attrs, [attribute]: value },
       ...(handlers ? { on: handlers } : {}),
       ...(style ? { style } : {}),
-      ...(yieldedStyle ? { yieldedStyle } : {}),
+      ...(baseStyle ? { baseStyle } : {}),
       ...(properties ? { properties } : {}),
     };
   };

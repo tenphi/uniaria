@@ -287,7 +287,7 @@ describe.each(MODES)(
       swap = (tag) => flushSync(() => setTag(tag));
       return Tag && <Tag {...props} />;
     }
-    const grow = () => Number(findPanel('a').style.flexGrow);
+    const grow = () => Number(getComputedStyle(findPanel('a')).flexGrow);
     const value = () =>
       Number(find('[aria-label="a"]').getAttribute('aria-valuenow'));
 
@@ -408,7 +408,8 @@ describe('a child that renders older props than its owner', () => {
     },
     (before, after) => before.name === after.name,
   );
-  const grow = (key: string) => Number(findPanel(key).style.flexGrow);
+  const grow = (key: string) =>
+    Number(getComputedStyle(findPanel(key)).flexGrow);
   const value = (key: string) =>
     Number(find(`[aria-label="${key}"]`).getAttribute('aria-valuenow'));
   beforeEach(() => {

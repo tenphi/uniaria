@@ -458,15 +458,30 @@ before rounding. A handle that can't move either way shows the first two.
 | `data-disabled`                                      | every part; a handle | The splitter is disabled; on a handle alone, that handle is (`disabledHandleKeys`).                                                  |
 | `layout`, `collapsedKeys`, `isDragging`              | public state         | For content that changes with the layout (a toggle's icon).                                                                          |
 
-UniAria writes the layout inline, since nothing else lays the panels out:
-`display: flex` and `flex-direction` on the root, `flex: <size> 1 0px` on
-each panel (a panel's share of the space left after the handles), and
-`min-width: 0` and `min-height: 0`, so content doesn't hold a panel open.
-Each yields to an inline value the consumer set, read once, as the part gets
-its element. A consumer who takes their value away later doesn't get
-the layout back: React and Vue render the value the part had before it
-yielded (React none after a shorthand, `flex`), and on a custom element the
-property stays empty. Scrolling inside a panel
+UniAria writes the layout inline, since nothing else lays the panels out. The
+styles are the same for every panel of every splitter, and lie under the
+consumer's own (`PartProps.baseStyle`). What changes is in two variables, which
+are UniAria's: a page may read them, and doesn't set them.
+
+| Part   | Inline                                                          | The variable                                                                                              |
+| ------ | --------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| root   | `display: flex; flex-direction: var(--splitter-direction)`      | `row` or `column`                                                                                         |
+| panel  | `flex: var(--splitter-panel-flex); min-width: 0; min-height: 0` | `<size> 1 0px`: its share of the space left after the handles. The minimums let content not hold it open. |
+| handle | `touch-action: none`                                            | none                                                                                                      |
+
+- **An inline style of the consumer's wins,** whenever it is set. In React and
+  Vue the layout is back once it is gone. On a custom element, the page puts
+  `flex: var(--splitter-panel-flex)` back.
+- **A `flex-basis` or `flex-shrink` alone** goes with the layout's growth. Saved
+  markup loses the layout's part then, since a browser writes a `var()` that
+  is overridden in part as empty.
+- **Both variables are registered** with `inherits: false`, so a drag restyles
+  the panels and not all that is in them: 0.2 ms a step with 5,000 elements
+  inside, 5.8 without (Chromium). A transition of `flex-grow` still runs.
+- Decided by the coordinating session, delegated by @tenphi on 2026-12-24
+  (#589, #601).
+
+Scrolling inside a panel
 is the consumer's (`overflow: auto`). The binder writes the styles straight
 to the elements, so a drag renders nothing in React or Vue. Before the
 layout is known, a panel's `flex` comes from its share of the `layout` or

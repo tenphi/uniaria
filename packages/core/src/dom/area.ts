@@ -42,6 +42,7 @@
 
 import type { ChangeDetails, ChangeOptions } from '../runtime';
 import { changeOf, requestChange } from './change';
+import { createBaseStyle } from './base-style';
 import { decimalsOf } from './decimals';
 import { createDrag } from './drag';
 import { focusFromPress } from './focusable';
@@ -49,7 +50,7 @@ import { isRtl } from './locale';
 import { createPendingCommit } from './pending-commit';
 import { isAndroid, isIOS } from './platform';
 import type { DomPartProps, InteractionContext } from './types';
-import { mergeHandlers, partEffect, partElement } from './types';
+import { mergeHandlers, partElement } from './types';
 
 /** A point in an area, in its own units. */
 export interface AreaValue {
@@ -125,9 +126,9 @@ export interface Area {
 
 /**
  * The inline styles that lay an input invisibly over the thumb, out of
- * the pointer's way, as Slider's. Written only where none is set inline.
+ * the pointer's way, as Slider's, under the consumer's own.
  */
-const OVERLAY: Readonly<Record<string, string>> = {
+const OVERLAY = createBaseStyle({
   position: 'absolute',
   inset: '0',
   width: '100%',
@@ -135,7 +136,7 @@ const OVERLAY: Readonly<Record<string, string>> = {
   margin: '0',
   opacity: '0',
   'pointer-events': 'none',
-};
+});
 
 interface Axis {
   readonly min: number;
@@ -363,25 +364,6 @@ export function createArea(
     endKeys();
   });
 
-  // The inputs lie invisibly over the thumb, where none is set inline.
-  for (const part of [options.xInput, options.yInput]) {
-    partEffect(ctx, part, (element) => {
-      const written: string[] = [];
-      for (const [name, value] of Object.entries(OVERLAY)) {
-        if (element.style.getPropertyValue(name) !== '') continue;
-        element.style.setProperty(name, value);
-        written.push(name);
-      }
-      return () => {
-        for (const name of written) {
-          if (element.style.getPropertyValue(name) === OVERLAY[name]) {
-            element.style.removeProperty(name);
-          }
-        }
-      };
-    });
-  }
-
   const onKeyDown = (event: KeyboardEvent) => {
     if (event.defaultPrevented || isDisabled()) return;
     if (event.key === 'Escape') {
@@ -519,6 +501,7 @@ export function createArea(
             : `${textOf(value, axis)}, ${textOf(value, other)}`,
           ...stateAttrs(),
         },
+        baseStyle: OVERLAY,
         properties: { value: String(value[axis]) },
         on: handlers[axis],
       };

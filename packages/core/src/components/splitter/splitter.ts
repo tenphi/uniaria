@@ -33,9 +33,9 @@
  *   and commit once, on release, when focus leaves or at a stop, and one
  *   step past a collapsible panel's minimum collapses it. Enter and a
  *   double-click collapse or expand (Resolved questions 3).
- * - **Styles.** The layout is written inline through the part props, minus
- *   each property the consumer set inline (`../../dom/inline-styles.ts`), so a drag
- *   renders nothing in React or Vue.
+ * - **Styles.** The layout is inline and constant, under the consumer's own
+ *   (`PartProps.baseStyle`), and what changes is in a variable that the binder
+ *   writes, so a drag renders nothing in React or Vue.
  * - **Collapsed to 0** a panel is `inert`, and focus inside it moves to the
  *   handle beside it first.
  * - **A disabled `<fieldset>`** around the root disables it as `isDisabled`
@@ -70,9 +70,10 @@ import {
   watchLanguage,
 } from '../../dom';
 import type { DomHandlers, DomPartProps, DragDetail } from '../../dom';
-import { createInlineStyles } from '../../dom/inline-styles';
 import { focusedElementIn } from '../../dom/focusable';
+import { createBaseStyle } from '../../dom/base-style';
 import { watchDirection } from '../../dom/locale';
+import { registerOwnProperty } from '../../dom/own-property';
 import { createPendingCommit } from '../../dom/pending-commit';
 import { bindResizeHandle } from '../../dom/resize-handle';
 import type { ResizeHandleRegistration } from '../../dom/resize-handle';
@@ -167,6 +168,25 @@ interface Session {
 const isStorageKey = (key: unknown): key is string =>
   typeof key === 'string' && key !== '';
 
+const DIRECTION = '--splitter-direction';
+const FLEX = '--splitter-panel-flex';
+
+/**
+ * The layout, inline and under the consumer's own styles: the same for every
+ * panel of every splitter, so what differs is the consumer's. What changes is
+ * in a variable (Styling tokens).
+ */
+const ROOT_BASE = createBaseStyle({
+  display: 'flex',
+  'flex-direction': `var(${DIRECTION})`,
+});
+const PANEL_BASE = createBaseStyle({
+  flex: `var(${FLEX})`,
+  'min-width': '0px',
+  'min-height': '0px',
+});
+const HANDLE_BASE = createBaseStyle({ 'touch-action': 'none' });
+
 export const splitter = defineBehavior({
   name: 'splitter',
   parts: ['root'],
@@ -222,14 +242,15 @@ export const splitter = defineBehavior({
     const hoveredKey = ctx.state<string | null>(null);
     /** Side by side in a right-to-left page: Left grows the panel before. */
     const isMirrored = ctx.state(false);
-    /** Bumped when the root's inline values have been read. */
-    const rootStyleVersion = ctx.state(0);
 
     const focusWithin = createFocusWithin(ctx, { part: 'root' });
 
     // The language a size is read in, once attached; `en-US` on the server.
     const language = ctx.state('en-US');
     partEffect(ctx, 'root', (root) => {
+      for (const name of [DIRECTION, FLEX]) {
+        registerOwnProperty(root, { name, syntax: '*' });
+      }
       const read = () => language.set(localeOf(root) ?? 'en-US');
       read();
       return watchLanguage(root.ownerDocument, () => ctx.batch(read));
@@ -909,29 +930,6 @@ export const splitter = defineBehavior({
       },
     );
 
-    // Inline styles that yield to the consumer's (Styling tokens).
-    const styles = createInlineStyles(ctx, (target) => {
-      if (target === 'root') {
-        rootStyleVersion.set(rootStyleVersion.get() + 1);
-        return;
-      }
-      ctx.invalidateItems([target.slice(target.indexOf(':') + 1)]);
-    });
-    ctx.effect(() => {
-      const element = partElement(ctx, 'root');
-      if (element) styles.attach('root', element);
-    });
-    partEffect(ctx, 'root', (element) => {
-      styles.attach('root', element);
-      return () => styles.detach('root', element);
-    });
-    for (const part of ['panel', 'handle'] as const) {
-      ctx.itemEffect(part, (key, element) => {
-        const target = `${part}:${key}`;
-        styles.attach(target, element as HTMLElement);
-        return () => styles.detach(target, element as HTMLElement);
-      });
-    }
     ctx.itemEffect('handle', (_key, element) => {
       const handle = element as HTMLElement;
       handles.add(handle);
@@ -1223,33 +1221,17 @@ export const splitter = defineBehavior({
         focusWithin.isFocusWithin() && focusWithin.isFocusVisible(),
       base: () => ctx.ids.root,
       handleHandlers,
-      /** The root's inline style, minus the consumer's. */
-      rootStyle: () => {
-        rootStyleVersion.get();
-        return styles.values('root', {
-          display: 'flex',
-          'flex-direction':
-            props.orientation() === 'vertical' ? 'column' : 'row',
-        });
-      },
-      /** A panel's inline style, minus the consumer's. */
-      panelStyle: (key: string, index: number) => {
-        const [grow, shrink, basis] = isKnown()
+      /** The panels' direction, for `ROOT_BASE`. */
+      rootStyle: () => ({
+        [DIRECTION]: props.orientation() === 'vertical' ? 'column' : 'row',
+      }),
+      /** A panel's `flex`, for `PANEL_BASE`. */
+      panelStyle: (index: number) => ({
+        [FLEX]: (isKnown()
           ? [String(sizes()[index]!), '1', '0px']
-          : unknownFlex(index);
-        return styles.values(`panel:${key}`, {
-          'flex-grow': grow,
-          'flex-shrink': shrink,
-          'flex-basis': basis,
-          'min-width': '0px',
-          'min-height': '0px',
-        });
-      },
-      /** A handle's inline style, minus the consumer's. */
-      handleStyle: (key: string) =>
-        styles.values(`handle:${key}`, { 'touch-action': 'none' }),
-      /** What each left to the consumer's: `root`, `panel:files`. */
-      yieldedStyle: styles.yielded,
+          : unknownFlex(index)
+        ).join(' '),
+      }),
       /** Collapses a panel: the public action, reported with `action`. */
       collapse: (key: string): boolean =>
         collapse(String(key), changeOf('action')),
@@ -1351,7 +1333,7 @@ export const splitter = defineBehavior({
           'data-dragging': flag(api.isDragging()),
         },
         style: api.rootStyle(),
-        yieldedStyle: api.yieldedStyle('root'),
+        baseStyle: ROOT_BASE,
       },
     };
   },
@@ -1377,8 +1359,8 @@ export const splitter = defineBehavior({
           'data-collapsible': flag(panel.isCollapsible),
           ...state,
         },
-        style: api.panelStyle(key, index),
-        yieldedStyle: api.yieldedStyle(`panel:${key}`),
+        style: api.panelStyle(index),
+        baseStyle: PANEL_BASE,
       };
     }
     // A handle sits between its panel and the next one.
@@ -1426,8 +1408,7 @@ export const splitter = defineBehavior({
         'data-focus-visible': flag(isFocused && api.isFocusVisible()),
         'data-hovered': flag(!isOff && api.hoveredKey() === key),
       },
-      style: api.handleStyle(key),
-      yieldedStyle: api.yieldedStyle(`handle:${key}`),
+      baseStyle: HANDLE_BASE,
       on: api.handleHandlers(key),
     };
     return handle as PartProps;

@@ -369,7 +369,7 @@ carries it as `data-key`.
 
 | Part     | Element            | Notes                                                                                                                                                                                                                                                                                            |
 | -------- | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `panel`  | any, usually `div` | One per panel. Gets an `id`, `flex-grow`, `flex-shrink`, `flex-basis`, `min-width: 0` and `min-height: 0` inline, and `inert` while collapsed to 0. Its content, and scrolling it, are yours.                                                                                                    |
+| `panel`  | any, usually `div` | One per panel. Gets an `id`, `flex`, `min-width: 0` and `min-height: 0` inline, and `inert` while collapsed to 0. Its content, and scrolling it, are yours.                                                                                                                                      |
 | `handle` | any, usually `div` | Between two panels, keyed by the panel before. Gets `role="slider"`, `tabindex="0"`, `aria-orientation` (not in a vertical splitter), `aria-controls` (the panel before), `aria-valuenow`, `aria-valuemin`, `aria-valuemax`, `aria-valuetext`, `aria-disabled`, and `touch-action: none` inline. |
 
 Name each handle with `aria-label` or `aria-labelledby`, usually the name of
@@ -377,17 +377,20 @@ the panel before it. Panel ids are made from the root's id and the key
 (`<root id>-panel-<key>`), so `aria-controls` always finds them. A handle
 after the last panel, or a part whose key is no panel, gets nothing.
 
-Each style UniAria writes yields to the same property set inline by you, so
-`style="flex: none"` on a panel keeps it out of the layout. Set yours from
-the first render: UniAria looks once, as the part gets its element. In React and
-Vue, merge your inline styles with the part's
-(`style={{ ...part.style, ...yours }}`, or
+An inline style of yours wins over each one UniAria writes, so
+`style="flex: none"` on a panel keeps it out of the layout. In React and Vue,
+merge yours with the part's (`style={{ ...part.style, ...yours }}`, or
 [`mergeProps`](../api/react.md#mergeprops)).
 
-- **To take your `flex` away later, set another.** Without one, the panel
-  doesn't get the layout back: in React it has no `flex` and is 0 px wide.
-- **Write the whole value in `flex`:** `flex: 0 0 200px`, not `flex` and then
-  `flex-basis`.
+- **For a panel with a fixed size, use its size props:** the same
+  `defaultSize`, `minSize` and `maxSize`, such as `'120px'`. Handles and a
+  resize then leave it alone, and the other panels share the rest.
+- **Your `flex` may come and go.** Without it, the panel is back in the layout.
+  In a custom element, set `flex: var(--splitter-panel-flex)` again.
+- **Prefer all of `flex`** to `flex-basis` or `flex-shrink` alone. One alone
+  works, but markup you save with `innerHTML` loses the rest of `flex`.
+- **`--splitter-panel-flex` and `--splitter-direction`** are UniAria's. Read
+  them, and don't set them.
 
 ## Props
 

@@ -55,6 +55,7 @@ import {
 } from '../../dom';
 import type { DomHandlers, DomPartProps, DragDetail } from '../../dom';
 import { isEdited } from '../../dom/edited';
+import { createBaseStyle } from '../../dom/base-style';
 import { followRestored } from '../../dom/restored';
 import { focusedElementIn, focusFromPress } from '../../dom/focusable';
 import { onFormReset } from '../../dom/form-reset';
@@ -98,10 +99,9 @@ const references = (...ids: (string | undefined)[]): string | undefined =>
 
 /**
  * The inline styles that lay an input invisibly over its thumb, out of the
- * pointer's way (Resolved questions 3). Written only where the consumer
- * set none inline.
+ * pointer's way (Resolved questions 3), under the consumer's own.
  */
-const OVERLAY: Readonly<Record<string, string>> = {
+const OVERLAY = createBaseStyle({
   position: 'absolute',
   inset: '0',
   width: '100%',
@@ -109,7 +109,7 @@ const OVERLAY: Readonly<Record<string, string>> = {
   margin: '0',
   opacity: '0',
   'pointer-events': 'none',
-};
+});
 
 /** The named parts of thumbs 0 and 1; any thumb also has indexed parts. */
 const THUMBS = ['thumb', 'endThumb'] as const;
@@ -704,22 +704,9 @@ export const slider = defineBehavior({
       };
     };
     const onInputElement = (index: number, element: HTMLElement) => {
-      // Each value as the browser reads it back (`inset: 0` reads `0px`),
-      // so one the consumer hasn't changed since is taken away.
-      const written = new Map<string, string>();
-      for (const [name, value] of Object.entries(OVERLAY)) {
-        if (element.style.getPropertyValue(name) !== '') continue;
-        element.style.setProperty(name, value);
-        written.set(name, element.style.getPropertyValue(name));
-      }
       // Focused already (autofocus), it never hears its `focusin`.
       if (focusedElementIn(element) === element) focused.set(index);
       return () => {
-        for (const [name, value] of written) {
-          if (element.style.getPropertyValue(name) === value) {
-            element.style.removeProperty(name);
-          }
-        }
         // An input that goes away with focus gets no `focusout`.
         if (focused.get() === index) focused.set(null);
       };
@@ -1027,6 +1014,7 @@ export const slider = defineBehavior({
           ...state,
           ...thumbState(index),
         },
+        baseStyle: OVERLAY,
         properties: { value: String(value) },
         on: inputHandlers(index),
       };

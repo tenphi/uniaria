@@ -169,7 +169,8 @@ connect: ({ api }) => ({
 | `partEffect(ctx, part, effect, isActive?)` | Runs `effect(element)` while the instance is started, the part has an element and `isActive()` holds, and again (after the previous cleanup) whenever the element changes. Use it for anything that needs a part's element. It runs once the store has flushed (`ctx.afterFlush`), after the binder has written the change.                                                                                                                                            |
 | `elementEffect(ctx, read, effect)`         | The same for any element `read()` returns, such as another component's part.                                                                                                                                                                                                                                                                                                                                                                                           |
 | `mergeHandlers(...maps)`                   | Combines handler maps: for each event, every handler runs, in argument order.                                                                                                                                                                                                                                                                                                                                                                                          |
-| `mergePartProps(...parts)`                 | Combines part props for one part: `attrs`, `style`, `yieldedStyle` and `properties` as spreading them in argument order would, later values winning, and `on` through `mergeHandlers`, so every handler runs, in argument order. Unlike React's `mergeProps`, it merges part props, not React props, and runs handlers first to last. Any argument may leave out `attrs`.                                                                                              |
+| `createBaseStyle(styles)`                  | A part's `baseStyle`: constant inline styles under the consumer's own. Make it once, outside the definition, with `var()` for a value that changes.                                                                                                                                                                                                                                                                                                                    |
+| `mergePartProps(...parts)`                 | Combines part props for one part: `attrs`, `style` and `properties` as spreading them in argument order would, later values winning, the last `baseStyle`, and `on` through `mergeHandlers`, so every handler runs, in argument order. Unlike React's `mergeProps`, it merges part props, not React props, and runs handlers first to last. Any argument may leave out `attrs`.                                                                                        |
 | `followItems(ctx, read)`                   | Writes an item again whenever `read()` starts or stops returning its key, or a list of keys with it. See [Items](#items).                                                                                                                                                                                                                                                                                                                                              |
 | `onFormReset(target, handler, options?)`   | Calls `handler(event)` for each form `reset` heard on `target` that no listener cancels, once the event has been through every listener: as it reaches the end of its path, before the browser resets the form's controls, or in the next task when a listener stopped it on the way. `target` is the form, or a node above it with `capture: true`; `accepts(event)` picks the resets to handle as they're heard. Returns the cleanup: return it from a `partEffect`. |
 | `InteractionContext`                       | The part of the setup context interactions use: `state`, `effect`, `watch`, `element`, `batch`, `afterFlush`.                                                                                                                                                                                                                                                                                                                                                          |
@@ -181,6 +182,29 @@ the binder has written the change, so an overlay it shows is already
 `data-entering`; to read what the markup had before the binder writes over
 it, read in a `watch()` or an `effect()`. Listeners you add to the document
 yourself run outside part handlers, so wrap their work in `ctx.batch()`.
+
+Give a part its constant inline styles with `createBaseStyle()`, and only
+those the behavior can't work without. They lie under the consumer's own, so an
+inline style of theirs wins. A value that changes goes into a variable, and the
+variable into `style`:
+
+```ts
+const PANEL = createBaseStyle({
+  flex: 'var(--panel-flex)',
+  'min-width': '0px',
+});
+
+// In connect():
+panel: {
+  attrs: {},
+  style: { '--panel-flex': `${size} 1 0px` },
+  baseStyle: PANEL,
+},
+```
+
+An element that stops being the part may keep a base style it was rendered
+with, and an inline one beats your page's stylesheet: take it off if you use
+the element for something else.
 
 A form control goes back to its default on its form's `reset` unless a
 listener cancels it, and one may do so anywhere on the event's path: on the

@@ -225,8 +225,9 @@ default styles.
 | The same in forced colors, which replace most colors                             | the mask: it isn't a color                                                       |
 | Text and caret in a browser without `mask-image`                                 | transparent `color`, `-webkit-text-fill-color` and `caret-color`, under the mask |
 
-- **All of it is inline,** and yields to an inline value of yours. There is no
-  stylesheet. The first build had one, with a transition that held autofill's color
+- **All of it is inline and constant,** under an inline style of yours. Once the
+  field is live, three variables cover the text (`--one-time-code-ink`, `-mask`
+  and `-outline`), and until then the browser draws it. There is no stylesheet. The first build had one, with a transition that held autofill's color
   back, and a script that wrote the filled code again. The mask replaced all three
   (decided by the coordinating session, delegated by @tenphi on 2026-12-24).
 - **Measured in Chromium** with a field the browser really filled, before and after the

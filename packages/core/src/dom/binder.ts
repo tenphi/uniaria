@@ -109,6 +109,8 @@ interface Bound {
   attrs: ReadonlySet<string>;
   /** The same for styles. */
   style: ReadonlySet<string>;
+  /** The part's constant styles, once they are on the element. */
+  base?: PartProps['baseStyle'];
   /** Each live property as the binder last wrote or found it. */
   properties?: Map<string, unknown>;
   /** Attributes the binder set on the element, with the value it set. */
@@ -176,7 +178,10 @@ function release(entry: Bound): void {
   unregister(entry);
   const others = boundOn.get(element);
   const isClaimed = (name: string, kind: 'attrs' | 'style') => {
-    for (const other of others ?? []) if (other[kind].has(name)) return true;
+    for (const other of others ?? []) {
+      if (other[kind].has(name)) return true;
+      if (kind === 'style' && other.base?.has(name)) return true;
+    }
     return false;
   };
   for (const [name, value] of entry.written ?? []) {
@@ -337,6 +342,20 @@ export function createBinder<D extends AnyDefinition>(
     }
     const style = (element as HTMLElement).style as
       CSSStyleDeclaration | undefined;
+    if (props.baseStyle !== entry.base) {
+      if (isDevelopmentMode && props.baseStyle && !props.baseStyle.lay) {
+        throw new Error(
+          `[uniaria] ${instance.definition.name}: make a part's baseStyle ` +
+            'with createBaseStyle(), once, outside the definition.',
+        );
+      }
+      // None any more, as for an input past a slider's last value.
+      if (!props.baseStyle) entry.base!.lift(element);
+      for (const [name, value] of props.baseStyle?.lay(element) ?? []) {
+        (entry.writtenStyle ??= new Map()).set(name, value);
+      }
+      entry.base = props.baseStyle;
+    }
     if (style) {
       if (props.style) entry.style = namesOf(entry.style, props.style);
       for (const name of entry.style) {
@@ -447,11 +466,6 @@ export function createBinder<D extends AnyDefinition>(
           ? items?.get(itemEntryId(part, holder.key))
           : undefined;
       if (current) detachItem(current);
-      // Another element for the item: the instance hears that the old one is
-      // gone before the write below, or it would answer for that one, and
-      // Splitter's own style would replace the consumer's (#601). The caller
-      // batches, so nobody sees the item without an element.
-      if (current && element) instance.attachItem(part as never, key, null);
       if (element) {
         const entry: BoundItem = {
           element,
@@ -473,9 +487,10 @@ export function createBinder<D extends AnyDefinition>(
       // its tabindex).
       const entry = items?.get(itemEntryId(part, key));
       if (unsubscribe && entry) writeItem(entry);
-      // It lets go before the instance reads the element, or its styles there
-      // would count as the consumer's. After the write, which leaves alone
-      // what both have: a focused row without its tabindex loses focus.
+      // It lets go before the instance hears of the element, or its effects
+      // would undo there what the new item's have just done. After the write,
+      // which leaves alone what both have: a focused row without its tabindex
+      // loses focus.
       if (other?.element === element) {
         detachItem(other!);
         instance.attachItem(part as never, other!.key, null);

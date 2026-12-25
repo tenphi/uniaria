@@ -59,6 +59,7 @@ export type {
   InputProps,
   ItemPartHandler,
   ItemPartOf,
+  BaseStyle,
   ItemPartProps,
   KeyedPartProps,
   LinkKey,

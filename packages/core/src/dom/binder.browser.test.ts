@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { createInstance, defineBehavior, itemId, prop } from '../runtime';
+import { createBaseStyle } from './base-style';
 import { createBinder } from './binder';
 import { createHostBinder } from './host-binder';
 
@@ -886,6 +887,113 @@ function setupRows(keys = ['a', 'b', 'c']) {
   return { host, row };
 }
 
+describe('createBinder with a base style', () => {
+  const BASE = createBaseStyle({
+    flex: 'var(--box-flex)',
+    padding: '0',
+    'min-width': '0px',
+  });
+  const box = defineBehavior({
+    name: 'box',
+    parts: ['root'],
+    props: { size: prop('1 1 0px'), hasBase: prop(true) },
+    setup: () => ({}),
+    expose: () => ({}),
+    connect: ({ props }) => ({
+      root: {
+        attrs: {},
+        style: { '--box-flex': props.size() },
+        baseStyle: props.hasBase() ? BASE : undefined,
+      },
+    }),
+  });
+  /** An element with `style`, and how often each way to write it was used. */
+  function bind(style: string) {
+    const root = document.createElement('div');
+    root.style.cssText = style;
+    document.body.append(root);
+    const rewrites = vi.spyOn(root.style, 'cssText', 'set');
+    const attribute = vi.spyOn(root, 'setAttribute');
+    const instance = createInstance(box);
+    const binder = createBinder(instance);
+    binder.attach('root', root);
+    instance.start();
+    binder.start();
+    const set = (props: { size?: string; hasBase?: boolean }) => {
+      instance.setProps(props);
+      instance.sync();
+    };
+    return { root, rewrites, attribute, binder, instance, set };
+  }
+
+  it('lays it under what is there, once, and writes only the variable then', () => {
+    const { root, rewrites, attribute, set } = bind(
+      '--own: 1px; padding-left: 3px; margin: 1px; margin-top: 2px; color: red !important',
+    );
+    const { style } = root;
+    expect(style.padding).toBe('0px 0px 0px 3px');
+    expect(style.margin).toBe('2px 1px 1px');
+    expect(style.getPropertyValue('--own')).toBe('1px');
+    expect(style.getPropertyPriority('color')).toBe('important');
+    expect(getComputedStyle(root).flex).toBe('1 1 0px');
+    for (const size of ['2 1 0px', '3 1 0px']) {
+      set({ size });
+      expect(getComputedStyle(root).flex).toBe(size);
+    }
+    expect(rewrites).toHaveBeenCalledOnce();
+    // A `style` attribute is what a page's policy may block.
+    expect(attribute.mock.calls.filter(([name]) => name === 'style')).toEqual(
+      [],
+    );
+  });
+
+  it.each([
+    ['rendered', 'flex: var(--box-flex); padding: 0px; min-width: 0px'],
+    ['pinned', 'flex: 0 0 120px; padding: 1px; min-width: 5px'],
+  ])('only reads an element that has it all, %s', (_name, style) => {
+    const { root, rewrites, set } = bind(style);
+    set({ size: '2 1 0px' });
+    expect(rewrites).not.toHaveBeenCalled();
+    expect(root.style.cssText).toContain(style);
+  });
+
+  it("goes with the part, and leaves the consumer's", () => {
+    const { root, set } = bind('padding-left: 3px; min-width: 5px');
+    set({ hasBase: false });
+    expect(root.style.flex).toBe('');
+    expect(root.style.minWidth).toBe('5px');
+    expect(root.style.paddingLeft).toBe('3px');
+  });
+
+  it('says how to make one, given a plain object', () => {
+    const plain = defineBehavior({
+      name: 'plain',
+      parts: ['root'],
+      props: {},
+      setup: () => ({}),
+      expose: () => ({}),
+      connect: () => ({
+        root: { attrs: {}, baseStyle: { display: 'flex' } as never },
+      }),
+    });
+    const instance = createInstance(plain);
+    const binder = createBinder(instance);
+    binder.attach('root', document.createElement('div'));
+    instance.start();
+    expect(() => binder.start()).toThrow('plain: make a part');
+    instance.stop();
+  });
+
+  it('stays on an element that another instance has taken', () => {
+    const one = bind('');
+    const two = bind('');
+    two.binder.attach('root', one.root);
+    one.binder.attach('root', null);
+    two.set({ size: '4 1 0px' });
+    expect(getComputedStyle(one.root).flex).toBe('4 1 0px');
+  });
+});
+
 describe('createBinder with item parts', () => {
   it('writes every item part when it starts, and only invalidated keys after', async () => {
     const { host, row } = setupRows();
@@ -955,62 +1063,6 @@ describe('createBinder with item parts', () => {
     binder.stop();
   });
 
-  it('tells the instance the old element is gone before it writes another', () => {
-    const seen: string[] = [];
-    // Answers for the element it knows, as Splitter does with its styles.
-    const owned = defineBehavior({
-      name: 'owned',
-      parts: ['root'],
-      itemParts: ['row'],
-      props: {},
-      setup(ctx) {
-        ctx.itemEffect('row', (_key, element) => {
-          seen.push(`${(element as Element).id} attached`);
-          return () => seen.push(`${(element as Element).id} gone`);
-        });
-        return {
-          known: (key: string) =>
-            (ctx.itemElement('row', key) as Element | null)?.id ?? 'none',
-        };
-      },
-      expose: () => ({}),
-      connect: () => ({ root: { attrs: {} } }),
-      connectItem({ api }, _part, key) {
-        seen.push(`props for ${api.known(key)}`);
-        return { attrs: {} };
-      },
-    });
-    const { row } = setupRows(['a', 'b']);
-    row('a').id = 'first';
-    row('b').id = 'second';
-    const instance = createInstance(owned);
-    const binder = createBinder(instance);
-    instance.start();
-    binder.start();
-    let flushes = 0;
-    const attach = (element: Element) =>
-      instance.batch(() => binder.attachItem('row', 'a', element));
-    attach(row('a'));
-    instance.subscribe(() => flushes++);
-    seen.length = 0;
-    attach(row('b'));
-    expect(seen).toEqual([
-      'first gone',
-      'props for none',
-      'second attached',
-      'props for second',
-    ]);
-    expect(flushes).toBe(1);
-
-    // The same element again tells nobody.
-    seen.length = 0;
-    attach(row('b'));
-    expect(seen).toEqual([]);
-    expect(flushes).toBe(1);
-    binder.stop();
-    instance.stop();
-  });
-
   it('lets an item go of an element another takes, after the write', () => {
     const seen: string[] = [];
     const held = defineBehavior({
@@ -1049,8 +1101,8 @@ describe('createBinder with item parts', () => {
     });
     // `first` never loses its tabindex, which would blur it.
     expect(seen).toEqual([
-      'b off second, tabindex -1',
       'a off first, tabindex 0',
+      'b off second, tabindex -1',
       'b on first, tabindex 0',
       'a on second, tabindex 0',
     ]);

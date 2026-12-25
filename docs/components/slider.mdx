@@ -465,13 +465,16 @@ On the custom element, read `element.instance.getState()`. See
 State attributes are present or absent, never `"false"`. Raise a dragged
 thumb above the others with `z-index` on `[data-dragging]`.
 
-UniAria sets these styles inline for the behavior, each only where you set
-none: `touch-action: none` on the track and the thumbs, so a touch drags
-instead of scrolling, and on each input `position: absolute`, `inset: 0`,
+UniAria sets these styles inline for the behavior, and yours win:
+`touch-action: none` on the track and the thumbs, so a touch drags instead of
+scrolling, and on each input `position: absolute`, `inset: 0`,
 `width` and `height` of 100%, `margin: 0`, `opacity: 0` and
 `pointer-events: none`, which lay it invisibly over its thumb. A screen
 reader's focus box then outlines the thumb, and the thumb takes the pointer.
 Give the thumb a position, `absolute` as above.
+
+An input keeps its `width` and `height` of 100% until you set your own, so give
+a larger one its size too: `inset: -12px; width: 44px; height: 44px`.
 
 ### Default styles
 

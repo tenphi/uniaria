@@ -87,7 +87,7 @@ describe('panels that come back to the element they had', () => {
     const { layout } = split.instance.getState();
     for (const key of keys.value) {
       expect(
-        Number(find(`[id$="-panel-${key}"]`).style.flexGrow),
+        Number(getComputedStyle(find(`[id$="-panel-${key}"]`)).flexGrow),
         `${name}: ${key}`,
       ).toBeCloseTo(layout[key]!, 3);
     }
