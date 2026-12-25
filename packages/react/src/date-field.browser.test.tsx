@@ -111,8 +111,14 @@ it('takes digits typed before the page hydrates', async () => {
   expect(texts()).toEqual(['11', '05', '2026']);
 });
 
-/** A field whose owner stores each date 300 ms after it was asked for. */
-function renderLate(start: string | null = '2026-04-05') {
+/**
+ * A field whose owner stores each date 300 ms after it was asked for, and
+ * none before `mayStore`: a slow page can take longer for the next key.
+ */
+function renderLate(
+  start: string | null = '2026-04-05',
+  mayStore: Promise<void> = Promise.resolve(),
+) {
   const asked: (string | null)[] = [];
   const stored: (string | null)[] = [];
   function Late() {
@@ -123,10 +129,12 @@ function renderLate(start: string | null = '2026-04-05') {
         value={value}
         onValueChange={(next) => {
           asked.push(next);
-          setTimeout(() => {
-            stored.push(next);
-            setValue(next);
-          }, 300);
+          void mayStore.then(() =>
+            setTimeout(() => {
+              stored.push(next);
+              setValue(next);
+            }, 300),
+          );
         }}
       />
     );
@@ -155,7 +163,9 @@ it('keeps text, focus and the next digits while its owner stores each date late'
 });
 
 it('keeps a change back to the date it started from, though its owner still stores the one before', async () => {
-  const { asked, stored } = renderLate('2026-12-23');
+  let store!: () => void;
+  const mayStore = new Promise<void>((resolve) => (store = resolve));
+  const { asked, stored } = renderLate('2026-12-23', mayStore);
   inputs()[0]!.focus();
   await keyboard.press('ArrowDown');
   await keyboard.press('ArrowUp');
@@ -164,6 +174,7 @@ it('keeps a change back to the date it started from, though its owner still stor
   const seen = new Set<string>();
   const timer = setInterval(() => seen.add(texts().join('/')));
   // The answer to November comes: December is asked for then.
+  store();
   await expect.poll(() => stored).toEqual(['2026-11-23', '2026-12-23']);
   await new Promise((resolve) => setTimeout(resolve, 1200));
   clearInterval(timer);
