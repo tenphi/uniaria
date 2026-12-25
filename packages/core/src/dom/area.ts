@@ -47,10 +47,12 @@ import { decimalsOf } from './decimals';
 import { createDrag } from './drag';
 import { focusFromPress } from './focusable';
 import { isRtl } from './locale';
+import { onFormReset } from './form-reset';
+import { createAsked } from './asked';
 import { createPendingCommit } from './pending-commit';
 import { isAndroid, isIOS } from './platform';
 import type { DomPartProps, InteractionContext } from './types';
-import { mergeHandlers, partElement } from './types';
+import { mergeHandlers, partEffect, partElement } from './types';
 
 /** A point in an area, in its own units. */
 export interface AreaValue {
@@ -104,6 +106,8 @@ export interface AreaOptions {
   /** What screen readers call the inputs; "2D slider" by default. */
   roleDescription?(): string;
   isDisabled?(): boolean;
+  /** The inputs take focus and are read, but nothing moves the value. */
+  isReadOnly?(): boolean;
 }
 
 export interface Area {
@@ -185,40 +189,47 @@ export function createArea(
   const isDragging = ctx.state(false);
   /** The input last used: the Tab stop. */
   const focused = ctx.state<AreaAxisName>('x');
-  /** A key changed the value since focus came in: both inputs show. */
+  /** A key or a swipe changed it since focus came in: both inputs show. */
   const hasKeyChange = ctx.state(false);
 
   const x = () => axisOf(options.x?.(), 'X');
   const y = () => axisOf(options.y?.(), 'Y');
   const isDisabled = () => options.isDisabled?.() ?? false;
+  const isReadOnly = () => options.isReadOnly?.() ?? false;
+  const isLocked = () => isDisabled() || isReadOnly();
   const input = (axis: AreaAxisName) =>
     partElement(
       ctx,
       axis === 'x' ? options.xInput : options.yInput,
     ) as HTMLInputElement | null;
 
-  const snap = (next: AreaValue): AreaValue => ({
-    x: onStep(next.x, x()),
-    y: onStep(next.y, y()),
+  /** `next` on its steps; with `axis`, on that one's alone (#641). */
+  const snap = (next: AreaValue, axis?: AreaAxisName): AreaValue => ({
+    x: axis === 'y' ? next.x : onStep(next.x, x()),
+    y: axis === 'x' ? next.y : onStep(next.y, y()),
   });
   const isSame = (a: AreaValue, b: AreaValue) => a.x === b.x && a.y === b.y;
 
-  /**
-   * Asks for `next`, snapped unless it is a value put back as it was;
-   * returns whether it was a change, and not cancelled.
-   */
-  const change = (next: AreaValue, details: ChangeOptions, isExact = false) => {
-    const asked = isExact ? next : snap(next);
-    if (isSame(asked, options.value())) return false;
-    return requestChange(details, (each) => options.onChange(asked, each));
+  // Read as text, so a `value()` that builds a new object each time reads as
+  // the same.
+  const keyOf = (value: AreaValue) => `${value.x} ${value.y}`;
+  const waiting = createAsked(ctx, () => keyOf(options.value()));
+  /** Asks for `next` as it is; whether it was a change, and not cancelled. */
+  const change = (next: AreaValue, details: ChangeOptions) => {
+    const key = keyOf(next);
+    const hasPending = waiting.isOther(key);
+    if (isSame(next, options.value()) && !hasPending) return false;
+    const isAsked = requestChange({ ...details, hasPending }, (each) =>
+      options.onChange(next, each),
+    );
+    if (isAsked) waiting.add(key);
+    return isAsked;
   };
   const commit = (start: AreaValue, details: ChangeOptions) => {
     const now = options.value();
     if (!isSame(start, now)) options.onCommit?.(now, details);
   };
-  // A swipe's commit waits for a controlled value to arrive. Read as text,
-  // so a `value()` that builds a new object each time reads as the same.
-  const keyOf = (value: AreaValue) => `${value.x} ${value.y}`;
+  // A swipe's commit waits for a controlled value to arrive.
   const pending = createPendingCommit(ctx, {
     read: () => keyOf(options.value()),
     isSame: (a, b) => a === b,
@@ -287,14 +298,14 @@ export function createArea(
     isDragging.set(false);
     if (isCanceled) {
       // As it was, even off the step grid, like a color's saturation.
-      change(current.start, changeOf('drag', event), true);
+      change(current.start, changeOf('drag', event));
       return;
     }
     commit(current.start, changeOf(current.reason, event));
   };
 
   const begin = (event: PointerEvent): boolean => {
-    if (isDisabled()) return false;
+    if (isLocked()) return false;
     pending.clear();
     // A press that missed its release, which no drag ends, ends here.
     if (gesture) finish(false);
@@ -302,7 +313,7 @@ export function createArea(
     const pressed = valueAt(event.clientX, event.clientY);
     if (!pressed) return false;
     const start = options.value();
-    change(pressed, changeOf('press', event));
+    change(snap(pressed), changeOf('press', event));
     // A release or the window losing focus before any move never reaches
     // the drag's end.
     const doc = (event.target as Node).ownerDocument ?? document;
@@ -334,15 +345,15 @@ export function createArea(
 
   const drag = createDrag(ctx, {
     part: options.area,
-    // Disabled, a drag in progress ends, as finished.
-    isDisabled,
+    // Disabled or read-only, a drag in progress ends, as finished.
+    isDisabled: isLocked,
     allowsKeyboard: () => false,
     shouldStart: begin,
     onDrag: (detail) => {
       const current = gesture;
       const pressed = valueAt(detail.x, detail.y);
       if (!current || !pressed) return;
-      if (change(pressed, changeOf('drag', detail.event))) {
+      if (change(snap(pressed), changeOf('drag', detail.event))) {
         current.reason = 'drag';
       }
     },
@@ -351,8 +362,8 @@ export function createArea(
     onDragEnd: (detail) => finish(detail.cause === 'blur', detail.event),
   });
 
-  ctx.watch(isDisabled, (disabled) => {
-    if (!disabled) return;
+  ctx.watch(isLocked, (locked) => {
+    if (!locked) return;
     finish(false);
     endKeys();
   });
@@ -362,6 +373,28 @@ export function createArea(
   ctx.effect(() => () => {
     finish(false);
     endKeys();
+  });
+
+  // A native reset runs after its event and gives the inputs the middle of
+  // their range (#641): the next swipe would start there.
+  partEffect(ctx, options.xInput, (element) => {
+    const { form } = element as HTMLInputElement;
+    if (!form) return undefined;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const stopReset = onFormReset(form, () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        const value = options.value();
+        for (const axis of ['x', 'y'] as const) {
+          const each = input(axis);
+          if (each) each.value = String(value[axis]);
+        }
+      });
+    });
+    return () => {
+      stopReset();
+      clearTimeout(timer);
+    };
   });
 
   const onKeyDown = (event: KeyboardEvent) => {
@@ -400,12 +433,12 @@ export function createArea(
     if (!next) return;
     // The native range would step too.
     event.preventDefault();
-    if (gesture) return;
+    if (isReadOnly() || gesture) return;
     pending.clear();
     keys ??= { start: current };
     isDragging.set(true);
     hasKeyChange.set(true);
-    change(next, changeOf('step', event));
+    change(snap(next, axis), changeOf('step', event));
     focusInput(axis);
   };
 
@@ -416,12 +449,14 @@ export function createArea(
     if (!element || event.target !== element) return;
     const raw = Number(element.value);
     const current = options.value();
-    if (!isDisabled() && Number.isFinite(raw)) {
+    if (!isLocked() && Number.isFinite(raw)) {
       const details = changeOf('input', event, element);
-      const asked = snap({ ...current, [axis]: raw });
+      const asked = snap({ ...current, [axis]: raw }, axis);
       pending.clear();
+      const isAsked = change(asked, details);
       if (!isSame(asked, current)) {
-        const isAsked = change(asked, details);
+        // The value heard next is this axis's alone, as after a key.
+        hasKeyChange.set(true);
         // Uncontrolled, the value took inside the request; controlled, it
         // arrives with the consumer's next render. A cancelled one never does.
         const hasChanged = !isSame(options.value(), current);
@@ -468,6 +503,7 @@ export function createArea(
   };
   const stateAttrs = () => ({
     'data-disabled': isDisabled() ? '' : undefined,
+    'data-readonly': isReadOnly() ? '' : undefined,
     'data-dragging': isDragging.get() ? '' : undefined,
   });
 
@@ -494,6 +530,11 @@ export function createArea(
           tabindex: isMobile() || focused.get() === axis ? undefined : '-1',
           'aria-hidden': isShown ? undefined : 'true',
           'aria-roledescription': options.roleDescription?.() ?? '2D slider',
+          // A native range ignores `readonly`.
+          'aria-readonly': isReadOnly() ? 'true' : undefined,
+          // Else the browser puts back what the inputs held after Back, and
+          // the area starts at its default (#641).
+          autocomplete: 'off',
           'aria-orientation': axis === 'x' ? 'horizontal' : 'vertical',
           // After a key, only the axis it changed; before, both.
           'aria-valuetext': hasKeyChange.get()
@@ -508,6 +549,7 @@ export function createArea(
     },
     isDragging: () => isDragging.get(),
     fractions,
-    set: (value, details = { reason: 'action' }) => change(value, details),
+    set: (value, details = { reason: 'action' }) =>
+      change(snap(value), details),
   };
 }

@@ -1759,13 +1759,14 @@ the thumb.
 | `valueText?(value, axis)`  | What screen readers hear for one axis, like "Saturation 40%"; the axis's label and percentage by default.                |
 | `roleDescription?()`       | What screen readers call the inputs; "2D slider" by default.                                                             |
 | `isDisabled?()`            | The value can't change. A drag in progress ends.                                                                         |
+| `isReadOnly?()`            | The same, but the inputs take focus and are read, with `aria-readonly`.                                                  |
 
 It returns:
 
 | Member                | Description                                                                                                                              |
 | --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| `areaProps()`         | The area's props: `role="group"`, `data-dragging`, `data-disabled`, `--area-x`, `--area-y` and its press handlers.                       |
-| `thumbProps()`        | The thumb's props: `data-dragging`, `data-disabled`, `--area-x` and `--area-y`.                                                          |
+| `areaProps()`         | The area's props: `role="group"`, `data-dragging`, `data-disabled`, `data-readonly`, `--area-x`, `--area-y` and its press handlers.      |
+| `thumbProps()`        | The thumb's props: `data-dragging`, `data-disabled`, `data-readonly`, `--area-x` and `--area-y`.                                         |
 | `inputProps(axis)`    | An input's props: its range, value, value text and keys.                                                                                 |
 | `isDragging()`        | A pointer or held keys are changing the value.                                                                                           |
 | `fractions()`         | Where the value sits, from 0 to 1 on each axis, y from the bottom: for a gradient.                                                       |
@@ -1783,15 +1784,18 @@ It returns:
   reached. The area gets
   `touch-action: none`, so a finger drags rather than scrolls.
 - **Keyboard.** The arrows step an axis, Shift ten steps; Page Up and Page
-  Down step y by a tenth of its range; Home and End take x to its ends.
+  Down step y by a tenth of its range; Home and End take x to its ends. The
+  other axis stays exactly where it is.
   Left and Right swap right to left. The reason is `step`.
 - **Screen readers.** Only the input last used is a Tab stop, and the other
   is hidden, so one "2D slider" is listed; each says its own axis, then the
   other ("Saturation 40%, Brightness 70%"). Up and Down move focus to the
-  y input, so its value is the one read, and after a key both inputs show,
-  each saying only its own axis. On iOS and Android both stay reachable,
+  y input, so its value is the one read, and after a key or a swipe both
+  inputs show, each saying only its own axis. On iOS and Android both stay reachable,
   and a swipe up or down on one sets it (`input`) and commits it at once,
   or for a controlled value once you pass the new value back.
+- **In a form** its inputs show the value again after a reset, and the browser
+  puts nothing back in them after Back. Resetting the value is yours.
 - **Labels** are yours: put `aria-label` or `aria-labelledby` on the area
   and on each input.
 

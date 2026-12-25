@@ -6091,6 +6091,12 @@
             },
             {
               "kind": "field",
+              "name": "getValueText",
+              "type": { "text": "(value, details) => string" },
+              "description": "Writes a thumb's text, and the output's. `details` has `formatted` and `index`."
+            },
+            {
+              "kind": "field",
               "name": "locale",
               "type": { "text": "string" },
               "description": "A BCP 47 tag, such as `de-DE`.",
