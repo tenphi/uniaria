@@ -57,9 +57,26 @@ export interface ColorStart {
   readonly entry: Entry;
 }
 
+/** A color as it shows, with its channels. */
+export interface ColorView {
+  /** `null` without one. */
+  readonly color: Color | null;
+  /** A space's channels as they were set, chroma's past its end included. */
+  channels(space: ColorSpace): readonly number[];
+}
+
 export interface KeptColor {
   /** The owner's value, as it starts and whenever it is another text. */
   arrive(text: string | null): void;
+  /**
+   * What a value shows before it arrives: a render reads it, and may be thrown
+   * away. Changes nothing.
+   */
+  at(text: string | null): ColorView;
+  /** What a step counts from: the color asked for last, or the value. */
+  last(): ColorView & { readonly text: string | null };
+  /** Where a channel ends, which can depend on the others. */
+  maxOf(space: ColorSpace, values: readonly number[], index: number): number;
   /** The color now, or `null`. */
   color(): Color | null;
   /** A space's channels as they were set, chroma's past its end included. */
@@ -206,37 +223,45 @@ export function createKeptColor({
     channels,
   });
 
+  /** What shows once `text` arrives, and what still waits then. */
+  const answer = (text: string | null): readonly [Entry, readonly Entry[]] => {
+    let index = waiting.findIndex((entry) => entry.text === text);
+    if (text === shown.text) {
+      // An owner may answer several at once and end where it was.
+      return index === -1
+        ? [shown, waiting]
+        : [waiting[index]!, waiting.slice(index + 1)];
+    }
+    const color = text === null ? null : parseColor(text, format());
+    const isLike = (entry: Entry) =>
+      color && entry.color
+        ? isSame(color, entry.color, hasAlpha())
+        : color === entry.color;
+    if (index === -1) index = waiting.findIndex(isLike);
+    if (index !== -1) {
+      const { channels } = waiting[index]!;
+      return [{ text, color, channels }, waiting.slice(index + 1)];
+    }
+    return keyOf(color) === keyOf(shown.color)
+      ? [{ ...shown, text }, waiting]
+      : [{ text, color, channels: follow(color, shown) }, []];
+  };
+  const viewOf = (entry: Entry): ColorView => ({
+    color: entry.color,
+    channels: (space) => channelsOf(entry, space),
+  });
+
   return {
     leave() {
       hasLeft = true;
     },
     arrive(text) {
-      if (text === shown.text) {
-        // An owner may answer several at once and end where it was.
-        const index = waiting.findIndex((entry) => entry.text === text);
-        if (index !== -1) {
-          shown = waiting[index]!;
-          waiting = waiting.slice(index + 1);
-        }
-        return;
-      }
-      const color = text === null ? null : parseColor(text, format());
-      const isLike = (entry: Entry) =>
-        color && entry.color
-          ? isSame(color, entry.color, hasAlpha())
-          : color === entry.color;
-      let index = waiting.findIndex((entry) => entry.text === text);
-      if (index === -1) index = waiting.findIndex(isLike);
-      if (index !== -1) {
-        shown = { text, color, channels: waiting[index]!.channels };
-        waiting = waiting.slice(index + 1);
-      } else if (keyOf(color) === keyOf(shown.color)) {
-        shown = { ...shown, text };
-      } else {
-        shown = { text, color, channels: follow(color, shown) };
-        waiting = [];
-      }
+      [shown, waiting] = answer(text);
     },
+    // The value that is here already stays, whatever waits for an answer.
+    at: (text) => viewOf(text === shown.text ? shown : answer(text)[0]),
+    last: () => ({ ...viewOf(last()), text: last().text }),
+    maxOf,
     color: () => shown.color,
     channels: (space) => channelsOf(shown, space),
     move(space, changes) {
