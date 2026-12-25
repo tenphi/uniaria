@@ -211,6 +211,10 @@ and React never controls the input.
   once, as on blur, when focus has left the input already. React writes a
   `<textarea>`'s default over it as it hydrates, so there it stays only
   without one.
+- **After Back.** Text that Chromium puts back once the field has started,
+  without an event, counts as typed too, and is reported once (#583). A text
+  the owner refuses goes back. The browser saves no text of an input with
+  `autocomplete="off"` (#586).
 
 ## Filtering keystrokes
 

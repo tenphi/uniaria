@@ -53,6 +53,7 @@ the items marked for a real device or screen reader stay open.
 | 26. Preview             | Built, standalone; `createStagedPreview` in history    | `dom/preview.ts`, `history/staged-preview.ts`, their tests                                              |
 | 27. Auto-resize         | Built (2026-12-08, #362)                               | `dom/auto-resize.ts`, TextInput's browser tests; TextField conformance                                  |
 | 28. Selection indicator | Built for Tabs (2026-12-08, #362)                      | `dom/indicator.ts`, `indicator.browser.test.ts`; Tabs conformance                                       |
+| 29. Restored values     | Built (#518, #583); a real Back in every engine        | `dom/edited.ts`, `dom/restored.ts`; `early-input` and `restored` browser tests in the adapters          |
 
 Press is complete. Button's touch scenarios use real touch input, which only
 Chromium takes in the harness (DevTools `Input.dispatchTouchEvent`), so
@@ -401,6 +402,34 @@ removes it, and only that one. `createPanel` binds its one panel the same
 way, only while `isFindable()` is on, so a disclosure that isn't findable
 (or is disabled) takes no `beforematch`, a script's included. Tabs takes no presence or size variables
 from it, since its panels show at once.
+
+Restored values (#583) are `followRestored` in `dom/restored.ts`, beside
+`isEdited` (`dom/edited.ts`, #518), which reads what a person did before the
+component started. After Back, Chromium puts the values of native controls
+back a few milliseconds after `DOMContentLoaded`, without an event, which is
+after a module script started the page; with an image that takes long, `load`
+comes much later. It does so only when the navigation's type is
+`back_forward`, never after a visit or a reload. So only in such a page, a
+component reads its control once more, two nested timeouts after
+`DOMContentLoaded`: the value was there in 288 of 288 Backs, slow ones
+included, and one timeout or one frame was often too early (measured, #585).
+What the component and its control hold is noted again at `DOMContentLoaded`,
+so a default that a script set before isn't a person's change. All controls
+are read before the first one takes anything: one field's change makes its
+form write the others again. They settle in the order they started, and a
+controlled one whose owner hasn't answered holds the next ones back, for 100 ms
+at most, or the fields of one state object would each write over the last one's
+change: React rendered later than two nested timeouts in 1 of 600 Backs at a
+sixth of the speed. A field that a person changes meanwhile, told by its
+`input` or `change`, is left alone. A Select's option, a tag, a slider, a clear
+button and Reset fire neither, so one used in that tenth of a second is
+overwritten. A value that changed between
+`DOMContentLoaded` and the read wins too. A form checks what came back
+without announcing the errors. The browser saves no
+control with `autocomplete="off"` and no hidden input (measured, #586). With a
+real Back in an iframe (measured on CI), Firefox puts the values back before
+the page's first script, which #518 covers, and only to controls in the page's
+HTML, not to those a script made. Playwright's WebKit puts none back.
 
 The selection indicator (2026-12-08, #362) is UI SDK's `bindIndicator` as
 `createIndicator`: the selected item's box, measured against the list's

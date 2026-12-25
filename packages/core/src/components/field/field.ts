@@ -27,6 +27,8 @@ import {
   warn,
 } from '../../dom';
 import type { DomPartProps } from '../../dom';
+import { followRestored } from '../../dom/restored';
+import { createLeave, holdsFocus, passingFocus } from '../../dom/focusable';
 import type { Bindable, Linked } from '../../runtime';
 import { bindable, defineBehavior, prop } from '../../runtime';
 import type { ControlKind } from '../form/constraints';
@@ -107,6 +109,16 @@ function readNative(element: HTMLElement, kind: NativeKind): unknown {
     );
   }
   return (element as HTMLInputElement).value;
+}
+
+/** What Field writes to its native control for `value`; a multiple select has its options. */
+function nativeValueOf(
+  kind: NativeKind | null,
+  value: unknown,
+): string | boolean | undefined {
+  if (kind === 'checked') return value === true;
+  if (kind !== 'value') return undefined;
+  return value === null || value === undefined ? '' : String(value);
 }
 
 /**
@@ -248,20 +260,22 @@ export const field = defineBehavior({
       native.set(nativeKindOf(element));
       return () => native.set(null);
     });
+    /** Whether a multiple select's keys are the ones the value has. */
+    const isHeld = (keys: unknown): boolean => {
+      const current = props.value.get();
+      return (
+        Array.isArray(keys) &&
+        Array.isArray(current) &&
+        current.length === keys.length &&
+        current.every((item, index) => item === keys[index])
+      );
+    };
     const onNativeChange = (event: Event) => {
       const kind = native.get();
       const control = partElement(ctx, 'control');
       if (handed || !kind || !control) return;
       const value = readNative(control, kind);
-      const current = props.value.get();
-      if (
-        kind === 'multiple' &&
-        Array.isArray(current) &&
-        current.length === (value as string[]).length &&
-        current.every((item, index) => item === (value as string[])[index])
-      ) {
-        return;
-      }
+      if (isHeld(value)) return;
       props.value.set(value, changeOf('input', event, control));
     };
     // A multiple select's selection is on its options, not in a property
@@ -284,6 +298,45 @@ export const field = defineBehavior({
     };
     partEffect(ctx, 'control', () => select(selection()));
     ctx.watch(selection, select);
+    // Field alone's native control, put back by the browser once the page has
+    // loaded (#583). While nothing controls the value, the control has it.
+    const resync = ctx.state(0);
+    const writeNative = () => {
+      resync.set(resync.get() + 1);
+      select(selection());
+    };
+    const nativeControl = () =>
+      handed || native.get() === null ? null : partElement(ctx, 'control');
+    followRestored(ctx, nativeControl, {
+      held: () => {
+        const kind = native.get();
+        const control = partElement(ctx, 'control');
+        return kind && control ? readNative(control, kind) : null;
+      },
+      // With its options: other ones make the browser choose anew, which is
+      // nobody's choice.
+      value: () => [
+        props.value.isControlled()
+          ? (nativeValueOf(native.get(), props.value.get()) ?? selection())
+          : null,
+        Array.from(
+          (nativeControl() as HTMLSelectElement | null)?.options ?? [],
+          (option) => option.value,
+        ),
+      ],
+      isControlled: props.value.isControlled,
+      take: (value) => {
+        const control = nativeControl();
+        if (value === null || !control) return false;
+        const canAsk = !isDisabled() && !isReadOnly() && !isHeld(value);
+        if (canAsk) {
+          props.value.set(value, changeOf('input', undefined, control));
+        }
+        writeNative();
+        return canAsk;
+      },
+      write: writeNative,
+    });
     const controlHandlers = {
       input: onNativeChange,
       change: onNativeChange,
@@ -486,10 +539,24 @@ export const field = defineBehavior({
     ctx.watch(key, register);
     ctx.watch(markupDefault, adoptMarkupDefault);
 
-    // Focus leaving a bound field is a blur for its form.
+    // Focus leaving a bound field is a blur for its form. Not when only the
+    // window lost focus, nor when focus passed on its way into a dialog that
+    // opens: the person left nothing (#588).
+    const passing = passingFocus(
+      () =>
+        (partElement(ctx, 'control') ?? partElement(ctx, 'root'))
+          ?.ownerDocument,
+    );
+    const leave = createLeave(ctx);
     ctx.watch(isFocusWithin, (isIn) => {
-      if (isIn || !registered) return;
-      bound()?.api.blurred(registered.key);
+      if (isIn) return passing.arrive();
+      if (!registered || passing.isPassing()) return;
+      const control = partElement(ctx, 'control');
+      leave(
+        control ?? partElement(ctx, 'root'),
+        () => handed?.holdsFocus?.() ?? holdsFocus(control),
+        () => registered && bound()?.api.blurred(registered.key),
+      );
     });
 
     // A new error is announced as Cube UI Kit's `role="alert"` would read
@@ -707,17 +774,15 @@ export const field = defineBehavior({
     // Field alone writes its native control while a form or the consumer
     // controls the value; otherwise the control keeps what it holds.
     const value = props.value.get();
+    const written = props.value.isControlled()
+      ? nativeValueOf(native, value)
+      : undefined;
     const properties =
-      native && props.value.isControlled()
-        ? native === 'checked'
-          ? { checked: value === true }
-          : native === 'value'
-            ? {
-                value:
-                  value === null || value === undefined ? '' : String(value),
-              }
-            : undefined
-        : undefined;
+      written === undefined
+        ? undefined
+        : typeof written === 'boolean'
+          ? { checked: written }
+          : { value: written };
     const control: DomPartProps = {
       attrs: {
         id: controlId,

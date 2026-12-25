@@ -23,6 +23,7 @@ import {
   warn,
 } from '../../dom';
 import type { DomHandlers, DomPartProps, PositionArea } from '../../dom';
+import { createLeave, holdsFocus, passingFocus } from '../../dom/focusable';
 import { onFormReset } from '../../dom/form-reset';
 import type { ChangeDetails, ChangeOptions, PartProps } from '../../runtime';
 import { bindable, defineBehavior, event, prop } from '../../runtime';
@@ -349,6 +350,7 @@ export const combobox = defineBehavior({
       kind: 'text',
       defaultTrigger: 'blur',
       isFocusWithin: () => search.api.isFocusWithin(),
+      holdsFocus: () => search.api.holdsFocus(),
       focusTarget: inputElement,
       submitControls: () => {
         const hidden = partElement(ctx, 'hiddenInput');
@@ -463,19 +465,24 @@ export const combobox = defineBehavior({
 
     // Focus leaving the combo box settles the text, before the list closes
     // and the press that moved it acts. The window losing focus leaves the
-    // input focused, and settles nothing (Focus).
+    // input focused, and settles nothing (Focus); nor does focus that only
+    // passes as a dialog opens.
+    const passing = passingFocus(() => inputElement()?.ownerDocument);
+    const leave = createLeave(ctx);
     const onFocusChange = (isFocusWithin: boolean) => {
       ctx.emit('focusChange', isFocusWithin);
-      if (isFocusWithin) return;
+      if (isFocusWithin) return passing.arrive();
       const input = inputElement();
-      if (input && input.ownerDocument.activeElement === input) return;
-      settle(changeOf('blur', undefined, input));
+      if (passing.isPassing()) return;
+      leave(
+        input,
+        () => holdsFocus(input),
+        () => settle(changeOf('blur', undefined, input)),
+      );
     };
 
     // Typed and left before the page hydrated: no blur settles it.
-    ctx.effect(() => {
-      if (search.api.takeLeft()) settle(changeOf('blur'));
-    });
+    search.api.onLeft(() => settle(changeOf('blur')));
 
     // Form reset goes back to the default and its text, as NumberField's
     // does: defaultValue when uncontrolled, even one set after mount, and

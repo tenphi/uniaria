@@ -95,6 +95,33 @@ A radio picked in an uncontrolled group without a default becomes the group's
 default instead, without a callback. Custom elements do the same with text and
 ticks: what a control holds when its element upgrades is its starting state.
 
+**After the Back button** the browser may load the page again and put back what a
+person had entered. Chromium does that a few milliseconds after `DOMContentLoaded`,
+when a module script has started your components already. UniAria reads each native
+control once more then, and takes what it finds the same way. This holds for custom
+elements too. What a person changes after that wins.
+
+These start from their default again:
+
+- A control with `autocomplete="off"` and a hidden input, for which the browser keeps
+  nothing: a number field, a combo box, new tags of a tag field and the date fields.
+- A control that is disabled or read-only while the page loads.
+- A field that your code adds later: after a request, or behind a condition.
+- A select whose chosen option loads later. It is empty instead, and reports that, when
+  its default was there already.
+- In a slider with two thumbs, one that was past the other's default stops there.
+- Values that came back before React or Vue started
+  ([#595](https://github.com/tenphi/uniaria/issues/595)): in a select and a tag field,
+  whose hidden `<select>` has no options in the HTML, in a group of radios or
+  checkboxes, in a [Field](../components/field.mdx) around a native control, and in
+  several controlled fields that write one state object, where only the last one stays.
+  In React this is usual when nothing else on the page is still loading, in Vue only
+  when its script starts late (an `async` script, a dynamic import).
+
+If a custom element's script can run after the page is parsed (an `async` script, a
+dynamic import), write the `name` on its inner input too: the browser finds the control
+by it.
+
 One case is React's own: it writes a `<textarea>`'s `defaultValue` over the
 typed text as it hydrates, so early text survives only in a `<textarea>` that
 has no default.

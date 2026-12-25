@@ -151,7 +151,8 @@ read from the markup work as on [Listbox](./listbox.mdx#items-and-keys).
 
 Render the `root` part around everything, the popover included. Combobox
 tracks focus within it: when focus leaves the root, the typed text settles and
-the list closes. Without a root, the text never settles on blur and
+the list closes. Switching to another window or tab isn't leaving it. Without a
+root, the text never settles on blur and
 `focuschange` never fires.
 
 ### Filtering

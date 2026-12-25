@@ -76,9 +76,10 @@ import type {
   DomPartProps,
   PositionArea,
 } from '../../dom';
-import { focusedElementIn } from '../../dom/focusable';
+import { createLeave, passingFocus } from '../../dom/focusable';
 import { onFormReset } from '../../dom/form-reset';
 import { createPendingCommit } from '../../dom/pending-commit';
+import { followRestored } from '../../dom/restored';
 import type {
   ChangeDetails,
   ChangeOptions,
@@ -105,7 +106,7 @@ import {
 } from '../field/labelling';
 import { formLink } from '../form/link';
 import type { Name } from '../form/values';
-import { keyList } from '../listbox/keys';
+import { hasSameKeys, keyList } from '../listbox/keys';
 import { renderedKeysChange, virtualProps } from '../listbox/virtual-list';
 import { passProps } from '../pass-props';
 import { popover } from '../popover/popover';
@@ -223,16 +224,6 @@ const references = (...ids: (string | undefined)[]): string | undefined =>
 
 const isSameKeys = (a: readonly string[], b: readonly string[]): boolean =>
   a.length === b.length && a.every((key, index) => key === b[index]);
-
-/**
- * The same values in any order: a controlled consumer may sort what it
- * gets, and the change still took.
- */
-const hasSameKeys = (a: readonly string[], b: readonly string[]): boolean => {
-  if (a.length !== b.length) return false;
-  const keys = new Set(a);
-  return b.every((key) => keys.has(key));
-};
 
 const isSameTags = (
   a: readonly TagFieldTag[],
@@ -914,6 +905,7 @@ export const tagField = defineBehavior({
       kind: 'text',
       defaultTrigger: 'change',
       isFocusWithin: focusWithin.isFocusWithin,
+      holdsFocus: focusWithin.holdsFocus,
       focusTarget: inputElement,
       submitControls: () => {
         const element = hiddenSelect();
@@ -991,6 +983,36 @@ export const tagField = defineBehavior({
           style.removeProperty(name);
         }
       };
+    });
+
+    // Values the browser took out again after the start (#583): it
+    // knows only the options written at the start.
+    const writeHidden = () => {
+      const element = hiddenSelect();
+      if (element) syncHidden(element);
+    };
+    const heldKeys = () =>
+      Array.from(
+        hiddenSelect()?.selectedOptions ?? [],
+        (option) => option.value,
+      );
+    followRestored(ctx, hiddenSelect, {
+      held: heldKeys,
+      value: values,
+      isControlled: props.value.isControlled,
+      take: (keys) => {
+        const left = values().filter((key) => keys.includes(key));
+        if (!canEdit() || left.length === values().length) {
+          writeHidden();
+          return false;
+        }
+        setValue(
+          left,
+          changeOf('input', undefined, hiddenSelect() ?? undefined),
+        );
+        return true;
+      },
+      write: writeHidden,
     });
 
     // A change asked for commits once it took: at once uncontrolled, once
@@ -1741,37 +1763,35 @@ export const tagField = defineBehavior({
       }
     };
 
-    /**
-     * Whether focus is still inside, on the input or a tag: the window lost
-     * focus, which leaves the focused element where it was.
-     */
-    const holdsFocus = () =>
-      FOCUS_PARTS.some((part) => {
-        const element = partElement(ctx, part);
-        return !!element && element.contains(focusedElementIn(element));
-      });
     // Focus leaving adds the text first, so a form that checks on blur and
     // a button pressed to leave both see it (Focus). The window losing
-    // focus adds nothing.
+    // focus adds nothing: it is still inside, on the input or a tag. Nor does
+    // focus that only passes as a dialog opens.
+    const passing = passingFocus(() => inputElement()?.ownerDocument);
+    const leave = createLeave(ctx);
+    const onLeave = () => {
+      if (text().trim() !== '' && props.shouldCommitOnBlur()) {
+        commitText(changeOf('commit', undefined, inputElement()), {
+          isLeaving: true,
+        });
+      }
+      // Nothing left in the input, once the text was added: a refused
+      // duplicate, which leaves it, doesn't leave an empty field invalid
+      // (Refusals).
+      if (text().trim() === '' || refusal.get()?.reason === 'duplicate') {
+        refusal.set(null);
+      }
+    };
     const onFocusChange = (isFocusWithin: boolean) => {
-      if (!isFocusWithin && !holdsFocus()) {
-        if (text().trim() !== '' && props.shouldCommitOnBlur()) {
-          commitText(changeOf('commit', undefined, inputElement()), {
-            isLeaving: true,
-          });
-        }
-        // Nothing left in the input, once the text was added: a refused
-        // duplicate, which leaves it, doesn't leave an empty field invalid
-        // (Refusals).
-        if (text().trim() === '' || refusal.get()?.reason === 'duplicate') {
-          refusal.set(null);
-        }
+      if (isFocusWithin) passing.arrive();
+      else if (!passing.isPassing()) {
+        leave(inputElement(), focusWithin.holdsFocus, onLeave);
       }
       ctx.emit('focusChange', isFocusWithin);
     };
     // Typed and left before the page hydrated: no blur adds it.
-    ctx.effect(() => {
-      if (search.api.takeLeft() && props.shouldCommitOnBlur()) {
+    search.api.onLeft(() => {
+      if (props.shouldCommitOnBlur()) {
         commitText(changeOf('commit'), { isLeaving: true });
       }
     });

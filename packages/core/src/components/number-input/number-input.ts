@@ -64,7 +64,7 @@ import type {
   DragDetail,
   PressEvent,
 } from '../../dom';
-import { focusFromPress } from '../../dom/focusable';
+import { createLeave, focusFromPress, holdsFocus } from '../../dom/focusable';
 import { onFormReset } from '../../dom/form-reset';
 import type { ChangeOptions } from '../../runtime';
 import { bindable, defineBehavior, event, prop } from '../../runtime';
@@ -460,6 +460,8 @@ export const numberInput = defineBehavior({
       if (current !== undefined) commit(current, changeOf('commit', event));
     };
 
+    const leave = createLeave(ctx);
+
     const stepBy = (direction: Direction, size: number, event: unknown) => {
       if (!canStep(direction)) return false;
       settle(target(direction, size), text(), changeOf('step', event));
@@ -582,11 +584,9 @@ export const numberInput = defineBehavior({
     );
 
     // Typed and left before the page hydrated: no blur commits it.
-    ctx.effect(() => {
+    editing.api.onLeft(() => {
       const typed = draft.get();
-      if (editing.api.takeLeft() && typed !== undefined) {
-        commit(typed, changeOf('commit'));
-      }
+      if (typed !== undefined) commit(typed, changeOf('commit'));
     });
 
     // Each edit is checked before the browser applies it.
@@ -1006,7 +1006,15 @@ export const numberInput = defineBehavior({
       handlers: {
         keydown: onKeyDown,
         paste: onPaste,
-        focusout: commitDraft,
+        // Not when the window lost focus: the typing goes on.
+        focusout: (event) => {
+          const input = event.target as Element;
+          leave(
+            input,
+            () => holdsFocus(input),
+            () => commitDraft(event),
+          );
+        },
         compositionstart: onCompositionStart,
         compositionend: onCompositionEnd,
       } satisfies DomHandlers,

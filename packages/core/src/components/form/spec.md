@@ -215,6 +215,16 @@ its control out, as HTML does.
   each field already reports as `focusChange` "for a form that validates on
   blur"; the check runs after the field's own flush, so Combobox has settled
   its text by then.
+  Focus the person didn't move leaves no field (decided by the coordinating
+  session, delegated by @tenphi on 2026-12-24;
+  [#588](https://github.com/tenphi/uniaria/issues/588)). Neither of these
+  checks, touches or commits anything:
+  - **Only the window or tab loses focus.** The field still holds the focused
+    element and gets it back. A script may move focus meanwhile, and browsers
+    fire no event then: the field is left as the window gets focus back.
+  - **A dialog that opens passes its first field** on the way to its first
+    focus. Focus came and went in that same opening. The field the person was
+    in as the dialog opened is left as always: it commits and is checked.
 - **Listbox and Autocomplete** don't bind. The composition spec makes them
   controls, and a list has no form value (composition spec, Who resets a
   form value); a Select or a Combobox is the field around them.
@@ -590,7 +600,9 @@ state and a running submit stay. So `defaultValues` can be written inline, where
 each render makes a new object. Arrays and plain objects are compared at any
 depth, and dates by their time. Any other object (a `File`, a class instance) is
 the same only as itself, or when its field's `isEqual` says so. When only some
-names differ, only those move.
+names differ, only those move. A submit such an object makes stale isn't sent with
+the values it checked: the object may be another record's, and `handleSubmit` that
+record's already.
 
 A value the field's control already holds when it binds, different from the
 control's own default (text typed before the element upgraded, a value the
@@ -600,7 +612,10 @@ field before it found its form, different from the field's default; the
 default the field itself wrote into its control doesn't count. Only the
 field's first bind takes what the control holds: after that the value lives
 in the form, which a field that moves, restarts or changes its name doesn't
-overwrite.
+overwrite. What Chromium puts back
+after the fields started (#583) reaches the form as each field's own change.
+It is checked with the cause `program`: the errors show, and nothing announces
+them, since several fields can have one.
 
 ## Keyboard
 

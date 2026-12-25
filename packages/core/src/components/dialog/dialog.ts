@@ -26,6 +26,7 @@ import {
   warn,
 } from '../../dom';
 import type { DomPartProps, PressEvent } from '../../dom';
+import { settleFocus } from '../../dom/focusable';
 import { settleEscape } from '../../dom/layers';
 import { focusOrigin, noteReturn, returnFocus } from '../../dom/return-focus';
 import type { ChangeOptions, PartProps } from '../../runtime';
@@ -337,8 +338,10 @@ export const dialog = defineBehavior({
           isClosedByBrowser = false;
           // An `open` attribute in the markup opened it non-modally.
           if (element.open && !element.matches(':modal')) element.close();
-          if (!element.open) element.showModal();
-          initialFocus(element).focus();
+          settleFocus(document, () => {
+            if (!element.open) element.showModal();
+            initialFocus(element).focus();
+          });
         };
         show();
         // A custom element may get its title after its root: check later.

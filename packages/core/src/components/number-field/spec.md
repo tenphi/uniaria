@@ -221,7 +221,8 @@ flush, where before it stayed on screen until the next write.
 
 ### Commit
 
-On blur, on Enter, and after a paste that replaced the text:
+On blur, on Enter, and after a paste that replaced the text. The window losing
+focus is no blur: the typing goes on ([Form spec](../form/spec.md)).
 
 1. **Empty text:** the value becomes `null`.
 2. **Text that isn't a number:** the text goes back to the committed value's,

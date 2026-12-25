@@ -36,7 +36,7 @@
  */
 
 import { isRecoverable } from './focus-recovery';
-import { focusedElementIn } from './focusable';
+import { focusedElementIn, holdsFocus } from './focusable';
 import { isFocusVisibleKey, modalityTrackerFor } from './modality';
 import type { InteractionContext } from './types';
 import { partEffect } from './types';
@@ -51,6 +51,11 @@ export interface FocusWithin {
   isFocusWithin(): boolean;
   /** Focus within came by keyboard or assistive technology. */
   isFocusVisible(): boolean;
+  /**
+   * Whether a watched part holds the focused element: still so once focus
+   * within ended because the window lost focus, and focus didn't leave.
+   */
+  holdsFocus(): boolean;
 }
 
 export function createFocusWithin(
@@ -66,10 +71,7 @@ export function createFocusWithin(
   const isInside = (node: Node | null) =>
     node !== null && [...elements].some((element) => element.contains(node));
   /** Focus is in a watched part, as the part's own tree sees it. */
-  const holdsFocus = () =>
-    [...elements].some((element) =>
-      element.contains(focusedElementIn(element)),
-    );
+  const isHeld = () => [...elements].some(holdsFocus);
 
   let stopListening: (() => void) | undefined;
   let stopWaiting: (() => void) | undefined;
@@ -114,7 +116,7 @@ export function createFocusWithin(
     let timer = view.setTimeout(() => {
       timer = view.setTimeout(() => {
         stopWaiting = undefined;
-        if (isFocusWithin.get() && !holdsFocus()) ctx.batch(end);
+        if (isFocusWithin.get() && !isHeld()) ctx.batch(end);
       });
     });
     stopWaiting = () => {
@@ -149,7 +151,7 @@ export function createFocusWithin(
           related === null &&
           view &&
           isRecoverable(event.target as Node) &&
-          !holdsFocus()
+          !isHeld()
         ) {
           waitForRecovery(view);
           return;
@@ -162,7 +164,7 @@ export function createFocusWithin(
       if (
         !isFocusWithin.get() &&
         !options.isDisabled?.() &&
-        element.contains(focusedElementIn(element))
+        holdsFocus(element)
       ) {
         begin(element);
       }
@@ -170,7 +172,7 @@ export function createFocusWithin(
         elements.delete(element);
         element.removeEventListener('focusin', onFocusIn);
         element.removeEventListener('focusout', onFocusOut);
-        if (!holdsFocus()) end();
+        if (!isHeld()) end();
       };
     });
   }
@@ -187,5 +189,6 @@ export function createFocusWithin(
   return {
     isFocusWithin: () => isFocusWithin.get(),
     isFocusVisible: () => isFocusVisible.get(),
+    holdsFocus: isHeld,
   };
 }

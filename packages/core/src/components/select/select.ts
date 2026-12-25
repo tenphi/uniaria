@@ -45,6 +45,7 @@ import type {
 } from '../../dom';
 import { onFormReset } from '../../dom/form-reset';
 import { containingScopeOf } from '../../dom/focus-scope';
+import { followRestored } from '../../dom/restored';
 import type {
   ChangeDetails,
   ChangeOptions,
@@ -63,7 +64,7 @@ import {
 } from '../field/labelling';
 import { formLink } from '../form/link';
 import type { Name } from '../form/values';
-import { keyList, keysOf } from '../listbox/keys';
+import { hasSameKeys, keyList, keysOf } from '../listbox/keys';
 import { listbox, optionTooltipSource } from '../listbox/listbox';
 import { renderedKeysChange, virtualProps } from '../listbox/virtual-list';
 import { passProps } from '../pass-props';
@@ -708,6 +709,7 @@ export const select = defineBehavior({
       kind: 'select',
       defaultTrigger: 'change',
       isFocusWithin: () => focusWithin.isFocusWithin(),
+      holdsFocus: () => focusWithin.holdsFocus(),
       focusTarget: triggerElement,
       submitControls: () => {
         const element = hiddenSelect();
@@ -826,6 +828,54 @@ export const select = defineBehavior({
           style.removeProperty(name);
         }
       };
+    });
+
+    // Put back by the browser after the start (#583).
+    const writeHidden = () => {
+      const element = hiddenSelect();
+      if (element) syncHiddenSelect(element);
+    };
+    const heldKeys = () =>
+      Array.from(
+        hiddenSelect()?.selectedOptions ?? [],
+        (option) => option.value,
+      ).filter(Boolean);
+    followRestored(ctx, hiddenSelect, {
+      held: heldKeys,
+      value: () => value.get(),
+      isControlled: value.isControlled,
+      take: (keys) => {
+        if (labelling.api.isDisabled() || labelling.api.isReadOnly()) {
+          writeHidden();
+          return false;
+        }
+        // A value whose option hasn't loaded yet can't be in the `<select>`.
+        const current = value.get();
+        const options = collection();
+        const stay = current.filter(
+          (key) => keys.includes(key) || !options.get(key),
+        );
+        // Nor can a person pick one that the page has disabled since.
+        const added = keys.filter(
+          (key) => !current.includes(key) && !options.get(key)?.isDisabled,
+        );
+        const picked = added.length > 0 ? added.slice(0, 1) : current;
+        const next = isMultiple()
+          ? [...stay, ...added]
+          : keys.length === 0
+            ? stay
+            : picked;
+        if (hasSameKeys(next, current)) {
+          writeHidden();
+          return false;
+        }
+        setValue(
+          next,
+          changeOf('input', undefined, hiddenSelect() ?? undefined),
+        );
+        return true;
+      },
+      write: writeHidden,
     });
 
     if (isDevelopmentMode) {

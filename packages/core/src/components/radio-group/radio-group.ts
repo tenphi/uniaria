@@ -164,6 +164,7 @@ export const radioGroup = defineBehavior({
       kind: 'radio',
       defaultTrigger: 'change',
       isFocusWithin: focusWithin.isFocusWithin,
+      holdsFocus: focusWithin.holdsFocus,
       // Its tab stop: the checked radio, else the first enabled one.
       focusTarget: () => {
         const enabled = groupRadios().filter((radio) => !radio.disabled);
@@ -303,6 +304,7 @@ export const radioGroup = defineBehavior({
       isFocusWithin: focusWithin.isFocusWithin,
       isFocusVisible: focusWithin.isFocusVisible,
       value,
+      isControlled: props.value.isControlled,
       name,
       /** `name` and `form` for each radio. */
       submitAttrs: () => ({ ...labelling.api.submitAttrs(), name: name() }),

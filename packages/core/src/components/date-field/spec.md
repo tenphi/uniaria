@@ -118,7 +118,8 @@ language has no use for are `hidden`, and development warns about fewer.
 
 - **It changes when a segment is finished,** not on every digit: when no more
   digits fit, when an arrow key steps it, or when focus leaves it. So typing the
-  year 2026 never reports the year 2 or 202.
+  year 2026 never reports the year 2 or 202. The window losing focus finishes
+  nothing.
 - **A date with an empty segment is `null`,** as with `<input type="date">`.
   Clearing the day of a whole date reports `null` once. Filling it again
   reports the date.
