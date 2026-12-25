@@ -83,7 +83,7 @@ interface TextProps {
   readonly name?: string;
   readonly type?: string;
   readonly isArea?: boolean;
-  onValueChange?(value: string): void;
+  onValueChange?(value: string, details: { cancel(): void }): void;
 }
 
 function Name({ type: inputType, isArea, ...props }: TextProps) {
@@ -853,5 +853,65 @@ describe('behind an owner that has to answer', () => {
     });
     expect(inputs()).toHaveLength(1);
     expect(onValueChange).not.toHaveBeenCalled();
+  });
+});
+
+describe('a refused change goes back, though focus had left', () => {
+  type Refusal = 'ignored' | 'cancelled' | 'cancelled, no owner';
+  const refuse = vi.fn();
+  /** The value's props: an owner that says nothing, or a cancelled change. */
+  const refusing = <T,>(how: Refusal, value: T) => ({
+    ...(how === 'cancelled, no owner' ? { defaultValue: value } : { value }),
+    onValueChange: (next: T, details: { cancel(): void }) => {
+      refuse(next);
+      if (how !== 'ignored') details.cancel();
+    },
+  });
+  function Seats({ how }: { readonly how: Refusal }) {
+    const { parts } = useNumberField({
+      locale: 'en-US',
+      ...refusing<number | null>(how, 5),
+    });
+    return (
+      <div {...parts.root}>
+        <label {...parts.label}>Seats</label>
+        <input {...parts.input} />
+      </div>
+    );
+  }
+  const wrap = (field: ReactElement, isStrict: boolean) =>
+    isStrict ? <StrictMode>{field}</StrictMode> : field;
+
+  afterEach(() => refuse.mockClear());
+
+  for (const how of ['ignored', 'cancelled', 'cancelled, no owner'] as const) {
+    it.each([false, true])(`a text, ${how} (Strict Mode: %s)`, async (is) => {
+      const input = await hydrate(
+        wrap(<Name {...refusing(how, 'Ann')} />, is),
+        typeAndLeave('Ben'),
+      );
+      expect(input.value).toBe('Ann');
+      expect(refuse.mock.calls).toEqual([['Ben']]);
+    });
+
+    it.each([false, true])(`a number, ${how} (Strict Mode: %s)`, async (is) => {
+      const input = await hydrate(
+        wrap(<Seats how={how} />, is),
+        typeAndLeave('7'),
+      );
+      expect(input.value).toBe('5');
+      expect(refuse.mock.calls).toEqual([[7]]);
+    });
+  }
+
+  it('one that still has focus stays until focus leaves', async () => {
+    const input = await hydrate(
+      <Name {...refusing('ignored', 'Ann')} />,
+      type('Ben'),
+    );
+    expect(input.value).toBe('Ben');
+    input.blur();
+    await settle();
+    expect(input.value).toBe('Ann');
   });
 });

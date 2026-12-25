@@ -212,7 +212,8 @@ and React never controls the input.
   the user typed into the server's HTML before hydration counts as typed: it
   stays, with its caret, and is reported once as `valueChange` (#518). Every
   text control built on TextInput does the same, and settles the text at
-  once, as on blur, when focus has left the input already. React writes a
+  once, as on blur, when focus has left the input already; a text its owner
+  refuses goes back then too (#623). React writes a
   `<textarea>`'s default over it as it hydrates, so there it stays only
   without one.
 - **After Back.** Text that Chromium puts back once the field has started,

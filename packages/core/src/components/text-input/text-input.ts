@@ -207,18 +207,26 @@ export const textInput = defineBehavior({
       const typed = element.value;
       // It stays on screen, with its caret, until its turn.
       draft.set(typed);
+      const hasLeft = () => element.ownerDocument.activeElement !== element;
       let isLater = false;
-      askInTurn(element, () => {
-        // A composer compares with the text from before the change.
-        draft.set(undefined);
-        apply(typed, changeOf('input', undefined, element), true);
-        isLeft = element.ownerDocument.activeElement !== element;
-        // The composer's own effect has run already.
-        if (isLater && isLeft) {
-          isLeft = false;
-          settleLeft?.();
-        }
-      });
+      askInTurn(
+        element,
+        () => {
+          // A composer compares with the text from before the change.
+          draft.set(undefined);
+          apply(typed, changeOf('input', undefined, element), true);
+          isLeft = hasLeft();
+          // The composer's own effect has run already.
+          if (isLater && isLeft) {
+            isLeft = false;
+            settleLeft?.();
+          }
+        },
+        // The owner had the time to answer, and no blur will come (#623).
+        () => {
+          if (hasLeft()) drop();
+        },
+      );
       isLater = true;
     });
     let hasOwner: () => boolean = props.value.isControlled;
