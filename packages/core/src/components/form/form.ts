@@ -177,6 +177,8 @@ interface FieldRecord {
   cause: CheckCause | undefined;
   /** Checked since the last reset, so a `dependsOn` change checks it again. */
   hasChecked: boolean;
+  /** Typed only too short so far, which leaving the field reports. */
+  isShort: boolean;
   running: RunningCheck | undefined;
 }
 
@@ -433,6 +435,7 @@ export const form = defineBehavior({
           status: 'unvalidated',
           cause: undefined,
           hasChecked: false,
+          isShort: false,
           running: undefined,
         };
         records.set(key, record);
@@ -690,6 +693,7 @@ export const form = defineBehavior({
           isStale: false,
         });
       }
+      record.isShort = false;
       const controller = new AbortController();
       let settle!: (outcome: CheckOutcome) => void;
       const done = new Promise<CheckOutcome>((resolve) => {
@@ -755,14 +759,35 @@ export const form = defineBehavior({
       readonly report?: ValuesChange['source'] | undefined;
     }
 
+    /**
+     * Whether a person is typing a value that is only too short yet: nobody
+     * is told off for what they are just doing (#590).
+     */
+    const isShortYet = (
+      record: FieldRecord,
+      { field }: Registration,
+      cause: CheckCause,
+    ): boolean =>
+      cause === 'change' &&
+      field.hasFocus() &&
+      checkNative(field, readPath(values.get(), record.path))?.key ===
+        'tooShort';
+
     /** Checks what a change to the record's value asks, or forgets the last check. */
     const settleChange = (record: FieldRecord, options: WriteOptions) => {
       const registration = ownerOf(record);
+      // Held back, and still too short: leaving the field reports it.
+      const isHeld = record.isShort || record.errors.length > 0;
+      record.isShort =
+        isHeld &&
+        registration !== undefined &&
+        isShortYet(record, registration, options.cause);
       if (options.validation === 'never') abortCheck(record);
       else if (
         options.validation === 'always' ||
         (registration &&
-          (triggerOf(registration) === 'change' || record.errors.length > 0))
+          (triggerOf(registration) === 'change' ||
+            (record.errors.length > 0 && !record.isShort)))
       ) {
         void check(record, options.cause);
       } else {
@@ -822,6 +847,7 @@ export const form = defineBehavior({
       record.status = 'unvalidated';
       record.cause = 'reset';
       record.hasChecked = false;
+      record.isShort = false;
     };
 
     const replaceDefaults = (
@@ -1038,7 +1064,7 @@ export const form = defineBehavior({
           record.isTouched = true;
           bump();
         }
-        if (triggerOf(registration) !== 'blur') return;
+        if (triggerOf(registration) !== 'blur' && !record.isShort) return;
         if (isSubmitPressed) heldBlurs.add(key);
         else void check(record, 'blur');
       });

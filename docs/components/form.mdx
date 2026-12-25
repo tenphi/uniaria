@@ -182,10 +182,11 @@ A field checks on its trigger: when focus leaves it, or when it changes
 (the table above). Set `validationTrigger` (`'change'`, `'blur'` or
 `'submit'`) on a field, or on the form for every field. While a field shows
 errors, every change checks it again, so an error goes as soon as it is
-fixed; a change that doesn't check clears the field's last result. Switching
-to another window or tab isn't leaving a field. So a page that saves when
-`visibilitychange` fires doesn't get a number or a date that is still being
-typed.
+fixed; a change that doesn't check clears the field's last result. A value that
+is only too short while it is typed shows no error until focus leaves the
+field, unless its trigger is `'change'`. Switching to another window or tab
+isn't leaving a field. So a page that saves when `visibilitychange` fires
+doesn't get a number or a date that is still being typed.
 `validationDelay` waits that many milliseconds first. `dependsOn` lists
 names whose changes check a field again once it has been checked. Disabled
 and read-only fields aren't checked, nor fields whose control the browser
