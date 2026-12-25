@@ -2,6 +2,9 @@ import { defineBehavior } from '@uniaria/core';
 import { button } from '@uniaria/core/button';
 import { checkbox } from '@uniaria/core/checkbox';
 import { checkboxGroup } from '@uniaria/core/checkbox-group';
+import { colorArea } from '@uniaria/core/color-area';
+import { colorPicker } from '@uniaria/core/color-picker';
+import { colorSlider } from '@uniaria/core/color-slider';
 import { combobox } from '@uniaria/core/combobox';
 import { dialog } from '@uniaria/core/dialog';
 import { disclosure } from '@uniaria/core/disclosure';
@@ -705,5 +708,69 @@ describe('item parts on the server', () => {
     expect(first).not.toContain('checked');
     expect(second).toContain('value="value-b"');
     expect(second).toContain('checked');
+  });
+});
+
+function Hue() {
+  const ui = useBehavior(colorSlider, {});
+  return (
+    <div {...ui.parts.root}>
+      <output {...ui.parts.output} />
+      <div {...ui.parts.track}>
+        <div {...ui.parts.thumb}>
+          <input {...ui.parts.input} />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function Shade() {
+  const ui = useBehavior(colorArea, {});
+  return (
+    <div {...ui.parts.root}>
+      <div {...ui.parts.thumb}>
+        <input {...ui.parts.xInput} />
+        <input {...ui.parts.yInput} />
+      </div>
+    </div>
+  );
+}
+
+function Accent() {
+  const picker = useBehavior(colorPicker, {
+    name: 'accent',
+    defaultValue: '#7a4dbf',
+  });
+  return (
+    <OwnerProvider owner={picker}>
+      <div {...picker.parts.root}>
+        <span {...picker.parts.label}>Accent color</span>
+        <Shade />
+        <Hue />
+        <input {...picker.parts.hiddenInput} />
+      </div>
+    </OwnerProvider>
+  );
+}
+
+describe('ColorPicker on the server', () => {
+  it('has its color in each piece, with names, places and variables', () => {
+    const html = renderToString(<Accent />);
+    const root = html.match(/<div[^>]*>/)![0];
+    expect(root).toContain('--color-value:rgb(122 77 191)');
+    const area = html.match(/<div[^>]*data-uni="color-area"[^>]*>/)![0];
+    expect(area).toContain('--area-x:60%');
+    expect(area).toContain('--color-hue:rgb(101 0 255)');
+    const [x, y, hue, hidden] = html.match(/<input[^>]*>/g)!;
+    expect(x).toContain('value="60"');
+    expect(y).toContain('value="75"');
+    expect(hue).toContain('value="264"');
+    expect(hue).toContain('aria-label="Hue"');
+    expect(hue).toContain('aria-valuetext="264°, purple"');
+    expect(hidden).toContain('name="accent"');
+    expect(hidden).toContain('value="#7a4dbf"');
+    expect(html).toContain('--color-stops:rgb(255 0 0), ');
+    expect(html).toContain('--thumb-color:rgb(101 0 255)');
   });
 });
