@@ -92,7 +92,10 @@ export interface SubmitOptions {
   readonly submitter?: HTMLElement | null;
   /** Which values to send; the form's `submitValues` by default. */
   readonly include?: SubmitValues;
-  /** Whether a failed submit focuses the first invalid field. Default `true`. */
+  /**
+   * Whether a failed submit focuses the first invalid field. Default `true`.
+   * With `false`, a number or a date still being typed isn't taken either.
+   */
   readonly shouldFocus?: boolean;
 }
 
@@ -1363,6 +1366,12 @@ export const form = defineBehavior({
 
     const submit = (options: SubmitOptions = {}): Promise<SubmitResult> => {
       if (submission) return Promise.resolve({ status: 'ignored' });
+      // What is on screen is sent, also with focus still in its field. An
+      // autosave, which moves no focus, doesn't touch what is being typed.
+      if (options.shouldFocus !== false) {
+        for (const record of records.values())
+          ownerOf(record)?.field.settle?.();
+      }
       const controller = new AbortController();
       return new Promise<SubmitResult>((resolve) => {
         const current: Submission = {

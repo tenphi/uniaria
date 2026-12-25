@@ -497,7 +497,8 @@ rendered, and `valueChange` reports it. A controlled field reports
 [Form](./form.mdx), the form holds the number under the field's `name`,
 checks `minValue`, `maxValue` and `step` when focus leaves the input, and
 writes the `name` on the hidden input. Switching to another window or tab isn't
-leaving it. The markup's `value` is the form's
+leaving it. A submit by code (`requestSubmit()`) takes the number still being
+typed first. The markup's `value` is the form's
 default as a number, read for the field's locale, and digits typed before
 the page's script ran are the user's change. See [Forms](../guide/forms.md).
 

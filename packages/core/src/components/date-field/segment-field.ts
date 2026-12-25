@@ -144,6 +144,7 @@ export function setupField(
     defaultTrigger: 'blur',
     isFocusWithin: input.api.isFocusWithin,
     holdsFocus: input.api.holdsFocus,
+    settle: () => ctx.batch(() => input.api.settle()),
     focusTarget: input.api.focusTarget,
     check,
     submitControls: () => {
