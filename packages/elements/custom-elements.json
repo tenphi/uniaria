@@ -13348,6 +13348,41 @@
               "fieldName": "emptyLabel"
             },
             {
+              "name": "default-open",
+              "description": "Whether the popover is open.",
+              "type": { "text": "boolean" },
+              "default": "false",
+              "fieldName": "defaultOpen"
+            },
+            {
+              "name": "button-label",
+              "description": "The button's name. The color follows it.",
+              "type": { "text": "string" },
+              "default": "\"Choose color\"",
+              "fieldName": "buttonLabel"
+            },
+            {
+              "name": "position-area",
+              "description": "Where the popover goes, and which presses close it.",
+              "type": { "text": "string" },
+              "default": "\"block-end span-inline-end\"",
+              "fieldName": "positionArea"
+            },
+            {
+              "name": "position-try-fallbacks",
+              "description": "Where the popover goes, and which presses close it.",
+              "type": { "text": "string" },
+              "default": "\"flip-block, flip-inline\"",
+              "fieldName": "positionTryFallbacks"
+            },
+            {
+              "name": "block-outside-press",
+              "description": "Where the popover goes, and which presses close it.",
+              "type": { "text": "boolean" },
+              "default": "true",
+              "fieldName": "shouldBlockOutsidePress"
+            },
+            {
               "name": "required",
               "description": "A Form asks for a color.",
               "type": { "text": "boolean" },
@@ -13486,6 +13521,58 @@
             },
             {
               "kind": "field",
+              "name": "isOpen",
+              "type": { "text": "boolean" },
+              "description": "Whether the popover is open. Reads the current value; setting it controls the value, and `undefined` lets it go."
+            },
+            {
+              "kind": "field",
+              "name": "defaultOpen",
+              "type": { "text": "boolean" },
+              "description": "Whether the popover is open.",
+              "default": "false",
+              "attribute": "default-open"
+            },
+            {
+              "kind": "field",
+              "name": "buttonLabel",
+              "type": { "text": "string" },
+              "description": "The button's name. The color follows it.",
+              "default": "\"Choose color\"",
+              "attribute": "button-label"
+            },
+            {
+              "kind": "field",
+              "name": "positionArea",
+              "type": { "text": "string" },
+              "description": "Where the popover goes, and which presses close it.",
+              "default": "\"block-end span-inline-end\"",
+              "attribute": "position-area"
+            },
+            {
+              "kind": "field",
+              "name": "positionTryFallbacks",
+              "type": { "text": "string" },
+              "description": "Where the popover goes, and which presses close it.",
+              "default": "\"flip-block, flip-inline\"",
+              "attribute": "position-try-fallbacks"
+            },
+            {
+              "kind": "field",
+              "name": "shouldCloseOnInteractOutside",
+              "type": { "text": "string" },
+              "description": "Where the popover goes, and which presses close it."
+            },
+            {
+              "kind": "field",
+              "name": "shouldBlockOutsidePress",
+              "type": { "text": "boolean" },
+              "description": "Where the popover goes, and which presses close it.",
+              "default": "true",
+              "attribute": "block-outside-press"
+            },
+            {
+              "kind": "field",
               "name": "isRequired",
               "type": { "text": "boolean" },
               "description": "A Form asks for a color.",
@@ -13584,6 +13671,16 @@
             },
             {
               "kind": "method",
+              "name": "open",
+              "description": "The `open` action, as `instance.actions.open()`."
+            },
+            {
+              "kind": "method",
+              "name": "close",
+              "description": "The `close` action, as `instance.actions.close()`."
+            },
+            {
+              "kind": "method",
               "name": "clear",
               "description": "The `clear` action, as `instance.actions.clear()`."
             }
@@ -13593,6 +13690,11 @@
               "name": "valuechange",
               "type": { "text": "CustomEvent<string | null>" },
               "description": "Each step of a piece inside, a form's reset, or an action. Never for a value you set. `detail` is the new `value`, and `reason`, `source` and `event` say why. Cancelable: `preventDefault()` keeps the value."
+            },
+            {
+              "name": "openchange",
+              "type": { "text": "CustomEvent<boolean>" },
+              "description": "The popover opens or closes. Its reasons are Popover's. `detail` is the new `isOpen`, and `reason`, `source` and `event` say why. Cancelable: `preventDefault()` keeps the value."
             },
             {
               "name": "valuecommit",

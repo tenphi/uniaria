@@ -5145,6 +5145,43 @@
           }
         },
         {
+          "name": "default-open",
+          "description": {
+            "kind": "markdown",
+            "value": "Whether the popover is open."
+          },
+          "valueSet": "v"
+        },
+        {
+          "name": "button-label",
+          "description": {
+            "kind": "markdown",
+            "value": "The button's name. The color follows it."
+          }
+        },
+        {
+          "name": "position-area",
+          "description": {
+            "kind": "markdown",
+            "value": "Where the popover goes, and which presses close it."
+          }
+        },
+        {
+          "name": "position-try-fallbacks",
+          "description": {
+            "kind": "markdown",
+            "value": "Where the popover goes, and which presses close it."
+          }
+        },
+        {
+          "name": "block-outside-press",
+          "description": {
+            "kind": "markdown",
+            "value": "Where the popover goes, and which presses close it."
+          },
+          "valueSet": "v"
+        },
+        {
           "name": "required",
           "description": {
             "kind": "markdown",
@@ -6142,7 +6179,7 @@
           "name": "Arrow",
           "description": {
             "kind": "markdown",
-            "value": "- `arrow` of `<uni-popover>`: Optional.\n- `arrow` of `<uni-tooltip>`: Optional.\n- `arrow` of `<uni-select>`: Optional.\n- `arrow` of `<uni-combobox>`: Optional.\n- `arrow` of `<uni-menu>`: Optional, as on Popover.\n- `arrow` of `<uni-date-picker>`: Optional.\n- `arrow` of `<uni-tag-field>`: Optional."
+            "value": "- `arrow` of `<uni-popover>`: Optional.\n- `arrow` of `<uni-tooltip>`: Optional.\n- `arrow` of `<uni-select>`: Optional.\n- `arrow` of `<uni-combobox>`: Optional.\n- `arrow` of `<uni-menu>`: Optional, as on Popover.\n- `arrow` of `<uni-date-picker>`: Optional.\n- `arrow` of `<uni-tag-field>`: Optional.\n- `arrow` of `<uni-color-picker>`: Optional."
           }
         },
         {
@@ -6177,7 +6214,7 @@
           "name": "Close",
           "description": {
             "kind": "markdown",
-            "value": "- `close` of `<uni-dialog>`: Optional.\n- `close` of `<uni-drawer>`.\n- `close` of `<uni-popover>`: Optional.\n- `close` of `<uni-select>`: Optional, inside the popover.\n- `close` of `<uni-command-palette>`: Optional.\n- `close` of `<uni-date-picker>`: Optional, and wanted for touch screen readers: see Usage."
+            "value": "- `close` of `<uni-dialog>`: Optional.\n- `close` of `<uni-drawer>`.\n- `close` of `<uni-popover>`: Optional.\n- `close` of `<uni-select>`: Optional, inside the popover.\n- `close` of `<uni-command-palette>`: Optional.\n- `close` of `<uni-date-picker>`: Optional, and wanted for touch screen readers: see Usage.\n- `close` of `<uni-color-picker>`: Optional."
           }
         },
         {
@@ -6534,7 +6571,7 @@
           "name": "Popover",
           "description": {
             "kind": "markdown",
-            "value": "- `popover` of `<uni-select>`: Always rendered, after the trigger.\n- `popover` of `<uni-combobox>`: Always rendered, after the input.\n- `popover` of `<uni-date-picker>`: Gets `role=\"dialog\"`, named by the label.\n- `popover` of `<uni-tag-field>`: With suggestions."
+            "value": "- `popover` of `<uni-select>`: Always rendered, after the trigger.\n- `popover` of `<uni-combobox>`: Always rendered, after the input.\n- `popover` of `<uni-date-picker>`: Gets `role=\"dialog\"`, named by the label.\n- `popover` of `<uni-tag-field>`: With suggestions.\n- `popover` of `<uni-color-picker>`: Optional, with `trigger`."
           }
         },
         {
@@ -6737,7 +6774,7 @@
           "name": "Trigger",
           "description": {
             "kind": "markdown",
-            "value": "- `trigger` of `<uni-select>`: Opens and closes the list.\n- `trigger` of `<uni-disclosure>`: Named by its text, usually inside your heading.\n- `trigger` of `<uni-file-field>`: What looks like the button, around the input.\n- `trigger` of `<uni-date-picker>`: Gets `aria-haspopup=\"dialog\"`, `aria-expanded`, `aria-controls` and a name: `buttonLabel`, then the date."
+            "value": "- `trigger` of `<uni-select>`: Opens and closes the list.\n- `trigger` of `<uni-disclosure>`: Named by its text, usually inside your heading.\n- `trigger` of `<uni-file-field>`: What looks like the button, around the input.\n- `trigger` of `<uni-date-picker>`: Gets `aria-haspopup=\"dialog\"`, `aria-expanded`, `aria-controls` and a name: `buttonLabel`, then the date.\n- `trigger` of `<uni-color-picker>`: Optional."
           }
         },
         {
@@ -6758,7 +6795,7 @@
           "name": "Value",
           "description": {
             "kind": "markdown",
-            "value": "- `value` of `<uni-select>`: Optional, inside the trigger, left empty: UniAria writes the value text or the placeholder.\n- `value` of `<uni-file-field>`: Optional."
+            "value": "- `value` of `<uni-select>`: Optional, inside the trigger, left empty: UniAria writes the value text or the placeholder.\n- `value` of `<uni-file-field>`: Optional.\n- `value` of `<uni-color-picker>`: Optional."
           }
         },
         {
