@@ -13,8 +13,14 @@
  * of a message) were decided by the coordinating session, delegated by @tenphi
  * on 2026-12-24.
  *
+ * Phase 66 holds what its second review changed, decided the same way: a code
+ * typed over a full one, a message that says the code twice, words that are
+ * letters without their spaces, and what stops a submit by itself.
+ *
  * An input method and the browser's autofill, which Playwright can't drive in
- * every engine, are left to the component's browser tests.
+ * every engine, are left to the component's browser tests. So are a real
+ * double click, which the pointer here doesn't count, and a code typed before
+ * the scripts ran.
  */
 
 import { createAgent } from '@uniaria/core/agent';
@@ -36,6 +42,7 @@ type MountedCode = Mounted<CodeFieldProps, CodeFieldState>;
 
 const PHASE = { phase: 58 } as const;
 const REVIEWED = { phase: 63 } as const;
+const REVIEWED_AGAIN = { phase: 66 } as const;
 const SCREEN_READER = { phase: 58, needs: ['screenReader'] } as const;
 const EVENTS = ['valueChange', 'valueComplete', 'focusChange'];
 const PARTS = [
@@ -514,6 +521,66 @@ export const oneTimeCodeFieldConformance = defineConformance<
     );
 
     scenario(
+      'takes the code out of a message that says it twice',
+      async ({ mount }) => {
+        const mounted = await mount({
+          template: page(code()),
+          events: EVENTS,
+        });
+        // The last line is for a page that reads the message itself (WebOTP).
+        await placeCaret(mounted, 0);
+        insert(mounted, 'Your code is 482915. @example.com #482915');
+        expect(shown(mounted)).toBe('482915');
+        expect(details(mounted, 'valueComplete')).toEqual(['482915']);
+        await placeCaret(mounted, 0, 6);
+        insert(mounted, 'Use 417203 or 111222');
+        expect(shown(mounted)).toBe('482915');
+        expect(details(mounted, 'valueChange')).toEqual(['482915']);
+      },
+      REVIEWED_AGAIN,
+    );
+
+    scenario(
+      'refuses words that would be letters of the code without their spaces',
+      async ({ mount }) => {
+        const mounted = await mount({
+          template: page(code({ slots: 8 })),
+          props: { length: 8, characters: 'alphanumeric' },
+          events: EVENTS,
+        });
+        await placeCaret(mounted, 0);
+        for (const text of ['Your code is AB12CD34', 'Hello there']) {
+          insert(mounted, text);
+          expect(shown(mounted), text).toBe('________');
+          expect(inputOf(mounted).value, text).toBe('');
+        }
+        insert(mounted, ' AB12 CD34 ');
+        expect(shown(mounted)).toBe('AB12CD34');
+        expect(details(mounted, 'valueComplete')).toEqual(['AB12CD34']);
+      },
+      REVIEWED_AGAIN,
+    );
+
+    scenario(
+      'refuses a longer number written in groups',
+      async ({ mount }) => {
+        const mounted = await mount({
+          template: page(code()),
+          events: EVENTS,
+        });
+        await placeCaret(mounted, 0);
+        for (const text of ['1 800 555 0199', '482915 617203']) {
+          insert(mounted, text);
+          expect(shown(mounted), text).toBe('______');
+        }
+        insert(mounted, '482 915');
+        expect(shown(mounted)).toBe('482915');
+        expect(details(mounted, 'valueChange')).toEqual(['482915']);
+      },
+      REVIEWED_AGAIN,
+    );
+
+    scenario(
       'a part of a code goes where the caret is',
       async ({ mount }) => {
         const mounted = await mount({
@@ -830,6 +897,57 @@ export const oneTimeCodeFieldConformance = defineConformance<
     );
 
     scenario(
+      'for a code typed over a full one, from the first slot to the last',
+      async ({ mount, keyboard, pointer }) => {
+        const mounted = await mount({
+          template: page(code()),
+          props: { defaultValue: '482915' },
+          events: EVENTS,
+        });
+        const codes = [
+          '617203',
+          // Begins, then ends as the code it replaces.
+          '617999',
+          '123459',
+        ];
+        for (const [index, next] of codes.entries()) {
+          await pointer.click(mounted.parts('slot')[0]!);
+          await expect.poll(() => caret(mounted)).toEqual([0, 1]);
+          await typeText(keyboard, next);
+          expect(shown(mounted)).toBe(next);
+          expect(details(mounted, 'valueComplete')).toEqual(
+            codes.slice(0, index + 1),
+          );
+        }
+      },
+      REVIEWED_AGAIN,
+    );
+
+    scenario(
+      'not for a part of a full code typed over, nor for its parts in another order',
+      async ({ mount, keyboard, pointer }) => {
+        const mounted = await mount({
+          template: page(code()),
+          props: { defaultValue: '482915' },
+          events: EVENTS,
+        });
+        const slots = mounted.parts('slot');
+        await pointer.click(slots[3]!);
+        await expect.poll(() => caret(mounted)).toEqual([3, 4]);
+        await typeText(keyboard, '999');
+        await pointer.click(slots[0]!);
+        await expect.poll(() => caret(mounted)).toEqual([0, 1]);
+        await typeText(keyboard, '111');
+        expect(shown(mounted)).toBe('111999');
+        expect(details(mounted, 'valueComplete')).toEqual([]);
+        // On to the end, all six are new.
+        await typeText(keyboard, '222');
+        expect(details(mounted, 'valueComplete')).toEqual(['111222']);
+      },
+      REVIEWED_AGAIN,
+    );
+
+    scenario(
       'not for a value from props or from a reset',
       async ({ mount, keyboard }) => {
         const mounted = await mount({
@@ -997,6 +1115,67 @@ export const oneTimeCodeFieldConformance = defineConformance<
         expect(submitters[0]).toBe(button);
       },
       REVIEWED,
+    );
+
+    scenario(
+      'a button that prevents its click stops it, as it stops Enter',
+      async ({ mount, keyboard }) => {
+        const mounted = await mount({
+          template: inForm(),
+          props: { name: 'code', shouldSubmitOnComplete: true },
+        });
+        const sent = sentBy(mounted);
+        let isPending = true;
+        let clicks = 0;
+        mounted.container
+          .querySelector('button')!
+          .addEventListener('click', (event) => {
+            clicks++;
+            if (isPending) event.preventDefault();
+          });
+        await keyboard.tab();
+        await typeText(keyboard, '482915');
+        await expect.poll(() => clicks).toBe(1);
+        await settle();
+        expect(sent).toEqual([]);
+        // It wasn't sent, so the same code goes once it is full again.
+        isPending = false;
+        await keyboard.press('Backspace');
+        await keyboard.press('5');
+        await expect.poll(() => sent).toEqual(['482915']);
+        expect(clicks).toBe(2);
+      },
+      REVIEWED_AGAIN,
+    );
+
+    scenario(
+      'never sends a code twice, though another one went between',
+      async ({ mount, pointer }) => {
+        const mounted = await mount({
+          template: inForm(),
+          props: { name: 'code', shouldSubmitOnComplete: true },
+          events: EVENTS,
+        });
+        const sent = sentBy(mounted);
+        insert(mounted, '482915');
+        await expect.poll(() => sent).toEqual(['482915']);
+        await placeCaret(mounted, 0, 6);
+        insert(mounted, '417203');
+        await expect.poll(() => sent).toEqual(['482915', '417203']);
+        await placeCaret(mounted, 0, 6);
+        insert(mounted, '482915');
+        expect(details(mounted, 'valueComplete')).toEqual([
+          '482915',
+          '417203',
+          '482915',
+        ]);
+        await settle();
+        expect(sent).toEqual(['482915', '417203']);
+        // The person still can.
+        await pointer.click(mounted.container.querySelector('button')!);
+        expect(sent).toEqual(['482915', '417203', '482915']);
+      },
+      REVIEWED_AGAIN,
     );
 
     scenario(

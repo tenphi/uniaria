@@ -590,11 +590,11 @@ export const commandListPagesConformance = defineConformance<
           ['Enter', 'light'],
           ['Backspace', 'theme'],
         ] as const) {
-          let shownAt: number | undefined;
+          let isShown = false;
           let toldAt: number | undefined;
           const watcher = new MutationObserver(() => {
-            if (highlighted(mounted) === target) shownAt ??= performance.now();
-            if (shownAt !== undefined && told(mounted) === target) {
+            if (highlighted(mounted) === target) isShown = true;
+            if (isShown && told(mounted) === target) {
               toldAt ??= performance.now();
             }
           });
@@ -602,12 +602,15 @@ export const commandListPagesConformance = defineConformance<
             subtree: true,
             attributeFilter: ['data-focused', 'aria-activedescendant'],
           });
+          // From before the key: an observer hears that the page shows only
+          // once the task is over, when the second has begun.
+          const from = performance.now();
           await keyboard.press(key);
           await expect
             .poll(() => toldAt, { timeout: 3000, message: key })
             .toBeDefined();
           watcher.disconnect();
-          expect(toldAt! - shownAt!, key).toBeGreaterThanOrEqual(990);
+          expect(toldAt! - from, key).toBeGreaterThanOrEqual(990);
         }
       },
       PHASE,
