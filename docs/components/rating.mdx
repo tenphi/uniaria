@@ -349,8 +349,9 @@ That gradient isn't drawn in forced colors: give the stars
 
 UniAria lays each radio over its star, in the server's HTML too, and an inline
 style of yours wins: in React, add it with
-[`mergeProps`](../api/react.md#mergeprops). In a custom element that goes for
-`inset-inline-start`, `top`, `width` and `height`.
+[`mergeProps`](../api/react.md#mergeprops), in a custom element write it on the
+input. With half stars, leave out the inline margin: the second half of a star has
+its place from `margin-inline-start`.
 
 A custom element has only your markup until it is defined, so an average shows unlit
 stars until then, unless you write `--rating-fill` on them yourself. The default

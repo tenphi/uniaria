@@ -13,6 +13,7 @@
 import {
   announce,
   changeOf,
+  createBaseStyle,
   createFocusWithin,
   createItemHover,
   mergeHandlers,
@@ -24,7 +25,6 @@ import type {
   DomPartProps,
 } from '../../dom';
 import { focusFromPress } from '../../dom/focusable';
-import { createInlineStyles } from '../../dom/inline-styles';
 import { followRestored } from '../../dom/restored';
 import type { ChangeOptions, PartProps } from '../../runtime';
 import { bindable, defineBehavior, event, prop } from '../../runtime';
@@ -77,38 +77,50 @@ const englishText: RatingText = (
 };
 
 /**
- * The styles that lay a radio over its star, or over its half, in the server's
- * HTML too. As the element's style writes them, so the binder finds them there.
+ * Lays a radio over its star, or over its half, in the server's HTML too. It
+ * is under the consumer's own styles, and the step comes in as variables.
  */
-const layoutOf = (key: string, step: RatingStep): Record<string, string> => ({
+const RADIO_BASE = createBaseStyle({
   position: 'absolute',
   // Over a star drawn with `clip-path`, a transform or an opacity, which
   // would take the press.
   'z-index': '1',
   top: '0px',
-  // Not left: the first half is the right one in a right-to-left page.
-  'inset-inline-start':
-    step === 0.5 && Number.isInteger(Number(key)) ? '50%' : '0px',
+  'inset-inline-start': '0px',
   // Whatever a page says of every input.
   'box-sizing': 'border-box',
-  width: step === 0.5 ? '50%' : '100%',
+  width: 'var(--rating-input-width)',
   'min-width': '0px',
   'max-width': 'none',
   height: '100%',
   'min-height': '0px',
   'max-height': 'none',
   margin: '0px',
+  // The second half's place. Not its `inset-inline-start`: a `left` or an
+  // `inset` of the page's, on both halves, would lay one over the other. Not
+  // the left either: the first half is the right one in a right-to-left page.
+  'margin-inline-start': 'var(--rating-input-start)',
   opacity: '0',
   // Chromium hits a native radio only in its ellipse, not in the corners.
   appearance: 'none',
   'border-radius': '0px',
 });
 
+/** What differs between the radios: a whole star's, and each half's. */
+const placeOf = (key: string, step: RatingStep): Record<string, string> => ({
+  '--rating-input-width': step === 0.5 ? '50%' : '100%',
+  '--rating-input-start':
+    step === 0.5 && Number.isInteger(Number(key)) ? '50%' : '0px',
+});
+
 /**
  * Without a position, a radio would cover the page, and take every press.
  * Isolated, its `z-index` counts in the star alone, not over a sticky header.
  */
-const STAR_LAYOUT = { position: 'relative', isolation: 'isolate' };
+const STAR_BASE = createBaseStyle({
+  position: 'relative',
+  isolation: 'isolate',
+});
 
 export const rating = defineBehavior({
   name: 'rating',
@@ -345,15 +357,6 @@ export const rating = defineBehavior({
       },
     };
 
-    // The layout yields to the consumer's inline styles.
-    const styles = createInlineStyles(ctx, (target) =>
-      ctx.invalidateItems([target.slice(target.indexOf(':') + 1)]),
-    );
-    ctx.itemEffect('star', (key, element) => {
-      const target = `star:${key}`;
-      styles.attach(target, element as HTMLElement);
-      return () => styles.detach(target, element as HTMLElement);
-    });
     /** The star that the markup checked gives the rating its default. */
     const adoptMarkup = () => {
       for (let star = 1; star <= stars(); star++) {
@@ -380,7 +383,6 @@ export const rating = defineBehavior({
     const seen = new WeakSet<Element>();
     ctx.itemEffect('input', (key, element) => {
       const input = element as HTMLInputElement;
-      const target = `input:${key}`;
       const isPicked =
         !seen.has(input) && input.checked && !input.defaultChecked;
       seen.add(input);
@@ -389,9 +391,7 @@ export const rating = defineBehavior({
       // or restored by the browser: asked for once, as a press (#518).
       if (isPicked && !isFixed()) select(input, key);
       join();
-      styles.attach(target, input);
       return () => {
-        styles.detach(target, input);
         // The browser may tell nothing of it.
         if (focusedKey.get() === key) focusedKey.set(null);
       };
@@ -462,11 +462,8 @@ export const rating = defineBehavior({
           'data-focused': flag(isFocused),
           'data-focus-visible': flag(isFocused && focusWithin.isFocusVisible()),
         },
-        style: {
-          ...styles.values(`star:${key}`, STAR_LAYOUT),
-          '--rating-fill': String(fill),
-        },
-        yieldedStyle: styles.yielded(`star:${key}`),
+        style: { '--rating-fill': String(fill) },
+        baseStyle: STAR_BASE,
       };
     };
     const inputProps = (key: string): DomItemPartProps => {
@@ -499,8 +496,8 @@ export const rating = defineBehavior({
           'data-focused': flag(isFocused),
           'data-focus-visible': flag(isFocused && focusWithin.isFocusVisible()),
         },
-        style: styles.values(`input:${key}`, layoutOf(key, step())),
-        yieldedStyle: styles.yielded(`input:${key}`),
+        style: placeOf(key, step()),
+        baseStyle: RADIO_BASE,
         properties: { checked: isSelected },
         on: itemHandlers,
       };
