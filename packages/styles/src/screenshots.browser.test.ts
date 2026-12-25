@@ -894,8 +894,10 @@ const slider = (label: string, props: SliderProps) => `
     </div>
   </uni-slider>`;
 
+const chosenText = (files: readonly string[] = []) =>
+  files.length > 1 ? `${files.length} files` : (files[0] ?? 'No file chosen');
 const fileField = (props: FieldProps & { files?: readonly string[] } = {}) => `
-  <uni-file-field${fieldFlags(props)}>
+  <uni-file-field data-text="${chosenText(props.files)}"${fieldFlags(props)}>
     <div data-uni="file-field">
       <label data-element="Label">Attachments</label>
       <label data-element="Trigger">
@@ -2093,6 +2095,11 @@ describe.skipIf(!isReference)('screenshots', () => {
         HTMLElement & { presets: unknown }
       >('[data-presets]')) {
         host.presets = JSON.parse(host.dataset.presets ?? '[]');
+      }
+      // A file input's files can't be in markup, so the text says them.
+      for (const host of content.querySelectorAll('uni-file-field')) {
+        const text = host.dataset.text ?? '';
+        host.getValueText = () => text;
       }
       page.container.replaceChildren(content);
       if (gallery.toasts) showToasts(gallery.toasts);
