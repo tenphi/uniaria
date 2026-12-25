@@ -940,12 +940,12 @@ export const commandPaletteConformance = defineConformance<
         const list = mounted.part('list');
         expect(list.hasAttribute('role')).toBe(false);
         for (let time = 1; time <= 2; time++) {
-          let shownAt: number | undefined;
+          let isShown = false;
           let menuAt: number | undefined;
           let isToldFirst: boolean | undefined;
           const watcher = new MutationObserver(() => {
-            if (root(mounted).open) shownAt ??= performance.now();
-            if (list.getAttribute('role') === 'menu') {
+            if (root(mounted).open) isShown = true;
+            if (isShown && list.getAttribute('role') === 'menu') {
               menuAt ??= performance.now();
               isToldFirst ??= input(mounted).hasAttribute(
                 'aria-activedescendant',
@@ -956,12 +956,15 @@ export const commandPaletteConformance = defineConformance<
             subtree: true,
             attributeFilter: ['open', 'role'],
           });
+          // From before the call: an observer hears that it shows only once
+          // the task is over, when the moment has begun.
+          const from = performance.now();
           await mounted.call('open');
           await expect
             .poll(() => menuAt, { message: `opening ${time}` })
             .toBeDefined();
           watcher.disconnect();
-          expect(menuAt! - shownAt!).toBeGreaterThanOrEqual(90);
+          expect(menuAt! - from).toBeGreaterThanOrEqual(90);
           // Before a screen reader is told of a command, a second later.
           expect(isToldFirst).toBe(false);
           await mounted.call('close');
