@@ -66,6 +66,13 @@ function edit(
   input.dispatchEvent(new InputEvent('input', event));
 }
 
+const composing = {
+  isComposing: true,
+  inputType: 'insertCompositionText',
+};
+const compose = (input: HTMLInputElement, type: string) =>
+  input.dispatchEvent(new CompositionEvent(type, { bubbles: true }));
+
 /** How many colors a screenshot of `element` has. */
 async function colorsOf(element: Element): Promise<number> {
   const { base64 } = await page.screenshot({ element, base64: true });
@@ -88,13 +95,6 @@ afterEach(() => {
 });
 
 describe('an input method', () => {
-  const composing = {
-    isComposing: true,
-    inputType: 'insertCompositionText',
-  };
-  const compose = (input: HTMLInputElement, type: string) =>
-    input.dispatchEvent(new CompositionEvent(type, { bubbles: true }));
-
   it('keeps its text until it is done, and the code is cleaned then', () => {
     const { input, events, slots } = show(field());
     input.focus();
@@ -367,6 +367,76 @@ describe('a second code', () => {
     });
     expect(slots()).toBe('117203');
     expect(completed(events)).toEqual(['117203']);
+  });
+
+  describe('with an input method', () => {
+    const full = field('default-value="482915" characters="alphanumeric"');
+
+    it('is reported though a count stopped elsewhere', () => {
+      const { input, events } = show(full);
+      input.focus();
+      retype(input, 'x');
+      back(input, '82915', 0);
+      input.setSelectionRange(5, 5);
+      compose(input, 'compositionstart');
+      edit(input, '82915q', composing);
+      compose(input, 'compositionend');
+      expect(completed(events)).toEqual(['82915q']);
+    });
+
+    it('is reported as it is composed once the app emptied the field', async () => {
+      const { host, input, events } = show(full);
+      input.focus();
+      retype(input, 'x');
+      host.value = '';
+      await wait();
+      compose(input, 'compositionstart');
+      edit(input, 'ab12cd', composing);
+      expect(completed(events)).toEqual(['ab12cd']);
+      compose(input, 'compositionend');
+      expect(completed(events)).toHaveLength(1);
+    });
+
+    it('is reported once where it began in one that was not full', () => {
+      const { input, events } = show(
+        field('default-value="4829" characters="alphanumeric"'),
+      );
+      input.focus();
+      input.setSelectionRange(0, 0);
+      compose(input, 'compositionstart');
+      edit(input, 'x4829', composing, 1);
+      edit(input, 'xy4829', composing, 2);
+      compose(input, 'compositionend');
+      ['4', '8', '2', '9'].forEach((digit, index) => {
+        const at = 2 + index;
+        edit(
+          input,
+          `${'xy4829'.slice(0, at)}${digit}${'xy4829'.slice(at)}`,
+          {},
+          at + 1,
+        );
+      });
+      expect(completed(events)).toEqual(['xy4829']);
+    });
+
+    it('is no mix after one was cancelled over its last character', () => {
+      const { input, events } = show(full);
+      input.focus();
+      retype(input, 'xyz');
+      input.setSelectionRange(2, 3);
+      compose(input, 'compositionstart');
+      edit(input, 'xyq915', composing, 3);
+      edit(input, 'xy915', composing, 2);
+      compose(input, 'compositionend');
+      edit(input, 'xyw915', {}, 3);
+      expect(completed(events)).toEqual([]);
+      ['a', 'b', 'c'].forEach((letter, index) => {
+        const at = 3 + index;
+        const { value } = input;
+        edit(input, value.slice(0, at) + letter + value.slice(at), {}, at + 1);
+      });
+      expect(completed(events)).toEqual(['xywabc']);
+    });
   });
 
   it('is reported where the last slot, or the first, was emptied before', () => {
@@ -643,6 +713,24 @@ describe('submitting by itself', () => {
       }
     }
     expect(sent).toEqual(['111111', '999999', '222222']);
+  });
+
+  it('counts a code as sent in a Form before it in the page', async () => {
+    document.body.innerHTML = `<uni-form><form data-uni="form" id="before" novalidate><button>Send</button></form></uni-form>${field('submit-on-complete form="before"')}`;
+    const form = document.querySelector('uni-form')!;
+    const calls: unknown[] = [];
+    form.handleSubmit = (values) => {
+      calls.push(values.code);
+    };
+    await wait();
+    const input = document.querySelector('input')!;
+    input.focus();
+    for (const code of ['111111', '222222', '111111']) {
+      input.select();
+      edit(input, code);
+      await wait(30);
+    }
+    expect(calls).toEqual(['111111', '222222']);
   });
 
   it('counts no code as sent that the browser refused', async () => {

@@ -11,7 +11,9 @@ import type { Root } from 'react-dom/client';
 import { renderToString } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { useForm } from './form';
 import { useOneTimeCodeField } from './one-time-code-field';
+import { OwnerProvider } from './owner';
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
@@ -141,5 +143,62 @@ describe('server HTML', () => {
     const slot = container.querySelector('[data-element="Slot"]')!;
     await expect.poll(() => slot.textContent).toBe('7');
     expect(completed).toEqual([]);
+  });
+});
+
+describe('submitting by itself', () => {
+  const calls: unknown[] = [];
+
+  function Field() {
+    const code = useOneTimeCodeField({
+      name: 'code',
+      shouldSubmitOnComplete: true,
+    });
+    return (
+      <div {...code.parts.root}>
+        <div {...code.parts.wrapper}>
+          {SLOTS.map((key) => (
+            <span key={key} {...code.getItemProps('slot', key)} />
+          ))}
+          <input {...code.parts.input} />
+        </div>
+      </div>
+    );
+  }
+
+  /** The field finds its form by the `form` attribute, written after mount. */
+  function Page() {
+    const form = useForm({
+      handleSubmit: (values) => {
+        calls.push(values.code);
+      },
+    });
+    return (
+      <>
+        <form {...form.parts.root} noValidate>
+          <button>Send</button>
+        </form>
+        <OwnerProvider owner={form}>
+          <Field />
+        </OwnerProvider>
+      </>
+    );
+  }
+
+  it('sends no code twice through a Form before it in the page', async () => {
+    calls.length = 0;
+    const input = serve(<Page />);
+    await act(async () => {
+      root = hydrateRoot(container, <Page />);
+    });
+    input.focus();
+    for (const code of ['111111', '222222', '111111']) {
+      await act(async () => {
+        input.select();
+        document.execCommand('insertText', false, code);
+        await new Promise((resolve) => setTimeout(resolve, 40));
+      });
+    }
+    expect(calls).toEqual(['111111', '222222']);
   });
 });

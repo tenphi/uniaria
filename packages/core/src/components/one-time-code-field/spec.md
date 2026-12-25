@@ -200,8 +200,8 @@ does. It comes after `valueComplete`.
   the checks of UniAria's Form refuse counts. To try again, press Enter or the button.
 - **While the form is submitting,** it sends nothing, and the code doesn't count as sent.
 - **Enter right after it does nothing** for one second, while the code is the same.
-  People press Enter out of habit, and a code works only once. Form ignores that
-  submit anyway; a plain `<form>` wouldn't.
+  People press Enter out of habit, and a code works only once. A Form ignores that
+  submit only while the first one runs; a plain `<form>` never does.
 
 ## Errors
 

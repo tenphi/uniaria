@@ -272,7 +272,8 @@ run for a digit corrected in a full code, since the next one may be wrong too, n
   [pending](./button.mdx), or when a handler prevents the click.
 - **Not while a UniAria [Form](./form.mdx) is submitting.**
 - **The same code is never sent twice by itself.** A code counts as sent once the
-  form's `submit` event came with it, whoever submitted the form, until a reset. In a
+  form's `submit` event came with it, whoever submitted the form, until a reset. A Form's own `submit()` fires no such
+  event, so submit with this prop or yourself in `onValueComplete`, not both. In a
   UniAria Form that includes a submit that the form's checks refuse: to try again,
   press the button or Enter. Enter does nothing for one second
   after it, so the habit of pressing Enter doesn't send it again. After that, Enter

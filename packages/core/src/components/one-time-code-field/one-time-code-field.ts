@@ -168,6 +168,15 @@ export const oneTimeCodeField = defineBehavior({
       | undefined;
     /** WebKit takes an input method's text out before it writes the final one. */
     let isSwapping = false;
+    /**
+     * Whether what comes in goes on with the count: an input method's text only
+     * where it began at the next slot.
+     */
+    const isCounting = () =>
+      retyped !== undefined &&
+      (!composition ||
+        (retyped.text === composition.code &&
+          retyped.next === composition.selection.start));
     const text = ctx.use(
       textInput,
       passProps(props, [], {
@@ -196,7 +205,7 @@ export const oneTimeCodeField = defineBehavior({
           // A digit corrected in a full code isn't the end of it: the next
           // one may be wrong too. Nor is one put back while a code is typed over
           // another.
-          if (isWhole || (before.length < length() && !retyped)) {
+          if (isWhole || (before.length < length() && !isCounting())) {
             filled = { value: next, details };
           }
         },
@@ -523,10 +532,10 @@ export const oneTimeCodeField = defineBehavior({
         // elsewhere. One that takes the last digits back moves it back, and
         // one that changes nothing leaves it.
         const open = retyped?.text === origin ? retyped : undefined;
-        const gone = before.length - edit.text.length;
+        const gone = origin.length - edit.text.length;
         const isInserted = at.end > from;
         const isFull =
-          before.length === length() && edit.text.length === length();
+          origin.length === length() && edit.text.length === length();
         const run =
           open?.next === (isInserted ? from : from + gone)
             ? open
