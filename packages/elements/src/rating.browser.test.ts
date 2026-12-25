@@ -226,6 +226,29 @@ describe('the tab stop', () => {
     await wait();
     expect(stops()).toEqual(['1', '2', '3', '4', '5']);
   });
+
+  it('is every star again once the one in focus is none, told or not', async () => {
+    // Firefox and WebKit tell nothing of a radio that gets hidden.
+    const swallow = (event: Event) => event.stopImmediatePropagation();
+    document.body.innerHTML = markup();
+    await wait();
+    radios()[4]!.focus();
+    await wait();
+    expect(stops()).toEqual(['5']);
+    for (const type of ['blur', 'focusout']) {
+      window.addEventListener(type, swallow, true);
+    }
+    try {
+      hostOf().maxValue = 3;
+      await wait(50);
+      expect(stops().slice(0, 3)).toEqual(['1', '2', '3']);
+      expect(document.querySelector('[data-focused]')).toBeNull();
+    } finally {
+      for (const type of ['blur', 'focusout']) {
+        window.removeEventListener(type, swallow, true);
+      }
+    }
+  });
 });
 
 describe('an agent', () => {

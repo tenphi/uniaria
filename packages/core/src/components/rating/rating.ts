@@ -216,6 +216,11 @@ export const rating = defineBehavior({
 
     /** The radio in focus, by its key. */
     const focusedKey = ctx.state<string | null>(null);
+    /** It, while it is a star's: browsers don't all tell when one is hidden. */
+    const focusedRadio = () => {
+      const key = focusedKey.get();
+      return key !== null && isRadioKey(key) ? key : null;
+    };
 
     // Says that the rating is gone, once it is: an owner may take the change
     // later. The request lasts until the value changes, as TagGroup's.
@@ -403,7 +408,7 @@ export const rating = defineBehavior({
       const star = Number(key);
       const { state } = shared();
       const fill = fillOf(star, previewValue() ?? value());
-      const focused = focusedKey.get();
+      const focused = focusedRadio();
       const isFocused = focused !== null && Math.ceil(Number(focused)) === star;
       return {
         attrs: {
@@ -424,7 +429,7 @@ export const rating = defineBehavior({
       const { state } = shared();
       const current = value();
       const isSelected = !isReadOnly() && current === own;
-      const isFocused = focusedKey.get() === key;
+      const isFocused = focusedRadio() === key;
       return {
         attrs: {
           ...state,
@@ -439,8 +444,7 @@ export const rating = defineBehavior({
               : undefined,
           // Not rated, Tab enters at any star, and leaves from the one it is on.
           tabindex:
-            isSelected ||
-            (current === null && (focusedKey.get() ?? key) === key)
+            isSelected || (current === null && (focusedRadio() ?? key) === key)
               ? '0'
               : '-1',
           // Not for a disabled fieldset, which disables it itself.
@@ -475,7 +479,7 @@ export const rating = defineBehavior({
         [
           value(),
           previewValue(),
-          focusedKey.get(),
+          focusedRadio(),
           stars(),
           step(),
           formatter(),
