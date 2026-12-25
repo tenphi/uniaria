@@ -34,6 +34,8 @@ import './one-time-code-field';
 import './popover';
 import './radio';
 import './radio-group';
+import './color-picker';
+import './color-slider';
 import './rating';
 import './select';
 import './slider';
