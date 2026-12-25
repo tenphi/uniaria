@@ -161,6 +161,8 @@ describe.each(MODES)('rows under index keys%s', (_mode, wrap) => {
   });
 
   it('the tab indicator still follows the size of its tab', async () => {
+    // The tabs have a text and a height: with empty ones nothing on the page
+    // changes, and WebKit then never reports the new width.
     function Bar({ keys }: { keys: readonly string[] }) {
       const ui = useTabs({
         items: keys.map((key) => ({ key, textValue: key })),
