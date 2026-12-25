@@ -44,6 +44,7 @@ import { modalityTrackerFor } from '../../dom/modality';
 import { createYieldingPart } from '../../dom/inline-styles';
 import { createPendingCommit } from '../../dom/pending-commit';
 import { followRestored } from '../../dom/restored';
+import { canonicalLocale } from '../../collections';
 import type { ChangeOptions, ItemPartProps, PartProps } from '../../runtime';
 import { bindable, defineBehavior, event, prop } from '../../runtime';
 import { NO_ITEM_PARTS, button } from '../button/button';
@@ -57,7 +58,13 @@ import {
 import { formLink } from '../form/link';
 import type { Name } from '../form/values';
 import { linkTooltip, tooltipLink } from '../tooltip/link';
-import { checkFiles, getFileKey, isSameList, messageFor } from './files';
+import {
+  checkFiles,
+  getFileKey,
+  isSameFile,
+  isSameList,
+  messageFor,
+} from './files';
 import type {
   FileItem,
   FileRejection,
@@ -68,6 +75,10 @@ import type {
 const flag = (isOn: boolean): string | undefined => (isOn ? '' : undefined);
 
 const NONE: readonly File[] = [];
+
+/** By its tag, for a file of another window too. */
+const isFile = (value: unknown): value is File =>
+  Object.prototype.toString.call(value) === '[object File]';
 
 /** Lays the input over its trigger (spec, The press). */
 const OVER = {
@@ -174,6 +185,7 @@ export const fileField = defineBehavior({
   events: {
     filesChange: event<readonly FileItem[]>(),
     filesReject: event<readonly FileRejection[]>({ hasDetails: true }),
+    focusChange: event<boolean>(),
   },
   actions: ['open', 'addFiles', 'removeFile', 'clear'],
   setup(ctx) {
@@ -217,7 +229,14 @@ export const fileField = defineBehavior({
       () => [props.value.get(), props.allowsMultiple()] as const,
       (value, allowsMultiple): readonly File[] => {
         if (!Array.isArray(value)) return NONE;
-        return allowsMultiple || value.length < 2 ? value : value.slice(0, 1);
+        const list = value.every(isFile) ? value : value.filter(isFile);
+        if (isDevelopmentMode && list !== value) {
+          warn(
+            'file-field: a value that is no File, such as an address or a ' +
+              'draft read from JSON, is left out.',
+          );
+        }
+        return allowsMultiple || list.length < 2 ? list : list.slice(0, 1);
       },
     );
 
@@ -225,11 +244,16 @@ export const fileField = defineBehavior({
     let fromForm: unknown;
     let asFiles: readonly File[] = NONE;
     const focus = createFocus(ctx, 'input');
+    ctx.watch(focus.isFocused, (isFocused) =>
+      ctx.emit('focusChange', isFocused),
+    );
     labelling.api.bindValue<readonly File[]>({
       value: props.value,
       link: (select) => ctx.link(formLink, select),
       props: () => readFormProps(props),
-      toForm: (value) => (props.allowsMultiple() ? value : (value[0] ?? null)),
+      // Field asks for an unset default too.
+      toForm: (value: readonly File[] | undefined) =>
+        props.allowsMultiple() ? value : (value?.[0] ?? null),
       toField: (value) => {
         if (Object.is(value, fromForm)) return asFiles;
         fromForm = value;
@@ -251,6 +275,14 @@ export const fileField = defineBehavior({
           focus.isFocused() ||
           (input !== null && input.ownerDocument.activeElement === input)
         );
+      },
+      // Taken before the form was there: an element can upgrade before its
+      // form. What is in the input as the field starts is checked first.
+      readControl: () => {
+        const held = [...(inputElement()?.files ?? [])];
+        return isNew || isSameList(held, props.value.getDefault() ?? NONE)
+          ? undefined
+          : { value: held, ownDefault: NONE };
       },
     });
 
@@ -276,6 +308,7 @@ export const fileField = defineBehavior({
         message: string;
         readonly isPassive: true;
         readonly isSilent: boolean;
+        readonly over: readonly unknown[];
       } | null;
     }
     const ACCEPTED: Refused = { details: [], shown: [], error: null };
@@ -288,7 +321,7 @@ export const fileField = defineBehavior({
     });
     const textOf = (list: readonly FileRejectionDetails[]): string =>
       props.rejectionMessage()?.(list) ??
-      messageFor(list, props.locale() ?? inherited.get());
+      messageFor(list, canonicalLocale(props.locale()) ?? inherited.get());
     const refuse = (
       details: readonly FileRejectionDetails[],
       isSilent = false,
@@ -303,7 +336,14 @@ export const fileField = defineBehavior({
                 ...each,
                 message: textOf([each]),
               })),
-              error: message ? { message, isPassive: true, isSilent } : null,
+              error: message
+                ? {
+                    message,
+                    isPassive: true,
+                    isSilent,
+                    over: labelling.api.errors(),
+                  }
+                : null,
             },
       );
     };
@@ -328,7 +368,10 @@ export const fileField = defineBehavior({
     // What a change says or focuses, once the value took it.
     const pending = createPendingCommit(ctx, {
       read: files,
-      isSame: isSameList,
+      // An owner may sort the files, or make new objects of them.
+      isSame: (now, asked) =>
+        now.length === asked.length &&
+        asked.every((file) => now.some((each) => isSameFile(each, file))),
     });
     const say = (message: string) => {
       const document = inputElement()?.ownerDocument;
@@ -364,13 +407,20 @@ export const fileField = defineBehavior({
       }
       const held = files();
       const allowsMultiple = props.allowsMultiple();
-      const { accepted, rejected } = checkFiles(chosen, held, {
-        allowsMultiple,
-        accept: props.accept(),
-        maxFiles: props.maxFiles(),
-        maxSize: props.maxSize(),
-        validateFile: props.validateFile(),
-      });
+      let checked;
+      try {
+        checked = checkFiles(chosen, held, {
+          allowsMultiple,
+          accept: props.accept(),
+          maxFiles: props.maxFiles(),
+          maxSize: props.maxSize(),
+          validateFile: props.validateFile(),
+        });
+      } finally {
+        // A check of the app's that throws: unchecked files aren't sent.
+        if (!checked) writeInput();
+      }
+      const { accepted, rejected } = checked;
       forgive();
       let isTaken = false;
       if (accepted.length > 0) {
@@ -390,26 +440,44 @@ export const fileField = defineBehavior({
      * What the browser left in the input: a choice, or on `cancel` a file of
      * the same path that changed on disk.
      */
+    let taken: readonly File[] | null = null;
     const takeInput = (inputEvent: Event) => {
       const input = inputElement();
       if (!input || inputEvent.target !== input) return;
       const now = [...(input.files ?? [])];
-      if (isSameList(now, files())) return;
+      // Where the input can't be written (jsdom), `change` finds the choice
+      // that `input` took.
+      const isTaken =
+        inputEvent.type === 'change' && !!taken && isSameList(now, taken);
+      taken = inputEvent.type === 'input' ? now : null;
+      if (isTaken || isSameList(now, files())) return;
       receive(now, changeOf('input', inputEvent, input));
     };
 
     // Chosen before the scripts ran, or put back by the browser: once, with
-    // no event, and nothing is said (#518, #583).
+    // no event, and nothing is said (#518, #583). A choice made while the
+    // field was stopped is taken too: React's Suspense can hide it while the
+    // dialog is open.
     let isNew = true;
+    let left: readonly File[] = NONE;
     ctx.effect(() => {
-      if (!isNew) return;
-      isNew = false;
       const input = inputElement();
       const now = [...(input?.files ?? [])];
-      if (!input || now.length === 0 || isSameList(now, files())) return;
-      askInTurn(input, () => {
-        receive(now, changeOf('input', undefined, input), true);
-      });
+      const isEarly = isNew;
+      isNew = false;
+      if (
+        input &&
+        now.length > 0 &&
+        !isSameList(now, files()) &&
+        (isEarly || !isSameList(now, left))
+      ) {
+        askInTurn(input, () => {
+          receive(now, changeOf('input', undefined, input), isEarly);
+        });
+      }
+      return () => {
+        left = [...(inputElement()?.files ?? [])];
+      };
     });
     let restored: readonly File[] = NONE;
     const askInTurn = followRestored(ctx, inputElement, {
@@ -458,12 +526,28 @@ export const fileField = defineBehavior({
     // Removing (spec, The list, Focus).
     const removeElement = (key: string) =>
       ctx.itemElement('remove', key) as HTMLButtonElement | null;
+    /**
+     * Moves focus once a press removed something, unless the person went
+     * elsewhere while its owner was answering.
+     */
+    const moveFocus = (target: () => HTMLElement | null) => {
+      const doc = inputElement()?.ownerDocument;
+      const from = doc?.activeElement;
+      return () =>
+        ctx.afterFlush(() => {
+          const now = doc?.activeElement;
+          if (now && now !== from && now !== doc.body) return;
+          target()?.focus();
+        });
+    };
     /** Where focus goes once `key`'s button is gone. */
     const afterRemoval = (key: string): (() => void) => {
-      const buttons = [
-        ...files().map(getFileKey),
-        ...refused.get().details.map((each) => each.key),
-      ]
+      const keys = files().map(getFileKey);
+      // A removed file takes the refusals with it.
+      if (!keys.includes(key)) {
+        keys.push(...refused.get().details.map((each) => each.key));
+      }
+      const buttons = keys
         .map(removeElement)
         .filter((element) => element !== null)
         .sort((a, b) =>
@@ -473,10 +557,7 @@ export const fileField = defineBehavior({
         );
       const at = buttons.indexOf(removeElement(key)!);
       const target = buttons[at + 1] ?? buttons[at - 1];
-      return () =>
-        ctx.afterFlush(() =>
-          (target?.isConnected ? target : inputElement())?.focus(),
-        );
+      return moveFocus(() => (target?.isConnected ? target : inputElement()));
     };
     const remove = (
       removed: readonly string[],
@@ -561,9 +642,10 @@ export const fileField = defineBehavior({
       () => ({
         isDisabled: isLocked(),
         onPress: (pressEvent: unknown) => {
+          const focusInput = moveFocus(inputElement);
           removeAll(changeOf('clear', pressEvent), (names) => {
             sayRemoved(names);
-            ctx.afterFlush(() => inputElement()?.focus());
+            focusInput();
           });
         },
       }),

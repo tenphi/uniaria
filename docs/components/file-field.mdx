@@ -139,12 +139,16 @@ const files = useFileFieldState(field, (state) => state.value);
 </uni-file-field>
 
 <script type="module">
+  import { getFileKey } from '@uniaria/core/file-field';
   import '@uniaria/elements/file-field';
 
   const field = document.querySelector('#attachments');
-  field.addEventListener('fileschange', ({ detail }) => {
+  const render = (items) => {
     // Render an item per { key, file }, as in the demo above.
-  });
+  };
+  field.addEventListener('fileschange', ({ detail }) => render(detail));
+  // Files that were chosen before this script ran.
+  render(field.value.map((file) => ({ key: getFileKey(file), file })));
 </script>
 ```
 
@@ -325,11 +329,15 @@ Leave the list out, and give the files to a [TagGroup](./tag-group.mdx):
 ```tsx
 const tags = useTagGroup({
   items: files,
+  allowsRemoving: true,
   getKey: getFileKey,
   getTextValue: (file) => file.name,
   onRemove: (keys) => keys.forEach((key) => field.actions.removeFile(key)),
 });
 ```
+
+If you control `value`, take them out in one change instead:
+`setFiles(files.filter((file) => !keys.includes(getFileKey(file))))`.
 
 ### In a form
 

@@ -5,10 +5,18 @@
 
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { App } from 'vue';
-import { createSSRApp, defineComponent, h, nextTick, ref } from 'vue';
+import {
+  createApp,
+  createSSRApp,
+  defineComponent,
+  h,
+  nextTick,
+  ref,
+} from 'vue';
 import { renderToString } from 'vue/server-renderer';
 
 import { useFileField } from './file-field';
+import { useForm } from './form';
 
 const file = (name: string) =>
   new File([name], name, { type: 'text/plain', lastModified: 1 });
@@ -103,4 +111,43 @@ it("the server's HTML works, and a choice renders nothing", async () => {
   expect(part('Clear').hidden).toBe(false);
   expect(renders).toBe(before);
   expect(warn).not.toHaveBeenCalled();
+});
+
+it.each([
+  ['an address', 'https://example.com/a.png'],
+  ['a draft read from JSON', {}],
+])('%s as a form’s default leaves the page standing', async (_name, value) => {
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+  const onFocusChange = vi.fn();
+  const Avatar = defineComponent(() => {
+    const { parts } = useFileField({ name: 'avatar', onFocusChange });
+    return () =>
+      h('div', parts.root, [
+        h('label', parts.label, 'Avatar'),
+        h('label', parts.trigger, h('input', parts.input)),
+        h('span', parts.value),
+      ]);
+  });
+  let values!: () => Readonly<Record<string, unknown>>;
+  app = createApp(
+    defineComponent(() => {
+      const form = useForm({ defaultValues: { avatar: value } });
+      values = () => form.instance.getState().values;
+      return () => h('form', form.parts.root, h(Avatar));
+    }),
+  );
+  app.mount(container);
+  await nextTick();
+  expect(part('Value').textContent).toBe('No file chosen');
+  expect(warn.mock.calls.join()).toContain('no File');
+  const input = container.querySelector('input')!;
+  input.focus();
+  input.blur();
+  expect(onFocusChange.mock.calls.map(([isFocused]) => isFocused)).toEqual([
+    true,
+    false,
+  ]);
+  put(input, file('b.png'));
+  input.dispatchEvent(new Event('input', { bubbles: true }));
+  expect((values().avatar as File).name).toBe('b.png');
 });

@@ -3,16 +3,20 @@
  * renders, and the docs' upload example.
  */
 
-import { act, useState } from 'react';
+import { act, Activity, StrictMode, useState } from 'react';
 import { createRoot, hydrateRoot } from 'react-dom/client';
 import type { Root } from 'react-dom/client';
 import { renderToString } from 'react-dom/server';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { getFileKey } from '@uniaria/core/file-field';
 
+import { comeBack } from '../../core/src/dom/restored.fixture';
 import { useFileField, useFileFieldState } from './file-field';
 import type { FileFieldHandle } from './file-field';
+import type { FormHandle } from './form';
+import { useForm } from './form';
+import { OwnerProvider } from './owner';
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
@@ -244,4 +248,144 @@ it('an upload button keeps no file, and takes the same one again', async () => {
     expect(taken).toHaveLength(times);
     expect(container.querySelector('input')!.files!.length).toBe(0);
   }
+});
+
+it.each([
+  ['an address', 'https://example.com/a.png'],
+  ['a draft read from JSON', {}],
+])('%s as a form’s default leaves the page standing', async (_name, value) => {
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+  let form!: FormHandle;
+  function Avatar() {
+    const field = useFileField({ name: 'avatar' });
+    return (
+      <div {...field.parts.root}>
+        <Control field={field} />
+      </div>
+    );
+  }
+  function App() {
+    form = useForm({ defaultValues: { avatar: value } });
+    return (
+      <OwnerProvider owner={form}>
+        <form {...form.parts.root}>
+          <Avatar />
+        </form>
+      </OwnerProvider>
+    );
+  }
+  root = createRoot(container);
+  await act(async () => root!.render(<App />));
+  expect(part('Value').textContent).toBe('No file chosen');
+  expect(warn.mock.calls.join()).toContain('no File');
+  await choose(file('b.png'));
+  expect((form.instance.getState().values.avatar as File).name).toBe('b.png');
+});
+
+describe('a field that React hides', () => {
+  const calls: string[][] = [];
+  let shows!: (isShown: boolean) => void;
+  function App({ accept }: { accept?: string }) {
+    const [isShown, setShown] = useState(true);
+    shows = setShown;
+    return (
+      <Activity mode={isShown ? 'visible' : 'hidden'}>
+        <Field accept={accept} />
+      </Activity>
+    );
+  }
+  function Field(props: { accept?: string | undefined }) {
+    const [value, setValue] = useState<readonly File[]>([]);
+    const field = useFileField({
+      ...props,
+      value,
+      allowsMultiple: true,
+      onValueChange: (files) => {
+        const names = files.map(({ name }) => name);
+        calls.push(names);
+        if (!names.includes('no.txt')) setValue(files);
+      },
+      onFilesReject: (all) => calls.push(all.map(({ reason }) => reason)),
+    });
+    return (
+      <div {...field.parts.root}>
+        <Control field={field} />
+      </div>
+    );
+  }
+  const put = (...files: readonly File[]) => {
+    const data = new DataTransfer();
+    for (const each of files) data.items.add(each);
+    container.querySelector('input')!.files = data.files;
+  };
+  const show = (isShown: boolean) => act(async () => shows(isShown));
+
+  describe.each([false, true])('in StrictMode: %s', (isStrict) => {
+    const wrap = (app: React.ReactElement) =>
+      isStrict ? <StrictMode>{app}</StrictMode> : app;
+    beforeEach(() => {
+      calls.length = 0;
+    });
+
+    it('takes what was chosen meanwhile, once', async () => {
+      root = createRoot(container);
+      await act(async () => root!.render(wrap(<App />)));
+      await choose(file('a.txt'));
+      await show(false);
+      // The dialog was open as it went.
+      put(file('b.txt'));
+      await show(true);
+      expect(calls).toEqual([['a.txt'], ['a.txt', 'b.txt']]);
+      await show(false);
+      await show(true);
+      expect(calls).toHaveLength(2);
+      expect(container.querySelector('input')!.files).toHaveLength(2);
+    });
+
+    it('asks for nothing again that its owner or a check refused', async () => {
+      root = createRoot(container);
+      await act(async () => root!.render(wrap(<App accept=".txt" />)));
+      await choose(file('no.txt'));
+      await choose(file('a.exe'));
+      expect(calls).toEqual([['no.txt'], ['type']]);
+      await show(false);
+      await show(true);
+      expect(calls).toHaveLength(2);
+      expect(container.querySelector('input')!.files).toHaveLength(0);
+    });
+
+    it('takes a file that comes back after Back once', async () => {
+      const restore = comeBack();
+      root = createRoot(container);
+      await act(async () => root!.render(wrap(<App />)));
+      await act(async () => {
+        await restore(() => put(file('a.txt')));
+      });
+      await show(false);
+      await show(true);
+      expect(calls).toEqual([['a.txt']]);
+      expect(part('Value').textContent).toBe('a.txt');
+    });
+  });
+});
+
+it('calls onFocusChange as the input gains and loses focus', async () => {
+  const onFocusChange = vi.fn();
+  function Focus() {
+    const field = useFileField({ onFocusChange });
+    return (
+      <div {...field.parts.root}>
+        <Control field={field} />
+      </div>
+    );
+  }
+  root = createRoot(container);
+  await act(async () => root!.render(<Focus />));
+  const input = container.querySelector('input')!;
+  await act(async () => input.focus());
+  await act(async () => input.blur());
+  expect(onFocusChange.mock.calls.map(([value]) => value)).toEqual([
+    true,
+    false,
+  ]);
 });

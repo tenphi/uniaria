@@ -190,3 +190,32 @@ it.each([
 ])('%i bytes in %s are %s', (bytes, locale, text) => {
   expect(formatFileSize(bytes, locale)).toBe(text);
 });
+
+it('two files are told apart whatever their names hold', () => {
+  // Joined with a plain separator, each would read as the other.
+  const pairs: readonly (readonly [File, File])[] = [
+    [file('a/1', '', 2), file('a', '1/2', 2)],
+    [file('a,1', '', 1), file('a', ',1', 1)],
+    [file('a"', 'b', 1), file('a', '"b', 1)],
+  ];
+  for (const [one, other] of pairs) {
+    expect(checkFiles([one, other], [], rules()).accepted).toHaveLength(2);
+    expect(checkFiles([other], [one], rules()).accepted).toHaveLength(1);
+  }
+  expect(checkFiles([file('a'), file('a')], [], rules()).accepted).toHaveLength(
+    1,
+  );
+});
+
+it('5,000 files are checked in time that grows with their number', () => {
+  const read = { count: 0 };
+  const files = Array.from({ length: 5000 }, (_, index) => {
+    const each = file(`${index}.txt`);
+    Object.defineProperty(each, 'name', {
+      get: () => (read.count++, `${index}.txt`),
+    });
+    return each;
+  });
+  expect(checkFiles(files, [], rules()).accepted).toHaveLength(5000);
+  expect(read.count).toBeLessThan(5000 * 10);
+});

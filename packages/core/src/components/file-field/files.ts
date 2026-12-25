@@ -54,16 +54,16 @@ export function getFileKey(file: File): string {
   return key;
 }
 
+/** What tells a file from another, as text that no name can imitate. */
+const identityOf = ({ name, size, type, lastModified }: File): string =>
+  JSON.stringify([name, size, type, lastModified]);
+
 /**
  * Whether two objects are the same file: a browser makes a new object each
  * time a person chooses it.
  */
 export const isSameFile = (a: File, b: File): boolean =>
-  a === b ||
-  (a.name === b.name &&
-    a.size === b.size &&
-    a.type === b.type &&
-    a.lastModified === b.lastModified);
+  a === b || identityOf(a) === identityOf(b);
 
 /** Whether two lists hold the same objects. */
 export const isSameList = (a: readonly File[], b: readonly File[]): boolean =>
@@ -160,18 +160,22 @@ export function checkFiles(
   const staying = allowsMultiple ? held : [];
   const accepted: File[] = [];
   const rejected = folders.map((file) => refuse(file, 'folder'));
+  const known = new Set(held.map(identityOf));
   for (const file of files) {
-    if ([...held, ...accepted].some((each) => isSameFile(each, file))) continue;
+    if (known.has(identityOf(file))) continue;
     if (!isAccepted(file, tokens)) rejected.push(refuse(file, 'type'));
     else if (file.size > maxSize) rejected.push(refuse(file, 'size'));
     else {
-      const files = [...staying, ...accepted];
-      const result = validateFile?.(file, { files });
+      const result = validateFile?.(file, { files: [...staying, ...accepted] });
       if (result === false) rejected.push(refuse(file, 'invalid'));
       else if (typeof result === 'string' && result !== '') {
         rejected.push(refuse(file, 'invalid', result));
-      } else if (files.length >= maxFiles) rejected.push(refuse(file, 'limit'));
-      else accepted.push(file);
+      } else if (staying.length + accepted.length >= maxFiles)
+        rejected.push(refuse(file, 'limit'));
+      else {
+        accepted.push(file);
+        known.add(identityOf(file));
+      }
     }
   }
   return { accepted, rejected };

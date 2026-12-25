@@ -133,6 +133,7 @@ Exported beside the behavior:
 | `valueChange` | `readonly File[]`                        | A person or an action asks for other files. `details.cancel()` refuses it.                                            |
 | `filesChange` | `readonly { key: string; file: File }[]` | The files are others now, whoever changed them: also the app, or a Form's reset. An element renders its list from it. |
 | `filesReject` | `readonly FileRejection[]`               | Files were refused, with details. After `valueChange`, when the same choice also added some.                          |
+| `focusChange` | `boolean`                                | The input gained or lost focus, as in TextField.                                                                      |
 
 Reasons: `input` (the dialog), `drop`, `paste`, `clear` (a removal), `reset`, `action`.
 A drop's source is `mouse`.
@@ -186,7 +187,8 @@ of which yields to an inline value of yours:
 **`readonly File[]`, always a list,** as Select's value is.
 
 - **In a Form** it is `File | null` for a single file, and `File[]` with
-  `allowsMultiple`. Select converts the same way.
+  `allowsMultiple`. Select converts the same way. Where `allowsMultiple` is turned off
+  with two files in it, the form keeps the list until the next choice.
 - **What is submitted:** the files, natively, under `name`. UniAria writes the value
   into the input (`input.files`, from a `DataTransfer`). Files made by a script are
   posted too (measured).
@@ -197,7 +199,9 @@ of which yields to an inline value of yours:
   ones go back. The input is written after every choice, and once a form's reset is
   done.
 - **A drop, a paste and a removal** fire no native event.
-- **A value from props isn't checked.** A single field uses only its first file.
+- **A value from props isn't checked.** A single field uses only its first file. What is
+  no `File`, such as an address or a draft read from JSON, is left out, with a
+  development warning.
 - **`value={[]}` for a plain upload button:** the field never keeps a file, and the same
   one can be chosen again. Nothing is announced then: say it with `announce`. In a Form,
   give the field no `name`.
@@ -232,8 +236,11 @@ of which yields to an inline value of yours:
   does ([#583](https://github.com/tenphi/uniaria/issues/583)).
   Files made by a script, such as a pasted picture, don't come back.
 
-Both are a choice: checked, and reported once, with reason `input` and no event. Nothing
-is announced. Several controlled fields ask their owners one after another
+- **Chosen while the field is stopped,** as React's `Suspense` or `Activity` hides it with
+  its dialog open: taken as it starts again.
+
+All are a choice: checked, and reported once, with reason `input` and no event. Nothing
+is announced, except of the last. Several controlled fields ask their owners one after another
 ([#595](https://github.com/tenphi/uniaria/issues/595)).
 
 ## Checks
@@ -291,8 +298,12 @@ interface FileRejection {
 - **What takes it away:** the next choice, fewer files in the value (whoever removed
   them), `clear()`, a reset, `removeFile(key)` or a `remove` part with its key, and the
   field turning disabled or read-only.
-- **It doesn't stop a submit.** Nothing wrong is in the field. An error that the submit
-  finds shows in its place. TagField differs: its refused text is still in the input.
+- **It doesn't stop a submit.** Nothing wrong is in the field. TagField differs: its
+  refused text is still in the input.
+- **It stands in front of the errors it came over,** such as "Add a file" or one from the
+  server, and is announced. It gives way once they are others, as a submit finds them.
+- **A `validateFile` that throws** changes nothing: the files there were stay, also in
+  the input.
 
 ## Dropping
 

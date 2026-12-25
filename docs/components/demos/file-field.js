@@ -1,3 +1,4 @@
+// In your app: import { getFileKey } from '@uniaria/core/file-field';
 const field = document.getElementById('attachments');
 const list = field.querySelector('[data-element="List"]');
 
@@ -15,10 +16,19 @@ function createRow({ key, file }) {
   return row;
 }
 
-// Keep the rows of the files that stay, so focus does too.
-field.addEventListener('fileschange', ({ detail }) => {
-  const rows = new Map([...list.children].map((row) => [row.dataset.key, row]));
-  list.replaceChildren(
-    ...detail.map((item) => rows.get(item.key) ?? createRow(item)),
-  );
-});
+// Rows of files that stay are kept in place: taking a focused button out of
+// the page would blur it.
+function renderRows(items) {
+  const keys = new Set(items.map(({ key }) => key));
+  for (const row of [...list.children]) {
+    if (!keys.has(row.dataset.key)) row.remove();
+  }
+  const shown = new Set([...list.children].map((row) => row.dataset.key));
+  for (const item of items) {
+    if (!shown.has(item.key)) list.append(createRow(item));
+  }
+}
+
+field.addEventListener('fileschange', ({ detail }) => renderRows(detail));
+// Files that were chosen before this script ran.
+renderRows(field.value.map((file) => ({ key: getFileKey(file), file })));

@@ -90,6 +90,8 @@ export interface FieldOwnError {
    * FileField refused isn't in the field, so nobody could fix it there.
    */
   readonly isPassive?: boolean;
+  /** The form's errors as it came, which it stands in front of. */
+  readonly over?: readonly unknown[];
   /** It isn't announced: found as the page loaded. */
   readonly isSilent?: boolean;
 }
@@ -240,7 +242,8 @@ export const field = defineBehavior({
     let readOwnError: (() => FieldOwnError | null) | undefined;
     const ownError = (): FieldOwnError | null => {
       const error = readOwnError?.() ?? null;
-      return error?.isPassive && errors().length > 0 ? null : error;
+      if (!error?.isPassive || errors().length === 0) return error;
+      return errors() === error.over ? error : null;
     };
     const valueOf = (): Bindable<unknown> => handed?.value ?? props.value;
     const toForm = (value: unknown) => (handed?.toForm ?? identity)(value);
