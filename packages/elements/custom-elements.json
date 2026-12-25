@@ -13078,6 +13078,808 @@
     },
     {
       "kind": "javascript-module",
+      "path": "dist/color-area.js",
+      "declarations": [
+        {
+          "kind": "class",
+          "name": "UniColorArea",
+          "description": "A color's saturation and brightness picked at once on a square, with two native range inputs inside one thumb.",
+          "customElement": true,
+          "tagName": "uni-color-area",
+          "superclass": { "name": "HTMLElement" },
+          "attributes": [
+            {
+              "name": "default-value",
+              "description": "The color, as any text UniAria reads. Not used in a picker.",
+              "type": { "text": "string | null" },
+              "default": "null",
+              "fieldName": "defaultValue"
+            },
+            {
+              "name": "format",
+              "description": "What a changed color is written in.",
+              "type": { "text": "'hex' | 'rgb' | 'hsl' | ColorTextSpace" },
+              "default": "\"hex\"",
+              "fieldName": "format"
+            },
+            {
+              "name": "has-alpha",
+              "description": "Colors may be transparent.",
+              "type": { "text": "boolean" },
+              "default": "false",
+              "fieldName": "hasAlpha"
+            },
+            {
+              "name": "disabled",
+              "description": "No focus and no change.",
+              "type": { "text": "boolean" },
+              "default": "false",
+              "fieldName": "isDisabled"
+            },
+            {
+              "name": "readonly",
+              "description": "It takes focus and is read, and nothing changes it.",
+              "type": { "text": "boolean" },
+              "default": "false",
+              "fieldName": "isReadOnly"
+            },
+            {
+              "name": "locale",
+              "description": "The language of the numbers.",
+              "type": { "text": "string" },
+              "fieldName": "locale"
+            },
+            {
+              "name": "empty-label",
+              "description": "What it says without a color.",
+              "type": { "text": "string" },
+              "default": "\"No color\"",
+              "fieldName": "emptyLabel"
+            },
+            {
+              "name": "area-label",
+              "description": "Names the area and its inputs.",
+              "type": { "text": "string" },
+              "default": "\"Color\"",
+              "fieldName": "areaLabel"
+            },
+            {
+              "name": "area-role-description",
+              "description": "What a screen reader calls it.",
+              "type": { "text": "string" },
+              "default": "\"2D slider\"",
+              "fieldName": "areaRoleDescription"
+            },
+            {
+              "name": "picker",
+              "description": "A picker elsewhere on the page. `null`, or an empty attribute, for none.",
+              "type": { "text": "string" }
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "value",
+              "type": { "text": "string | null" },
+              "description": "The color, as any text UniAria reads. Not used in a picker. Reads the current value; setting it controls the value, and `undefined` lets it go."
+            },
+            {
+              "kind": "field",
+              "name": "defaultValue",
+              "type": { "text": "string | null" },
+              "description": "The color, as any text UniAria reads. Not used in a picker.",
+              "default": "null",
+              "attribute": "default-value"
+            },
+            {
+              "kind": "field",
+              "name": "format",
+              "type": { "text": "'hex' | 'rgb' | 'hsl' | ColorTextSpace" },
+              "description": "What a changed color is written in.",
+              "default": "\"hex\"",
+              "attribute": "format"
+            },
+            {
+              "kind": "field",
+              "name": "hasAlpha",
+              "type": { "text": "boolean" },
+              "description": "Colors may be transparent.",
+              "default": "false",
+              "attribute": "has-alpha"
+            },
+            {
+              "kind": "field",
+              "name": "isDisabled",
+              "type": { "text": "boolean" },
+              "description": "No focus and no change.",
+              "default": "false",
+              "attribute": "disabled"
+            },
+            {
+              "kind": "field",
+              "name": "isReadOnly",
+              "type": { "text": "boolean" },
+              "description": "It takes focus and is read, and nothing changes it.",
+              "default": "false",
+              "attribute": "readonly"
+            },
+            {
+              "kind": "field",
+              "name": "locale",
+              "type": { "text": "string" },
+              "description": "The language of the numbers.",
+              "attribute": "locale"
+            },
+            {
+              "kind": "field",
+              "name": "channelLabels",
+              "type": { "text": "Record<string, string>" },
+              "description": "The channels' names: `{ hue: 'Farbton' }`."
+            },
+            {
+              "kind": "field",
+              "name": "emptyLabel",
+              "type": { "text": "string" },
+              "description": "What it says without a color.",
+              "default": "\"No color\"",
+              "attribute": "empty-label"
+            },
+            {
+              "kind": "field",
+              "name": "getColorName",
+              "type": { "text": "(color, details) => string" },
+              "description": "Names in your language."
+            },
+            {
+              "kind": "field",
+              "name": "areaLabel",
+              "type": { "text": "string" },
+              "description": "Names the area and its inputs.",
+              "default": "\"Color\"",
+              "attribute": "area-label"
+            },
+            {
+              "kind": "field",
+              "name": "areaRoleDescription",
+              "type": { "text": "string" },
+              "description": "What a screen reader calls it.",
+              "default": "\"2D slider\"",
+              "attribute": "area-role-description"
+            },
+            {
+              "kind": "field",
+              "name": "instance",
+              "type": { "text": "Instance" },
+              "readonly": true,
+              "description": "The behavior instance the element drives."
+            }
+          ],
+          "events": [
+            {
+              "name": "valuechange",
+              "type": { "text": "CustomEvent<string | null>" },
+              "description": "Each step of a drag, each key, a press. Never for a value you set. `detail` is the new `value`, and `reason`, `source` and `event` say why. Cancelable: `preventDefault()` keeps the value."
+            },
+            {
+              "name": "valuecommit",
+              "type": { "text": "CustomEvent" },
+              "description": "The change is done: a press or a drag ends, or a key is let go. Save here. Not if the color is the one it began with."
+            }
+          ]
+        }
+      ],
+      "exports": [
+        {
+          "kind": "js",
+          "name": "UniColorArea",
+          "declaration": {
+            "name": "UniColorArea",
+            "module": "dist/color-area.js"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "uni-color-area",
+          "declaration": {
+            "name": "UniColorArea",
+            "module": "dist/color-area.js"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "javascript-module",
+      "path": "dist/color-picker.js",
+      "declarations": [
+        {
+          "kind": "class",
+          "name": "UniColorPicker",
+          "description": "A color shared by an area and any sliders you put inside, in your own layout, with a label, an error and a form value.",
+          "customElement": true,
+          "tagName": "uni-color-picker",
+          "superclass": { "name": "HTMLElement" },
+          "attributes": [
+            {
+              "name": "default-value",
+              "description": "The color, as any text UniAria reads.",
+              "type": { "text": "string | null" },
+              "default": "null",
+              "fieldName": "defaultValue"
+            },
+            {
+              "name": "format",
+              "description": "What a changed color is written in.",
+              "type": { "text": "'hex' | 'rgb' | 'hsl' | ColorTextSpace" },
+              "default": "\"hex\"",
+              "fieldName": "format"
+            },
+            {
+              "name": "has-alpha",
+              "description": "Colors may be transparent.",
+              "type": { "text": "boolean" },
+              "default": "false",
+              "fieldName": "hasAlpha"
+            },
+            {
+              "name": "disabled",
+              "description": "No focus and no change, for every piece inside.",
+              "type": { "text": "boolean" },
+              "default": "false",
+              "fieldName": "isDisabled"
+            },
+            {
+              "name": "readonly",
+              "description": "It takes focus and is read, and nothing changes it.",
+              "type": { "text": "boolean" },
+              "default": "false",
+              "fieldName": "isReadOnly"
+            },
+            {
+              "name": "locale",
+              "description": "The language of the numbers.",
+              "type": { "text": "string" },
+              "fieldName": "locale"
+            },
+            {
+              "name": "empty-label",
+              "description": "What it says without a color.",
+              "type": { "text": "string" },
+              "default": "\"No color\"",
+              "fieldName": "emptyLabel"
+            },
+            {
+              "name": "required",
+              "description": "A Form asks for a color.",
+              "type": { "text": "boolean" },
+              "default": "false",
+              "fieldName": "isRequired"
+            },
+            {
+              "name": "invalid",
+              "description": "Shows and announces the error.",
+              "type": { "text": "boolean" },
+              "fieldName": "isInvalid"
+            },
+            {
+              "name": "labelled-by",
+              "description": "More ids that name the group.",
+              "type": { "text": "string" },
+              "fieldName": "labelledBy"
+            },
+            {
+              "name": "described-by",
+              "description": "More ids for `aria-describedby`.",
+              "type": { "text": "string" },
+              "fieldName": "describedBy"
+            },
+            {
+              "name": "name",
+              "description": "Sets `name`.",
+              "type": { "text": "string" },
+              "fieldName": "name"
+            },
+            {
+              "name": "validation-trigger",
+              "description": "Sets `validationTrigger`.",
+              "type": { "text": "string" },
+              "fieldName": "validationTrigger"
+            },
+            {
+              "name": "validation-delay",
+              "description": "Sets `validationDelay`.",
+              "type": { "text": "number" },
+              "fieldName": "validationDelay"
+            },
+            {
+              "name": "depends-on",
+              "description": "Sets `dependsOn`.",
+              "type": { "text": "unknown[]" },
+              "default": "[]",
+              "fieldName": "dependsOn"
+            },
+            {
+              "name": "preserve",
+              "description": "Sets `shouldPreserve`.",
+              "type": { "text": "boolean" },
+              "default": "true",
+              "fieldName": "shouldPreserve"
+            },
+            {
+              "name": "form",
+              "description": "The id of the element its `form` link names; an empty value means none.",
+              "type": { "text": "string" }
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "value",
+              "type": { "text": "string | null" },
+              "description": "The color, as any text UniAria reads. Reads the current value; setting it controls the value, and `undefined` lets it go."
+            },
+            {
+              "kind": "field",
+              "name": "defaultValue",
+              "type": { "text": "string | null" },
+              "description": "The color, as any text UniAria reads.",
+              "default": "null",
+              "attribute": "default-value"
+            },
+            {
+              "kind": "field",
+              "name": "format",
+              "type": { "text": "'hex' | 'rgb' | 'hsl' | ColorTextSpace" },
+              "description": "What a changed color is written in.",
+              "default": "\"hex\"",
+              "attribute": "format"
+            },
+            {
+              "kind": "field",
+              "name": "hasAlpha",
+              "type": { "text": "boolean" },
+              "description": "Colors may be transparent.",
+              "default": "false",
+              "attribute": "has-alpha"
+            },
+            {
+              "kind": "field",
+              "name": "isDisabled",
+              "type": { "text": "boolean" },
+              "description": "No focus and no change, for every piece inside.",
+              "default": "false",
+              "attribute": "disabled"
+            },
+            {
+              "kind": "field",
+              "name": "isReadOnly",
+              "type": { "text": "boolean" },
+              "description": "It takes focus and is read, and nothing changes it.",
+              "default": "false",
+              "attribute": "readonly"
+            },
+            {
+              "kind": "field",
+              "name": "locale",
+              "type": { "text": "string" },
+              "description": "The language of the numbers.",
+              "attribute": "locale"
+            },
+            {
+              "kind": "field",
+              "name": "channelLabels",
+              "type": { "text": "Record<string, string>" },
+              "description": "The channels' names: `{ hue: 'Farbton' }`."
+            },
+            {
+              "kind": "field",
+              "name": "emptyLabel",
+              "type": { "text": "string" },
+              "description": "What it says without a color.",
+              "default": "\"No color\"",
+              "attribute": "empty-label"
+            },
+            {
+              "kind": "field",
+              "name": "getColorName",
+              "type": { "text": "(color, details) => string" },
+              "description": "Names colors in your language."
+            },
+            {
+              "kind": "field",
+              "name": "isRequired",
+              "type": { "text": "boolean" },
+              "description": "A Form asks for a color.",
+              "default": "false",
+              "attribute": "required"
+            },
+            {
+              "kind": "field",
+              "name": "isInvalid",
+              "type": { "text": "boolean" },
+              "description": "Shows and announces the error.",
+              "attribute": "invalid"
+            },
+            {
+              "kind": "field",
+              "name": "labelElementType",
+              "type": { "text": "string" },
+              "description": "The label's tag.",
+              "default": "\"span\""
+            },
+            {
+              "kind": "field",
+              "name": "labelledBy",
+              "type": { "text": "string" },
+              "description": "More ids that name the group.",
+              "attribute": "labelled-by"
+            },
+            {
+              "kind": "field",
+              "name": "describedBy",
+              "type": { "text": "string" },
+              "description": "More ids for `aria-describedby`.",
+              "attribute": "described-by"
+            },
+            {
+              "kind": "field",
+              "name": "name",
+              "type": { "text": "string" },
+              "description": "The `name` prop.",
+              "attribute": "name"
+            },
+            {
+              "kind": "field",
+              "name": "validate",
+              "type": { "text": "string" },
+              "description": "The `validate` prop."
+            },
+            {
+              "kind": "field",
+              "name": "validationTrigger",
+              "type": { "text": "string" },
+              "description": "The `validationTrigger` prop.",
+              "attribute": "validation-trigger"
+            },
+            {
+              "kind": "field",
+              "name": "validationDelay",
+              "type": { "text": "number" },
+              "description": "The `validationDelay` prop.",
+              "attribute": "validation-delay"
+            },
+            {
+              "kind": "field",
+              "name": "validationMessages",
+              "type": { "text": "string" },
+              "description": "The `validationMessages` prop."
+            },
+            {
+              "kind": "field",
+              "name": "dependsOn",
+              "type": { "text": "unknown[]" },
+              "description": "The `dependsOn` prop.",
+              "default": "[]",
+              "attribute": "depends-on"
+            },
+            {
+              "kind": "field",
+              "name": "isEqual",
+              "type": { "text": "string" },
+              "description": "The `isEqual` prop."
+            },
+            {
+              "kind": "field",
+              "name": "shouldPreserve",
+              "type": { "text": "boolean" },
+              "description": "The `shouldPreserve` prop.",
+              "default": "true",
+              "attribute": "preserve"
+            },
+            {
+              "kind": "field",
+              "name": "instance",
+              "type": { "text": "Instance" },
+              "readonly": true,
+              "description": "The behavior instance the element drives."
+            },
+            {
+              "kind": "method",
+              "name": "clear",
+              "description": "The `clear` action, as `instance.actions.clear()`."
+            }
+          ],
+          "events": [
+            {
+              "name": "valuechange",
+              "type": { "text": "CustomEvent<string | null>" },
+              "description": "Each step of a piece inside, a form's reset, or an action. Never for a value you set. `detail` is the new `value`, and `reason`, `source` and `event` say why. Cancelable: `preventDefault()` keeps the value."
+            },
+            {
+              "name": "valuecommit",
+              "type": { "text": "CustomEvent" },
+              "description": "The change is done: a press or a drag ends, or a key is let go. Save here. Not if the color is the one it began with."
+            }
+          ]
+        }
+      ],
+      "exports": [
+        {
+          "kind": "js",
+          "name": "UniColorPicker",
+          "declaration": {
+            "name": "UniColorPicker",
+            "module": "dist/color-picker.js"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "uni-color-picker",
+          "declaration": {
+            "name": "UniColorPicker",
+            "module": "dist/color-picker.js"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "javascript-module",
+      "path": "dist/color-slider.js",
+      "declarations": [
+        {
+          "kind": "class",
+          "name": "UniColorSlider",
+          "description": "One channel of a color on a slider, such as its hue, its alpha or one of your own, with the colors along its track as a CSS variable.",
+          "customElement": true,
+          "tagName": "uni-color-slider",
+          "superclass": { "name": "HTMLElement" },
+          "attributes": [
+            {
+              "name": "default-value",
+              "description": "The color, as any text UniAria reads. Not used in a picker.",
+              "type": { "text": "string | null" },
+              "default": "null",
+              "fieldName": "defaultValue"
+            },
+            {
+              "name": "format",
+              "description": "What a changed color is written in.",
+              "type": { "text": "'hex' | 'rgb' | 'hsl' | ColorTextSpace" },
+              "default": "\"hex\"",
+              "fieldName": "format"
+            },
+            {
+              "name": "has-alpha",
+              "description": "Colors may be transparent.",
+              "type": { "text": "boolean" },
+              "default": "false",
+              "fieldName": "hasAlpha"
+            },
+            {
+              "name": "disabled",
+              "description": "No focus and no change.",
+              "type": { "text": "boolean" },
+              "default": "false",
+              "fieldName": "isDisabled"
+            },
+            {
+              "name": "readonly",
+              "description": "It takes focus and is read, and nothing changes it.",
+              "type": { "text": "boolean" },
+              "default": "false",
+              "fieldName": "isReadOnly"
+            },
+            {
+              "name": "locale",
+              "description": "The language of the numbers.",
+              "type": { "text": "string" },
+              "fieldName": "locale"
+            },
+            {
+              "name": "empty-label",
+              "description": "What it says without a color.",
+              "type": { "text": "string" },
+              "default": "\"No color\"",
+              "fieldName": "emptyLabel"
+            },
+            {
+              "name": "channel",
+              "description": "What it moves.",
+              "type": { "text": "string" },
+              "default": "\"hue\"",
+              "fieldName": "channel"
+            },
+            {
+              "name": "space",
+              "description": "",
+              "type": { "text": "'hsb' | 'hsl' | 'rgb' | ColorSpace" },
+              "fieldName": "space"
+            },
+            {
+              "name": "orientation",
+              "description": "Vertical runs from the bottom to the top.",
+              "type": { "text": "'horizontal' | 'vertical'" },
+              "default": "\"horizontal\"",
+              "fieldName": "orientation"
+            },
+            {
+              "name": "labelled-by",
+              "description": "Sets `labelledBy`.",
+              "type": { "text": "string" },
+              "fieldName": "labelledBy"
+            },
+            {
+              "name": "described-by",
+              "description": "Sets `describedBy`.",
+              "type": { "text": "string" },
+              "fieldName": "describedBy"
+            },
+            {
+              "name": "picker",
+              "description": "A picker elsewhere on the page. `null`, or an empty attribute, for none.",
+              "type": { "text": "string" }
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "value",
+              "type": { "text": "string | null" },
+              "description": "The color, as any text UniAria reads. Not used in a picker. Reads the current value; setting it controls the value, and `undefined` lets it go."
+            },
+            {
+              "kind": "field",
+              "name": "defaultValue",
+              "type": { "text": "string | null" },
+              "description": "The color, as any text UniAria reads. Not used in a picker.",
+              "default": "null",
+              "attribute": "default-value"
+            },
+            {
+              "kind": "field",
+              "name": "format",
+              "type": { "text": "'hex' | 'rgb' | 'hsl' | ColorTextSpace" },
+              "description": "What a changed color is written in.",
+              "default": "\"hex\"",
+              "attribute": "format"
+            },
+            {
+              "kind": "field",
+              "name": "hasAlpha",
+              "type": { "text": "boolean" },
+              "description": "Colors may be transparent.",
+              "default": "false",
+              "attribute": "has-alpha"
+            },
+            {
+              "kind": "field",
+              "name": "isDisabled",
+              "type": { "text": "boolean" },
+              "description": "No focus and no change.",
+              "default": "false",
+              "attribute": "disabled"
+            },
+            {
+              "kind": "field",
+              "name": "isReadOnly",
+              "type": { "text": "boolean" },
+              "description": "It takes focus and is read, and nothing changes it.",
+              "default": "false",
+              "attribute": "readonly"
+            },
+            {
+              "kind": "field",
+              "name": "locale",
+              "type": { "text": "string" },
+              "description": "The language of the numbers.",
+              "attribute": "locale"
+            },
+            {
+              "kind": "field",
+              "name": "channelLabels",
+              "type": { "text": "Record<string, string>" },
+              "description": "The channels' names: `{ hue: 'Farbton' }`."
+            },
+            {
+              "kind": "field",
+              "name": "emptyLabel",
+              "type": { "text": "string" },
+              "description": "What it says without a color.",
+              "default": "\"No color\"",
+              "attribute": "empty-label"
+            },
+            {
+              "kind": "field",
+              "name": "getColorName",
+              "type": { "text": "(color, details) => string" },
+              "description": "Names in your language."
+            },
+            {
+              "kind": "field",
+              "name": "channel",
+              "type": { "text": "string" },
+              "description": "What it moves.",
+              "default": "\"hue\"",
+              "attribute": "channel"
+            },
+            {
+              "kind": "field",
+              "name": "space",
+              "type": { "text": "'hsb' | 'hsl' | 'rgb' | ColorSpace" },
+              "description": "",
+              "attribute": "space"
+            },
+            {
+              "kind": "field",
+              "name": "orientation",
+              "type": { "text": "'horizontal' | 'vertical'" },
+              "description": "Vertical runs from the bottom to the top.",
+              "default": "\"horizontal\"",
+              "attribute": "orientation"
+            },
+            {
+              "kind": "field",
+              "name": "labelElementType",
+              "type": { "text": "string" },
+              "description": "The `labelElementType` prop.",
+              "default": "\"span\""
+            },
+            {
+              "kind": "field",
+              "name": "labelledBy",
+              "type": { "text": "string" },
+              "description": "The `labelledBy` prop.",
+              "attribute": "labelled-by"
+            },
+            {
+              "kind": "field",
+              "name": "describedBy",
+              "type": { "text": "string" },
+              "description": "The `describedBy` prop.",
+              "attribute": "described-by"
+            },
+            {
+              "kind": "field",
+              "name": "instance",
+              "type": { "text": "Instance" },
+              "readonly": true,
+              "description": "The behavior instance the element drives."
+            }
+          ],
+          "events": [
+            {
+              "name": "valuechange",
+              "type": { "text": "CustomEvent<string | null>" },
+              "description": "Each step of a drag, each key, a press on the track. Never for a value you set. `detail` is the new `value`, and `reason`, `source` and `event` say why. Cancelable: `preventDefault()` keeps the value."
+            },
+            {
+              "name": "valuecommit",
+              "type": { "text": "CustomEvent" },
+              "description": "The change is done: a press or a drag ends, or a key is let go. Save here. Not if the color is the one it began with."
+            }
+          ]
+        }
+      ],
+      "exports": [
+        {
+          "kind": "js",
+          "name": "UniColorSlider",
+          "declaration": {
+            "name": "UniColorSlider",
+            "module": "dist/color-slider.js"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "uni-color-slider",
+          "declaration": {
+            "name": "UniColorSlider",
+            "module": "dist/color-slider.js"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "javascript-module",
       "path": "dist/rating.js",
       "declarations": [
         {

@@ -1,0 +1,258 @@
+---
+title: ColorSlider
+description: One channel of a color on a slider, such as its hue, its alpha or one of your own, with the colors along its track as a CSS variable.
+---
+
+import { Preview, Tab, Tabs } from '@tenphi/cookbook/components';
+
+import css from './demos/color-slider.css?raw';
+import html from './demos/color-slider.html?raw';
+import javascript from './demos/color-slider.js?raw';
+
+A person moves one channel of a color along a track: its hue, its alpha, how red it is.
+The value is the whole color, such as `#7a4dbf`, or `null` without one. Several sliders
+share a color inside a [ColorPicker](./color-picker.mdx).
+
+It is a [Slider](./slider.mdx) with one thumb, on a native `<input type="range">`, and follows
+the WAI-ARIA [Slider pattern](https://www.w3.org/WAI/ARIA/apg/patterns/slider/).
+
+<Preview
+  title="ColorSlider"
+  scripts={['/demo/color-slider.js']}
+  html={html}
+  css={css}
+  javascript={javascript}
+/>
+
+## Usage
+
+<Tabs label="Usage">
+<Tab label="React">
+
+```tsx
+import { useColorSlider } from '@uniaria/react/color-slider';
+
+export function Hue(props: { onSave(color: string | null): void }) {
+  const slider = useColorSlider({
+    channel: 'hue',
+    defaultValue: '#7a4dbf',
+    onValueCommit: (color) => props.onSave(color),
+  });
+  return (
+    <div {...slider.parts.root}>
+      <span {...slider.parts.label}>Hue</span>
+      <output {...slider.parts.output} />
+      <div {...slider.parts.track}>
+        <div {...slider.parts.thumb}>
+          <input {...slider.parts.input} />
+        </div>
+      </div>
+    </div>
+  );
+}
+```
+
+</Tab>
+<Tab label="Vue">
+
+```vue
+<script setup lang="ts">
+import { useColorSlider } from '@uniaria/vue/color-slider';
+
+const emit = defineEmits<{ save: [color: string | null] }>();
+
+const slider = useColorSlider({
+  channel: 'hue',
+  defaultValue: '#7a4dbf',
+  onValueCommit: (color) => emit('save', color),
+});
+</script>
+
+<template>
+  <div v-bind="slider.parts.root">
+    <span v-bind="slider.parts.label">Hue</span>
+    <output v-bind="slider.parts.output" />
+    <div v-bind="slider.parts.track">
+      <div v-bind="slider.parts.thumb">
+        <input v-bind="slider.parts.input" />
+      </div>
+    </div>
+  </div>
+</template>
+```
+
+</Tab>
+<Tab label="HTML">
+
+```html
+<uni-color-slider channel="hue" default-value="#7a4dbf">
+  <div data-uni="color-slider">
+    <span data-element="Label">Hue</span>
+    <output data-element="Output"></output>
+    <div data-element="Track">
+      <div data-element="Thumb">
+        <input data-element="Input" type="range" />
+      </div>
+    </div>
+  </div>
+</uni-color-slider>
+
+<script type="module">
+  import '@uniaria/elements/color-slider';
+
+  document
+    .querySelector('uni-color-slider')
+    .addEventListener('valuecommit', (event) => {
+      console.log('Save', event.detail);
+    });
+</script>
+```
+
+</Tab>
+</Tabs>
+
+### Channels
+
+`channel` says what the slider moves. It sets the range, the step and the texts.
+
+| Space   | Channels                                                     |
+| ------- | ------------------------------------------------------------ |
+| `'hsb'` | `hue` (0 to 360°), `saturation` and `brightness` (0 to 100%) |
+| `'hsl'` | `hue` (0 to 360°), `saturation` and `lightness` (0 to 100%)  |
+| `'rgb'` | `red`, `green` and `blue` (0 to 255)                         |
+| any     | `alpha` (0 to 100%), with `hasAlpha`                         |
+
+- **Without `space`,** a channel takes the first space that has it. So `saturation` is
+  HSB's. For HSL sliders, set `space="hsl"` on each.
+- **A channel its space doesn't have** disables the slider, with a warning in development.
+- **A space of your own** goes in as an object. See
+  [Colors](../api/colors.md#a-space-of-your-own).
+
+### Colors along the track
+
+UniAria writes the colors, and your CSS draws them:
+
+```css
+[data-uni='color-slider'] [data-element='Track'] {
+  position: relative;
+  height: 24px;
+  background: linear-gradient(to right, var(--color-stops));
+}
+[data-uni='color-slider'] [data-element='Thumb'] {
+  position: absolute;
+  inset-inline-start: var(--slider-position);
+  translate: -50% 0;
+  background: var(--thumb-color);
+}
+[data-uni='color-slider']:dir(rtl) [data-element='Track'] {
+  background: linear-gradient(to left, var(--color-stops));
+}
+[data-uni='color-slider']:dir(rtl) [data-element='Thumb'] {
+  translate: 50% 0;
+}
+```
+
+- **A drag renders nothing:** the variables are written to the elements.
+- **Forced colors** drop backgrounds. Give the track and the thumb
+  `forced-color-adjust: none`.
+- **Alpha** needs a checkerboard under the gradient, as in the demo.
+
+### Colors that lose a channel
+
+A gray has no hue, and black has no saturation either. The slider keeps the number it
+had, so its thumb never jumps. On a gray, a person can choose the hue first: the
+color stays, and nothing is reported.
+
+## Anatomy
+
+| Part     | Element              | Notes                                                                                                                                     |
+| -------- | -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `root`   | any; usually `div`   | Around the others.                                                                                                                        |
+| `label`  | `span` by default    | Optional. Without it, the slider is named by its channel: "Hue".                                                                          |
+| `output` | `output` by default  | Optional. UniAria writes the number into it: "264°". Leave it empty.                                                                      |
+| `track`  | any; usually `div`   | What a press lands on. Give it `position: relative`.                                                                                      |
+| `fill`   | any; usually `div`   | Optional. As [Slider](./slider.mdx#placing-the-thumbs)'s.                                                                                 |
+| `thumb`  | any; usually `div`   | Inside the track, around `input`.                                                                                                         |
+| `input`  | `input type="range"` | Inside the thumb, laid invisibly over it. It submits nothing: put the slider in a [ColorPicker](./color-picker.mdx#in-a-form) for a form. |
+
+## Props
+
+| Prop                     | Attribute                                                 | Type                                        | Default                        | Description                                                                                  |
+| ------------------------ | --------------------------------------------------------- | ------------------------------------------- | ------------------------------ | -------------------------------------------------------------------------------------------- |
+| `channel`                | `channel`                                                 | `string`                                    | `'hue'`                        | [What it moves](#channels).                                                                  |
+| `space`                  | `space`                                                   | `'hsb' \| 'hsl' \| 'rgb' \| ColorSpace`     | the first that has the channel |                                                                                              |
+| `orientation`            | `orientation`                                             | `'horizontal' \| 'vertical'`                | `'horizontal'`                 | Vertical runs from the bottom to the top.                                                    |
+| `value` / `defaultValue` | `default-value`; the `value` property makes it controlled | `string \| null`                            | `null`                         | The color, as [any text UniAria reads](../api/colors.md#what-is-read). Not used in a picker. |
+| `format`                 | `format`                                                  | `'hex' \| 'rgb' \| 'hsl' \| ColorTextSpace` | `'hex'`                        | What a changed color is written in.                                                          |
+| `hasAlpha`               | `has-alpha`                                               | `boolean`                                   | `false`                        | Colors may be transparent.                                                                   |
+| `isDisabled`             | `disabled`                                                | `boolean`                                   | `false`                        | No focus and no change.                                                                      |
+| `isReadOnly`             | `readonly`                                                | `boolean`                                   | `false`                        | It takes focus and is read, and nothing changes it.                                          |
+| `locale`                 | `locale`                                                  | `string`                                    | the page's                     | The language of the numbers.                                                                 |
+| `channelLabels`          | — (property only)                                         | `Record<string, string>`                    | English                        | The channels' names: `{ hue: 'Farbton' }`.                                                   |
+| `emptyLabel`             | `empty-label`                                             | `string`                                    | `'No color'`                   | What it says without a color.                                                                |
+| `getColorName`           | — (property only)                                         | `(color, details) => string`                | English                        | [Names in your language](./color-picker.mdx#in-another-language).                            |
+| `picker`                 | `picker` (an id)                                          | the picker's handle, or `null`              | the picker around it           | A picker elsewhere on the page. `null`, or an empty attribute, for none.                     |
+
+In a [ColorPicker](./color-picker.mdx), `format`, `hasAlpha` and all the texts are the
+picker's. It is disabled or read-only if either is.
+
+It takes `labelElementType`, `labelledBy` and `describedBy` too, as [Slider](./slider.mdx#props).
+
+## Events
+
+| Event         | Callback prop   | Detail           | When                                                                                                                  |
+| ------------- | --------------- | ---------------- | --------------------------------------------------------------------------------------------------------------------- |
+| `valuechange` | `onValueChange` | `string \| null` | Each step of a drag, each key, a press on the track. Never for a value you set.                                       |
+| `valuecommit` | `onValueCommit` | `string \| null` | The change is done: a press or a drag ends, or a key is let go. Save here. Not if the color is the one it began with. |
+
+Both callbacks get `(value, details)`. `details.cancel()` refuses a change, as
+`preventDefault()` on the element's `valuechange` does. The reason is `press`, `drag` (also for Escape,
+which puts the color back), `step` (a key), `input` (a phone's screen reader) or
+`action` (an agent). See [Why a value changed](../guide/state.md#why-a-value-changed).
+In a picker, only the picker reports.
+
+## State
+
+| Field                      | Type             | Meaning                                       |
+| -------------------------- | ---------------- | --------------------------------------------- |
+| `value`                    | `string \| null` | The color.                                    |
+| `channelValue`             | `number`         | The channel's number: 264.                    |
+| `isDragging`               | `boolean`        | The thumb is being dragged, or a key is held. |
+| `isDisabled`, `isReadOnly` | `boolean`        | Its own, or the picker's.                     |
+| `hasPicker`                | `boolean`        | It edits a picker's color.                    |
+
+To show a value beside the slider, select it with `useColorSliderState` in a small component of its
+own, and only that one renders. On the custom element, read
+`element.instance.getState()`. See [State](../guide/state.md).
+
+## Styling
+
+| Attribute or variable     | On               | When                                                                        |
+| ------------------------- | ---------------- | --------------------------------------------------------------------------- |
+| `data-uni="color-slider"` | root             | Always.                                                                     |
+| `data-element`            | every other part | Always.                                                                     |
+| `--color-stops`           | the track        | The colors along it, for a gradient.                                        |
+| `--thumb-color`           | the thumb        | Its color: the full hue on a hue slider, with its alpha on an alpha slider. |
+| `--slider-position`       | the thumb        | Its place, from `0%` to `100%`.                                             |
+| `data-empty`              | every part       | There is no color. The thumb stands at red.                                 |
+
+`data-dragging`, `data-hovered`, `data-focused`, `data-focus-visible`, `data-disabled`,
+`data-readonly` and `data-orientation` are [Slider's](./slider.mdx#styling).
+
+[`@uniaria/styles`](../guide/default-styles.md) has no look for it yet. The demo above
+has all the CSS it needs.
+
+## Keyboard
+
+The keys are [Slider's](./slider.mdx#keyboard): the arrows move by one step, Page Up and Page
+Down by a tenth of the range, Home and End to its ends. Escape during a drag puts the color
+back.
+
+## Accessibility
+
+- **A person who can't see the color hears its name:** "Hue, 264°, purple". An alpha slider says
+  only its number.
+- **No color** is said as `emptyLabel`. The first press or key then takes one, from red.
+- **The thumb** needs 24 pixels, for a finger.
+- **Agents.** The [agent bridge](../guide/agents.md#components) lists a slider that stands alone as
+  `color-slider`. `setValue` takes a color's text.

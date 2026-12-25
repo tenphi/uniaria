@@ -1,0 +1,236 @@
+---
+title: ColorArea
+description: A color's saturation and brightness picked at once on a square, with two native range inputs inside one thumb.
+---
+
+import { Preview, Tab, Tabs } from '@tenphi/cookbook/components';
+
+import css from './demos/color-area.css?raw';
+import html from './demos/color-area.html?raw';
+import javascript from './demos/color-area.js?raw';
+
+A person picks a color's saturation and brightness at once. Saturation goes with the reading
+direction, brightness from the bottom to the top, as in design tools. The value is the whole
+color, such as `#7a4dbf`, or `null` without one.
+
+The area doesn't change the hue. Put it in a [ColorPicker](./color-picker.mdx) beside a
+[ColorSlider](./color-slider.mdx) that does.
+
+<Preview
+  title="ColorArea"
+  scripts={['/demo/color-area.js']}
+  html={html}
+  css={css}
+  javascript={javascript}
+/>
+
+## Usage
+
+<Tabs label="Usage">
+<Tab label="React">
+
+```tsx
+import { useColorArea } from '@uniaria/react/color-area';
+
+export function Shade(props: { onSave(color: string | null): void }) {
+  const area = useColorArea({
+    defaultValue: '#7a4dbf',
+    onValueCommit: (color) => props.onSave(color),
+  });
+  return (
+    <div {...area.parts.root}>
+      <div {...area.parts.thumb}>
+        <input {...area.parts.xInput} />
+        <input {...area.parts.yInput} />
+      </div>
+    </div>
+  );
+}
+```
+
+</Tab>
+<Tab label="Vue">
+
+```vue
+<script setup lang="ts">
+import { useColorArea } from '@uniaria/vue/color-area';
+
+const emit = defineEmits<{ save: [color: string | null] }>();
+
+const area = useColorArea({
+  defaultValue: '#7a4dbf',
+  onValueCommit: (color) => emit('save', color),
+});
+</script>
+
+<template>
+  <div v-bind="area.parts.root">
+    <div v-bind="area.parts.thumb">
+      <input v-bind="area.parts.xInput" />
+      <input v-bind="area.parts.yInput" />
+    </div>
+  </div>
+</template>
+```
+
+</Tab>
+<Tab label="HTML">
+
+```html
+<uni-color-area default-value="#7a4dbf">
+  <div data-uni="color-area">
+    <div data-element="Thumb">
+      <input data-element="XInput" type="range" />
+      <input data-element="YInput" type="range" />
+    </div>
+  </div>
+</uni-color-area>
+
+<script type="module">
+  import '@uniaria/elements/color-area';
+
+  document
+    .querySelector('uni-color-area')
+    .addEventListener('valuecommit', (event) => {
+      console.log('Save', event.detail);
+    });
+</script>
+```
+
+</Tab>
+</Tabs>
+
+### Drawing it
+
+Two gradients over each other are the whole area. UniAria writes the hue's full color and the
+thumb's place:
+
+```css
+[data-uni='color-area'] {
+  position: relative;
+  height: 180px;
+  background:
+    linear-gradient(to top, #000, transparent),
+    linear-gradient(to right, #fff, var(--color-hue));
+  forced-color-adjust: none;
+}
+[data-uni='color-area'] [data-element='Thumb'] {
+  position: absolute;
+  inset-inline-start: var(--area-x);
+  top: var(--area-y);
+  translate: -50% -50%;
+  background: var(--thumb-color);
+}
+[data-uni='color-area']:dir(rtl) {
+  background:
+    linear-gradient(to top, #000, transparent),
+    linear-gradient(to left, #fff, var(--color-hue));
+}
+[data-uni='color-area']:dir(rtl) [data-element='Thumb'] {
+  translate: 50% -50%;
+}
+```
+
+A drag renders nothing: the variables are written to the elements.
+
+### Black and gray
+
+Black is black at any saturation. The area keeps the saturation it had, so the thumb stays
+in its column and comes back up there.
+
+## Anatomy
+
+| Part     | Element              | Notes                                                                                 |
+| -------- | -------------------- | ------------------------------------------------------------------------------------- |
+| `root`   | any; usually `div`   | The area a press lands on. `role="group"`. Give it `position: relative` and a height. |
+| `thumb`  | any; usually `div`   | Inside the area, around both inputs.                                                  |
+| `xInput` | `input type="range"` | The saturation. Laid invisibly over the thumb.                                        |
+| `yInput` | `input type="range"` | The brightness. The same.                                                             |
+
+The inputs submit nothing: put the area in a [ColorPicker](./color-picker.mdx#in-a-form) for a
+form.
+
+## Props
+
+| Prop                     | Attribute                                                 | Type                                        | Default              | Description                                                                                  |
+| ------------------------ | --------------------------------------------------------- | ------------------------------------------- | -------------------- | -------------------------------------------------------------------------------------------- |
+| `areaLabel`              | `area-label`                                              | `string`                                    | `'Color'`            | Names the area and its inputs.                                                               |
+| `areaRoleDescription`    | `area-role-description`                                   | `string`                                    | `'2D slider'`        | What a screen reader calls it.                                                               |
+| `value` / `defaultValue` | `default-value`; the `value` property makes it controlled | `string \| null`                            | `null`               | The color, as [any text UniAria reads](../api/colors.md#what-is-read). Not used in a picker. |
+| `format`                 | `format`                                                  | `'hex' \| 'rgb' \| 'hsl' \| ColorTextSpace` | `'hex'`              | What a changed color is written in.                                                          |
+| `hasAlpha`               | `has-alpha`                                               | `boolean`                                   | `false`              | Colors may be transparent.                                                                   |
+| `isDisabled`             | `disabled`                                                | `boolean`                                   | `false`              | No focus and no change.                                                                      |
+| `isReadOnly`             | `readonly`                                                | `boolean`                                   | `false`              | It takes focus and is read, and nothing changes it.                                          |
+| `locale`                 | `locale`                                                  | `string`                                    | the page's           | The language of the numbers.                                                                 |
+| `channelLabels`          | — (property only)                                         | `Record<string, string>`                    | English              | The channels' names: `{ hue: 'Farbton' }`.                                                   |
+| `emptyLabel`             | `empty-label`                                             | `string`                                    | `'No color'`         | What it says without a color.                                                                |
+| `getColorName`           | — (property only)                                         | `(color, details) => string`                | English              | [Names in your language](./color-picker.mdx#in-another-language).                            |
+| `picker`                 | `picker` (an id)                                          | the picker's handle, or `null`              | the picker around it | A picker elsewhere on the page. `null`, or an empty attribute, for none.                     |
+
+In a [ColorPicker](./color-picker.mdx), `format`, `hasAlpha` and all the texts are the
+picker's. It is disabled or read-only if either is.
+
+## Events
+
+| Event         | Callback prop   | Detail           | When                                                                                                                  |
+| ------------- | --------------- | ---------------- | --------------------------------------------------------------------------------------------------------------------- |
+| `valuechange` | `onValueChange` | `string \| null` | Each step of a drag, each key, a press. Never for a value you set.                                                    |
+| `valuecommit` | `onValueCommit` | `string \| null` | The change is done: a press or a drag ends, or a key is let go. Save here. Not if the color is the one it began with. |
+
+Both callbacks get `(value, details)`. `details.cancel()` refuses a change, as
+`preventDefault()` on the element's `valuechange` does. The reason is `press`, `drag` (also for Escape,
+which puts the color back), `step` (a key), `input` (a phone's screen reader) or
+`action` (an agent). See [Why a value changed](../guide/state.md#why-a-value-changed).
+In a picker, only the picker reports.
+
+## State
+
+| Field                      | Type             | Meaning                                       |
+| -------------------------- | ---------------- | --------------------------------------------- |
+| `value`                    | `string \| null` | The color.                                    |
+| `isDragging`               | `boolean`        | The thumb is being dragged, or a key is held. |
+| `isDisabled`, `isReadOnly` | `boolean`        | Its own, or the picker's.                     |
+| `hasPicker`                | `boolean`        | It edits a picker's color.                    |
+
+Select one with `useColorAreaState`, or read `element.instance.getState()` on the custom
+element. See [State](../guide/state.md).
+
+## Styling
+
+| Attribute or variable                             | On               | When                                                       |
+| ------------------------------------------------- | ---------------- | ---------------------------------------------------------- |
+| `data-uni="color-area"`                           | root             | Always.                                                    |
+| `data-element`                                    | every other part | Always.                                                    |
+| `--color-hue`                                     | root             | The full color of the hue, for the gradient.               |
+| `--thumb-color`                                   | the thumb        | The color, without its alpha.                              |
+| `--area-x`, `--area-y`                            | root and thumb   | The thumb's place, from the inline start and from the top. |
+| `data-empty`                                      | every part       | There is no color. The thumb stands at red.                |
+| `data-dragging`, `data-disabled`, `data-readonly` | every part       | As in the state.                                           |
+| `data-focus-within`, `data-focus-visible`         | every part       | Focus is in it, from the keyboard.                         |
+
+[`@uniaria/styles`](../guide/default-styles.md) has no look for it yet. The demo above
+has all the CSS it needs.
+
+## Keyboard
+
+| Key                     | Behavior                                           |
+| ----------------------- | -------------------------------------------------- |
+| Tab                     | Goes to the area, and then leaves: it is one stop. |
+| Arrow Left, Arrow Right | Saturation by 1%. With Shift by 10%.               |
+| Arrow Up, Arrow Down    | Brightness, the same.                              |
+| Page Up, Page Down      | Brightness by 10%.                                 |
+| Home, End               | Saturation to 0 and to 100%.                       |
+| Escape                  | During a drag: puts the color back.                |
+
+In a right-to-left page, Arrow Left and Arrow Right swap.
+
+## Accessibility
+
+- **There is no WAI-ARIA pattern** for two dimensions. As in React Aria, each axis is a native range
+  input, so a phone's screen reader can set both.
+- **What is heard:** "Saturation 60%, Brightness 75%, dark vibrant purple" as it is reached, and
+  after a key only what changed: "Saturation 61%, dark vibrant purple".
+- **Not everyone can use an area.** Sliders for saturation and brightness are easier with one hand
+  or a switch. Offer them too where the exact color matters.
+- **Agents.** The [agent bridge](../guide/agents.md#components) lists an area that stands alone as
+  `color-area`. `setValue` takes a color's text.
