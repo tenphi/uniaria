@@ -202,7 +202,7 @@ export const textInput = defineBehavior({
       if (element.value === (text() ?? '') || !isEdited(element)) return;
       const typed = element.value;
       // It stays on screen, with its caret, until its turn.
-      if (props.value.isControlled()) draft.set(typed);
+      draft.set(typed);
       let isLater = false;
       askInTurn(element, () => {
         apply(typed, changeOf('input', undefined, element), true);
@@ -212,10 +212,14 @@ export const textInput = defineBehavior({
           isLeft = false;
           settleLeft?.();
         }
-        return true;
       });
       isLater = true;
     });
+    let hasOwner: () => boolean = props.value.isControlled;
+    /** A composer tells whether its own value has one, or a form holds it. */
+    const ownedBy = (read: () => boolean) => {
+      hasOwner = read;
+    };
     let settleLeft: (() => void) | undefined;
     /**
      * Runs `settle` once for such text that focus had left already, so no
@@ -237,7 +241,7 @@ export const textInput = defineBehavior({
       held: () => inputElement()?.value ?? '',
       // Not the draft, which is no answer of the owner's.
       value: () => props.value.get(),
-      isControlled: props.value.isControlled,
+      hasOwner: () => hasOwner(),
       take: (restored) => {
         const element = inputElement();
         // One on screen already was asked for, or is the owner's.
@@ -247,14 +251,12 @@ export const textInput = defineBehavior({
           props.isReadOnly() ||
           restored === text()
         ) {
-          writeAgain();
-          return false;
+          return writeAgain();
         }
         const isFocused = element.ownerDocument.activeElement === element;
         const change = changeOf('input', undefined, element);
         const outcome = apply(restored, change, isFocused);
         if (outcome === 'taken' && !isFocused) settleLeft?.();
-        return true;
       },
       write: writeAgain,
     });
@@ -374,6 +376,7 @@ export const textInput = defineBehavior({
       setText,
       changeText,
       onLeft,
+      ownedBy,
       /**
        * Sets the text as typing does: it shows at once, while an owner that
        * holds the value answers late (CommandPalette starting over).

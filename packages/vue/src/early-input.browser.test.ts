@@ -4,8 +4,16 @@
  */
 
 import { releaseInput } from '@uniaria/testing/browser';
-import type { App, VNodeChild } from 'vue';
-import { createApp, createSSRApp, defineComponent, h, ref } from 'vue';
+import type { App, VNode, VNodeChild } from 'vue';
+import {
+  createApp,
+  createSSRApp,
+  defineComponent,
+  h,
+  ref,
+  vModelText,
+  withDirectives,
+} from 'vue';
 import { renderToString } from 'vue/server-renderer';
 import { afterEach, describe, expect, it } from 'vitest';
 
@@ -40,8 +48,7 @@ async function hydrate(
   before(input);
   app = createSSRApp(Root);
   app.mount(container);
-  // Longer than the 100 ms an owner has to answer an early change.
-  await new Promise((resolve) => setTimeout(resolve, 150));
+  await new Promise((resolve) => setTimeout(resolve, 50));
   return input;
 }
 
@@ -216,7 +223,7 @@ describe('a native control in a Field', () => {
   const changes: unknown[] = [];
   const Country =
     (own: Record<string, unknown> = {}, tag = 'select') =>
-    () => {
+    (): (() => VNode) => {
       changes.length = 0;
       const { parts } = useField({
         onValueChange: (value) => changes.push(value),
@@ -261,5 +268,42 @@ describe('a native control in a Field', () => {
         .value,
     ).toBe(value);
     expect(changes).toEqual([]);
+  });
+
+  it('reports nothing in a second app, whose ids are the same', async () => {
+    const second = createApp(
+      defineComponent({ setup: Country({ value: 'fr' }) }),
+    );
+    await hydrate(Country(), () => undefined);
+    const container = document.createElement('div');
+    document.body.append(container);
+    second.mount(container);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    const ids = [...document.querySelectorAll('[data-element="Control"]')].map(
+      (control) => control.id,
+    );
+    expect(ids[0]).toBe(ids[1]);
+    expect(changes).toEqual([]);
+    second.unmount();
+  });
+
+  it('reports a v-model of the page’s own that differs from the server’s', async () => {
+    let isServer = true;
+    const input = await hydrate(
+      () => {
+        const render = Country({}, 'input')();
+        const text = isServer ? 'Ann' : 'Ben';
+        return () => {
+          const field = render();
+          const [, control] = field.children as [VNode, VNode];
+          control.props!['onUpdate:modelValue'] = () => undefined;
+          withDirectives(control, [[vModelText, text]]);
+          return field;
+        };
+      },
+      () => (isServer = false),
+    );
+    expect(input.value).toBe('Ben');
+    expect(changes).toEqual(['Ben']);
   });
 });

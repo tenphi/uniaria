@@ -191,6 +191,15 @@ Fieldset:
   server's HTML before the field started is reported once as `valueChange`, with the
   reason `input`. Only there: elsewhere a value that differs from the markup's is
   the page's own, as Vue writes it. Custom elements report nothing, as for text.
+  - What the browser makes of the default itself is no change: a color in small
+    letters, a number moved into a range, a `<select>`'s first enabled option.
+  - Field knows the server's control by its `id`, or by the label's. Where both have
+    an `id` of their own, or in a shadow root, it says nothing: pass `controlId`.
+  - Vue writes the page's own `v-model` as it hydrates, as a person would. Where it
+    differs from the server's HTML, Field can't tell it from a person's and reports it.
+  - A controlled field shows a person's value until its owner has answered.
+  - A file input reports a file picked early too. Field writes no path to one, which
+    the browser refuses: only an empty value, which takes the file away.
 - **A hidden error is unlinked.** Screen readers read content an
   `aria-describedby` points at even when it is `hidden` (the virtual screen
   reader does), so the error leaves `aria-describedby` whenever Field hides

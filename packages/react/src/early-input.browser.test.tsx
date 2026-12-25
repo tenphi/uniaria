@@ -45,7 +45,7 @@ afterEach(async () => {
   vi.restoreAllMocks();
 });
 
-// Longer than the 100 ms an owner has to answer an early change.
+// Longer than any owner here takes to answer.
 const settle = () => new Promise((resolve) => setTimeout(resolve, 150));
 
 /** The server's HTML, which `before` uses as a person does, then hydrated. */

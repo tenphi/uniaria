@@ -86,16 +86,25 @@ change callback once, as if they had done it after hydration:
   command list;
 - a checkbox or a switch turned on or off, and a radio picked;
 - a slider moved with the keyboard;
-- what a native control in a [Field](../components/field.mdx) holds.
+- what a person picked or typed in a native control in a [Field](../components/field.mdx).
 
 If focus has already left a number field, a combo box or a tag field, its text
 is committed right away, as on blur. A controlled value asks your component as
 usual, so you can still refuse the change. A checkbox group gets all ticks in one
 change.
 
-Several controlled fields ask one after another. Each waits until your component has
-rendered the answer to the one before, 100 ms at most. So fields that share one state
-object (`setForm({ ...form, name })`) all keep what a person did.
+Controlled fields ask one after another, and your component renders each answer before
+the next one asks. So fields that share one state object (`setForm({ ...form, name })`)
+all keep what a person did. All of it happens as the page hydrates: a press on Submit
+right after sends every value.
+
+That needs a state you set in the callback itself. If you set it later (after a
+request, in a timer or in `startTransition`), give it a function, or each field writes
+over the last one's change: `setForm((form) => ({ ...form, name }))`.
+
+A native control in a Field counts only if Field can tell that the server rendered it:
+by the `id` it gives the control or its label. If both have an `id` of your own, or
+the field is in a shadow root, pass the control's `id` as `controlId`.
 
 A radio picked in an uncontrolled group without a default becomes the group's
 default instead, without a callback. Custom elements do the same with text and

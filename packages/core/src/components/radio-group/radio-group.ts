@@ -15,6 +15,7 @@ import {
   partElement,
 } from '../../dom';
 import type { DomPartProps } from '../../dom';
+import type { AskInTurn } from '../../dom/restored';
 import { onFormReset } from '../../dom/form-reset';
 import type { ChangeOptions, PartProps } from '../../runtime';
 import { bindable, defineBehavior, event, prop } from '../../runtime';
@@ -121,29 +122,69 @@ export const radioGroup = defineBehavior({
       });
     };
 
-    let picked: HTMLInputElement | undefined;
+    /** The radio a person picked before the page's scripts ran (#518). */
+    let early:
+      | {
+          readonly input: HTMLInputElement;
+          readonly item?: string;
+          readonly askInTurn?: AskInTurn;
+        }
+      | undefined;
+    let hasStarted = false;
+    // Another choice since then is newer.
+    ctx.watch(value, () => {
+      early = undefined;
+    });
     /**
-     * The radio a person picked before the page's scripts ran (#518). Each
-     * radio asks as it starts, and the first one looks at them all: once the
-     * default's is written, the browser unchecks the picked one. Through
-     * `input`, since the group's root isn't known yet.
+     * Told by each radio as it starts, before its state is written. One that
+     * was picked sees it in itself. The radio of the group's value looks for
+     * another where it isn't checked any more: once it is written, the
+     * browser unchecks the picked one.
      */
-    const pickedEarly = (
+    const startedEarly = (
+      item: string,
       input: HTMLInputElement,
-    ): HTMLInputElement | undefined => {
-      const root = input.getRootNode() as Document | ShadowRoot;
-      return (picked ??= Array.from(
-        root.querySelectorAll<HTMLInputElement>('input[type="radio"]'),
-      ).find(
-        (radio) =>
-          radio.checked &&
-          !radio.defaultChecked &&
-          (radio === input ||
-            (input.name !== '' &&
-              radio.name === input.name &&
-              radio.form === input.form)),
-      ));
+      options: { readonly canAsk: boolean; readonly askInTurn: AskInTurn },
+    ) => {
+      const isPicked = (radio: HTMLInputElement) =>
+        radio.checked && !radio.defaultChecked;
+      if (isPicked(input)) early = { input };
+      else if (!early && !input.checked && value() === item) {
+        const around =
+          input.closest('[data-uni="radio-group"]') ??
+          (input.getRootNode() as Document | ShadowRoot);
+        const picked = Array.from(
+          around.querySelectorAll<HTMLInputElement>('input[type="radio"]'),
+        ).find(
+          (radio) =>
+            isPicked(radio) &&
+            input.name !== '' &&
+            radio.name === input.name &&
+            radio.form === input.form,
+        );
+        if (picked) early = { input: picked };
+      }
+      if (early?.input !== input) return;
+      early =
+        options.canAsk && value() !== item
+          ? { input, item, askInTurn: options.askInTurn }
+          : undefined;
+      if (hasStarted) askEarly();
     };
+    const askEarly = () => {
+      const { input, item, askInTurn } = early ?? {};
+      if (!input || item === undefined) return;
+      early = undefined;
+      askInTurn!(input, () => select(item, input));
+    };
+    // After Field's effect: in a form, it is a change to a field the form has.
+    ctx.effect(() => {
+      hasStarted = true;
+      askEarly();
+      return () => {
+        hasStarted = false;
+      };
+    });
 
     // The arrow key whose click checks the next radio, while it runs.
     let navigation: KeyboardEvent | null = null;
@@ -328,12 +369,11 @@ export const radioGroup = defineBehavior({
       isFocusWithin: focusWithin.isFocusWithin,
       isFocusVisible: focusWithin.isFocusVisible,
       value,
-      isControlled: props.value.isControlled,
       name,
       /** `name` and `form` for each radio. */
       submitAttrs: () => ({ ...labelling.api.submitAttrs(), name: name() }),
       isSelected: (item: string) => value() === item,
-      pickedEarly,
+      startedEarly,
       select,
       setValue,
       adopt,

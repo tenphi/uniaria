@@ -237,7 +237,7 @@ mounted with. As in Checkbox, the native reset runs afterwards and
 CheckboxGroup writes its checkboxes' state again.
 
 **Before the group starts,** in a page from the server: what a person ticked or
-unticked by then is one change for all of them, with the reason `press` (#518,
+unticked by then, on "select all" too, is one change for all of them, with the reason `press` (#518,
 #595). A group of custom elements without a default takes the ticks as its start.
 
 **After Back,** Chromium puts the ticks back just after the page is parsed,

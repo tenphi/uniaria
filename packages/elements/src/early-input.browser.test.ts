@@ -13,6 +13,47 @@ afterEach(() => {
   document.body.replaceChildren();
 });
 
+it.each([
+  ['before', 'uni-checkbox-group', 'uni-checkbox'],
+  ['after', 'uni-checkbox', 'uni-checkbox-group'],
+])(
+  'ticks and unticks are one change of a group defined %s its boxes',
+  async (_order, first, second) => {
+    // Under names of their own, so that the page has them before.
+    const run = crypto.randomUUID();
+    const nameOf = (tag: string) => tag.replace('uni-', `early-${run}-`);
+    const template = document.createElement('template');
+    template.innerHTML = `<uni-checkbox-group><div data-uni="checkbox-group">
+    ${['mail', 'sms', 'push']
+      .map(
+        (value) => `<uni-checkbox value="${value}"><label data-uni="checkbox">
+          <input data-element="Input" type="checkbox"${value === 'push' ? '' : ' checked'} />
+          <span data-element="Label">${value}</span></label></uni-checkbox>`,
+      )
+      .join('')}</div></uni-checkbox-group>`.replaceAll(
+      /uni-checkbox(-group)?(?=[ >])/g,
+      nameOf,
+    );
+    const host = template.content.firstElementChild!;
+    Object.assign(host, { defaultValue: ['mail', 'sms'] });
+    const changes: unknown[] = [];
+    host.addEventListener('valuechange', (event) => {
+      changes.push((event as CustomEvent).detail);
+    });
+    document.body.append(template.content);
+    const inputs = [...document.querySelectorAll('input')];
+    inputs[0]!.checked = false;
+    inputs[2]!.checked = true;
+    for (const tag of [first, second]) {
+      const Element = customElements.get(tag)!;
+      customElements.define(nameOf(tag), class extends Element {});
+    }
+    await new Promise((resolve) => setTimeout(resolve, 60));
+    expect(inputs.map((input) => input.checked)).toEqual([false, true, true]);
+    expect(changes).toEqual([['sms', 'push']]);
+  },
+);
+
 it('a box that was unticked leaves the value of its group, in one change', async () => {
   const template = document.createElement('template');
   template.innerHTML = `<uni-checkbox-group><div data-uni="checkbox-group">
@@ -38,4 +79,32 @@ it('a box that was unticked leaves the value of its group, in one change', async
   expect(document.querySelector('uni-checkbox-group')!.value).toEqual(['sms']);
   expect(inputs.map((input) => input.checked)).toEqual([false, true, false]);
   expect(changes).toEqual([['sms']]);
+});
+
+it('a reset of a group that is owned asks for the value it started with', async () => {
+  const template = document.createElement('template');
+  template.innerHTML = `<form><uni-checkbox-group><div data-uni="checkbox-group">
+    ${['mail', 'sms']
+      .map(
+        (value) => `<uni-checkbox value="${value}"><label data-uni="checkbox">
+          <input data-element="Input" type="checkbox"${value === 'sms' ? ' checked' : ''} />
+          <span data-element="Label">${value}</span></label></uni-checkbox>`,
+      )
+      .join('')}</div></uni-checkbox-group></form>`;
+  const form = template.content.querySelector('form')!;
+  const host = template.content.querySelector('uni-checkbox-group')!;
+  Object.assign(host, { value: ['mail'] });
+  const changes: unknown[] = [];
+  host.addEventListener('valuechange', (event) => {
+    changes.push((event as CustomEvent).detail);
+  });
+  document.body.append(template.content);
+  const wait = () => new Promise((resolve) => setTimeout(resolve, 50));
+  await wait();
+  form.reset();
+  await wait();
+  expect(changes).toEqual([]);
+  expect(
+    [...form.querySelectorAll('input')].map((each) => each.checked),
+  ).toEqual([true, false]);
 });

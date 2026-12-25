@@ -451,20 +451,17 @@ export const slider = defineBehavior({
       if (moved.every((target) => target === null)) return;
       askInTurn(inputElement(0)!, () => {
         takeInputs(moved);
-        return true;
       });
     });
     // Put back by the browser after the start (#583).
     const askInTurn = followRestored(ctx, () => inputElement(0), {
       held: inputNumbers,
       value: values,
-      isControlled: props.value.isControlled,
+      hasOwner: () => labelling.api.hasOwner(),
       take: (targets) => {
         // What didn't take goes back on the elements.
-        const canAsk = !isLocked();
-        if (canAsk) takeInputs(targets);
+        if (!isLocked()) takeInputs(targets);
         writeInputs();
-        return canAsk;
       },
       write: writeInputs,
     });
