@@ -175,17 +175,17 @@ describe('submitting by itself', () => {
     });
     return (
       <>
-        <form {...form.parts.root} noValidate>
-          <button>Send</button>
-        </form>
         <OwnerProvider owner={form}>
           <Field />
         </OwnerProvider>
+        <form {...form.parts.root} noValidate>
+          <button>Send</button>
+        </form>
       </>
     );
   }
 
-  it('sends no code twice through a Form before it in the page', async () => {
+  it('sends no code twice through a Form after it in the page', async () => {
     calls.length = 0;
     const input = serve(<Page />);
     await act(async () => {

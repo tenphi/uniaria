@@ -271,13 +271,14 @@ run for a digit corrected in a full code, since the next one may be wrong too, n
   handlers run. Nothing is sent while it is disabled or
   [pending](./button.mdx), or when a handler prevents the click.
 - **Not while a UniAria [Form](./form.mdx) is submitting.**
-- **The same code is never sent twice by itself.** A code counts as sent once the
-  form's `submit` event came with it, whoever submitted the form, until a reset. A Form's own `submit()` fires no such
-  event, so submit with this prop or yourself in `onValueComplete`, not both. In a
-  UniAria Form that includes a submit that the form's checks refuse: to try again,
-  press the button or Enter. Enter does nothing for one second
-  after it, so the habit of pressing Enter doesn't send it again. After that, Enter
-  sends it as always.
+- **The same code is never sent twice by itself,** until the form is reset. A code
+  counts as sent once the form's `submit` event came with it, whoever submitted.
+  - A UniAria Form's checks may refuse that submit, and the code counts all the same:
+    to try again, press the button or Enter.
+  - A Form's own `submit()` fires no such event. Submit with this prop, or yourself in
+    `onValueComplete`, not both.
+- **Enter does nothing for one second** after the code was sent, so the habit of
+  pressing it doesn't send the code again. After that, Enter sends it as always.
 
 Leave it off where the form has other fields. A page that acts while a person
 types can surprise them, so say it in the description.

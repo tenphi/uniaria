@@ -715,8 +715,8 @@ describe('submitting by itself', () => {
     expect(sent).toEqual(['111111', '999999', '222222']);
   });
 
-  it('counts a code as sent in a Form before it in the page', async () => {
-    document.body.innerHTML = `<uni-form><form data-uni="form" id="before" novalidate><button>Send</button></form></uni-form>${field('submit-on-complete form="before"')}`;
+  it('counts a code as sent in a Form after it in the page', async () => {
+    document.body.innerHTML = `${field('submit-on-complete form="after"')}<uni-form><form data-uni="form" id="after" novalidate><button>Send</button></form></uni-form>`;
     const form = document.querySelector('uni-form')!;
     const calls: unknown[] = [];
     form.handleSubmit = (values) => {
