@@ -9,14 +9,23 @@
  * (`(map ??= new Map())`), keep what every instance shares once per
  * definition, and share an observer per window. Raise a limit only for
  * something every instance uses.
+ *
+ * And what a group's members cost together (#612). Every member follows its
+ * group, so a change to the group's state as each one joins runs all of them
+ * again: 300 radios took seconds. The group collects what joins, and tells
+ * its members once.
  */
 
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { createBinder } from '../dom';
-import type { AnyDefinition } from '../runtime';
+import type { AnyDefinition, Instance } from '../runtime';
 import { createInstance } from '../runtime';
+import { checkbox } from './checkbox';
+import { checkboxGroup } from './checkbox-group';
 import { definitions } from './definitions.fixture';
+import { radio } from './radio';
+import { radioGroup } from './radio-group';
 
 /** Maps, sets and observers each instance makes, for what pages have many of. */
 const LIMITS: Readonly<Record<string, number>> = {
@@ -45,6 +54,7 @@ const COUNTED = [
 const stops: (() => void)[] = [];
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
   for (const stop of stops.splice(0)) stop();
   document.body.replaceChildren();
 });
@@ -87,5 +97,84 @@ it.each(Object.entries(LIMITS))(
     mount(definition);
     vi.unstubAllGlobals();
     expect(made.length, made.join(', ')).toBeLessThanOrEqual(limit);
+  },
+);
+
+const MEMBERS = 60;
+/** How often a member may run `connect()` on average as all of them join. */
+const PER_MEMBER = 6;
+
+const GROUPS: readonly (readonly [
+  name: string,
+  group: AnyDefinition,
+  member: AnyDefinition,
+  options: {
+    readonly defaultValue?: unknown;
+    readonly hasParent?: boolean;
+  },
+])[] = [
+  ['radios', radioGroup, radio, {}],
+  ['radios with a value', radioGroup, radio, { defaultValue: '30' }],
+  ['checkboxes', checkboxGroup, checkbox, {}],
+  ['checkboxes with a parent', checkboxGroup, checkbox, { hasParent: true }],
+];
+
+describe.each(GROUPS)(
+  '%s',
+  (_name, group, member, { defaultValue, hasParent }) => {
+    /** Members start before their group in React and Vue, after it as elements. */
+    it.each(['before', 'after'] as const)(
+      `mounting ${MEMBERS} of them, started %s their group, and taking them away runs each a few times`,
+      async (order) => {
+        const connect = vi.spyOn(member, 'connect');
+        const root = document.createElement('div');
+        document.body.append(root);
+        const owner = createInstance(group, { props: { defaultValue } });
+        const parts = createBinder(owner);
+        parts.attach('root', root);
+        const start = (instance: Instance, binder: typeof parts) => {
+          instance.start();
+          binder.start();
+          return () => {
+            binder.stop();
+            instance.stop();
+          };
+        };
+        const join = (props: object) => {
+          const input = document.createElement('input');
+          input.type = member === radio ? 'radio' : 'checkbox';
+          root.append(input);
+          const instance = createInstance(member, { props });
+          instance.link(owner);
+          const binder = createBinder(instance);
+          binder.attach('input', input);
+          return start(instance, binder);
+        };
+        /** Runs `act`, and returns how often members ran `connect()`. */
+        const count = async (act: () => void) => {
+          connect.mockClear();
+          act();
+          await new Promise((resolve) => setTimeout(resolve));
+          return connect.mock.calls.length;
+        };
+
+        const leaves: (() => void)[] = [];
+        const mounting = await count(() => {
+          if (order === 'after') stops.push(start(owner, parts));
+          if (hasParent) leaves.push(join({ isParent: true }));
+          for (let index = 0; index < MEMBERS; index++) {
+            leaves.push(join({ value: String(index) }));
+          }
+          if (order === 'before') stops.push(start(owner, parts));
+        });
+        const oneMore = await count(() => leaves.push(join({ value: 'more' })));
+        const leaving = await count(() => {
+          for (const leave of leaves) leave();
+        });
+        expect(mounting).toBeLessThanOrEqual(MEMBERS * PER_MEMBER);
+        expect(oneMore).toBeLessThanOrEqual(MEMBERS * PER_MEMBER);
+        expect(leaving).toBeLessThanOrEqual(MEMBERS * PER_MEMBER);
+      },
+    );
   },
 );

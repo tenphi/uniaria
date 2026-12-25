@@ -137,23 +137,29 @@ export const radioGroup = defineBehavior({
       }
     };
 
-    // The values of the radios linked now, so the group stays reachable by
-    // Tab when its value matches none of them.
-    const items = ctx.state<readonly string[]>([]);
+    // How many radios each value has now, so the group stays reachable by
+    // Tab when its value matches none of them. Not state: every radio follows
+    // the group, so a change as each one joins would run them all each time
+    // (#612). Only the radio of the group's value changes the others' answer.
+    const items = new Map<string, number>();
+    const version = ctx.state(0);
+    const count = (item: string, change: 1 | -1) => {
+      const next = (items.get(item) ?? 0) + change;
+      const isListed = items.has(item);
+      if (next > 0) items.set(item, next);
+      else items.delete(item);
+      if (items.has(item) !== isListed && value() === item) {
+        version.set(version.get() + 1);
+      }
+    };
     const register = (item: string) => {
-      items.set([...items.get(), item]);
-      return () => {
-        const next = [...items.get()];
-        next.splice(next.indexOf(item), 1);
-        items.set(next);
-      };
+      count(item, 1);
+      return () => count(item, -1);
     };
     /** Tab enters at the selected radio, or at any when none is. */
     const isTabStop = (item: string) => {
       const current = value();
-      return (
-        current === item || current === null || !items.get().includes(current)
-      );
+      return current === item || current === null || !items.has(current);
     };
 
     // In a form, the form holds the value (Form spec, Field binds).

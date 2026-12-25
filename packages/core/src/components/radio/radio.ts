@@ -169,6 +169,13 @@ export const radio = defineBehavior({
       if (input?.checked && value !== undefined && !isSelected()) {
         group()?.api.adopt(value);
       }
+      noteChecked();
+    };
+    // Whether it joins checked, and the group's value is another radio's.
+    let isStray = false;
+    const noteChecked = () => {
+      const input = partElement(ctx, 'input') as HTMLInputElement | null;
+      if (input?.checked && !isSelected()) isStray = true;
     };
     // Picked before the instance started, in a page the server rendered, or
     // restored by the browser, while the group has a value or an owner, so
@@ -226,11 +233,23 @@ export const radio = defineBehavior({
     // A radio that joins its native group while checked (its markup's)
     // unchecks the radio the binder checked there before, so once the
     // binder has written its name, the group writes every radio again.
-    // At start too, once the binder's first write is done.
-    const rejoin = () => ctx.afterFlush(() => group()?.api.writeAgain());
+    // At start too, once the binder's first write is done. Only then: with
+    // each radio that joins, a group would write all of them (#612).
+    const rejoin = () => {
+      if (!isStray) return;
+      isStray = false;
+      ctx.afterFlush(() => group()?.api.writeAgain());
+    };
     partEffect(ctx, 'input', rejoin);
-    // `name` and `form` set the native group.
-    ctx.watch(() => JSON.stringify(group()?.api.submitAttrs() ?? null), rejoin);
+    // `name` and `form` set the native group. Watchers run before the binder
+    // writes them, so the radio is still as it was.
+    ctx.watch(
+      () => JSON.stringify(group()?.api.submitAttrs() ?? null),
+      () => {
+        noteChecked();
+        rejoin();
+      },
+    );
 
     // A focusable disabled radio isn't submitted, as a natively disabled one
     // isn't (Checkbox's rule): its entry comes out of the form's data, others
