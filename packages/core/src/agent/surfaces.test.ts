@@ -120,7 +120,12 @@ describe('each surface declares the protocol the spec lists', () => {
     ],
     [oneTimeCodeField, 'otp-input', ['value'], ['setValue', 'clear']],
     [colorArea, 'color-area', ['value'], ['setValue']],
-    [colorPicker, 'color-picker', ['value'], ['setValue', 'clear']],
+    [
+      colorPicker,
+      'color-picker',
+      ['value', 'open'],
+      ['setValue', 'clear', 'setOpen'],
+    ],
     [colorSlider, 'color-slider', ['value'], ['setValue']],
     [rating, 'rating', ['value', 'max'], ['setValue', 'clear']],
     [progress, 'progress', ['value', 'min', 'max', 'text'], []],

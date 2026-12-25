@@ -1,15 +1,18 @@
 /**
- * What one pointer move writes to the page in a `<uni-color-picker>` with an
- * area, a hue slider and an alpha slider: three pieces hear of one color, and
- * each writes only what changed for it.
+ * `<uni-color-picker>` where its conformance scenarios can't go.
+ *
+ * - **What one pointer move writes** with an area, a hue slider and an alpha
+ *   slider: three pieces hear of one color, and each writes only what changed.
+ * - **A Form's check:** the picker and its popover are one field.
  */
 
-import { pointer } from '@uniaria/testing/browser';
+import { keyboard, pointer } from '@uniaria/testing/browser';
 import { afterEach, expect, it } from 'vitest';
 
 import './color-area';
 import './color-picker';
 import './color-slider';
+import './form';
 
 afterEach(() => document.body.replaceChildren());
 
@@ -130,4 +133,39 @@ it('a move on the area writes each piece’s changes only', async () => {
     'picker Root --color-value',
   ];
   expect(times).toEqual(Object.fromEntries(each.map((one) => [one, moves])));
+});
+
+it('a Form checks it once focus left the picker and its popover', async () => {
+  document.body.innerHTML = `
+    <uni-form><form data-uni="form">
+      <uni-color-picker name="accent" required>
+        <div data-uni="color-picker">
+          <span data-element="Label">Accent color</span>
+          <button data-element="Trigger" type="button"></button>
+          <div data-element="Popover">${slider('hue')}</div>
+          <p data-element="Error"><span data-element="ErrorText"></span></p>
+          <input data-element="HiddenInput" type="hidden">
+        </div>
+      </uni-color-picker>
+      <button id="after" type="button">After</button>
+    </form></uni-form>`;
+  const find = (selector: string) =>
+    document.querySelector<HTMLElement>(selector)!;
+  const trigger = find('[data-element="Trigger"]');
+  const isShown = () => !find('[data-element="Error"]').hidden;
+  await Promise.resolve();
+  trigger.focus();
+  await keyboard.press('Enter');
+  await expect
+    .poll(() => document.activeElement)
+    .toBe(find('[data-element="Popover"]'));
+  await keyboard.press('Tab');
+  expect(document.activeElement).toBe(find('.hue input'));
+  expect(isShown()).toBe(false);
+  await keyboard.press('Escape');
+  await expect.poll(() => document.activeElement).toBe(trigger);
+  expect(isShown()).toBe(false);
+  await keyboard.press('Tab');
+  expect(document.activeElement).toBe(find('#after'));
+  await expect.poll(isShown).toBe(true);
 });

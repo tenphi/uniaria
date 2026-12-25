@@ -8,9 +8,14 @@ import type { ColorChannel } from '../../collections/colors/types';
 /** The defaults of the props with a text. */
 export const TEXTS = {
   emptyLabel: 'No color',
+  buttonLabel: 'Choose color',
   areaLabel: 'Color',
   areaRoleDescription: '2D slider',
 } as const;
+
+/** The trigger's name: "Choose color, dark vibrant purple". */
+export const triggerText = (label: string, name: string): string =>
+  name === '' ? label : `${label}, ${name}`;
 
 /** A channel's number and what it looks like: "264°, purple". */
 export const sliderText = (formatted: string, name: string): string =>
