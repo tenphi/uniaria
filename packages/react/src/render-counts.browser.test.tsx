@@ -22,9 +22,13 @@ import { combobox } from '@uniaria/core/combobox';
 import { commandList } from '@uniaria/core/command-list';
 import { commandPalette } from '@uniaria/core/command-palette';
 import { disclosure } from '@uniaria/core/disclosure';
+import { drawer } from '@uniaria/core/drawer';
 import { menu } from '@uniaria/core/menu';
+import { meter } from '@uniaria/core/meter';
 import { numberField } from '@uniaria/core/number-field';
+import { oneTimeCodeField } from '@uniaria/core/one-time-code-field';
 import { popover } from '@uniaria/core/popover';
+import { progress } from '@uniaria/core/progress';
 import { rating } from '@uniaria/core/rating';
 import { select } from '@uniaria/core/select';
 import { slider } from '@uniaria/core/slider';
@@ -52,6 +56,7 @@ const FRUITS = ['Apple', 'Banana', 'Cherry'].map((textValue) => ({
 type Handle = BehaviorHandle<AnyDefinition>;
 type Parts = Record<string, object>;
 type Item = (part: string, key: string) => object;
+type Actions = Record<string, (value: number) => unknown>;
 
 interface Case {
   readonly definition: AnyDefinition;
@@ -60,7 +65,7 @@ interface Case {
   /** Each step, and the renders of the instance it acts on. */
   readonly steps: readonly (readonly [
     name: string,
-    act: (root: HTMLElement) => Promise<void>,
+    act: (root: HTMLElement, actions: Actions) => unknown,
     renders: number,
   ])[];
 }
@@ -98,6 +103,26 @@ const STAR = '[data-element="Star"]:nth-of-type(2)';
 
 /** December 10, 2026. */
 const DAY = '[aria-label="Thursday, December 10, 2026"]';
+
+/** The middle of the drawer's handle at rest, from the page's bottom left. */
+const HANDLE = { x: 150, y: 290 };
+/**
+ * Moves the pressed mouse `y` px down from there, to a spot of its own: the
+ * handle moves with the mouse.
+ */
+const dragBy = (y: number) => async () => {
+  const spot = document.createElement('div');
+  spot.style.cssText = `position: fixed; pointer-events: none; width: 2px;
+    height: 2px; left: ${HANDLE.x - 1}px; bottom: ${HANDLE.y - y - 1}px`;
+  document.body.append(spot);
+  await pointer.move(spot);
+  spot.remove();
+};
+/** Lets go once the mouse has rested, so it isn't a flick. */
+const letGo = async () => {
+  await new Promise((resolve) => setTimeout(resolve, 150));
+  await pointer.up();
+};
 
 const CASES: Record<string, Case> = {
   button: {
@@ -300,6 +325,105 @@ const CASES: Record<string, Case> = {
       ['click', click('button + button'), 2],
       ['show focus', showFocus, 1],
       ['ArrowRight', press('ArrowRight'), 1],
+    ],
+  },
+  'one-time-code-field': {
+    definition: oneTimeCodeField,
+    props: { length: 3 },
+    render: (parts, item) => (
+      <div {...parts.root} style={{ width: 60 }}>
+        <label {...parts.label}>Code</label>
+        <div {...parts.wrapper}>
+          <input {...parts.input} />
+          {/* The input covers this box, and not the resting mouse. */}
+          <div style={{ height: 20 }}>
+            {['0', '1', '2'].map((key) => (
+              <span key={key} {...item('slot', key)} />
+            ))}
+          </div>
+        </div>
+      </div>
+    ),
+    steps: [
+      ['click', click('input'), 2],
+      ['a character', press('1'), 1],
+      ['another', press('2'), 1],
+      ['ArrowLeft', press('ArrowLeft'), 0],
+      ['the last one', press('3'), 1],
+    ],
+  },
+  progress: {
+    definition: progress,
+    render: (parts) => (
+      <div {...parts.root}>
+        <span {...parts.label}>Upload</span>
+        <span {...parts.valueText} />
+        <div {...parts.track}>
+          <div {...parts.fill} />
+        </div>
+      </div>
+    ),
+    steps: [
+      ['setValue', (_root, { setValue }) => setValue!(40), 1],
+      ['the same value', (_root, { setValue }) => setValue!(40), 0],
+      ['the last value', (_root, { setValue }) => setValue!(100), 1],
+    ],
+  },
+  meter: {
+    definition: meter,
+    render: (parts) => (
+      <div {...parts.root}>
+        <span {...parts.label}>Upload</span>
+        <span {...parts.valueText} />
+        <div {...parts.track}>
+          <div {...parts.fill} />
+        </div>
+      </div>
+    ),
+    steps: [
+      ['setValue', (_root, { setValue }) => setValue!(40), 1],
+      ['the same value', (_root, { setValue }) => setValue!(40), 0],
+      ['the last value', (_root, { setValue }) => setValue!(100), 1],
+    ],
+  },
+  drawer: {
+    definition: drawer,
+    // It moves at once, so a step ends when its input does.
+    props: { spring: null },
+    render: (parts) => (
+      <>
+        <button {...parts.trigger}>Filters</button>
+        <dialog
+          {...parts.root}
+          aria-label="Filters"
+          style={{
+            position: 'fixed',
+            inset: 'auto auto 0 0',
+            boxSizing: 'border-box',
+            width: 300,
+            height: 300,
+            margin: 0,
+            border: 0,
+            padding: 0,
+          }}
+        >
+          <div {...parts.handle} style={{ height: 20 }} />
+        </dialog>
+      </>
+    ),
+    steps: [
+      // It enters, then it has entered; Escape likewise.
+      ['open', click('button'), 2],
+      [
+        'press the handle',
+        (root) => pointer.down(find(root, 'dialog > div')),
+        0,
+      ],
+      ['drag', dragBy(40), 1],
+      // The sheet follows the mouse without a render.
+      ['drag further', dragBy(80), 0],
+      ['let go', letGo, 1],
+      ['Escape', press('Escape'), 2],
     ],
   },
   rating: {
@@ -521,19 +645,23 @@ const settle = () =>
 /** A page of `COUNT` instances, and how often each has rendered. */
 function mountPage({ definition, props, render }: Case, isReading: boolean) {
   const renders = Array.from({ length: COUNT }, () => 0);
+  /** The actions of the instance the steps act on. */
+  let actions: Actions = {};
   const propsOf = (index: number) =>
     typeof props === 'function' ? props(index) : (props ?? {});
-  const view = (handle: Handle) =>
-    render(handle.parts as Parts, handle.getItemProps as Item);
+  const view = (handle: Handle, index: number) => {
+    if (index === COUNT / 2) actions = handle.actions as Actions;
+    return render(handle.parts as Parts, handle.getItemProps as Item);
+  };
   function Reading({ index }: { readonly index: number }) {
     renders[index]!++;
     const handle = useBehavior(definition, propsOf(index)) as Handle;
     useBehaviorState(handle, (state) => state);
-    return view(handle);
+    return view(handle, index);
   }
   function Silent({ index }: { readonly index: number }) {
     renders[index]!++;
-    return view(useBehavior(definition, propsOf(index)) as Handle);
+    return view(useBehavior(definition, propsOf(index)) as Handle, index);
   }
   const Instance = isReading ? Reading : Silent;
   const container = document.createElement('div');
@@ -555,6 +683,7 @@ function mountPage({ definition, props, render }: Case, isReading: boolean) {
     update,
     renders,
     target: container.children[COUNT / 2] as HTMLElement,
+    actions,
   };
 }
 
@@ -580,7 +709,7 @@ describe.each(Object.entries(CASES))('%s', (_name, each) => {
   it('renders nothing for its own state when it reads none', async () => {
     const page = mountPage(each, false);
     for (const [, act] of each.steps) {
-      await act(page.target);
+      await act(page.target, page.actions);
       await settle();
     }
     expect(new Set(page.renders)).toEqual(new Set([1]));
@@ -592,7 +721,7 @@ describe.each(Object.entries(CASES))('%s', (_name, each) => {
     const counted: Record<string, unknown> = {};
     for (const [name, act] of each.steps) {
       const before = [...page.renders];
-      await act(page.target);
+      await act(page.target, page.actions);
       await settle();
       counted[name] = since(before, page.renders);
     }

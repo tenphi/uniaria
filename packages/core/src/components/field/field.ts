@@ -478,6 +478,7 @@ export const field = defineBehavior({
       element: () => partElement(ctx, 'root') ?? partElement(ctx, 'control'),
       focusTarget: () => handed?.focusTarget?.() ?? partElement(ctx, 'control'),
       hasFocus: isFocusWithin,
+      settle: () => handed?.settle?.(),
       ownError: () => {
         const error = ownError();
         return error && !error.isPassive ? error.message : null;

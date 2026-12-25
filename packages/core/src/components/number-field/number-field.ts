@@ -220,6 +220,7 @@ export const numberField = defineBehavior({
       kind: 'text',
       defaultTrigger: 'blur',
       isFocusWithin: () => input.state().isFocused,
+      settle: () => input.api.takeTyped(),
       check: (value) => {
         const doc = partElement(ctx, 'input')?.ownerDocument;
         return typeof value === 'number' && doc
