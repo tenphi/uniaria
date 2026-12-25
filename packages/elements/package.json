@@ -23,7 +23,9 @@
     "./src/radio.ts",
     "./dist/radio.js",
     "./src/radio-group.ts",
+    "./src/rating.ts",
     "./dist/radio-group.js",
+    "./dist/rating.js",
     "./src/dialog.ts",
     "./dist/dialog.js",
     "./src/drawer.ts",
@@ -292,6 +294,11 @@
       "uniaria-source": "./src/radio-group.ts",
       "types": "./dist/radio-group.d.ts",
       "default": "./dist/radio-group.js"
+    },
+    "./rating": {
+      "uniaria-source": "./src/rating.ts",
+      "types": "./dist/rating.d.ts",
+      "default": "./dist/rating.js"
     },
     "./switch": {
       "uniaria-source": "./src/switch.ts",

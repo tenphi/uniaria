@@ -248,6 +248,11 @@
       "types": "./dist/radio-group/index.d.ts",
       "default": "./dist/radio-group/index.js"
     },
+    "./rating": {
+      "uniaria-source": "./src/components/rating/index.ts",
+      "types": "./dist/rating/index.d.ts",
+      "default": "./dist/rating/index.js"
+    },
     "./switch": {
       "uniaria-source": "./src/components/switch/index.ts",
       "types": "./dist/switch/index.d.ts",

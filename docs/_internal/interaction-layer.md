@@ -166,6 +166,12 @@ description is the consumer's (`createDescription`), one for all items.
 Tree, TagGroup and MenuList each did alone. Handlers get the item's key, so
 one set serves every item, and `followItems()` writes the changed ones again.
 
+Since #614, a touch elsewhere ends the hover of an item that a mouse still rests
+on, as on a laptop with both; a mouse that goes on tells by its `pointerleave`.
+The browser sends the resting mouse no new `pointerenter`, so in both `createHover`
+and `createItemHover` its next real move hovers again (`isRestingMove()` leaves
+WebKit's move after a scroll out).
+
 Decided on 2026-12-07 (#266): a touch focuses the part only as it is
 released over it, in `createPress` and `createItemPress`, as iOS focuses a
 tapped control natively; a mouse or pen still focuses on `pointerdown`.

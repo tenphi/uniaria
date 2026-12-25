@@ -50,6 +50,26 @@ function over(target: Element) {
   );
 }
 
+let x = 0;
+
+/** A move that did move the pointer: a resting one stays where it was. */
+function move(target: Element, pointerType = 'mouse') {
+  target.dispatchEvent(
+    new PointerEvent('pointermove', {
+      pointerType,
+      bubbles: true,
+      screenX: ++x,
+      movementX: 1,
+    }),
+  );
+}
+
+function touch(target: Element) {
+  target.dispatchEvent(
+    new PointerEvent('pointerover', { pointerType: 'touch', bubbles: true }),
+  );
+}
+
 afterEach(() => {
   document.body.replaceChildren();
   vi.restoreAllMocks();
@@ -114,6 +134,20 @@ describe('createHover', () => {
     const { root, instance, isHovered } = mount();
     enter(root);
     instance.stop();
+    expect(isHovered()).toBe(false);
+  });
+
+  it('comes back as the mouse moves on after a touch elsewhere', () => {
+    const { root, outside, isHovered } = mount();
+    enter(root);
+    touch(outside);
+    expect(isHovered()).toBe(false);
+    move(root, 'touch');
+    expect(isHovered()).toBe(false);
+    move(root);
+    expect(isHovered()).toBe(true);
+    over(outside);
+    move(root);
     expect(isHovered()).toBe(false);
   });
 
@@ -197,6 +231,30 @@ describe('createItemHover', () => {
     instance.sync();
     expect(hovered()).toBe(null);
     enter(item('a'));
+    expect(hovered()).toBe(null);
+  });
+
+  it('ends with a touch elsewhere, until the mouse moves on', () => {
+    const { instance, item, hovered } = mountItems();
+    enter(item('a'));
+    over(item('b'));
+    expect(hovered()).toBe('a');
+    touch(item('a'));
+    expect(hovered()).toBe('a');
+    touch(item('b'));
+    expect(hovered()).toBe(null);
+    move(item('a'), 'touch');
+    expect(hovered()).toBe(null);
+    move(item('a'));
+    expect(hovered()).toBe('a');
+    // Only while nothing else is hovered since.
+    touch(item('c'));
+    enter(item('b'));
+    move(item('a'));
+    expect(hovered()).toBe('b');
+    touch(item('c'));
+    instance.stop();
+    move(item('b'));
     expect(hovered()).toBe(null);
   });
 

@@ -13,6 +13,7 @@
 | Several checkboxes, one list value                      | CheckboxGroup    | `checkbox-group`      | `<uni-checkbox-group>`                       |
 | An on/off setting                                       | Switch           | `switch`              | `<uni-switch>`                               |
 | One choice of a few, all visible                        | RadioGroup       | `radio-group`         | `<uni-radio-group>`, `<uni-radio>`           |
+| A rating in stars, or an average                        | Rating           | `rating`              | `<uni-rating>`                               |
 | Numbers dragged on a track: one, two or more            | Slider           | `slider`              | `<uni-slider>`                               |
 | How far a task has come                                 | Progress         | `progress`            | `<uni-progress>`                             |
 | A measurement in a known range                          | Meter            | `meter`               | `<uni-meter>`                                |

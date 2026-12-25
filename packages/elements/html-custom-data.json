@@ -4828,6 +4828,136 @@
       ]
     },
     {
+      "name": "uni-rating",
+      "description": {
+        "kind": "markdown",
+        "value": "Stars a person rates with, whole or in halves, and an average shown as one image, with the preview under the mouse and no render for it."
+      },
+      "attributes": [
+        {
+          "name": "default-value",
+          "description": {
+            "kind": "markdown",
+            "value": "The rating; `null` is not rated."
+          }
+        },
+        {
+          "name": "max-value",
+          "description": {
+            "kind": "markdown",
+            "value": "How many stars there are."
+          }
+        },
+        {
+          "name": "step",
+          "description": { "kind": "markdown", "value": "Whole or half stars." }
+        },
+        {
+          "name": "disabled",
+          "description": {
+            "kind": "markdown",
+            "value": "Native `disabled` on every radio."
+          },
+          "valueSet": "v"
+        },
+        {
+          "name": "readonly",
+          "description": {
+            "kind": "markdown",
+            "value": "One image that shows the value."
+          },
+          "valueSet": "v"
+        },
+        {
+          "name": "locale",
+          "description": {
+            "kind": "markdown",
+            "value": "The language of the number."
+          }
+        },
+        {
+          "name": "clear-label",
+          "description": {
+            "kind": "markdown",
+            "value": "Names the clear button."
+          }
+        },
+        {
+          "name": "required",
+          "description": {
+            "kind": "markdown",
+            "value": "`aria-required=\"true\"` on the group."
+          },
+          "valueSet": "v"
+        },
+        {
+          "name": "invalid",
+          "description": {
+            "kind": "markdown",
+            "value": "`aria-invalid=\"true\"` on the group, and the error shown and announced."
+          },
+          "valueSet": "v"
+        },
+        {
+          "name": "labelled-by",
+          "description": {
+            "kind": "markdown",
+            "value": "More ids that name the group."
+          }
+        },
+        {
+          "name": "described-by",
+          "description": {
+            "kind": "markdown",
+            "value": "More ids for `aria-describedby`."
+          }
+        },
+        {
+          "name": "name",
+          "description": { "kind": "markdown", "value": "Sets `name`." }
+        },
+        {
+          "name": "validation-trigger",
+          "description": {
+            "kind": "markdown",
+            "value": "Sets `validationTrigger`."
+          }
+        },
+        {
+          "name": "validation-delay",
+          "description": {
+            "kind": "markdown",
+            "value": "Sets `validationDelay`."
+          }
+        },
+        {
+          "name": "depends-on",
+          "description": { "kind": "markdown", "value": "Sets `dependsOn`." }
+        },
+        {
+          "name": "preserve",
+          "description": {
+            "kind": "markdown",
+            "value": "Sets `shouldPreserve`."
+          },
+          "valueSet": "v"
+        },
+        {
+          "name": "form",
+          "description": {
+            "kind": "markdown",
+            "value": "The id of the element its `form` link names; an empty value means none."
+          }
+        }
+      ],
+      "references": [
+        {
+          "name": "UniAria",
+          "url": "https://uniaria.tenphi.me/components/rating/"
+        }
+      ]
+    },
+    {
       "name": "uni-switch",
       "description": {
         "kind": "markdown",
@@ -5144,6 +5274,13 @@
           "description": {
             "kind": "markdown",
             "value": "- The root of `<uni-radio-group>`: Gets `role=\"radiogroup\"`, an `id` (unless it has one), `aria-labelledby`, `aria-describedby`, and `aria-required`, `aria-invalid`, `aria-disabled`, `aria-readonly` and `aria-orientation` when they apply."
+          }
+        },
+        {
+          "name": "rating",
+          "description": {
+            "kind": "markdown",
+            "value": "- The root of `<uni-rating>`: The group, around the others."
           }
         },
         {
@@ -5518,7 +5655,7 @@
           "name": "Clear",
           "description": {
             "kind": "markdown",
-            "value": "- `clear` of `<uni-text-field>`: Optional, usually inside the wrapper.\n- `clear` of `<uni-date-picker>`: Optional.\n- `clear` of `<uni-tag-field>`: Optional, usually in the wrapper."
+            "value": "- `clear` of `<uni-text-field>`: Optional, usually inside the wrapper.\n- `clear` of `<uni-date-picker>`: Optional.\n- `clear` of `<uni-tag-field>`: Optional, usually in the wrapper.\n- `clear` of `<uni-rating>`: Optional."
           }
         },
         {
@@ -5567,7 +5704,7 @@
           "name": "Description",
           "description": {
             "kind": "markdown",
-            "value": "- `description` of `<uni-button>`: Optional.\n- `description` of `<uni-toggle-button>`: Optional.\n- `description` of `<uni-field>`: UniAria writes its `id` (unless it has one).\n- `description` of `<uni-fieldset>`: Optional.\n- `description` of `<uni-text-field>`: As Field's description.\n- `description` of `<uni-checkbox>`: Optional.\n- `description` of `<uni-checkbox-group>`: Optional.\n- `description` of `<uni-dialog>`: Optional.\n- `description` of `<uni-drawer>`.\n- `description` of `<uni-popover>`: Optional.\n- `description` of `<uni-number-field>`: As Field's description.\n- `description` of `<uni-one-time-code-field>`: As Field's.\n- `description` of `<uni-listbox>`: Optional.\n- `description` of `<uni-select>`: Optional.\n- `description` of `<uni-autocomplete>`: Optional.\n- `description` of `<uni-combobox>`: Optional.\n- `description` of `<uni-slider>`: As Field's description.\n- `description` of `<uni-command-palette>`: Optional.\n- `description` of `<uni-tag-group>`: Optional.\n- `description` of `<uni-calendar>`: As Field's description.\n- `description` of `<uni-date-field>`: As Field's description.\n- `description` of `<uni-time-field>`.\n- `description` of `<uni-date-picker>`: As Field's.\n- `description` of `<uni-tag-field>`: Optional.\n- `description` of `<uni-radio>`: Optional.\n- `description` of `<uni-radio-group>`: Optional.\n- `description` of `<uni-switch>`: Optional."
+            "value": "- `description` of `<uni-button>`: Optional.\n- `description` of `<uni-toggle-button>`: Optional.\n- `description` of `<uni-field>`: UniAria writes its `id` (unless it has one).\n- `description` of `<uni-fieldset>`: Optional.\n- `description` of `<uni-text-field>`: As Field's description.\n- `description` of `<uni-checkbox>`: Optional.\n- `description` of `<uni-checkbox-group>`: Optional.\n- `description` of `<uni-dialog>`: Optional.\n- `description` of `<uni-drawer>`.\n- `description` of `<uni-popover>`: Optional.\n- `description` of `<uni-number-field>`: As Field's description.\n- `description` of `<uni-one-time-code-field>`: As Field's.\n- `description` of `<uni-listbox>`: Optional.\n- `description` of `<uni-select>`: Optional.\n- `description` of `<uni-autocomplete>`: Optional.\n- `description` of `<uni-combobox>`: Optional.\n- `description` of `<uni-slider>`: As Field's description.\n- `description` of `<uni-command-palette>`: Optional.\n- `description` of `<uni-tag-group>`: Optional.\n- `description` of `<uni-calendar>`: As Field's description.\n- `description` of `<uni-date-field>`: As Field's description.\n- `description` of `<uni-time-field>`.\n- `description` of `<uni-date-picker>`: As Field's.\n- `description` of `<uni-tag-field>`: Optional.\n- `description` of `<uni-radio>`: Optional.\n- `description` of `<uni-radio-group>`: Optional.\n- `description` of `<uni-rating>`: As Field's.\n- `description` of `<uni-switch>`: Optional."
           }
         },
         {
@@ -5602,14 +5739,14 @@
           "name": "Error",
           "description": {
             "kind": "markdown",
-            "value": "- `error` of `<uni-field>`: UniAria writes its `id` (unless it has one), and `hidden` while the error isn't shown.\n- `error` of `<uni-text-field>`: As Field's error: hidden until `isInvalid`.\n- `error` of `<uni-checkbox>`: Optional.\n- `error` of `<uni-checkbox-group>`: Optional.\n- `error` of `<uni-number-field>`: As Field's error: hidden until `isInvalid`.\n- `error` of `<uni-one-time-code-field>`: As Field's error: hidden until `isInvalid`.\n- `error` of `<uni-listbox>`: Optional.\n- `error` of `<uni-select>`: Optional.\n- `error` of `<uni-autocomplete>`: Optional.\n- `error` of `<uni-combobox>`: Optional.\n- `error` of `<uni-form>`: Optional.\n- `error` of `<uni-slider>`: As Field's error: hidden until `isInvalid`.\n- `error` of `<uni-tag-group>`: Optional.\n- `error` of `<uni-calendar>`: As Field's error: hidden until `isInvalid`.\n- `error` of `<uni-date-field>`: As Field's error: hidden until the field is invalid.\n- `error` of `<uni-time-field>`.\n- `error` of `<uni-date-picker>`: As Field's.\n- `error` of `<uni-tag-field>`: Optional.\n- `error` of `<uni-radio-group>`: Optional.\n- `error` of `<uni-switch>`: Optional."
+            "value": "- `error` of `<uni-field>`: UniAria writes its `id` (unless it has one), and `hidden` while the error isn't shown.\n- `error` of `<uni-text-field>`: As Field's error: hidden until `isInvalid`.\n- `error` of `<uni-checkbox>`: Optional.\n- `error` of `<uni-checkbox-group>`: Optional.\n- `error` of `<uni-number-field>`: As Field's error: hidden until `isInvalid`.\n- `error` of `<uni-one-time-code-field>`: As Field's error: hidden until `isInvalid`.\n- `error` of `<uni-listbox>`: Optional.\n- `error` of `<uni-select>`: Optional.\n- `error` of `<uni-autocomplete>`: Optional.\n- `error` of `<uni-combobox>`: Optional.\n- `error` of `<uni-form>`: Optional.\n- `error` of `<uni-slider>`: As Field's error: hidden until `isInvalid`.\n- `error` of `<uni-tag-group>`: Optional.\n- `error` of `<uni-calendar>`: As Field's error: hidden until `isInvalid`.\n- `error` of `<uni-date-field>`: As Field's error: hidden until the field is invalid.\n- `error` of `<uni-time-field>`.\n- `error` of `<uni-date-picker>`: As Field's.\n- `error` of `<uni-tag-field>`: Optional.\n- `error` of `<uni-radio-group>`: Optional.\n- `error` of `<uni-rating>`: As Field's error: hidden until `isInvalid`.\n- `error` of `<uni-switch>`: Optional."
           }
         },
         {
           "name": "ErrorText",
           "description": {
             "kind": "markdown",
-            "value": "- `errorText` of `<uni-field>`: Optional.\n- `errorText` of `<uni-text-field>`: Optional.\n- `errorText` of `<uni-checkbox>`: Optional.\n- `errorText` of `<uni-checkbox-group>`: Optional.\n- `errorText` of `<uni-number-field>`: Optional.\n- `errorText` of `<uni-one-time-code-field>`: Optional.\n- `errorText` of `<uni-select>`: Optional.\n- `errorText` of `<uni-autocomplete>`.\n- `errorText` of `<uni-combobox>`: Optional.\n- `errorText` of `<uni-slider>`: Optional.\n- `errorText` of `<uni-calendar>`: Optional.\n- `errorText` of `<uni-date-field>`: Optional.\n- `errorText` of `<uni-time-field>`.\n- `errorText` of `<uni-date-picker>`: As Field's.\n- `errorText` of `<uni-tag-field>`: Optional.\n- `errorText` of `<uni-radio-group>`: Optional.\n- `errorText` of `<uni-switch>`: Optional."
+            "value": "- `errorText` of `<uni-field>`: Optional.\n- `errorText` of `<uni-text-field>`: Optional.\n- `errorText` of `<uni-checkbox>`: Optional.\n- `errorText` of `<uni-checkbox-group>`: Optional.\n- `errorText` of `<uni-number-field>`: Optional.\n- `errorText` of `<uni-one-time-code-field>`: Optional.\n- `errorText` of `<uni-select>`: Optional.\n- `errorText` of `<uni-autocomplete>`.\n- `errorText` of `<uni-combobox>`: Optional.\n- `errorText` of `<uni-slider>`: Optional.\n- `errorText` of `<uni-calendar>`: Optional.\n- `errorText` of `<uni-date-field>`: Optional.\n- `errorText` of `<uni-time-field>`.\n- `errorText` of `<uni-date-picker>`: As Field's.\n- `errorText` of `<uni-tag-field>`: Optional.\n- `errorText` of `<uni-radio-group>`: Optional.\n- `errorText` of `<uni-rating>`: Optional.\n- `errorText` of `<uni-switch>`: Optional."
           }
         },
         {
@@ -5721,7 +5858,7 @@
           "name": "Input",
           "description": {
             "kind": "markdown",
-            "value": "- `input` of `<uni-text-field>`: UniAria writes Field's `id` (unless it has one), `aria-labelledby`, `aria-describedby`, `aria-invalid` and `aria-required`, plus `disabled`, `readonly` and the `value` property.\n- `input` of `<uni-checkbox>`: Required.\n- `input` of `<uni-number-field>`: UniAria writes Field's `id` (unless it has one), `aria-labelledby`, `aria-describedby`, `aria-invalid` and `aria-required`, plus `type=\"text\"`, `inputmode`, `autocomplete=\"off\"`, `autocorrect=\"off\"`, `spellcheck=\"false\"`, `aria-roledescription`, `disabled`, `readonly` and the `value` property (the text).\n- `input` of `<uni-one-time-code-field>`: Lies over the slots.\n- `input` of `<uni-autocomplete>`: The text.\n- `input` of `<uni-combobox>`: The text.\n- `input` of `<uni-slider>`: Inside `thumb`.\n- `input` of `<uni-command-list>`: The search field.\n- `input` of `<uni-command-palette>`.\n- `input` of `<uni-tag-field>`: The text being typed, never the value: it has no `name`.\n- `input` of `<uni-radio>`: Required.\n- `input` of `<uni-switch>`: Required."
+            "value": "- `input` of `<uni-text-field>`: UniAria writes Field's `id` (unless it has one), `aria-labelledby`, `aria-describedby`, `aria-invalid` and `aria-required`, plus `disabled`, `readonly` and the `value` property.\n- `input` of `<uni-checkbox>`: Required.\n- `input` of `<uni-number-field>`: UniAria writes Field's `id` (unless it has one), `aria-labelledby`, `aria-describedby`, `aria-invalid` and `aria-required`, plus `type=\"text\"`, `inputmode`, `autocomplete=\"off\"`, `autocorrect=\"off\"`, `spellcheck=\"false\"`, `aria-roledescription`, `disabled`, `readonly` and the `value` property (the text).\n- `input` of `<uni-one-time-code-field>`: Lies over the slots.\n- `input` of `<uni-autocomplete>`: The text.\n- `input` of `<uni-combobox>`: The text.\n- `input` of `<uni-slider>`: Inside `thumb`.\n- `input` of `<uni-command-list>`: The search field.\n- `input` of `<uni-command-palette>`.\n- `input` of `<uni-tag-field>`: The text being typed, never the value: it has no `name`.\n- `input` of `<uni-radio>`: Required.\n- `input` of `<uni-rating>`, an item: give it a `data-key`: Inside its star, one or two: `getItemProps('input', '2.5')`.\n- `input` of `<uni-switch>`: Required."
           }
         },
         {
@@ -5784,7 +5921,7 @@
           "name": "Label",
           "description": {
             "kind": "markdown",
-            "value": "- `label` of `<uni-button>`: Optional.\n- `label` of `<uni-toggle-button>`: Optional.\n- `label` of `<uni-field>`: You own the content.\n- `label` of `<uni-text-field>`: As Field's label.\n- `label` of `<uni-checkbox>`: Names the checkbox.\n- `label` of `<uni-checkbox-group>`: Names the group.\n- `label` of `<uni-number-field>`: As Field's label.\n- `label` of `<uni-one-time-code-field>`: As Field's.\n- `label` of `<uni-listbox>`: Optional.\n- `label` of `<uni-select>`: Names the trigger and the list.\n- `label` of `<uni-autocomplete>`: Names the input and the list.\n- `label` of `<uni-combobox>`: Names the input and the list.\n- `label` of `<uni-tabs>`: Optional.\n- `label` of `<uni-slider>`: Names the group and the thumbs.\n- `label` of `<uni-command-list>`: Optional.\n- `label` of `<uni-command-palette>`.\n- `label` of `<uni-tag-group>`: Optional.\n- `label` of `<uni-progress>`: Optional.\n- `label` of `<uni-meter>`: Optional.\n- `label` of `<uni-calendar>`: Optional.\n- `label` of `<uni-date-field>`: Names the group.\n- `label` of `<uni-time-field>`.\n- `label` of `<uni-date-picker>`: Names the group and the dialog.\n- `label` of `<uni-tag-field>`: Names the input, and through it the tags, their remove buttons and the list.\n- `label` of `<uni-radio>`: Names the radio.\n- `label` of `<uni-radio-group>`: Names the group.\n- `label` of `<uni-switch>`: Names the switch."
+            "value": "- `label` of `<uni-button>`: Optional.\n- `label` of `<uni-toggle-button>`: Optional.\n- `label` of `<uni-field>`: You own the content.\n- `label` of `<uni-text-field>`: As Field's label.\n- `label` of `<uni-checkbox>`: Names the checkbox.\n- `label` of `<uni-checkbox-group>`: Names the group.\n- `label` of `<uni-number-field>`: As Field's label.\n- `label` of `<uni-one-time-code-field>`: As Field's.\n- `label` of `<uni-listbox>`: Optional.\n- `label` of `<uni-select>`: Names the trigger and the list.\n- `label` of `<uni-autocomplete>`: Names the input and the list.\n- `label` of `<uni-combobox>`: Names the input and the list.\n- `label` of `<uni-tabs>`: Optional.\n- `label` of `<uni-slider>`: Names the group and the thumbs.\n- `label` of `<uni-command-list>`: Optional.\n- `label` of `<uni-command-palette>`.\n- `label` of `<uni-tag-group>`: Optional.\n- `label` of `<uni-progress>`: Optional.\n- `label` of `<uni-meter>`: Optional.\n- `label` of `<uni-calendar>`: Optional.\n- `label` of `<uni-date-field>`: Names the group.\n- `label` of `<uni-time-field>`.\n- `label` of `<uni-date-picker>`: Names the group and the dialog.\n- `label` of `<uni-tag-field>`: Names the input, and through it the tags, their remove buttons and the list.\n- `label` of `<uni-radio>`: Names the radio.\n- `label` of `<uni-radio-group>`: Names the group.\n- `label` of `<uni-rating>`: As Field's.\n- `label` of `<uni-switch>`: Names the switch."
           }
         },
         {
@@ -5939,6 +6076,13 @@
           "description": {
             "kind": "markdown",
             "value": "- `slot` of `<uni-one-time-code-field>`, an item: give it a `data-key`: One per character, keyed by its index: `getItemProps('slot', '0')`, or `data-key=\"0\"` on the element."
+          }
+        },
+        {
+          "name": "Star",
+          "description": {
+            "kind": "markdown",
+            "value": "- `star` of `<uni-rating>`, an item: give it a `data-key`: One per star: `getItemProps('star', '3')`, or `data-key=\"3\"` on the element."
           }
         },
         {

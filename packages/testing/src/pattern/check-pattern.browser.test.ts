@@ -910,6 +910,43 @@ describe('broken widgets fail with every problem in one error', () => {
     );
   });
 
+  it('a radio group with a button that takes Tab, and none that it skips', async () => {
+    const root = radioGroup([true, false, false]);
+    const group = root.matches('[role="radiogroup"]')
+      ? root
+      : root.querySelector('[role="radiogroup"]')!;
+    group.insertAdjacentHTML(
+      'beforeend',
+      '<button type="button" tabindex="-1">Clear</button>',
+    );
+    await checkPattern(root, 'radio-group');
+    const button = group.querySelector('button')!;
+    // Nothing but a named, plain one beside the labels.
+    for (const [attribute, value] of [
+      ['aria-label', ' '],
+      ['aria-haspopup', 'true'],
+      ['aria-pressed', 'false'],
+      ['aria-expanded', 'false'],
+    ] as const) {
+      button.setAttribute(attribute, value);
+      if (attribute === 'aria-label') button.textContent = '';
+      expect(await problemsOf(root, 'radio-group')).toContain(
+        attribute === 'aria-label' ? 'has no accessible name' : 'is a button',
+      );
+      button.removeAttribute(attribute);
+      button.textContent = 'Clear';
+    }
+    const label = document.createElement('label');
+    button.replaceWith(label);
+    label.append(button);
+    expect(await problemsOf(root, 'radio-group')).toContain('is a button');
+    label.replaceWith(button);
+    button.tabIndex = 0;
+    expect(await problemsOf(root, 'radio-group')).toContain(
+      '"Clear": is a button inside a radiogroup',
+    );
+  });
+
   it('a radio group with none checked, whose Tab goes to its second radio', async () => {
     const root = radioGroup([false, false, false], 1);
     expect(await problemsOf(root, 'radio-group')).toBe(

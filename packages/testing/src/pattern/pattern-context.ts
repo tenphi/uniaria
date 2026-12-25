@@ -273,6 +273,8 @@ export function checkOwned(
   container: Element,
   allowed: readonly string[],
   source: string,
+  /** Elements that may be there all the same. */
+  isAllowed: (el: Element) => boolean = () => false,
 ): void {
   const known = new Map<Element, boolean>();
   for (const el of container.querySelectorAll('*')) {
@@ -280,6 +282,7 @@ export function checkOwned(
     if (
       !WIDGET_ROLES.has(role) ||
       allowed.includes(role) ||
+      isAllowed(el) ||
       isGone(el) ||
       isUnreachable(el) ||
       isUndisplayed(el, known)

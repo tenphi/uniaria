@@ -17,6 +17,7 @@ const entries = {
   '@uniaria/elements/switch': () => import('./switch'),
   '@uniaria/elements/radio': () => import('./radio'),
   '@uniaria/elements/radio-group': () => import('./radio-group'),
+  '@uniaria/elements/rating': () => import('./rating'),
   '@uniaria/elements/dialog': () => import('./dialog'),
   '@uniaria/elements/drawer': () => import('./drawer'),
   '@uniaria/elements/popover': () => import('./popover'),

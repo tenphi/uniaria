@@ -277,6 +277,7 @@ const stop = observe(
 | Switch           | `switch`                            | `checked`                                                              | `setChecked`                                                                                    |
 | CheckboxGroup    | `checkbox`                          | `value`, a list                                                        | `setValue`, with its checkboxes as items                                                        |
 | RadioGroup       | `radio`                             | `value`                                                                | `setValue`, with its radios as items                                                            |
+| Rating           | `rating`                            | `value`, `max`                                                         | `setValue`, and `clear` with the `clear` part. None when read-only                              |
 | Listbox          | `listbox`                           | `value`, `multiple`                                                    | `setValue`, `clear`                                                                             |
 | Select           | `select`                            | `open`, `value`, `multiple`                                            | `setOpen`, `setValue`, `clear`                                                                  |
 | Combobox         | `combobox`                          | `open`, `value`, `query`                                               | `setOpen`, `setValue`, `clear`, `setQuery`                                                      |
@@ -327,13 +328,13 @@ A definition tells the bridge about itself through its `agent` field, written
 after `connect()`. Its actions call the same functions a person's input does:
 
 ```ts
-export const rating = defineBehavior({
-  name: 'rating',
+export const spiceLevel = defineBehavior({
+  name: 'spice-level',
   // …
   setup(ctx) {
-    const setRating = (value: number) =>
+    const setLevel = (value: number) =>
       ctx.props.value.set(value, changeOf('action'));
-    return { setRating /* , … */ };
+    return { setLevel /* , … */ };
   },
   expose: ({ props }) => ({ value: props.value.get() }),
   connect: /* … */,
@@ -343,7 +344,7 @@ export const rating = defineBehavior({
     actions: {
       setValue: {
         args: ['number'],
-        run: (api, [value]) => api.setRating(value as number),
+        run: (api, [value]) => api.setLevel(value as number),
       },
     },
   },

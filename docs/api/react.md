@@ -88,6 +88,7 @@ const fruit = useSelect({
 | `@uniaria/react/switch`              | `useSwitch`, `useSwitchState`                     | `toggleSwitch`     |
 | `@uniaria/react/radio`               | `useRadio`, `useRadioState`                       | `radio`            |
 | `@uniaria/react/radio-group`         | `useRadioGroup`, `useRadioGroupState`             | `radioGroup`       |
+| `@uniaria/react/rating`              | `useRating`, `useRatingState`                     | `rating`           |
 | `@uniaria/react/dialog`              | `useDialog`, `useDialogState`                     | `dialog`           |
 | `@uniaria/react/drawer`              | `useDrawer`, `useDrawerState`                     | `drawer`           |
 | `@uniaria/react/popover`             | `usePopover`, `usePopoverState`                   | `popover`          |

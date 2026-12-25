@@ -18,6 +18,7 @@ import './menu';
 import './popover';
 import './radio';
 import './radio-group';
+import './rating';
 import './select';
 import './switch';
 import './tabs';
@@ -279,6 +280,25 @@ describe('checkPattern on UniAria elements', () => {
           </uni-radio>
         </div>
       </uni-radio-group>`);
+    await settle();
+    await checkPattern(root, 'radio-group');
+  });
+
+  it('rating with a value, and a button that takes it back', async () => {
+    const root = render(`
+      <uni-rating default-value="2">
+        <div data-uni="rating">
+          <span data-element="Label">Quality</span>
+          ${[1, 2, 3]
+            .map(
+              (star) => `<span data-element="Star" data-key="${star}">
+                <input data-element="Input" data-key="${star}" type="radio" />
+              </span>`,
+            )
+            .join('')}
+          <button data-element="Clear" type="button">×</button>
+        </div>
+      </uni-rating>`);
     await settle();
     await checkPattern(root, 'radio-group');
   });
