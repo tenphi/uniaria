@@ -1,14 +1,15 @@
 /**
  * What the browser puts back after Back, when that comes after the page's
- * components started (#583): Chromium restores its form controls between
- * `load` and `pageshow`, with no event. The page here says that it is still
- * loading, the test writes the controls as Chromium does, and `pageshow`
- * follows. The last tests start fields in a page that really loads, and in one
- * that a person comes back to.
+ * components started (#583): Chromium restores its form controls a few
+ * milliseconds after `DOMContentLoaded`, with no event. The page here says
+ * that somebody came back to it, and the test writes the controls as Chromium
+ * does. The last test really goes back.
  */
 
 import { afterEach, expect, it, vi } from 'vitest';
 import { server } from 'vitest/browser';
+
+import { comeBack, goBackTo } from '../../core/src/dom/restored.fixture';
 
 import './checkbox';
 import './checkbox-group';
@@ -32,11 +33,9 @@ type Host = HTMLElement & Record<string, unknown>;
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 50));
 
-/** Starts `html` while the page is loading; `restore` ends the loading. */
-async function loadingPage(html: string) {
-  const loading = vi
-    .spyOn(document, 'readyState', 'get')
-    .mockReturnValue('loading');
+/** Starts `html` in a page after Back; `restore` puts its values back. */
+async function loadingPage(html: string, type?: 'back_forward' | 'navigate') {
+  const restore = comeBack(type);
   const form = document.createElement(html.includes('<form') ? 'main' : 'form');
   form.innerHTML = html;
   document.body.append(form);
@@ -56,13 +55,7 @@ async function loadingPage(html: string) {
       form.querySelector<T>(selector)!,
     submitted: (name = 'field') =>
       new FormData(document.querySelector('form')!).getAll(name),
-    /** The browser restores the controls, and the page is shown. */
-    async restore(write: () => void) {
-      loading.mockRestore();
-      write();
-      window.dispatchEvent(new Event('pageshow'));
-      await settle();
-    },
+    restore,
   };
 }
 
@@ -74,12 +67,12 @@ const group = (attributes = '') =>
   `<uni-checkbox-group name="field" ${attributes}><div data-uni="checkbox-group">
     ${['mail', 'sms', 'push'].map((value) => checkbox(`value="${value}"`, '')).join('')}
   </div></uni-checkbox-group>`;
-const radios = (attributes = '') =>
-  `<uni-radio-group name="field" ${attributes}><div data-uni="radio-group">
+const radios = (checked = '') =>
+  `<uni-radio-group name="field"><div data-uni="radio-group">
     ${['free', 'pro']
       .map(
         (value) => `<uni-radio value="${value}"><label data-uni="radio">
-          <input data-element="Input" type="radio" />
+          <input data-element="Input" type="radio" ${value === checked ? 'checked' : ''} />
           <span data-element="Label">${value}</span></label></uni-radio>`,
       )
       .join('')}
@@ -133,7 +126,9 @@ it('a checkbox that was cleared is no longer selected', async () => {
 });
 
 it('a checkbox group takes them all in one change', async () => {
-  const page = await loadingPage(group(`default-value='["mail"]'`));
+  const page = await loadingPage(group());
+  page.host.defaultValue = ['mail'];
+  await settle();
   const inputs = [...page.host.querySelectorAll('input')];
   await page.restore(() => {
     inputs[0]!.checked = false;
@@ -145,15 +140,19 @@ it('a checkbox group takes them all in one change', async () => {
   expect(page.changes).toEqual([[['sms', 'push'], 'press']]);
 });
 
-it.each(['', 'default-value="free"'])(
-  'a radio group with "%s" takes the picked radio',
-  async (attributes) => {
-    const page = await loadingPage(radios(attributes));
-    const pro = [...page.host.querySelectorAll('input')][1]!;
-    await page.restore(() => (pro.checked = true));
-    expect(page.host.value).toBe('pro');
-    expect(page.submitted()).toEqual(['pro']);
-    expect(page.changes).toEqual([['pro', 'press']]);
+it.each([
+  ['', 'pro'],
+  ['free', 'pro'],
+  ['pro', 'free'],
+])(
+  'a radio group whose markup checks "%s" takes "%s"',
+  async (checked, picked) => {
+    const page = await loadingPage(radios(checked));
+    const input = page.control(`uni-radio[value="${picked}"] input`);
+    await page.restore(() => (input.checked = true));
+    expect(page.host.value).toBe(picked);
+    expect(page.submitted()).toEqual([picked]);
+    expect(page.changes).toEqual([[picked, 'press']]);
   },
 );
 
@@ -274,7 +273,13 @@ it.each([
 it.each(['disabled', 'readonly'])(
   'a %s field keeps its value',
   async (attribute) => {
-    for (const html of [text(attribute), checkbox(attribute)]) {
+    for (const html of [
+      text(attribute),
+      checkbox(attribute),
+      radios().replace('<uni-radio-group', `<uni-radio-group ${attribute}`),
+      // A radio alone can be disabled, and only its group read-only.
+      radios().replace('<uni-radio ', '<uni-radio disabled '),
+    ]) {
       const page = await loadingPage(html);
       const input = page.control('input');
       await page.restore(() => {
@@ -289,58 +294,278 @@ it.each(['disabled', 'readonly'])(
   },
 );
 
-it('what changed while the page loaded wins', async () => {
-  const page = await loadingPage(text());
-  const input = page.control('input');
-  input.value = 'typed';
-  input.dispatchEvent(new InputEvent('input', { bubbles: true }));
-  await page.restore(() => (input.value = 'old'));
-  expect(page.host.value).toBe('typed');
-  expect(input.value).toBe('typed');
+it('what a person changes once the values are back wins', async () => {
+  for (const isWritten of [true, false]) {
+    const page = await loadingPage(text());
+    const input = page.control('input');
+    await page.restore(
+      () => (input.value = 'old'),
+      () => {
+        input.value = 'typed';
+        input.dispatchEvent(new InputEvent('input', { bubbles: true }));
+        // Also where the page put the old text there once more.
+        if (isWritten) input.value = 'old';
+      },
+    );
+    expect(page.host.value).toBe('typed');
+    expect(input.value).toBe('typed');
+    expect(page.changes).toEqual([['typed', 'input']]);
+  }
 });
 
-it('listens to nothing once the page has loaded', async () => {
+it("a default that a script sets isn't the person's change", async () => {
+  const page = await loadingPage(
+    `<uni-form><form data-uni="form" novalidate>${text()}
+      ${radios('free').replace('name="field"', 'name="plan"')}</form></uni-form>`,
+  );
+  page.host.defaultValues = { field: 'ann@home.com', plan: 'free' };
+  await settle();
+  const input = page.control('uni-text-field input');
+  const pro = page.control('uni-radio[value="pro"] input');
+  await page.restore(() => {
+    input.value = 'bob@work.com';
+    pro.checked = true;
+  });
+  expect(page.submitted()).toEqual(['bob@work.com']);
+  expect(page.submitted('plan')).toEqual(['pro']);
+  expect(page.control<Host>('uni-text-field').value).toBe('bob@work.com');
+  expect(page.control<Host>('uni-radio-group').value).toBe('pro');
+});
+
+const nativeSelect = (attributes = '') =>
+  `<uni-field name="field"><div data-uni="field"><label data-element="Label">Country</label>
+    <select data-element="Control" ${attributes}><option value="de">DE</option>
+    <option value="fr">FR</option></select></div></uni-field>`;
+/** Its options come from the server: others, in another order. */
+const loadOptions = (control: HTMLSelectElement) => {
+  control.innerHTML =
+    '<option>us</option><option>fr</option><option>de</option>';
+};
+
+it.each(['navigate', 'back_forward'] as const)(
+  'options that come late are no choice (%s)',
+  async (type) => {
+    const page = await loadingPage(
+      `<uni-form><form data-uni="form" novalidate>${nativeSelect()}</form></uni-form>`,
+      type,
+    );
+    page.host.defaultValues = { field: 'de' };
+    await settle();
+    const control = page.control<HTMLSelectElement>('select');
+    const changes = vi.fn();
+    page.host.addEventListener('valueschange', changes);
+    await page.restore(
+      () => undefined,
+      () => loadOptions(control),
+    );
+    window.dispatchEvent(new Event('pageshow'));
+    await settle();
+    const { instance } = page.host as unknown as {
+      instance: { getState(): { values: unknown; isDirty: boolean } };
+    };
+    expect(instance.getState()).toMatchObject({
+      values: { field: 'de' },
+      isDirty: false,
+    });
+    expect(changes).not.toHaveBeenCalled();
+  },
+);
+
+const manySelect = select('selection-mode="multiple"');
+const optionsOf = (...keys: readonly string[]) =>
+  keys.map((key) => ({ key, name: key }));
+
+it.each(['navigate', 'back_forward'] as const)(
+  "a multiple select keeps its keys' order while its options come (%s)",
+  async (type) => {
+    const page = await loadingPage(manySelect, type);
+    Object.assign(page.host, {
+      items: [],
+      getKey: (item: { key: string }) => item.key,
+      getTextValue: (item: { name: string }) => item.name,
+      defaultValue: ['banana', 'apple'],
+    });
+    await settle();
+    await page.restore(
+      () => undefined,
+      () => (page.host.items = optionsOf('apple', 'banana')),
+    );
+    window.dispatchEvent(new Event('pageshow'));
+    await settle();
+    expect(page.host.value).toEqual(['banana', 'apple']);
+    expect(page.changes).toEqual([]);
+  },
+);
+
+it('a single select can come back empty, but not for an option on its way', async () => {
+  for (const [key, held] of [
+    ['apple', []],
+    ['kiwi', ['kiwi']],
+  ] as const) {
+    document.body.replaceChildren();
+    const page = await loadingPage(select());
+    page.host.defaultValue = [key];
+    await settle();
+    const hidden = page.control<HTMLSelectElement>('select');
+    await page.restore(() => (hidden.selectedIndex = 0));
+    expect(page.host.value).toEqual(held);
+    expect(page.submitted()).toEqual(held.length > 0 ? ['kiwi'] : ['']);
+  }
+});
+
+it('a locked checkbox of a group keeps its state', async () => {
+  const page = await loadingPage(
+    group().replace('value="mail"', 'value="mail" readonly'),
+  );
+  page.host.defaultValue = ['mail'];
+  await settle();
+  const inputs = [...page.host.querySelectorAll('input')];
+  await page.restore(() => {
+    inputs[0]!.checked = false;
+    inputs[1]!.checked = true;
+  });
+  expect(page.host.value).toEqual(['mail', 'sms']);
+  expect(inputs.map((input) => input.checked)).toEqual([true, true, false]);
+});
+
+it.each(['disabled', 'readonly'])(
+  'a %s field around a native control keeps its value',
+  async (attribute) => {
+    const page = await loadingPage(
+      nativeSelect().replace('<uni-field', `<uni-field ${attribute}`),
+    );
+    page.host.value = 'de';
+    await settle();
+    const control = page.control<HTMLSelectElement>('select');
+    await page.restore(() => (control.value = 'fr'));
+    expect(page.changes).toEqual([]);
+    expect(control.value).toBe('de');
+  },
+);
+
+it('a field compares what it writes: a BigInt is no JSON', async () => {
+  const page = await loadingPage(
+    `<uni-field><div data-uni="field"><label data-element="Label">Id</label>
+      <input data-element="Control" name="field" /></div></uni-field>`,
+  );
+  page.host.value = 10n;
+  await settle();
+  const input = page.control('input');
+  expect(input.value).toBe('10');
+  await page.restore(() => (input.value = '12'));
+  expect(page.changes).toEqual([['12', 'input']]);
+});
+
+it('several errors that this finds are shown, and none interrupts', async () => {
+  const page = await loadingPage(
+    `<uni-form><form data-uni="form" novalidate>${['a', 'b']
+      .map((name) =>
+        checkbox('', `name="${name}"`)
+          .replace('<label data-uni', '<div data-uni')
+          .replace(
+            '</label>',
+            '<p data-element="Error">Not this one</p></div>',
+          ),
+      )
+      .join('')}</form></uni-form>`,
+  );
+  const boxes = [...page.host.querySelectorAll<Host>('uni-checkbox')];
+  for (const box of boxes) box.validate = () => 'Not this one';
+  await page.restore(() => {
+    for (const box of boxes) box.querySelector('input')!.checked = true;
+  });
+  await settle();
+  for (const box of boxes) {
+    expect(box.querySelector('input')!.getAttribute('aria-invalid')).toBe(
+      'true',
+    );
+  }
+  const said = document.querySelectorAll(
+    '[data-uni-live-announcer] [aria-live="assertive"] > *',
+  );
+  expect(said).toHaveLength(0);
+});
+
+it('fields that nobody controls are all done in one task', async () => {
+  const page = await loadingPage(
+    `<form>${text()}${text().replace('"field"', '"other"')}</form>`,
+  );
+  const order: string[] = [];
+  page.host.addEventListener('valuechange', () => {
+    order.push('change');
+    setTimeout(() => order.push('task'));
+  });
+  await page.restore(() => {
+    for (const input of page.host.querySelectorAll('input')) {
+      input.value = 'hello';
+    }
+  });
+  expect(order).toEqual(['change', 'change', 'task', 'task']);
+});
+
+it('a control that throws leaves the others alone', async () => {
+  const onError = vi.fn((event: ErrorEvent) => event.preventDefault());
+  window.addEventListener('error', onError);
+  const page = await loadingPage(
+    `<form>${text().replace('"field"', '"broken"')}${text()}</form>`,
+  );
+  const [broken, whole] = [...page.host.querySelectorAll('input')];
+  await page.restore(
+    () => (whole!.value = 'hello'),
+    () =>
+      Object.defineProperty(broken, 'value', {
+        get() {
+          throw new Error('gone');
+        },
+      }),
+  );
+  window.removeEventListener('error', onError);
+  expect(onError).toHaveBeenCalled();
+  expect(
+    (whole!.closest('uni-text-field') as unknown as Host | null)?.value,
+  ).toBe('hello');
+});
+
+it('listens to nothing in a page that nobody came back to', async () => {
   const add = vi.spyOn(window, 'addEventListener');
+  const restore = comeBack('navigate');
   document.body.innerHTML = text() + checkbox();
   await settle();
   const types = add.mock.calls.map(([type]) => type);
   add.mockRestore();
   expect(types).not.toContain('pageshow');
+  expect(types).not.toContain('DOMContentLoaded');
+  await restore(() => undefined);
 });
 
-it('a page that really loads: the text is there once it is shown', async () => {
-  const frame = document.createElement('iframe');
-  const holder = window as { startField?: (page: Document) => void };
-  const shown = new Promise<HTMLInputElement>((resolve) => {
-    // Called by the page's own script, while it is parsed.
-    holder.startField = (page) => {
-      expect(page.readyState).toBe('loading');
-      const template = document.createElement('template');
-      template.innerHTML = text();
-      // Made by this page, which has the elements' registry.
-      page.body.append(document.importNode(template.content, true));
-      const input = page.querySelector('input')!;
-      const view = page.defaultView!;
-      view.addEventListener('load', () => (input.value = 'hello'));
-      view.addEventListener('pageshow', () => resolve(input));
-    };
+it('works in a window that tells nothing about its navigation, as in jsdom', async () => {
+  const restore = comeBack();
+  vi.spyOn(performance, 'getEntriesByType').mockRestore();
+  Object.defineProperty(performance, 'getEntriesByType', {
+    value: undefined,
+    configurable: true,
   });
-  frame.srcdoc = '<body><script>parent.startField(document)</script>';
-  document.body.append(frame);
-  const input = await shown;
-  delete holder.startField;
-  await settle();
-  const host = input.closest('uni-text-field') as Host | null;
-  expect(host?.value).toBe('hello');
+  const onError = vi.fn((event: ErrorEvent) => event.preventDefault());
+  window.addEventListener('error', onError);
+  try {
+    document.body.innerHTML = text('default-value="Ann"');
+    await settle();
+    expect(document.querySelector('input')!.value).toBe('Ann');
+  } finally {
+    delete (performance as Partial<Performance>).getEntriesByType;
+    window.removeEventListener('error', onError);
+  }
+  expect(onError).not.toHaveBeenCalled();
+  await restore(() => undefined);
 });
 
 /**
  * A real Back, to controls that a script made: these elements come from the
- * outer page. Chromium puts the values back by `pageshow`, the other two leave
- * such controls alone (measured on CI, #585). For controls in the page's own
- * HTML, see `packages/react/src/restored.browser.test.tsx`.
+ * outer page. Chromium puts the values back right after `DOMContentLoaded`,
+ * the other two leave such controls alone (measured on CI, #585). For controls
+ * in the page's own HTML, see `packages/react/src/restored.browser.test.tsx`.
  */
-it('after a real Back, fields hold and send what their controls show', async () => {
+it('after a real Back, fields hold and send what their controls show, before the page has loaded', async () => {
   const holder = window as { startFields?: (page: Document) => void };
   holder.startFields = (page) => {
     const template = document.createElement('template');
@@ -349,15 +574,7 @@ it('after a real Back, fields hold and send what their controls show', async () 
       .querySelector('form')!
       .append(document.importNode(template.content, true));
   };
-  const address = (html: string) =>
-    URL.createObjectURL(new Blob([html], { type: 'text/html' }));
-  const frame = document.createElement('iframe');
-  const loaded = () =>
-    new Promise((resolve) =>
-      frame.addEventListener('load', resolve, { once: true }),
-    );
-  const fields = () => {
-    const page = frame.contentDocument!;
+  const read = (page: Document) => {
     const input = page.querySelector<HTMLInputElement>('uni-text-field input')!;
     const tick = page.querySelector<HTMLInputElement>('uni-checkbox input')!;
     const data = new FormData(page.querySelector('form')!);
@@ -372,32 +589,36 @@ it('after a real Back, fields hold and send what their controls show', async () 
       sent: [data.get('field'), data.has('tick')],
     };
   };
-  let load = loaded();
-  frame.src = address(
-    '<!doctype html><form></form><script>parent.startFields(document)</script>',
+  const { page, finishLoading } = await goBackTo(
+    '<form></form><script>parent.startFields(document)</script>',
+    async (first) => {
+      const { input, tick } = read(first);
+      input.value = 'hello';
+      input.dispatchEvent(new InputEvent('input', { bubbles: true }));
+      tick.click();
+      expect(read(first).held).toEqual(['hello', true]);
+    },
   );
-  document.body.append(frame);
-  await load;
-  await settle();
-  const { input, tick } = fields();
-  input.value = 'hello';
-  input.dispatchEvent(new InputEvent('input', { bubbles: true }));
-  tick.click();
-  expect(fields().held).toEqual(['hello', true]);
-
-  load = loaded();
-  frame.contentWindow!.location.href = address('<!doctype html><p>Next</p>');
-  await load;
-  await settle();
-  load = loaded();
-  frame.contentWindow!.history.back();
-  await load;
-  await settle();
   delete holder.startFields;
-  const after = fields();
-  if (server.browser === 'chromium') {
-    expect(after.shown).toEqual(['hello', true]);
+  expect(page.readyState).not.toBe('complete');
+  const check = () => {
+    const after = read(page);
+    if (server.browser === 'chromium') {
+      expect(after.shown).toEqual(['hello', true]);
+    }
+    expect(after.held).toEqual(after.shown);
+    expect(after.sent).toEqual(after.shown);
+  };
+  check();
+  // A hover makes the fields write their controls again.
+  for (const control of page.querySelectorAll('input')) {
+    control.dispatchEvent(
+      new PointerEvent('pointerenter', { pointerType: 'mouse' }),
+    );
+    control.focus();
   }
-  expect(after.held).toEqual(after.shown);
-  expect(after.sent).toEqual(after.shown);
+  await settle();
+  check();
+  await finishLoading();
+  check();
 });

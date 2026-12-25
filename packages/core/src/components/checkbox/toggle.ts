@@ -74,15 +74,6 @@ type ToggleContext = SetupContext<
 export interface ExternalSelection {
   isSelected(): boolean;
   setSelected(isSelected: boolean, change: ChangeOptions): void;
-  /**
-   * Takes what the browser put back in the input after the start (#583);
-   * without it, the state is written again: a parent's follows the others.
-   */
-  restore?(
-    isSelected: boolean,
-    input: HTMLInputElement,
-    writeAgain: () => void,
-  ): void;
 }
 
 /** Where the state comes from when it isn't only the props. */
@@ -250,21 +241,22 @@ export function createToggle(ctx: ToggleContext, options: ToggleOptions = {}) {
     select(input.checked, changeOf('press', undefined, input));
   });
 
-  // Put back by the browser once the page has loaded (#583).
+  // Put back by the browser after the start (#583).
   const inputElement = () =>
     partElement(ctx, 'input') as HTMLInputElement | null;
   followRestored(ctx, inputElement, {
     held: () => inputElement()?.checked ?? false,
     value: isSelected,
+    isControlled: () => !external() && props.isSelected.isControlled(),
     take: (isChecked) => {
       const input = inputElement();
       if (!input) return;
-      const selection = external();
-      if (selection && !isDisabled() && !isReadOnly()) {
-        if (!selection.restore) return writeAgain();
-        return selection.restore(isChecked, input, writeAgain);
-      }
-      if (!select(isChecked, changeOf('press', undefined, input))) {
+      // A group takes its checkboxes' in one change, and a parent's state
+      // follows the others.
+      if (
+        external() ||
+        !select(isChecked, changeOf('press', undefined, input))
+      ) {
         writeAgain();
       }
     },
@@ -332,6 +324,7 @@ export function createToggle(ctx: ToggleContext, options: ToggleOptions = {}) {
     field: labelling,
     isSelected,
     select,
+    writeAgain,
     isDisabled,
     isInert,
     isReadOnly,

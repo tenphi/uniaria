@@ -194,8 +194,8 @@ accessibility tree reads only the properties), and ARIA in HTML disallows it.
   the script loaded. In React and Vue, a click before hydration counts as a
   press: it stays, and is reported once as `selectedChange` (#518). Switch
   does the same.
-- **After Back.** Chromium puts a tick back once the page has loaded, without
-  an event, which can be after the checkbox started. It counts as a press then
+- **After Back.** Chromium puts a tick back just after the page is parsed,
+  without an event, which can be after the checkbox started. It counts as a press then
   too, reported once (#583). A parent checkbox follows the others instead.
   Switch does the same.
 

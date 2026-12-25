@@ -106,11 +106,6 @@ export const checkbox = defineBehavior({
               isSelected: () => owner.api.isSelected(value),
               setSelected: (isSelected: boolean, change: ChangeOptions) =>
                 owner.api.setSelected(value, isSelected, change),
-              restore: (
-                isSelected: boolean,
-                input: HTMLInputElement,
-                writeAgain: () => void,
-              ) => owner.api.restore(value, isSelected, input, writeAgain),
             }
           : undefined;
       },
@@ -205,6 +200,7 @@ export const checkbox = defineBehavior({
       isLocked: () => props.isDisabled() || props.isReadOnly(),
       inputId: () => ctx.ids.input,
       input: () => partElement(ctx, 'input') as HTMLInputElement | null,
+      writeAgain: toggle.writeAgain,
     };
     let unregister: (() => void) | undefined;
     const register = () => {

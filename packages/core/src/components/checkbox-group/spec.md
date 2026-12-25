@@ -236,8 +236,8 @@ controlled group asks for `defaultValue`, or without one the value it
 mounted with. As in Checkbox, the native reset runs afterwards and
 CheckboxGroup writes its checkboxes' state again.
 
-**After Back,** Chromium puts the ticks back once the page has loaded, without
-an event. The group takes them all in one change, reported once with the reason
+**After Back,** Chromium puts the ticks back just after the page is parsed,
+without an event. The group takes them all in one change, reported once with the reason
 `press` (#583).
 
 ## Owner link

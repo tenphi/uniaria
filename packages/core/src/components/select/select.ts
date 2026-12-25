@@ -64,7 +64,7 @@ import {
 } from '../field/labelling';
 import { formLink } from '../form/link';
 import type { Name } from '../form/values';
-import { keyList, keysOf } from '../listbox/keys';
+import { hasSameKeys, keyList, keysOf } from '../listbox/keys';
 import { listbox, optionTooltipSource } from '../listbox/listbox';
 import { renderedKeysChange, virtualProps } from '../listbox/virtual-list';
 import { passProps } from '../pass-props';
@@ -829,7 +829,7 @@ export const select = defineBehavior({
       };
     });
 
-    // Put back by the browser once the page has loaded (#583).
+    // Put back by the browser after the start (#583).
     const writeHidden = () => {
       const element = hiddenSelect();
       if (element) syncHiddenSelect(element);
@@ -842,12 +842,25 @@ export const select = defineBehavior({
     followRestored(ctx, hiddenSelect, {
       held: heldKeys,
       value: () => value.get(),
+      isControlled: value.isControlled,
       take: (keys) => {
         if (labelling.api.isDisabled() || labelling.api.isReadOnly()) {
           return writeHidden();
         }
+        // A value whose option hasn't loaded yet can't be in the `<select>`.
+        const current = value.get();
+        const options = collection();
+        const stay = current.filter(
+          (key) => keys.includes(key) || !options.get(key),
+        );
+        const next = isMultiple()
+          ? [...stay, ...keys.filter((key) => !current.includes(key))]
+          : keys.length > 0
+            ? keys.slice(0, 1)
+            : stay;
+        if (hasSameKeys(next, current)) return writeHidden();
         setValue(
-          isMultiple() ? keys : keys.slice(0, 1),
+          next,
           changeOf('input', undefined, hiddenSelect() ?? undefined),
         );
       },

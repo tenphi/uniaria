@@ -270,7 +270,7 @@ the slider and the window:
 - An input moved before hydration or upgrade, in the server's HTML, keeps its
   value: it is one adjustment, reported once with the reason `input` and
   committed at once (#518). One that the browser puts back after Back, once the
-  page has loaded, is the same (#583).
+  slider has started, is the same (#583).
 
 ## Styling tokens
 

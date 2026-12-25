@@ -110,6 +110,16 @@ function readNative(element: HTMLElement, kind: NativeKind): unknown {
   return (element as HTMLInputElement).value;
 }
 
+/** What Field writes to its native control for `value`; a multiple select has its options. */
+function nativeValueOf(
+  kind: NativeKind | null,
+  value: unknown,
+): string | boolean | undefined {
+  if (kind === 'checked') return value === true;
+  if (kind !== 'value') return undefined;
+  return value === null || value === undefined ? '' : String(value);
+}
+
 /**
  * The value a native control holds when nobody has changed it: its
  * `defaultValue` or `defaultChecked`, and for a `<select>`, which has
@@ -249,20 +259,22 @@ export const field = defineBehavior({
       native.set(nativeKindOf(element));
       return () => native.set(null);
     });
+    /** Whether a multiple select's keys are the ones the value has. */
+    const isHeld = (keys: unknown): boolean => {
+      const current = props.value.get();
+      return (
+        Array.isArray(keys) &&
+        Array.isArray(current) &&
+        current.length === keys.length &&
+        current.every((item, index) => item === keys[index])
+      );
+    };
     const onNativeChange = (event: Event) => {
       const kind = native.get();
       const control = partElement(ctx, 'control');
       if (handed || !kind || !control) return;
       const value = readNative(control, kind);
-      const current = props.value.get();
-      if (
-        kind === 'multiple' &&
-        Array.isArray(current) &&
-        current.length === (value as string[]).length &&
-        current.every((item, index) => item === (value as string[])[index])
-      ) {
-        return;
-      }
+      if (isHeld(value)) return;
       props.value.set(value, changeOf('input', event, control));
     };
     // A multiple select's selection is on its options, not in a property
@@ -292,17 +304,32 @@ export const field = defineBehavior({
       resync.set(resync.get() + 1);
       select(selection());
     };
-    followRestored(ctx, () => (handed ? null : partElement(ctx, 'control')), {
+    const nativeControl = () =>
+      handed || native.get() === null ? null : partElement(ctx, 'control');
+    followRestored(ctx, nativeControl, {
       held: () => {
         const kind = native.get();
         const control = partElement(ctx, 'control');
         return kind && control ? readNative(control, kind) : null;
       },
-      value: () => (props.value.isControlled() ? props.value.get() : null),
+      // With its options: other ones make the browser choose anew, which is
+      // nobody's choice.
+      value: () => [
+        props.value.isControlled()
+          ? (nativeValueOf(native.get(), props.value.get()) ?? selection())
+          : null,
+        Array.from(
+          (nativeControl() as HTMLSelectElement | null)?.options ?? [],
+          (option) => option.value,
+        ),
+      ],
+      isControlled: props.value.isControlled,
       take: (value) => {
-        const control = partElement(ctx, 'control');
+        const control = nativeControl();
         if (value === null || !control) return;
-        props.value.set(value, changeOf('input', undefined, control));
+        if (!isDisabled() && !isReadOnly() && !isHeld(value)) {
+          props.value.set(value, changeOf('input', undefined, control));
+        }
         writeNative();
       },
       write: writeNative,
@@ -730,17 +757,15 @@ export const field = defineBehavior({
     // Field alone writes its native control while a form or the consumer
     // controls the value; otherwise the control keeps what it holds.
     const value = props.value.get();
+    const written = props.value.isControlled()
+      ? nativeValueOf(native, value)
+      : undefined;
     const properties =
-      native && props.value.isControlled()
-        ? native === 'checked'
-          ? { checked: value === true }
-          : native === 'value'
-            ? {
-                value:
-                  value === null || value === undefined ? '' : String(value),
-              }
-            : undefined
-        : undefined;
+      written === undefined
+        ? undefined
+        : typeof written === 'boolean'
+          ? { checked: written }
+          : { value: written };
     const control: DomPartProps = {
       attrs: {
         id: controlId,

@@ -212,9 +212,10 @@ and these are the only members of it consumers may call. They are
   it, so the form submits the key and `required` sees a value, as Form's
   validation does.
 
-**After Back,** Chromium selects the option again in the hidden `<select>` once
-the page has loaded, without an event. It counts as a choice, reported once
-with the reason `input` (#583). An option that isn't there by then stays lost.
+**After Back,** Chromium selects the option again in the hidden `<select>` just
+after the page is parsed, without an event. It counts as a choice, reported once
+with the reason `input` (#583). An option that isn't there by then stays lost, and a value whose
+option is still loading stays.
 
 ## Keyboard
 

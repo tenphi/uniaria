@@ -189,7 +189,7 @@ export const radio = defineBehavior({
       joinChecked();
       askPicked();
     });
-    // Picked by the browser once the page has loaded (#583). The group's
+    // Picked by the browser after the start (#583). The group's
     // value, not this radio's state, says whether a person chose since.
     const radioInput = () =>
       partElement(ctx, 'input') as HTMLInputElement | null;
@@ -197,6 +197,7 @@ export const radio = defineBehavior({
     followRestored(ctx, radioInput, {
       held: () => radioInput()?.checked ?? false,
       value: () => group()?.api.value() ?? null,
+      isControlled: () => group()?.api.isControlled() ?? false,
       take: (isChecked) => {
         const input = radioInput();
         const value = props.value();

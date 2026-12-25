@@ -106,7 +106,7 @@ import {
 } from '../field/labelling';
 import { formLink } from '../form/link';
 import type { Name } from '../form/values';
-import { keyList } from '../listbox/keys';
+import { hasSameKeys, keyList } from '../listbox/keys';
 import { renderedKeysChange, virtualProps } from '../listbox/virtual-list';
 import { passProps } from '../pass-props';
 import { popover } from '../popover/popover';
@@ -224,16 +224,6 @@ const references = (...ids: (string | undefined)[]): string | undefined =>
 
 const isSameKeys = (a: readonly string[], b: readonly string[]): boolean =>
   a.length === b.length && a.every((key, index) => key === b[index]);
-
-/**
- * The same values in any order: a controlled consumer may sort what it
- * gets, and the change still took.
- */
-const hasSameKeys = (a: readonly string[], b: readonly string[]): boolean => {
-  if (a.length !== b.length) return false;
-  const keys = new Set(a);
-  return b.every((key) => keys.has(key));
-};
 
 const isSameTags = (
   a: readonly TagFieldTag[],
@@ -994,7 +984,7 @@ export const tagField = defineBehavior({
       };
     });
 
-    // Values the browser took out again once the page has loaded (#583): it
+    // Values the browser took out again after the start (#583): it
     // knows only the options written at the start.
     const writeHidden = () => {
       const element = hiddenSelect();
@@ -1008,11 +998,13 @@ export const tagField = defineBehavior({
     followRestored(ctx, hiddenSelect, {
       held: heldKeys,
       value: values,
+      isControlled: props.value.isControlled,
       take: (keys) => {
         if (!canEdit()) return writeHidden();
-        const held = new Set(keys);
+        const left = values().filter((key) => keys.includes(key));
+        if (left.length === values().length) return writeHidden();
         setValue(
-          values().filter((key) => held.has(key)),
+          left,
           changeOf('input', undefined, hiddenSelect() ?? undefined),
         );
       },

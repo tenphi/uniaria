@@ -217,12 +217,13 @@ export const textInput = defineBehavior({
         settle();
       });
     };
-    // Put back by the browser once the page has loaded (#583).
+    // Put back by the browser after the start (#583).
     const inputElement = () =>
       partElement(ctx, 'root') as HTMLInputElement | null;
     followRestored(ctx, inputElement, {
       held: () => inputElement()?.value ?? '',
       value: text,
+      isControlled: props.value.isControlled,
       take: (restored) => {
         const element = inputElement();
         if (!element) return;

@@ -406,13 +406,21 @@ from it, since its panels show at once.
 Restored values (#583) are `followRestored` in `dom/restored.ts`, beside
 `isEdited` (`dom/edited.ts`, #518), which reads what a person did before the
 component started. After Back, Chromium puts the values of native controls
-back between `load` and `pageshow`, without an event (measured), which is
-after a module script started the page. So a component that starts before the
-page has loaded reads its control once more on `pageshow`. All of them are
-read before the first one takes anything, from one listener per window: one
-field's change makes its form write the others again, and Chromium runs a
-window's `pageshow` listeners in the order they were added, capture or not
-(measured). A value that changed since the start wins. The browser saves no
+back a few milliseconds after `DOMContentLoaded`, without an event, which is
+after a module script started the page; with an image that takes long, `load`
+comes much later. It does so only when the navigation's type is
+`back_forward`, never after a visit or a reload. So only in such a page, a
+component reads its control once more, two nested timeouts after
+`DOMContentLoaded`: the value was there in 288 of 288 Backs, slow ones
+included, and one timeout or one frame was often too early (measured, #585).
+What the component and its control hold is noted again at `DOMContentLoaded`,
+so a default that a script set before isn't a person's change. All controls
+are read before the first one takes anything: one field's change makes its
+form write the others again. They settle in the order they started, and a
+controlled one whose owner hasn't answered gets the time for a render, or the
+fields of one state object would each write over the last one's change. A value
+that changed after `DOMContentLoaded` wins. A form checks what came back
+without announcing the errors. The browser saves no
 control with `autocomplete="off"` and no hidden input (measured, #586). With a
 real Back in an iframe (measured on CI), Firefox puts the values back before
 the page's first script, which #518 covers, and only to controls in the page's

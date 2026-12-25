@@ -28,6 +28,7 @@ import {
   labellingProps,
   validityProps,
 } from '../field/labelling';
+import { followRestored } from '../../dom/restored';
 import { formLink } from '../form/link';
 import { keysOf } from '../listbox/keys';
 
@@ -56,6 +57,8 @@ export interface CheckboxMember {
   /** Its input's id, for a parent's `aria-controls`. */
   inputId(): string;
   input(): HTMLInputElement | null;
+  /** Writes its state to its input again. */
+  writeAgain(): void;
 }
 
 /** A parent checkbox's state: all, none or some of its children selected. */
@@ -187,53 +190,6 @@ export const checkboxGroup = defineBehavior({
       );
     };
 
-    /**
-     * What the browser put back in a checkbox after the start (#583). One
-     * change for them all, a task later: a controlled group answers each
-     * change on a render, so the second would undo the first.
-     */
-    interface Restored {
-      readonly isSelected: boolean;
-      readonly input: HTMLInputElement;
-      readonly writeAgain: () => void;
-    }
-    const restored = new Map<string, Restored>();
-    let restoring: ReturnType<typeof setTimeout> | undefined;
-    const restore = (
-      item: string,
-      isSelected: boolean,
-      input: HTMLInputElement,
-      writeAgain: () => void,
-    ) => {
-      restored.set(item, { isSelected, input, writeAgain });
-      restoring ??= setTimeout(() =>
-        ctx.batch(() => {
-          restoring = undefined;
-          const all = [...restored];
-          restored.clear();
-          const kept = value().filter((key) => restoredTo(all, key) !== false);
-          const added = all.flatMap(([key, each]) =>
-            each.isSelected && !kept.includes(key) ? [key] : [],
-          );
-          const next = [...kept, ...added];
-          if (!isSame(next, value())) {
-            setValue(next, changeOf('press', undefined, input));
-          }
-          // What a controlled group doesn't take goes back.
-          for (const [, each] of all) each.writeAgain();
-        }),
-      );
-    };
-    const restoredTo = (
-      all: readonly (readonly [string, Restored])[],
-      item: string,
-    ) => all.find(([key]) => key === item)?.[1].isSelected;
-    ctx.effect(() => () => {
-      clearTimeout(restoring);
-      restoring = undefined;
-      restored.clear();
-    });
-
     // Form reset goes back to the default, as TextField's does: an
     // uncontrolled group follows defaultValue again, even one set after
     // mount, and without one the checkboxes it adopted; a controlled one
@@ -310,6 +266,47 @@ export const checkboxGroup = defineBehavior({
           ),
         ),
     );
+    // Put back by the browser after the start (#583): one change for them
+    // all, since a controlled group answers each one on a render, so the
+    // second would undo the first.
+    followRestored(ctx, () => children()[0]?.input() ?? null, {
+      held: () =>
+        children().map(
+          (member) =>
+            [member.value()!, member.input()?.checked ?? false] as const,
+        ),
+      value,
+      isControlled: props.value.isControlled,
+      take: (ticks) => {
+        const locked = children()
+          .filter((member) => member.isLocked())
+          .map((member) => member.value());
+        const ticked = new Map(
+          ticks.filter(([item]) => !locked.includes(item)),
+        );
+        const current = value();
+        const kept = current.filter((item) => ticked.get(item) !== false);
+        const added = [...ticked].flatMap(([item, isTicked]) =>
+          isTicked && !kept.includes(item) ? [item] : [],
+        );
+        const next = [...kept, ...added];
+        if (
+          !isSame(next, current) &&
+          !labelling.api.isDisabled() &&
+          !labelling.api.isReadOnly()
+        ) {
+          const input = children()[0]?.input() ?? undefined;
+          setValue(next, changeOf('press', undefined, input));
+        }
+        writeMembers();
+      },
+      write: () => writeMembers(),
+    });
+    /** What a controlled group, or a locked checkbox, didn't take goes back. */
+    const writeMembers = () => {
+      for (const member of members.get()) member.writeAgain();
+    };
+
     /** The values a parent counts: `allValues`, else its checkboxes'. */
     const childValues = (): readonly string[] => {
       const all = props.allValues();
@@ -371,7 +368,6 @@ export const checkboxGroup = defineBehavior({
       isSelected: (item: string) => value().includes(item),
       setSelected,
       setValue,
-      restore,
       adopt,
       register,
       refresh,

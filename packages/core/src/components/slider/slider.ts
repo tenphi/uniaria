@@ -451,10 +451,11 @@ export const slider = defineBehavior({
         ),
       );
     });
-    // Put back by the browser once the page has loaded (#583).
+    // Put back by the browser after the start (#583).
     followRestored(ctx, () => inputElement(0), {
       held: inputNumbers,
       value: values,
+      isControlled: props.value.isControlled,
       take: (targets) => {
         // What didn't take goes back on the elements.
         if (!isLocked()) takeInputs(targets);

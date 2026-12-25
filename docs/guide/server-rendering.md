@@ -96,14 +96,26 @@ default instead, without a callback. Custom elements do the same with text and
 ticks: what a control holds when its element upgrades is its starting state.
 
 **After the Back button** the browser may load the page again and put back what a
-person had entered. Chromium does that only once the page has loaded, which can be
-after your components started. UniAria reads each native control once more then, and
-takes what it finds the same way. This holds for custom elements too.
+person had entered. Chromium does that a few milliseconds after `DOMContentLoaded`,
+when a module script has started your components already. UniAria reads each native
+control once more then, and takes what it finds the same way. This holds for custom
+elements too. What a person changes after that wins.
 
-- What changed while the page was loading wins.
-- The browser keeps nothing for a control with `autocomplete="off"` or a hidden
-  input. So a number field, a combo box, new tags of a tag field and the date fields
-  start from their default again.
+These start from their default again:
+
+- A control with `autocomplete="off"` and a hidden input, for which the browser keeps
+  nothing: a number field, a combo box, new tags of a tag field and the date fields.
+- A control that is disabled or read-only while the page loads.
+- A field that your code adds later: after a request, or behind a condition.
+- A select and a tag field on a page from the server. Their hidden `<select>` has no
+  options in the HTML.
+- In a slider with two thumbs, one that was past the other's default stops there.
+- A group of radios or checkboxes, or a [Field](../components/field.mdx) around a
+  native control, whose values came back before React or Vue started
+  ([#595](https://github.com/tenphi/uniaria/issues/595)).
+
+If a custom element's script can run after the page has loaded, write the `name` on
+its inner input too: the browser finds the control by it.
 
 One case is React's own: it writes a `<textarea>`'s `defaultValue` over the
 typed text as it hydrates, so early text survives only in a `<textarea>` that

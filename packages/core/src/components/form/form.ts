@@ -31,6 +31,7 @@ import {
 } from '../../dom';
 import type { DomPartProps } from '../../dom';
 import { afterFrame } from '../../dom/after-frame';
+import { isSettlingRestored } from '../../dom/restored';
 import { defineBehavior, event, prop } from '../../runtime';
 import { checkControl, isTextControl, requiredMessage } from './constraints';
 import { formLink } from './link';
@@ -1576,7 +1577,11 @@ export const form = defineBehavior({
       read: (path) => readPath(values.get(), path),
       write: (path, value) =>
         write(path, value, {
-          cause: 'change',
+          // Several fields can hold what Back put back: nothing announces
+          // the errors that finds (#583).
+          cause: isSettlingRestored(rootForm()?.ownerDocument.defaultView)
+            ? 'program'
+            : 'change',
           validation: 'auto',
           shouldTouch: true,
           report: 'user',
