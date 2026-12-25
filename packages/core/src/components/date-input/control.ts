@@ -51,6 +51,7 @@ import type {
   DomItemPartProps,
   DomPartProps,
 } from '../../dom';
+import { createLeave, focusedElementIn } from '../../dom/focusable';
 import type {
   ChangeOptions,
   ChangeReason,
@@ -790,6 +791,7 @@ export function setupSegments(
     }
   };
 
+  const onLeft = createLeave(ctx);
   ctx.itemEffect('segment', (key, raw) => {
     const element = raw as HTMLInputElement;
     const index = indexOf(key);
@@ -810,13 +812,19 @@ export function setupSegments(
       ctx.batch(() => onBeforeInput(index, event));
     const leave = (event: FocusEvent) =>
       ctx.batch(() => {
-        // The window lost focus: the digits typed so far go on.
-        if (isFocused(element)) return;
-        const next = event.relatedTarget as HTMLInputElement | null;
-        const isEnd = !next || !segmentElements().includes(next);
-        finish(changeOf('commit', event), isEnd);
         focusedPlace.set(null);
-        advancedTo = null;
+        // When only the window lost focus, the digits typed so far go on.
+        onLeft(
+          element,
+          () => isFocused(element),
+          () => {
+            const next = (event.relatedTarget ??
+              focusedElementIn(element)) as HTMLInputElement | null;
+            const isEnd = !next || !segmentElements().includes(next);
+            finish(changeOf('commit', event), isEnd);
+            advancedTo = null;
+          },
+        );
       });
     element.addEventListener('beforeinput', beforeInput);
     element.addEventListener('focusout', leave);

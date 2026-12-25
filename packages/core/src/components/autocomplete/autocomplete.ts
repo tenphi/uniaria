@@ -30,7 +30,7 @@ import {
   warn,
 } from '../../dom';
 import type { DomHandlers, DomItemPartProps, DomPartProps } from '../../dom';
-import { holdsFocus } from '../../dom/focusable';
+import { createLeave, holdsFocus } from '../../dom/focusable';
 import type {
   ChangeDetails,
   ChangeOptions,
@@ -707,12 +707,19 @@ export const autocomplete = defineBehavior({
     // the press that moved it acts, and inline the highlight clears. The
     // window losing focus leaves the input focused, and changes nothing
     // (Focus).
+    const leave = createLeave(ctx);
     ctx.watch(focusWithin.isFocusWithin, (isFocusWithin) => {
       ctx.emit('focusChange', isFocusWithin);
       if (isFocusWithin) return;
-      if (holdsFocus(inputElement())) return;
-      if (isPopup()) close(changeOf('blur', undefined, inputElement()));
-      else highlight(null, false);
+      const input = inputElement();
+      leave(
+        input,
+        () => holdsFocus(input),
+        () => {
+          if (isPopup()) close(changeOf('blur', undefined, input));
+          else highlight(null, false);
+        },
+      );
     });
 
     // Form reset: the text goes back to its default, or controlled without

@@ -496,7 +496,8 @@ rendered, and `valueChange` reports it. A controlled field reports
 `defaultValue`, or without one the value it started with. In a
 [Form](./form.mdx), the form holds the number under the field's `name`,
 checks `minValue`, `maxValue` and `step` when focus leaves the input, and
-writes the `name` on the hidden input. The markup's `value` is the form's
+writes the `name` on the hidden input. Switching to another window or tab isn't
+leaving it. The markup's `value` is the form's
 default as a number, read for the field's locale, and digits typed before
 the page's script ran are the user's change. See [Forms](../guide/forms.md).
 
@@ -591,7 +592,8 @@ the arrow, page, Home and End keys), `scrub` (the scrub area, including a
 canceled scrub putting its value back), `commit` (typed text on blur or
 Enter, or a paste), `reset`, or `action` and `clear` when an
 [agent](../guide/agents.md) sets or clears it; an agent's `increment` and
-`decrement` report `step`. See [Why a value
+`decrement` report `step`. Switching to another window or tab isn't a blur: a
+half typed number stays as it is. See [Why a value
 changed](../guide/state.md#why-a-value-changed).
 
 The custom element dispatches each event on itself, bubbling, with the value

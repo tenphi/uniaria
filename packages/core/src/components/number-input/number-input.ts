@@ -64,7 +64,7 @@ import type {
   DragDetail,
   PressEvent,
 } from '../../dom';
-import { focusFromPress, holdsFocus } from '../../dom/focusable';
+import { createLeave, focusFromPress, holdsFocus } from '../../dom/focusable';
 import { onFormReset } from '../../dom/form-reset';
 import type { ChangeOptions } from '../../runtime';
 import { bindable, defineBehavior, event, prop } from '../../runtime';
@@ -459,6 +459,8 @@ export const numberInput = defineBehavior({
       const current = draft.get();
       if (current !== undefined) commit(current, changeOf('commit', event));
     };
+
+    const leave = createLeave(ctx);
 
     const stepBy = (direction: Direction, size: number, event: unknown) => {
       if (!canStep(direction)) return false;
@@ -1008,7 +1010,12 @@ export const numberInput = defineBehavior({
         paste: onPaste,
         // Not when the window lost focus: the typing goes on.
         focusout: (event) => {
-          if (!holdsFocus(event.target as Element)) commitDraft(event);
+          const input = event.target as Element;
+          leave(
+            input,
+            () => holdsFocus(input),
+            () => commitDraft(event),
+          );
         },
         compositionstart: onCompositionStart,
         compositionend: onCompositionEnd,

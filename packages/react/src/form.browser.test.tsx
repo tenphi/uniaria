@@ -202,16 +202,28 @@ function Team({
   );
 }
 
-function People() {
+function People({
+  hasAutofocus = false,
+  isRequired = false,
+}: {
+  readonly hasAutofocus?: boolean;
+  readonly isRequired?: boolean;
+}) {
   const field = useTagField({
     name: 'people',
+    isRequired,
+    validationTrigger: 'blur',
     allowsCustomValue: true,
     shouldCommitOnBlur: true,
   });
   return (
     <div {...field.parts.root}>
       <label {...field.parts.label}>People</label>
-      <input {...field.parts.input} id="people" />
+      <input
+        {...field.parts.input}
+        id="people"
+        {...(hasAutofocus ? { 'data-autofocus': '' } : {})}
+      />
     </div>
   );
 }
@@ -264,4 +276,49 @@ it('checks no field focus passes, and one it stops at only once it is left', asy
   expect(kept.opened().field('email')?.isTouched).toBe(false);
   await keyboard.press('Tab');
   await expect.poll(() => kept.opened().field('email')?.status).toBe('invalid');
+});
+
+it('leaves the field a dialog gave its first focus when a second one opens over it', async () => {
+  let opened!: Opened;
+  function Stacked() {
+    const team = useForm({});
+    const first = useDialog({});
+    const second = useDialog({});
+    let isFirstOpen = false;
+    opened = {
+      open: () => {
+        (isFirstOpen ? second : first).actions.open();
+        isFirstOpen = true;
+      },
+      values: () => team.instance.getState().values,
+      field: (name) => team.instance.getState().fields[name],
+    };
+    return (
+      <OwnerProvider owner={team}>
+        <form {...team.parts.root}>
+          <dialog {...first.parts.root} aria-label="Invite">
+            <People hasAutofocus isRequired />
+          </dialog>
+          <dialog {...second.parts.root} aria-label="Session">
+            <button type="button">Stay</button>
+          </dialog>
+        </form>
+      </OwnerProvider>
+    );
+  }
+  for (const text of ['ada', '']) {
+    const container = mount(<Stacked />);
+    const people = await find<HTMLInputElement>(container, '#people');
+    opened.open();
+    await expect.poll(() => document.activeElement).toBe(people);
+    for (const key of text) await keyboard.press(key);
+    opened.open();
+    await expect.poll(() => document.activeElement).not.toBe(people);
+    await expect
+      .poll(() => opened.field('people')?.status)
+      .toBe(text ? 'valid' : 'invalid');
+    expect(opened.values()).toEqual(text ? { people: ['ada'] } : {});
+    root!.unmount();
+    document.body.replaceChildren();
+  }
 });

@@ -1,11 +1,11 @@
 import { afterEach, describe, expect, it } from 'vitest';
 
 import {
+  createLeave,
   firstFocusable,
   focusableWalker,
   holdsFocus,
   isFocusable,
-  isFocusSettling,
   isTabbable,
   lastFocusable,
   passingFocus,
@@ -172,35 +172,120 @@ describe('holdsFocus', () => {
   });
 });
 
-it('knows that focus is on its way to its first place, also if that throws', () => {
-  expect(isFocusSettling(document)).toBe(false);
-  settleFocus(document, () => expect(isFocusSettling(document)).toBe(true));
-  expect(() =>
-    settleFocus(document, () => {
-      throw new Error('no dialog');
-    }),
-  ).toThrow('no dialog');
-  expect(isFocusSettling(document)).toBe(false);
-});
+describe('createLeave', () => {
+  /** An input that leaves through `createLeave()`, and what it did. */
+  function field() {
+    const root = render('<input id="input" /><button id="other">B</button>');
+    const input = root.querySelector<HTMLElement>('#input')!;
+    let stop: (() => void) | void;
+    const leave = createLeave({
+      effect: (run) => void (stop = run()),
+      batch: (run) => run(),
+    });
+    let left = 0;
+    input.addEventListener('focusout', () =>
+      leave(
+        input,
+        () => holdsFocus(input),
+        () => left++,
+      ),
+    );
+    input.focus();
+    return {
+      input,
+      left: () => left,
+      stop: () => stop?.(),
+      /** Only the window loses focus: the browser tells the input. */
+      goAway: () =>
+        input.dispatchEvent(new FocusEvent('focusout', { bubbles: true })),
+      comeBack: () => window.dispatchEvent(new FocusEvent('focus')),
+      /** A script moves focus while the window is away: no event. */
+      moveSilently: () => {
+        const silence = (event: Event) => event.stopImmediatePropagation();
+        window.addEventListener('focusout', silence, true);
+        root.querySelector<HTMLElement>('#other')!.focus();
+        window.removeEventListener('focusout', silence, true);
+      },
+    };
+  }
 
-it('goes on settling after a layer that opened inside another', () => {
-  settleFocus(document, () => {
-    settleFocus(document, () => undefined);
-    expect(isFocusSettling(document)).toBe(true);
+  it('leaves at once as focus moves on', () => {
+    const { input, left } = field();
+    input.blur();
+    expect(left()).toBe(1);
   });
-  expect(isFocusSettling(document)).toBe(false);
+
+  it('leaves nothing as the person goes away and comes back', () => {
+    const { input, left, goAway, comeBack } = field();
+    goAway();
+    comeBack();
+    expect(left()).toBe(0);
+    // And only once as they leave it then.
+    input.blur();
+    comeBack();
+    expect(left()).toBe(1);
+  });
+
+  it('leaves once the window is back, when a script moved focus', () => {
+    const { left, goAway, moveSilently, comeBack } = field();
+    goAway();
+    moveSilently();
+    expect(left()).toBe(0);
+    comeBack();
+    comeBack();
+    expect(left()).toBe(1);
+  });
+
+  it('forgets an element that left the page, and a stopped component', () => {
+    const removed = field();
+    removed.goAway();
+    removed.moveSilently();
+    removed.input.remove();
+    removed.comeBack();
+    expect(removed.left()).toBe(0);
+    const stopped = field();
+    stopped.goAway();
+    stopped.moveSilently();
+    stopped.stop();
+    stopped.comeBack();
+    expect(stopped.left()).toBe(0);
+  });
 });
 
-it('takes focus as passing only when it came and went while it settles', () => {
-  const focus = passingFocus(() => document);
-  // The person was here before the layer opened.
-  focus.arrive();
-  settleFocus(document, () => expect(focus.isPassing()).toBe(false));
-  // The layer passes it.
-  settleFocus(document, () => {
+describe('passingFocus', () => {
+  it('takes focus as passing only when it came and went in one opening', () => {
+    const focus = passingFocus(() => document);
+    // The person was here before the layer opened.
     focus.arrive();
-    expect(focus.isPassing()).toBe(true);
+    settleFocus(document, () => expect(focus.isPassing()).toBe(false));
+    // The layer passes it.
+    settleFocus(document, () => {
+      focus.arrive();
+      expect(focus.isPassing()).toBe(true);
+    });
+    // The layer gave it focus: the person leaves it later, or another layer
+    // opens over it.
+    expect(focus.isPassing()).toBe(false);
+    settleFocus(document, () => expect(focus.isPassing()).toBe(false));
   });
-  // The layer gave it focus, and the person leaves it later.
-  expect(focus.isPassing()).toBe(false);
+
+  it('takes a layer that opens inside another as the same opening', () => {
+    const focus = passingFocus(() => document);
+    settleFocus(document, () => {
+      settleFocus(document, () => focus.arrive());
+      expect(focus.isPassing()).toBe(true);
+    });
+    expect(focus.isPassing()).toBe(false);
+  });
+
+  it('ends with the opening, also when that throws', () => {
+    const focus = passingFocus(() => document);
+    expect(() =>
+      settleFocus(document, () => {
+        focus.arrive();
+        throw new Error('no dialog');
+      }),
+    ).toThrow('no dialog');
+    expect(focus.isPassing()).toBe(false);
+  });
 });

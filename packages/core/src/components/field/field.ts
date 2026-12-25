@@ -27,7 +27,7 @@ import {
   warn,
 } from '../../dom';
 import type { DomPartProps } from '../../dom';
-import { holdsFocus, passingFocus } from '../../dom/focusable';
+import { createLeave, holdsFocus, passingFocus } from '../../dom/focusable';
 import type { Bindable, Linked } from '../../runtime';
 import { bindable, defineBehavior, prop } from '../../runtime';
 import type { ControlKind } from '../form/constraints';
@@ -495,12 +495,16 @@ export const field = defineBehavior({
         (partElement(ctx, 'control') ?? partElement(ctx, 'root'))
           ?.ownerDocument,
     );
+    const leave = createLeave(ctx);
     ctx.watch(isFocusWithin, (isIn) => {
       if (isIn) return passing.arrive();
       if (!registered || passing.isPassing()) return;
       const control = partElement(ctx, 'control');
-      if (handed?.holdsFocus?.() ?? holdsFocus(control)) return;
-      bound()?.api.blurred(registered.key);
+      leave(
+        control ?? partElement(ctx, 'root'),
+        () => handed?.holdsFocus?.() ?? holdsFocus(control),
+        () => registered && bound()?.api.blurred(registered.key),
+      );
     });
 
     // A new error is announced as Cube UI Kit's `role="alert"` would read

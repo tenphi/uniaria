@@ -76,7 +76,7 @@ import type {
   DomPartProps,
   PositionArea,
 } from '../../dom';
-import { passingFocus } from '../../dom/focusable';
+import { createLeave, passingFocus } from '../../dom/focusable';
 import { onFormReset } from '../../dom/form-reset';
 import { createPendingCommit } from '../../dom/pending-commit';
 import type {
@@ -1747,22 +1747,24 @@ export const tagField = defineBehavior({
     // focus adds nothing: it is still inside, on the input or a tag. Nor does
     // focus that only passes as a dialog opens.
     const passing = passingFocus(() => inputElement()?.ownerDocument);
+    const leave = createLeave(ctx);
+    const onLeave = () => {
+      if (text().trim() !== '' && props.shouldCommitOnBlur()) {
+        commitText(changeOf('commit', undefined, inputElement()), {
+          isLeaving: true,
+        });
+      }
+      // Nothing left in the input, once the text was added: a refused
+      // duplicate, which leaves it, doesn't leave an empty field invalid
+      // (Refusals).
+      if (text().trim() === '' || refusal.get()?.reason === 'duplicate') {
+        refusal.set(null);
+      }
+    };
     const onFocusChange = (isFocusWithin: boolean) => {
       if (isFocusWithin) passing.arrive();
-      const isLeft =
-        !isFocusWithin && !focusWithin.holdsFocus() && !passing.isPassing();
-      if (isLeft) {
-        if (text().trim() !== '' && props.shouldCommitOnBlur()) {
-          commitText(changeOf('commit', undefined, inputElement()), {
-            isLeaving: true,
-          });
-        }
-        // Nothing left in the input, once the text was added: a refused
-        // duplicate, which leaves it, doesn't leave an empty field invalid
-        // (Refusals).
-        if (text().trim() === '' || refusal.get()?.reason === 'duplicate') {
-          refusal.set(null);
-        }
+      else if (!passing.isPassing()) {
+        leave(inputElement(), focusWithin.holdsFocus, onLeave);
       }
       ctx.emit('focusChange', isFocusWithin);
     };

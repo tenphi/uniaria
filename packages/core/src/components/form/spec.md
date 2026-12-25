@@ -217,11 +217,14 @@ its control out, as HTML does.
   its text by then.
   Focus the person didn't move leaves no field (decided by the coordinating
   session, delegated by @tenphi on 2026-12-24;
-  [#588](https://github.com/tenphi/uniaria/issues/588)): when only the window or
-  tab loses focus, the field still holds the focused element and gets it back;
-  and a dialog that opens may pass its first field on the way to its first focus.
-  Neither checks, touches or commits anything. The field the person was in as the
-  dialog opened is left as always: it commits and is checked.
+  [#588](https://github.com/tenphi/uniaria/issues/588)). Neither of these
+  checks, touches or commits anything:
+  - **Only the window or tab loses focus.** The field still holds the focused
+    element and gets it back. A script may move focus meanwhile, and browsers
+    fire no event then: the field is left as the window gets focus back.
+  - **A dialog that opens passes its first field** on the way to its first
+    focus. Focus came and went in that same opening. The field the person was
+    in as the dialog opened is left as always: it commits and is checked.
 - **Listbox and Autocomplete** don't bind. The composition spec makes them
   controls, and a list has no form value (composition spec, Who resets a
   form value); a Select or a Combobox is the field around them.

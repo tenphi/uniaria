@@ -23,7 +23,7 @@ import {
   warn,
 } from '../../dom';
 import type { DomHandlers, DomPartProps, PositionArea } from '../../dom';
-import { holdsFocus, passingFocus } from '../../dom/focusable';
+import { createLeave, holdsFocus, passingFocus } from '../../dom/focusable';
 import { onFormReset } from '../../dom/form-reset';
 import type { ChangeDetails, ChangeOptions, PartProps } from '../../runtime';
 import { bindable, defineBehavior, event, prop } from '../../runtime';
@@ -468,12 +468,17 @@ export const combobox = defineBehavior({
     // input focused, and settles nothing (Focus); nor does focus that only
     // passes as a dialog opens.
     const passing = passingFocus(() => inputElement()?.ownerDocument);
+    const leave = createLeave(ctx);
     const onFocusChange = (isFocusWithin: boolean) => {
       ctx.emit('focusChange', isFocusWithin);
       if (isFocusWithin) return passing.arrive();
       const input = inputElement();
-      if (holdsFocus(input) || passing.isPassing()) return;
-      settle(changeOf('blur', undefined, input));
+      if (passing.isPassing()) return;
+      leave(
+        input,
+        () => holdsFocus(input),
+        () => settle(changeOf('blur', undefined, input)),
+      );
     };
 
     // Typed and left before the page hydrated: no blur settles it.
