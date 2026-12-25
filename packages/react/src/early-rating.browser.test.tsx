@@ -198,6 +198,37 @@ describe.each(Object.entries(ways))('a star picked %s', (_way, show) => {
   });
 });
 
+// A mouse that rests there, focus or a render makes the rating write its old
+// value over the star before it is read (seen on CI's WebKit).
+it.each<[string, Props, number[]]>([
+  ['no rating yet', {}, [2]],
+  ['a default', { defaultValue: 3 }, [2]],
+  ['an owner that refuses', { value: 1 }, [1]],
+])('a star after Back outlasts a hover: %s', async (_name, props, stars) => {
+  const onValueChange = vi.fn();
+  const restore = comeBack();
+  document.body.append(container);
+  root = createRoot(container);
+  root.render(<Stars {...props} onValueChange={onValueChange} />);
+  await wait();
+  await restore(
+    () => (radio(2).checked = true),
+    () => {
+      radio(1).dispatchEvent(
+        new PointerEvent('pointerover', {
+          bubbles: true,
+          pointerType: 'mouse',
+        }),
+      );
+      // The rating has written its own value again.
+      expect(checked()).not.toEqual([2]);
+    },
+  );
+  await wait();
+  expect(onValueChange.mock.calls.map(([next]) => next)).toEqual([2]);
+  expect(checked()).toEqual(stars);
+});
+
 it('a star picked early is asked for once, however often the page is hidden', async () => {
   const onValueChange = vi.fn();
   let show!: (isShown: boolean) => void;

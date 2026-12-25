@@ -103,6 +103,11 @@ export interface FieldBinding<T> {
    * only the window lost focus; whether its control does by default.
    */
   readonly holdsFocus?: () => boolean;
+  /**
+   * Takes what is still being typed as the value, as leaving the field does:
+   * a submit by code sends what is on screen.
+   */
+  readonly settle?: () => void;
   /** Whether it may bind now: never inside a group, which binds instead. */
   readonly isBindable?: () => boolean;
   /** What a failed submit focuses; the control by default. */
