@@ -10,6 +10,7 @@ import { cdp, page, server, userEvent } from 'vitest/browser';
 import { createAgent } from '@uniaria/core/agent';
 
 import './button';
+import './dialog';
 import './form';
 import './one-time-code-field';
 import type { UniOneTimeCodeFieldElement } from './one-time-code-field';
@@ -839,6 +840,48 @@ describe('submitting by itself', () => {
     edit(input, '48291', { inputType: 'deleteContentBackward' });
     edit(input, '482915');
     await expect.poll(() => calls).toEqual(['111222', '482915']);
+  });
+});
+
+describe('focus that no person moved, in a Form', () => {
+  const statusOf = () => {
+    const { errors, isTouched } = document
+      .querySelector('uni-form')!
+      .instance.getState().fields.code!;
+    return { errors, isTouched };
+  };
+
+  it('keeps half a code unchecked while another window is in front', async () => {
+    document.body.innerHTML = `<uni-form><form data-uni="form" novalidate>${field()}<button>Send</button></form></uni-form>`;
+    await wait();
+    const input = document.querySelector('input')!;
+    input.focus();
+    edit(input, '482');
+    // The field stays the active element all the while.
+    input.dispatchEvent(new FocusEvent('blur'));
+    input.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+    await wait(200);
+    expect(input.value).toBe('482');
+    expect(statusOf().errors).toEqual([]);
+    input.dispatchEvent(new FocusEvent('focus'));
+    input.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+    edit(input, '4829');
+    expect(input.value).toBe('4829');
+    document.querySelector('button')!.focus();
+    await expect.poll(() => statusOf().errors).toHaveLength(1);
+  });
+
+  it('shows no error as a dialog opens on it', async () => {
+    document.body.innerHTML = `<uni-form><form data-uni="form" novalidate>
+      <uni-dialog>
+        <button type="button" data-uni-part="dialog-trigger">Open</button>
+        <dialog data-uni="dialog" aria-label="Verify">${field('required')}</dialog>
+      </uni-dialog></form></uni-form>`;
+    await wait();
+    await userEvent.click(page.getByRole('button', { name: 'Open' }));
+    await expect.poll(() => document.querySelector('dialog')!.open).toBe(true);
+    await wait(200);
+    expect(statusOf()).toEqual({ errors: [], isTouched: false });
   });
 });
 
