@@ -122,6 +122,27 @@ describe('files that are there first', () => {
     expect(said()).toBe('');
   });
 
+  it('put back are kept, whatever happens before they are read', async () => {
+    const restore = comeBack();
+    const { host, input, events } = show(field());
+    await wait();
+    await restore(
+      () => put(input, file('a.txt')),
+      () => {
+        part(host, 'Trigger').dispatchEvent(
+          new PointerEvent('pointerenter', { pointerType: 'mouse' }),
+        );
+        input.focus();
+        host.isRequired = true;
+        // As a write of the old value would.
+        input.value = '';
+      },
+    );
+    expect(names(host.value)).toEqual(['a.txt']);
+    expect(names(input.files)).toEqual(['a.txt']);
+    expect(events).toEqual(['value a.txt input']);
+  });
+
   it('moving the element takes nothing twice', async () => {
     const { host, input, events } = show(field(), (native) =>
       put(native, file('a.txt')),
