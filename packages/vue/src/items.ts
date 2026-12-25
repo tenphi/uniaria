@@ -6,7 +6,6 @@
  */
 
 import type { AnyDefinition, PartProps } from '@uniaria/core';
-import { refreshStyles } from '@uniaria/core/dom';
 
 import { liveDefaults, toVueAttrs, vueEventName } from './props';
 import type {
@@ -17,12 +16,6 @@ import type {
 } from './use-instance';
 import { queueAttaching, toElement } from './use-instance';
 
-interface ItemCache {
-  readonly ref: (target: unknown) => void;
-  defaults?: Readonly<Record<string, unknown>>;
-  rendered?: { readonly props: PartProps; readonly vue: VuePartProps };
-}
-
 /** What a component with items keeps for them. */
 export interface ItemState {
   /** Per item part and event type; the key comes from the element. */
@@ -31,7 +24,14 @@ export interface ItemState {
    * Per item part and key: its ref, its live defaults from its first
    * render, and the props it last rendered.
    */
-  readonly cache: Map<string, ItemCache>;
+  readonly cache: Map<
+    string,
+    {
+      readonly ref: (target: unknown) => void;
+      defaults?: Readonly<Record<string, unknown>>;
+      rendered?: { readonly props: PartProps; readonly vue: VuePartProps };
+    }
+  >;
   /**
    * Items rendered since the last post-patch sync, by part and key, with
    * the store's version they rendered at; an item that unmounts leaves.
@@ -63,9 +63,6 @@ function createGetItemProps(
     items.rendered.set(id, instance.getSnapshot());
     let item = items.cache.get(id);
     if (!item) {
-      // Not from the cache: as another element takes its place, the old one's
-      // detach may have deleted it.
-      let own: ItemCache;
       const ref = (target: unknown) => {
         const current = internal();
         const element = toElement(target);
@@ -75,8 +72,7 @@ function createGetItemProps(
           part,
           key,
           element,
-          rendered: own.rendered?.props,
-          refresh: refreshStyles,
+          rendered: entry?.rendered?.props,
         });
         // An item that unmounts takes its cache with it; a remount gets a
         // new ref, and the old one's detach leaves the new one's alone. Its
@@ -87,7 +83,7 @@ function createGetItemProps(
           rendered.delete(id);
         }
       };
-      item = own = { ref };
+      item = { ref };
       items.cache.set(id, item);
     }
     if (item.rendered?.props === props) return item.rendered.vue;

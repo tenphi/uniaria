@@ -7,7 +7,14 @@
 import { defineBehavior } from '@uniaria/core';
 import { createReorder } from '@uniaria/core/dom';
 import { keyboard, pointer, releaseInput } from '@uniaria/testing/browser';
-import { StrictMode, Suspense, useState } from 'react';
+import {
+  Fragment,
+  StrictMode,
+  Suspense,
+  memo,
+  startTransition,
+  useState,
+} from 'react';
 import type { CSSProperties, ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
@@ -387,3 +394,113 @@ describe.each(MODES)(
     });
   },
 );
+
+// Without StrictMode, whose second attach hides all of this.
+describe('a child that renders older props than its owner', () => {
+  const panels = (keys: readonly string[]) => keys.map((key) => ({ key }));
+  let swap: Record<string, () => void> = {};
+  /** Keeps the props it first had, as a `memo` with its own comparator. */
+  const Kept = memo(
+    function Kept({ name, props }: { name: string; props: object }) {
+      const [Tag, setTag] = useState<'div' | 'section'>('div');
+      swap[name] = () => flushSync(() => setTag('section'));
+      return <Tag {...props} />;
+    },
+    (before, after) => before.name === after.name,
+  );
+  const grow = (key: string) => Number(findPanel(key).style.flexGrow);
+  const value = (key: string) =>
+    Number(find(`[aria-label="${key}"]`).getAttribute('aria-valuenow'));
+  beforeEach(() => {
+    swap = {};
+  });
+
+  function Two({ children }: { turn?: number; children?: ReactNode }) {
+    const ui = useSplitter({ panels: panels(['a', 'b']) });
+    return (
+      <div {...ui.parts.root}>
+        <Kept name="a" props={ui.getItemProps('panel', 'a')} />
+        <div {...ui.getItemProps('handle', 'a')} aria-label="a" />
+        <div {...ui.getItemProps('panel', 'b')} />
+        {children}
+      </div>
+    );
+  }
+
+  it('its new element follows the handle', async () => {
+    await show(<Two />);
+    find('[aria-label="a"]').focus();
+    await press('ArrowRight', 5);
+    // The owner renders with newer props, which the child leaves out.
+    await show(<Two turn={1} />);
+    await press('ArrowRight', 5);
+    swap['a']!();
+    await settle();
+    expect(findPanel('a').tagName).toBe('SECTION');
+    expect(grow('a')).toBe(60);
+    await press('ArrowRight', 5);
+    expect([grow('a'), value('a')]).toEqual([65, 65]);
+  });
+
+  it("while a transition of the owner's waits", async () => {
+    const never = new Promise(() => undefined);
+    function Waiting(): null {
+      throw never;
+    }
+    let start!: () => void;
+    function App() {
+      const [isWaiting, setWaiting] = useState(false);
+      start = () => startTransition(() => setWaiting(true));
+      return (
+        <Suspense fallback="Loading">
+          <Two turn={Number(isWaiting)}>{isWaiting && <Waiting />}</Two>
+        </Suspense>
+      );
+    }
+    await show(<App />);
+    find('[aria-label="a"]').focus();
+    await press('ArrowRight', 10);
+    start();
+    await settle();
+    swap['a']!();
+    await settle();
+    expect(findPanel('a').tagName).toBe('SECTION');
+    expect(grow('a')).toBe(60);
+    await press('ArrowRight', 5);
+    expect([grow('a'), value('a')]).toEqual([65, 65]);
+  });
+
+  it('its element then goes to another panel, under index keys', async () => {
+    function Four({ keys }: { keys: readonly string[] }) {
+      const ui = useSplitter({ panels: panels(keys) });
+      return (
+        <div {...ui.parts.root}>
+          {keys.map((key, index) => (
+            <Fragment key={index}>
+              <Own props={ui.getItemProps('panel', key)} index={index} />
+              {index < keys.length - 1 && (
+                <div {...ui.getItemProps('handle', key)} aria-label={key} />
+              )}
+            </Fragment>
+          ))}
+        </div>
+      );
+    }
+    function Own({ props, index }: { props: object; index: number }) {
+      const [Tag, setTag] = useState<'div' | 'section'>('div');
+      swap[index] = () => flushSync(() => setTag('section'));
+      return <Tag {...props} />;
+    }
+    await show(<Four keys={['a', 'b', 'c', 'd']} />);
+    find('[aria-label="b"]').focus();
+    await press('ArrowRight', 5);
+    swap[1]!();
+    await settle();
+    expect(grow('b')).toBe(30);
+    await show(<Four keys={['a', 'c', 'b', 'd']} />);
+    expect(['a', 'b', 'c', 'd'].map(grow)).toEqual([25, 30, 20, 25]);
+    find('[aria-label="c"]').focus();
+    await press('ArrowRight', 1);
+    expect(['a', 'b', 'c', 'd'].map(grow)).toEqual([25, 29, 21, 25]);
+  });
+});

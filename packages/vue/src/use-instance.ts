@@ -18,7 +18,7 @@ import type {
   PropsOf,
 } from '@uniaria/core';
 import { createInstance, isOwnerDefinition, partRecord } from '@uniaria/core';
-import type { Binder, refreshStyles } from '@uniaria/core/dom';
+import type { Binder } from '@uniaria/core/dom';
 import { createBinder, isDevelopmentMode, warn } from '@uniaria/core/dom';
 import type { MaybeRefOrGetter } from 'vue';
 import {
@@ -78,8 +78,6 @@ interface Attaching {
   readonly key?: string;
   element: Element | null;
   rendered: PartProps | undefined;
-  /** An item part's, from `./items`. */
-  readonly refresh?: typeof refreshStyles;
 }
 
 /** What a part keeps from one render to the next, once a render read it. */
@@ -256,10 +254,7 @@ function flushAttaching<D extends AnyDefinition>(internal: Internal<D>): void {
       }
       internal.attached.set(id, element);
       if (key === undefined) internal.binder.attach(part, element);
-      else {
-        entry.refresh!(instance as never, part, key, element, entry.rendered);
-        internal.binder.attachItem(part, key, element);
-      }
+      else internal.binder.attachItem(part, key, element);
     }
   });
   if (isDevelopmentMode && internal.isStarted) reportOverridden(internal);
@@ -283,7 +278,12 @@ export function queueAttaching<D extends AnyDefinition>(
     pending.rendered = entry.rendered;
     return;
   }
-  if (internal.attached.get(id) === entry.element) return;
+  // An item's element may have gone to another item meanwhile, under index
+  // keys, and the binder took it from this one: it knows who has it.
+  if (entry.key !== undefined && entry.element) {
+    const held = internal.binder.itemOf(entry.element);
+    if (held?.part === entry.part && held.key === entry.key) return;
+  } else if (internal.attached.get(id) === entry.element) return;
   if (internal.attaching.size === 0) queuePostFlushCb(internal.flush);
   internal.attaching.set(id, entry);
 }

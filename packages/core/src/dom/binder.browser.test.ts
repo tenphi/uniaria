@@ -2,7 +2,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { createInstance, defineBehavior, itemId, prop } from '../runtime';
 import { createBinder } from './binder';
-import { refreshStyles } from './rendered-styles';
 import { createHostBinder } from './host-binder';
 
 const toy = defineBehavior({
@@ -1057,44 +1056,6 @@ describe('createBinder with item parts', () => {
     ]);
     expect(instance.itemElement('row', 'a')).toBe(second);
     expect(instance.itemElement('row', 'b')).toBe(first);
-    binder.stop();
-    instance.stop();
-  });
-
-  it('brings old styles up to date, and leaves the consumer theirs', () => {
-    const sized = defineBehavior({
-      name: 'sized',
-      parts: ['root'],
-      itemParts: ['row'],
-      props: { size: prop('1px') },
-      setup: (ctx) => {
-        const seen: string[] = [];
-        ctx.itemEffect('row', (_key, element) => {
-          seen.push((element as HTMLElement).style.cssText);
-        });
-        ctx.watch(ctx.props.size, () => ctx.invalidateItems());
-        return { seen };
-      },
-      expose: ({ api }) => ({ seen: api.seen }),
-      connect: () => ({ root: { attrs: {} } }),
-      // No style, as Splitter answers for an element it hasn't read.
-      connectItem: ({ props }) => ({
-        attrs: {},
-        yieldedStyle: { width: props.size(), height: props.size() },
-      }),
-    });
-    const { row } = setupRows(['a']);
-    const instance = createInstance(sized);
-    const binder = createBinder(instance);
-    instance.start();
-    binder.start();
-    const rendered = instance.connectItem('row', 'a');
-    instance.setProps({ size: '2px' });
-    instance.sync();
-    row('a').style.cssText = 'width: 1px; height: 7px';
-    refreshStyles(instance, 'row', 'a', row('a'), rendered);
-    binder.attachItem('row', 'a', row('a'));
-    expect(instance.getState().seen).toEqual(['width: 2px; height: 7px;']);
     binder.stop();
     instance.stop();
   });

@@ -612,4 +612,35 @@ describe.each(MODES)("the consumer's inline style%s", (_mode, wrap) => {
     }
     expect(errors).not.toHaveBeenCalled();
   });
+
+  it.each([
+    ['0 0 120px', 120],
+    ['none', 90],
+  ] as const)(
+    'flex: %s on a panel with a size in pixels',
+    async (flex, size) => {
+      function Fixed({ turn }: { readonly turn: number }) {
+        const split = useSplitter({
+          panels: [{ key: 'a', defaultSize: '200px' }, { key: 'b' }],
+        });
+        const panel = split.getItemProps('panel', 'a');
+        return (
+          <div {...split.parts.root} title={String(turn)}>
+            <div {...panel} style={{ ...(panel.style as CSSProperties), flex }}>
+              <div style={{ width: 90 }} />
+            </div>
+            <div {...split.getItemProps('handle', 'a')} aria-label="a" />
+            <div {...split.getItemProps('panel', 'b')} />
+          </div>
+        );
+      }
+      for (let turn = 0; turn < 3; turn++) {
+        await render(wrap(<Fixed turn={turn} />));
+        expect(findPanel('a').offsetWidth, `turn ${turn}`).toBe(size);
+      }
+      find('[aria-label="a"]').focus();
+      await keyboard.press('ArrowRight');
+      expect(findPanel('a').offsetWidth, 'after a key').toBe(size);
+    },
+  );
 });

@@ -6,7 +6,7 @@
  */
 
 import type { AnyDefinition, PartProps } from '@uniaria/core';
-import { isDevelopmentMode, refreshStyles } from '@uniaria/core/dom';
+import { isDevelopmentMode } from '@uniaria/core/dom';
 import type { SyntheticEvent } from 'react';
 
 import { reactEventName } from './props';
@@ -20,12 +20,6 @@ import {
   toReactAttrs,
 } from './use-instance';
 
-interface ItemCache {
-  readonly ref: (element: Element | null) => void;
-  defaults?: Readonly<Record<string, unknown>>;
-  rendered?: { readonly props: PartProps; readonly react: ReactPartProps };
-}
-
 /** What a component with items keeps for them. */
 export interface ItemState {
   /** Per item part and event type; the key comes from the element. */
@@ -36,7 +30,14 @@ export interface ItemState {
    * Per item part and key: its ref, its live defaults from its first
    * render, and the props it last rendered.
    */
-  readonly cache: Map<string, ItemCache>;
+  readonly cache: Map<
+    string,
+    {
+      readonly ref: (element: Element | null) => void;
+      defaults?: Readonly<Record<string, unknown>>;
+      rendered?: { readonly props: PartProps; readonly react: ReactPartProps };
+    }
+  >;
   /**
    * Items rendered since the owner last committed, by part and key, with
    * the store's version they rendered at; an item that unmounts leaves.
@@ -49,13 +50,7 @@ export interface ItemState {
    */
   readonly attaching: Map<
     string,
-    {
-      readonly part: string;
-      readonly key: string;
-      element: Element | null;
-      /** What it was rendered with, maybe before the last changes. */
-      rendered: PartProps | undefined;
-    }
+    { readonly part: string; readonly key: string; element: Element | null }
   >;
 }
 
@@ -71,8 +66,7 @@ function flushAttaching(internal: Internal<AnyDefinition>): void {
   const list = Array.from(attaching.values());
   attaching.clear();
   internal.instance.batch(() => {
-    for (const { part, key, element, rendered } of list) {
-      refreshStyles(internal.instance, part, key, element, rendered);
+    for (const { part, key, element } of list) {
       internal.binder.attachItem(part, key, element);
     }
   });
@@ -105,16 +99,12 @@ function createGetItemProps(
     items.rendered.set(id, instance.getSnapshot());
     let item = items.cache.get(id);
     if (!item) {
-      // Not from the cache: as another element takes its place, the old one's
-      // detach has deleted it.
-      let own: ItemCache;
       const ref = (element: Element | null) => {
         const current = internal();
         const { cache, rendered, attaching, listeners } = itemsOf(current);
         const entry = cache.get(id);
-        const props = own.rendered?.props;
         if (isUnchecked(element, current.instance)) {
-          checkOwnership(current, part, element!, key, props);
+          checkOwnership(current, part, element!, key, entry?.rendered?.props);
         }
         let listener = listeners.get(part);
         if (!listener) {
@@ -129,16 +119,20 @@ function createGetItemProps(
           };
           listeners.set(part, listener);
         }
-        listenNatively(current, id, element, props?.on, listener);
+        listenNatively(
+          current,
+          id,
+          element,
+          entry?.rendered?.props.on,
+          listener,
+        );
         const pending = attaching.get(id);
-        if (pending) {
-          pending.element = element;
-          pending.rendered = props;
-        } else {
+        if (pending) pending.element = element;
+        else {
           if (attaching.size === 0) {
             queueMicrotask(() => flushAttaching(current));
           }
-          attaching.set(id, { part, key, element, rendered: props });
+          attaching.set(id, { part, key, element });
         }
         // An item that unmounts takes its cache with it; a remount gets a
         // new ref, and the old one's detach leaves the new one's alone. Its
@@ -151,7 +145,7 @@ function createGetItemProps(
           rendered.delete(id);
         }
       };
-      item = own = { ref };
+      item = { ref };
       items.cache.set(id, item);
     }
     if (item.rendered?.props === props) return item.rendered.react;

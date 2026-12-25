@@ -384,3 +384,29 @@ it('a panel whose own component replaces its element after a resize keeps its si
   await press(10);
   expect(panel().style.flexGrow).toBe('70');
 });
+
+it("the consumer's flex stays over a size in pixels, as the layout changes", async () => {
+  app = createApp(
+    defineComponent(() => {
+      const split = useSplitter({
+        panels: [{ key: 'a', defaultSize: '200px' }, { key: 'b' }],
+      });
+      return () =>
+        h('div', split.parts.root, [
+          h(
+            'div',
+            mergeProps(split.getItemProps('panel', 'a') as never, {
+              style: 'flex: 0 0 120px',
+            }),
+          ),
+          h('div', { ...split.getItemProps('handle', 'a'), 'aria-label': 'A' }),
+          h('div', split.getItemProps('panel', 'b')),
+        ]);
+    }),
+  );
+  app.mount(container);
+  await nextTick();
+  find('[aria-label="A"]').focus();
+  await keyboard.press('ArrowRight');
+  expect(find('[id$="-panel-a"]').offsetWidth).toBe(120);
+});

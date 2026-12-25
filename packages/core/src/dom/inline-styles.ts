@@ -10,9 +10,11 @@
  * before the binder writes to it: an instance's item and part effects run
  * in `start()`, before the binder starts, and a part attached later gets
  * nothing from the definition until it is read. A value that differs from
- * the one the definition last returned for the element is the consumer's:
- * markup a custom element found, or what React or Vue rendered after the part
- * props. The consumer's are left out of the part props from then on, so the
+ * all the definition ever returned for the target is the consumer's: markup
+ * a custom element found, or what React or Vue rendered after the part props.
+ * An old value of the definition's is still its own (#601): a child may render
+ * the props its owner gave it before the last changes, and a page may put
+ * saved markup back. The consumer's are left out of the part props from then on, so the
  * binder never writes or removes them.
  *
  * What React and Vue rendered has to stay in their style, or they clear it,
@@ -31,10 +33,15 @@ import { partEffect, partElement } from './types';
 
 type Values = Readonly<Record<string, string>>;
 
+/** Every value a target was given, by name. */
+type Given = ReadonlyMap<string, ReadonlySet<string>>;
+
 /** How to read an element's own values, and tell the consumer's apart. */
 interface Reader {
-  /** The consumer's names on `element`, where `last` was returned for it. */
-  own(element: HTMLElement, last: Values): ReadonlySet<string>;
+  /** `name` as `own()` compares it: a shorthand by its longhands. */
+  parts(element: HTMLElement, name: string, value: string): Values;
+  /** The consumer's names on `element`: what holds none of `given`. */
+  own(element: HTMLElement, given: Given): ReadonlySet<string>;
   /** Whether the consumer's `names` hold what `name` sets. */
   isOwn(
     element: HTMLElement,
@@ -52,19 +59,28 @@ const probeOf = (element: HTMLElement) =>
  * consumer's `padding` or `padding-left` both take the definition's `padding`.
  */
 const STYLES: Reader = {
-  own({ style, ownerDocument }, last) {
-    const probe = ownerDocument.createElement('div').style;
-    for (const [name, value] of Object.entries(last)) {
-      probe.setProperty(name, value);
-    }
+  parts(element, name, value) {
+    const probe = probeOf(element);
+    probe.setProperty(name, value);
+    return Object.fromEntries(
+      Array.from(probe, (each) => [each, probe.getPropertyValue(each)]),
+    );
+  },
+  own({ style }, given) {
     const names = new Set<string>();
     for (let index = 0; index < style.length; index++) {
       const name = style.item(index);
       const value = style.getPropertyValue(name);
       // Empty for a shorthand with a `var()`, which only the consumer writes.
-      if (value === '' || probe.getPropertyValue(name) !== value) {
+      if (value === '' || !given.get(name)?.has(value)) {
         names.add(name);
       }
+    }
+    // A basis of theirs with no growth is a box of a fixed size, so all of
+    // `flex` is theirs: ours has a growth of 0 too before a size in pixels is
+    // known, and while a panel is collapsed.
+    if (names.has('flex-basis') && style.flexGrow === '0') {
+      names.add('flex-grow').add('flex-shrink');
     }
     return names;
   },
@@ -81,11 +97,12 @@ const STYLES: Reader = {
 };
 
 const attributes = (watched: readonly string[]): Reader => ({
-  own: (element, last) =>
+  parts: (_element, name, value) => ({ [name]: value }),
+  own: (element, given) =>
     new Set(
       watched.filter((name) => {
         const value = element.getAttribute(name);
-        return value !== null && value !== last[name];
+        return value !== null && !given.get(name)?.has(value);
       }),
     ),
   isOwn: (_element, names, name) => names.has(name),
@@ -130,6 +147,31 @@ function createYielding(
    * rendered then is this, not what the values have become.
    */
   const returned = new Map<string, Values>();
+  /**
+   * Every value each target was given, for good: markup may bring any of them
+   * back. A drag adds one per pixel, so each is taken apart once, by the next
+   * element that is read, and until then it is in `fresh`.
+   */
+  const given = new Map<string, Map<string, Set<string>>>();
+  const fresh = new Map<string, Map<string, Set<string>>>();
+  const add = (
+    to: Map<string, Map<string, Set<string>>>,
+    target: string,
+    values: Values,
+  ) => {
+    let byName = to.get(target);
+    if (!byName) to.set(target, (byName = new Map()));
+    for (const [name, value] of Object.entries(values)) {
+      const known = byName.get(name);
+      if (known) known.add(value);
+      else byName.set(name, new Set([value]));
+    }
+  };
+  const remember = (target: string, values: Values) => {
+    returned.set(target, values);
+    add(fresh, target, values);
+  };
+
   // For good: a stopped instance (StrictMode, a hidden tree) that renders
   // still has elements it rendered before.
   let hasStarted = false;
@@ -141,7 +183,7 @@ function createYielding(
     values(target, computed) {
       const held = read.get(target);
       if (!held && hasStarted) {
-        if (!returned.has(target)) returned.set(target, computed);
+        if (!returned.has(target)) remember(target, computed);
         return undefined;
       }
       const result: Record<string, string> = {};
@@ -151,7 +193,7 @@ function createYielding(
         }
         result[name] = value;
       }
-      returned.set(target, { ...held?.yielded, ...result });
+      remember(target, { ...held?.yielded, ...result });
       return result;
     },
     yielded(target) {
@@ -162,7 +204,13 @@ function createYielding(
     attach(target, element) {
       if (read.get(target)?.element === element) return;
       const last = returned.get(target) ?? {};
-      const names = reader.own(element, last);
+      for (const [name, values] of fresh.get(target) ?? []) {
+        for (const value of values) {
+          add(given, target, reader.parts(element, name, value));
+        }
+      }
+      fresh.delete(target);
+      const names = reader.own(element, given.get(target) ?? new Map());
       let yielded: Values | undefined;
       for (const [name, value] of Object.entries(last)) {
         if (reader.isOwn(element, names, name, value)) {

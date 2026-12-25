@@ -123,6 +123,37 @@ describe('<uni-splitter>', () => {
     );
   });
 
+  it('follows its handle after its markup is put back', async () => {
+    const host = render(MARKUP);
+    await settle();
+    const press = async (times: number) => {
+      handle(host, 'files').focus();
+      for (let time = 0; time < times; time++) {
+        await keyboard.press('ArrowRight');
+      }
+    };
+    const expectLayout = (name: string) => {
+      const { layout } = host.instance.getState();
+      expect(Number(panel(host, 'files').style.flexGrow), name).toBeCloseTo(
+        layout['files']!,
+        3,
+      );
+      return layout['files']!;
+    };
+    const start = host.innerHTML;
+    await press(5);
+    const later = host.innerHTML;
+    // From the start, then a later one, then the first again.
+    for (const [index, html] of [start, later, start].entries()) {
+      await press(3);
+      host.innerHTML = html;
+      await settle();
+      const before = expectLayout(`put back ${index}`);
+      await press(2);
+      expect(expectLayout(`moved ${index}`)).toBeCloseTo(before + 2, 3);
+    }
+  });
+
   it('keeps the sizes of panels whose keys move to other elements', async () => {
     const markup = (panels: readonly (readonly [string, string])[]) =>
       `<uni-splitter><div data-uni="splitter" style="width: 600px">${panels
