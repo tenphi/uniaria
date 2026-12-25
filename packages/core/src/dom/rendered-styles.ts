@@ -24,7 +24,7 @@ export function refreshStyles(
   element: Element | null,
   rendered: PartProps | undefined,
 ): void {
-  if (!element || !rendered) return;
+  if (!element || !(rendered?.style || rendered?.yieldedStyle)) return;
   const now = instance.connectItem(part as never, key);
   if (now === rendered) return;
   const next = new Map(stylesOf(now));
