@@ -9,7 +9,10 @@
  *   arrives takes the channels of the one it answers.
  * - **Any other value starts anew,** except for the channels it doesn't have.
  * - **A step counts from the last color asked for,** so a saturation set right
- *   after a hue doesn't take the hue back while the owner is late.
+ *   after a hue doesn't take the hue back while the owner is late. Once focus
+ *   leaves (`leave()`), it counts from the value again: a color that was
+ *   refused isn't asked for twice. The list stays, so a late answer still
+ *   finds its channels.
  *
  * It asks for texts through a callback and hears of values with `arrive()`. It
  * knows no component, so a slider on its own bundles no picker.
@@ -74,6 +77,8 @@ export interface KeptColor {
    * is something to commit.
    */
   end(from: ColorStart): boolean;
+  /** Focus left: the next step counts from the value. */
+  leave(): void;
 }
 
 export function createKeptColor({
@@ -83,8 +88,11 @@ export function createKeptColor({
 }: KeptColorOptions): KeptColor {
   let shown: Entry = { text: null, color: null, channels: new Map() };
   let waiting: readonly Entry[] = [];
-  /** The last color asked for, or the one that shows. */
-  const last = () => waiting[waiting.length - 1] ?? shown;
+  /** Whether a step counts from the value, whatever was asked for. */
+  let hasLeft = false;
+  /** What a step counts from: the last color asked for, or the value. */
+  const last = () =>
+    (hasLeft ? undefined : waiting[waiting.length - 1]) ?? shown;
 
   /** A color in `format`, which says whether two values are the same one. */
   const keyOf = (color: Color | null): string | null =>
@@ -180,7 +188,10 @@ export function createKeptColor({
     }
     const previous = waiting;
     waiting = [...before, entry].slice(-MOST);
-    if (ask(entry.text, isPending)) return true;
+    if (ask(entry.text, isPending)) {
+      hasLeft = false;
+      return true;
+    }
     waiting = previous;
     return false;
   };
@@ -192,6 +203,9 @@ export function createKeptColor({
   });
 
   return {
+    leave() {
+      hasLeft = true;
+    },
     arrive(text) {
       if (text === shown.text) {
         // An owner may answer several at once and end where it was.

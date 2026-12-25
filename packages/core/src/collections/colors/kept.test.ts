@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { createKeptColor } from './kept';
+import { colorName } from './name';
 import { oklch } from './oklch.fixture';
 import { hsb, hsl, rgb } from './spaces';
 import { parseColor } from './text';
@@ -396,6 +397,43 @@ describe('alpha', () => {
     expect(move(hsb, {})).toBe(false);
     move(hsb, { brightness: 80 });
     expect(asked).toEqual(['#8252cc']);
+  });
+});
+
+describe('focus leaves', () => {
+  it('a hue that was refused is not asked for again', () => {
+    const { kept, move, asked } = setup(PURPLE, { owner: 'refuse' });
+    move(hsb, { hue: 120 });
+    move(hsb, { saturation: 90 });
+    kept.leave();
+    move(hsb, { brightness: 50 });
+    expect(asked.map((text) => colorName(text!, { isHueOnly: true }))).toEqual([
+      'green',
+      'green',
+      'purple',
+    ]);
+  });
+
+  it('a late answer still finds its channels, on a gray', () => {
+    const { kept, move, answer, at } = setup(PURPLE, { owner: 'late' });
+    move(hsb, { hue: 120 });
+    move(hsb, { saturation: 0 });
+    kept.leave();
+    answer();
+    expect(at(hsb)).toEqual([120, 0, 75]);
+  });
+
+  it('and returns: a step back to the value is still heard', () => {
+    const { kept, move, answer, asked, pendings, state } = setup(PURPLE, {
+      owner: 'late',
+    });
+    move(hsb, { brightness: 20 });
+    kept.leave();
+    expect(move(hsb, {})).toBe(true);
+    expect(asked).toEqual(['#211533', PURPLE]);
+    expect(pendings).toEqual([false, true]);
+    answer();
+    expect(state.value).toBe(PURPLE);
   });
 });
 
