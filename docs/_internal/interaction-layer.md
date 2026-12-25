@@ -53,7 +53,7 @@ the items marked for a real device or screen reader stay open.
 | 26. Preview             | Built, standalone; `createStagedPreview` in history    | `dom/preview.ts`, `history/staged-preview.ts`, their tests                                              |
 | 27. Auto-resize         | Built (2026-12-08, #362)                               | `dom/auto-resize.ts`, TextInput's browser tests; TextField conformance                                  |
 | 28. Selection indicator | Built for Tabs (2026-12-08, #362)                      | `dom/indicator.ts`, `indicator.browser.test.ts`; Tabs conformance                                       |
-| 29. Restored values     | Built (#518, #583); a real Back only in Chromium       | `dom/edited.ts`, `dom/restored.ts`; `early-input` and `restored` browser tests in the adapters          |
+| 29. Restored values     | Built (#518, #583); a real Back in every engine        | `dom/edited.ts`, `dom/restored.ts`; `early-input` and `restored` browser tests in the adapters          |
 
 Press is complete. Button's touch scenarios use real touch input, which only
 Chromium takes in the harness (DevTools `Input.dispatchTouchEvent`), so

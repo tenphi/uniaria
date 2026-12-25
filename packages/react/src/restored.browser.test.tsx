@@ -186,13 +186,20 @@ const FIELDS = ['first', 'last', 'city', 'email'] as const;
 type Values = Record<(typeof FIELDS)[number], string>;
 
 /** One state object for them all, written from the last render's. */
-function Address({ onChange }: { readonly onChange: (text: string) => void }) {
+function Address({
+  onChange,
+  held = {},
+}: {
+  readonly onChange: (text: string) => void;
+  readonly held?: { form?: Values };
+}) {
   const [form, setForm] = useState<Values>({
     first: '',
     last: '',
     city: '',
     email: '',
   });
+  held.form = form;
   return FIELDS.map((name) => (
     <Name
       key={name}
@@ -320,6 +327,102 @@ it('an owner that refuses stops nobody while the clock stands still', async () =
   now.mockRestore();
   expect(page.inputs.map((input) => input.value)).toEqual(['fixed', 'old']);
   expect(onLast).toHaveBeenCalledOnce();
+});
+
+it('a field with focus is waited for too, since its text is only a draft', async () => {
+  const held: { form?: Values } = {};
+  const page = await hydrateEarly(
+    <Address onChange={() => undefined} held={held} />,
+  );
+  // As with `autofocus`, before the values are back.
+  page.inputs[0]!.focus();
+  await page.restore(() => {
+    for (const input of page.inputs) input.value = `my ${input.name}`;
+  });
+  await settle();
+  expect(held.form).toEqual({
+    first: 'my first',
+    last: 'my last',
+    city: 'my city',
+    email: 'my email',
+  });
+});
+
+it('a text that its owner was asked for already holds nobody up', async () => {
+  const onRefused = vi.fn();
+  let took = Infinity;
+  let start = 0;
+  const page = await hydrateEarly(
+    <>
+      <Name value="fixed" onValueChange={onRefused} />
+      <Name onValueChange={() => (took = performance.now() - start)} />
+    </>,
+  );
+  const [first, last] = page.inputs;
+  await page.restore(
+    () => {
+      first!.value = 'old';
+      last!.value = 'old';
+    },
+    () => {
+      // Typed just after the values came back: a draft now.
+      first!.focus();
+      first!.value = 'new';
+      first!.dispatchEvent(new InputEvent('input', { bubbles: true }));
+      start = performance.now();
+    },
+  );
+  await settle();
+  expect(onRefused.mock.calls.map(([value]) => value)).toEqual(['new']);
+  expect(first!.value).toBe('new');
+  expect(took).toBeLessThan(60);
+});
+
+it('a press on "select all" while the group waits stays', async () => {
+  function All() {
+    const { parts } = useCheckbox({ isParent: true });
+    return (
+      <label {...parts.root}>
+        <input {...parts.input} />
+        <span {...parts.label}>All</span>
+      </label>
+    );
+  }
+  function Topics() {
+    const [value, setValue] = useState<readonly string[]>([]);
+    const group = useCheckboxGroup({ value, onValueChange: setValue });
+    return (
+      <OwnerProvider owner={group}>
+        <div {...group.parts.root}>
+          <All />
+          <Channel value="x" />
+          <Channel value="y" />
+          <Channel value="z" />
+        </div>
+      </OwnerProvider>
+    );
+  }
+  const page = await hydrateEarly(
+    <>
+      <Name value="fixed" />
+      <Topics />
+    </>,
+  );
+  const [first, all, x] = page.inputs;
+  await page.restore(
+    () => {
+      first!.value = 'old';
+      x!.checked = true;
+    },
+    () => setTimeout(() => all!.click(), 20),
+  );
+  await new Promise((resolve) => setTimeout(resolve, 200));
+  expect(page.inputs.slice(1).map((input) => input.checked)).toEqual([
+    true,
+    true,
+    true,
+    true,
+  ]);
 });
 
 it('text typed inside a group leaves its ticks alone', async () => {

@@ -222,11 +222,18 @@ export const textInput = defineBehavior({
       partElement(ctx, 'root') as HTMLInputElement | null;
     followRestored(ctx, inputElement, {
       held: () => inputElement()?.value ?? '',
-      value: text,
+      // Not the draft, which is no answer of the owner's.
+      value: () => props.value.get(),
       isControlled: props.value.isControlled,
       take: (restored) => {
         const element = inputElement();
-        if (!element || isDisabled() || props.isReadOnly()) {
+        // One on screen already was asked for, or is the owner's.
+        if (
+          !element ||
+          isDisabled() ||
+          props.isReadOnly() ||
+          restored === text()
+        ) {
           writeAgain();
           return false;
         }

@@ -855,11 +855,16 @@ export const select = defineBehavior({
         const stay = current.filter(
           (key) => keys.includes(key) || !options.get(key),
         );
+        // Nor can a person pick one that the page has disabled since.
+        const added = keys.filter(
+          (key) => !current.includes(key) && !options.get(key)?.isDisabled,
+        );
+        const picked = added.length > 0 ? added.slice(0, 1) : current;
         const next = isMultiple()
-          ? [...stay, ...keys.filter((key) => !current.includes(key))]
-          : keys.length > 0
-            ? keys.slice(0, 1)
-            : stay;
+          ? [...stay, ...added]
+          : keys.length === 0
+            ? stay
+            : picked;
         if (hasSameKeys(next, current)) {
           writeHidden();
           return false;

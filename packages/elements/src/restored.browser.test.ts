@@ -486,6 +486,40 @@ it('a single select can come back empty, but not for an option on its way', asyn
   }
 });
 
+it.each([
+  ['one', '', ['apple'], ['banana'], ['apple']],
+  [
+    'several',
+    'selection-mode="multiple"',
+    ['apple'],
+    ['banana', 'cherry'],
+    ['cherry'],
+  ],
+])(
+  'a select of %s takes no option that is disabled by now',
+  async (_name, attributes, first, held, expected) => {
+    const page = await loadingPage(
+      select(`disabled-keys='["banana"]' ${attributes}`).replace(
+        '</div></div>',
+        '<div data-element="Option" data-key="cherry">Cherry</div></div></div>',
+      ),
+    );
+    page.host.defaultValue = first;
+    await settle();
+    const hidden = page.control<HTMLSelectElement>('select');
+    await page.restore(() => {
+      for (const option of hidden.options) {
+        option.selected = held.includes(option.value);
+      }
+    });
+    expect(page.host.value).toEqual(expected);
+    expect(page.submitted()).toEqual(expected);
+    expect(page.changes).toEqual(
+      expected[0] === first[0] ? [] : [[expected, 'input']],
+    );
+  },
+);
+
 it('a locked checkbox of a group keeps its state', async () => {
   const page = await loadingPage(
     group().replace('value="mail"', 'value="mail" readonly'),
