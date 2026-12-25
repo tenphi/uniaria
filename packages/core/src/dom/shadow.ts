@@ -64,14 +64,22 @@ function childAcross(element: Element, isLast: boolean): Element | null {
   return isLast ? box.lastElementChild : box.firstElementChild;
 }
 
+const beside = (element: Element, isBackward: boolean) =>
+  isBackward ? element.previousElementSibling : element.nextElementSibling;
+
 function siblingAcross(element: Element, isBackward: boolean): Element | null {
-  const beside = element.assignedSlot?.assignedElements();
-  if (beside) {
-    return beside[beside.indexOf(element) + (isBackward ? -1 : 1)] ?? null;
+  const slot = element.assignedSlot;
+  // A slot shows its elements in their own order, unless a script assigned
+  // them. Asking for the whole list at each step would cost its square.
+  if (slot && (slot.getRootNode() as ShadowRoot).slotAssignment === 'manual') {
+    const shown = slot.assignedElements();
+    return shown[shown.indexOf(element) + (isBackward ? -1 : 1)] ?? null;
   }
-  return isBackward
-    ? element.previousElementSibling
-    : element.nextElementSibling;
+  let next = beside(element, isBackward);
+  while (slot && next && next.assignedSlot !== slot) {
+    next = beside(next, isBackward);
+  }
+  return next;
 }
 
 /**
@@ -96,8 +104,8 @@ export function stepAcross(
   }
   let current: Element | null = from;
   while (current && current !== root) {
-    const beside = siblingAcross(current, isBackward);
-    if (beside) return isBackward ? deepest(beside) : beside;
+    const sibling = siblingAcross(current, isBackward);
+    if (sibling) return isBackward ? deepest(sibling) : sibling;
     const parent: Node | null = parentAcross(current);
     current = ((parent as Partial<ShadowRoot> | null)?.host ??
       parent) as Element | null;

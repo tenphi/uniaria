@@ -169,6 +169,33 @@ it('nextTabStop goes through shadow roots and slots, both ways', () => {
   ).toBeNull();
 });
 
+it('nextTabStop follows two slots, and the order a script assigned', () => {
+  const root = render(
+    '<div id="host"><button id="b1" slot="b"></button><button id="a1"></button><button id="b2" slot="b"></button><button id="a2"></button></div>',
+  );
+  const walk = (isBackward: boolean) => {
+    const ids: string[] = [];
+    let at = nextTabStop(root, null, { isBackward });
+    for (; at; at = nextTabStop(root, at, { isBackward })) ids.push(at.id);
+    return ids;
+  };
+  const host = root.querySelector('#host')!;
+  host.attachShadow({ mode: 'open' }).innerHTML =
+    '<slot></slot><slot name="b"></slot>';
+  expect(walk(false)).toEqual(['a1', 'a2', 'b1', 'b2']);
+  expect(walk(true)).toEqual(['b2', 'b1', 'a2', 'a1']);
+
+  root.innerHTML =
+    '<div id="host"><button id="one"></button><button id="two"></button></div>';
+  const manual = root.querySelector('#host')!;
+  const slot = document.createElement('slot');
+  manual.attachShadow({ mode: 'open', slotAssignment: 'manual' }).append(slot);
+  slot.assign(...[...manual.children].reverse());
+  const shown = slot.assignedElements().map(({ id }) => id);
+  expect(walk(false)).toEqual(shown);
+  expect(walk(true)).toEqual([...shown].reverse());
+});
+
 describe('holdsFocus', () => {
   /** What `holdsFocus(root)` says while each `focusout` runs. */
   function answers(root: HTMLElement): boolean[] {
