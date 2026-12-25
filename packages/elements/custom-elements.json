@@ -5345,7 +5345,7 @@
             {
               "name": "valueschange",
               "type": { "text": "CustomEvent" },
-              "description": "Once per batch of the user's changes, a reset, or a program write that asked."
+              "description": "Once per batch of the user's changes, a reset, or a program write that asked. Also when a native `<select>` loses the option of the form's value."
             }
           ]
         }
