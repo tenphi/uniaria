@@ -12,6 +12,8 @@ import {
   h,
   mergeProps,
   nextTick,
+  KeepAlive,
+  ref,
 } from 'vue';
 import { renderToString } from 'vue/server-renderer';
 
@@ -119,6 +121,60 @@ it('goes from one star to the next with one render of what reads it', async () =
   expect(seen).toEqual([4]);
   await go(fourth!, 'pointerleave', container);
   expect(seen).toEqual([4, null]);
+  app.unmount();
+  container.remove();
+});
+
+it('shows the value of another item, kept alive, and reports nothing', async () => {
+  const ratings = ref<Record<string, number | null>>({ a: null, b: 2 });
+  const id = ref('a');
+  const isShown = ref(true);
+  const reports: unknown[] = [];
+  const Item = defineComponent({
+    props: { id: { type: String, required: true } },
+    setup(props) {
+      const rating = useRating(() => ({
+        value: ratings.value[props.id]!,
+        onValueChange: (value: number | null) => {
+          reports.push([props.id, value]);
+          ratings.value[props.id] = value;
+        },
+      }));
+      return () =>
+        h(
+          'div',
+          rating.parts.root,
+          [1, 2, 3, 4].map((star) =>
+            h('span', rating.getItemProps('star', String(star)), [
+              h('input', rating.getItemProps('input', String(star))),
+            ]),
+          ),
+        );
+    },
+  });
+  const app = createApp(
+    defineComponent(
+      () => () =>
+        h(KeepAlive, () => (isShown.value ? h(Item, { id: id.value }) : null)),
+    ),
+  );
+  const container = document.createElement('div');
+  document.body.append(container);
+  app.mount(container);
+  await nextTick();
+  container.querySelectorAll('input')[3]!.click();
+  await nextTick();
+  isShown.value = false;
+  await nextTick();
+  id.value = 'b';
+  isShown.value = true;
+  await nextTick();
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  expect(reports).toEqual([['a', 4]]);
+  expect(ratings.value).toEqual({ a: 4, b: 2 });
+  expect(
+    [...container.querySelectorAll('input')].map((input) => input.checked),
+  ).toEqual([false, true, false, false]);
   app.unmount();
   container.remove();
 });

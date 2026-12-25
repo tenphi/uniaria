@@ -30,7 +30,8 @@ export const ratingStyles = {
     position: 'relative',
     // The radios lie over the star, and under what lies over the page.
     isolation: 'isolate',
-    display: 'inline-grid',
+    // Not a star above `maxValue`.
+    display: { '': false, '!@own([hidden])': 'inline-grid' },
     placeItems: 'center',
     placeContent: 'center',
     verticalAlign: 'middle',
@@ -86,6 +87,9 @@ export const ratingStyles = {
     blockSize: '100%',
     margin: 0,
     opacity: 0,
+    // Chromium hits a native radio only in its ellipse.
+    appearance: 'none',
+    radius: 0,
   },
   Clear: {
     // eslint-disable-next-line tasty/no-style-spread -- the shared small button

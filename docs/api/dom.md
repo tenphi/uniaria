@@ -2180,7 +2180,8 @@ starts for mouse and pen only
 never starts while disabled. It ends on `pointerleave`, when the part
 becomes disabled or the instance stops, and when the pointer is over
 something outside the part without a `pointerleave` first (a part removed or
-shrunk under it).
+shrunk under it). A touch elsewhere ends it too while the mouse still rests on the
+part, until that mouse moves on.
 
 ### createItemHover
 
@@ -2202,6 +2203,9 @@ It returns `hoveredKey()`, `itemProps(key)` (the handlers and
 event may hover an item, and `setHovered(key)` hovers one, or none with
 `null`, for a list with rules of its own, such as a menu's
 [safe area](#createsafearea).
+
+A touch elsewhere ends the hover of an item that a mouse rests on. The mouse's next
+move on the item hovers it again.
 
 ### createSafeArea
 

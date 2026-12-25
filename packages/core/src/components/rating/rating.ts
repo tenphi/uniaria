@@ -99,6 +99,9 @@ const layoutOf = (key: string, step: RatingStep): Record<string, string> => ({
   'max-height': 'none',
   margin: '0px',
   opacity: '0',
+  // Chromium hits a native radio only in its ellipse, not in the corners.
+  appearance: 'none',
+  'border-radius': '0px',
 });
 
 /**
@@ -242,7 +245,10 @@ export const rating = defineBehavior({
       if (isFixed()) return false;
       if (value() === null) return true;
       isClearing = true;
-      return group.set(null, change);
+      const isTaken = group.set(null, change);
+      // Cancelled: nothing is asked for any more. An owner may still take it.
+      if (!isTaken && !props.value.isControlled()) isClearing = false;
+      return isTaken;
     };
     const clear = ctx.use(
       button,
@@ -369,29 +375,56 @@ export const rating = defineBehavior({
         radios.writeAgain();
       });
     };
+    // Each radio once: a picked one stays checked without the attribute, also
+    // in a page that is taken off and put back.
+    const seen = new WeakSet<Element>();
     ctx.itemEffect('input', (key, element) => {
       const input = element as HTMLInputElement;
       const target = `input:${key}`;
-      const isPicked = input.checked && !input.defaultChecked;
+      const isPicked =
+        !seen.has(input) && input.checked && !input.defaultChecked;
+      seen.add(input);
       if (input.defaultChecked || isPicked) adoptMarkup();
       // Picked before the instance started, in a page the server rendered,
       // or restored by the browser: asked for once, as a press (#518).
       if (isPicked && !isFixed()) select(input, key);
       join();
       styles.attach(target, input);
-      return () => styles.detach(target, input);
+      return () => {
+        styles.detach(target, input);
+        // The browser may tell nothing of it.
+        if (focusedKey.get() === key) focusedKey.set(null);
+      };
     });
 
-    // A name of the page's own on the root, which read-only replaces.
+    // The page's own `aria-label` on the root, which read-only replaces. It is
+    // read before the binder writes, and given back from then on: the binder
+    // takes away what `connect()` had before and leaves out.
     const ownName = ctx.state<string | null>(null);
-    const readName = () => {
-      if (!isReadOnly()) return;
-      const name = partElement(ctx, 'root')?.getAttribute('aria-label') ?? null;
-      // The server's, or one written for a page without scripts.
-      if (name !== null && name !== valueText()) ownName.set(name);
+    const isReplaced = ctx.state(false);
+    let written: string | null = null;
+    const rootName = () =>
+      (partElement(ctx, 'root') as HTMLElement | null)?.getAttribute(
+        'aria-label',
+      ) ?? null;
+    const readName = (name: string | null) => {
+      // Not UniAria's own text, the server's, or one for a page without scripts.
+      if (name === null || (name !== written && name !== valueText())) {
+        ownName.set(name);
+      }
     };
-    ctx.effect(readName);
-    ctx.watch(isReadOnly, readName);
+    const noteText = (text: string | null) => {
+      if (text === null) return;
+      written = text;
+      isReplaced.set(true);
+    };
+    const readOnlyText = () => (isReadOnly() ? valueText() : null);
+    ctx.effect(() => {
+      readName(rootName());
+      noteText(readOnlyText());
+    });
+    ctx.watch(rootName, readName);
+    ctx.watch(readOnlyText, noteText);
 
     /** State attributes on every part, and Field's parts. */
     const shared = () => {
@@ -474,7 +507,11 @@ export const rating = defineBehavior({
       }
       return isRadioKey(key)
         ? inputProps(key)
-        : { attrs: { type: 'radio', disabled: '', hidden: '' } };
+        : {
+            attrs: { type: 'radio', disabled: '', hidden: '' },
+            // Else it unchecks the right one as it is a radio again.
+            properties: { checked: false },
+          };
     };
 
     const attrsKey = (attrs: Readonly<Record<string, string | undefined>>) =>
@@ -534,7 +571,9 @@ export const rating = defineBehavior({
         }
         return value() === rated || group.set(rated, changeOf('action'));
       },
-      ownName: () => ownName.get() ?? undefined,
+      /** The page's `aria-label`, once read-only has replaced it. */
+      ownName: () =>
+        isReplaced.get() ? (ownName.get() ?? undefined) : undefined,
       handlers: mergeHandlers({ keydown: onKeyDown }, radios.handlers),
     };
   },
@@ -580,7 +619,7 @@ export const rating = defineBehavior({
             }
           : {
               role: 'radiogroup',
-              // Only one to put back: `undefined` would remove the page's.
+              // Not `undefined`, which would remove the page's.
               ...(ownName === undefined ? {} : { 'aria-label': ownName }),
               'aria-disabled': api.isDisabled() ? 'true' : undefined,
             }),

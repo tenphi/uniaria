@@ -134,7 +134,8 @@ stars".
 - The name is the label and the text. The inputs are hidden and disabled if you
   render them. You can leave them out.
 - An `aria-label` of the page on the root is replaced, and comes back when the rating can
-  be changed again. The docs name a rating with its label.
+  be changed again. One that the page changes meanwhile is lost: the docs name a
+  rating with its label.
 - With radios, VoiceOver stops seven times on the way through it. With an image, once
   (run 1).
 - **A disabled rating** is different: it keeps its radios, disabled, as RadioGroup.

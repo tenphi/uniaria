@@ -103,6 +103,54 @@ describe('before the element starts', () => {
   });
 });
 
+describe('a half that is none for a while', () => {
+  it('unchecks no star as it is one again', async () => {
+    document.body.innerHTML = `<form>${markup(
+      'step="0.5"',
+      stars((star) => [star - 0.5, star]),
+    )}</form>`;
+    await wait();
+    const half = document.querySelector<HTMLInputElement>('[data-key="2.5"]')!;
+    // Before the half in the page, so it is written first.
+    const first = document.querySelector<HTMLInputElement>(
+      'input[data-key="1"]',
+    )!;
+    half.click();
+    hostOf().step = 1;
+    await wait();
+    first.click();
+    hostOf().step = 0.5;
+    await wait();
+    const form = document.querySelector('form')!;
+    expect(new FormData(form).getAll('quality')).toEqual(['1']);
+  });
+});
+
+describe('a clear that the app cancelled', () => {
+  it('says nothing at a later reset', async () => {
+    document.body.innerHTML = `<form>${markup()}</form>`;
+    await wait();
+    radios()[2]!.click();
+    radios()[2]!.focus();
+    hostOf().addEventListener(
+      'valuechange',
+      (event) => event.preventDefault(),
+      {
+        once: true,
+      },
+    );
+    radios()[2]!.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Backspace', bubbles: true }),
+    );
+    await wait();
+    expect(checked()).toEqual(['3']);
+    document.querySelector('form')!.reset();
+    await wait(300);
+    expect(checked()).toEqual([]);
+    expect(document.body.textContent).not.toContain('No rating');
+  });
+});
+
 describe('in a browser that gives a pressed radio no focus', () => {
   it('a press focuses the star and still picks it', async () => {
     document.body.innerHTML = markup('default-value="4"');
@@ -150,6 +198,26 @@ describe('a mouse', () => {
     fire(first!, 'mousedown');
     fire(first!, 'mouseup');
     expect(document.activeElement).toBe(review);
+  });
+
+  it.each([
+    ['whole', '', undefined],
+    ['half', 'step="0.5"', (star: number) => [star - 0.5, star]],
+  ])('picks a %s star in its corners too', async (_name, attributes, keys) => {
+    document.body.innerHTML = `<style>[data-element="Star"] {
+      display: inline-block; width: 40px; height: 40px }</style>${markup(
+        attributes,
+        stars(keys),
+      )}`;
+    await wait();
+    for (const radio of radios()) {
+      const { left, top, right, bottom } = radio.getBoundingClientRect();
+      for (const x of [left + 1, right - 1]) {
+        for (const y of [top + 1, bottom - 1]) {
+          expect(document.elementFromPoint(x, y)).toBe(radio);
+        }
+      }
+    }
   });
 
   it('reaches what lies over the stars', async () => {
@@ -249,6 +317,15 @@ describe('the tab stop', () => {
     await untold(() => (hostOf().maxValue = 3));
     expect(stops().slice(0, 3)).toEqual(['1', '2', '3']);
     expect(document.querySelector('[data-focused]')).toBeNull();
+  });
+
+  it('is every star again once the page takes the one in focus away', async () => {
+    document.body.innerHTML = markup();
+    await wait();
+    radios()[4]!.focus();
+    await wait();
+    await untold(() => radios()[4]!.remove());
+    expect(stops()).toEqual(['1', '2', '3', '4']);
   });
 
   it.each(['isReadOnly', 'isDisabled'] as const)(
@@ -392,6 +469,35 @@ describe('a name of the page', () => {
     }
   });
 
+  it('that the page changes later stays', async () => {
+    document.body.innerHTML = markup('default-value="4"').replace(
+      'data-uni="rating"',
+      'data-uni="rating" aria-label="Food"',
+    );
+    await wait();
+    const root = document.querySelector('[data-uni="rating"]')!;
+    for (const [before, after] of [
+      ['Food', 'Drinks'],
+      ['Drinks', 'Service'],
+    ]) {
+      expect(root.getAttribute('aria-label')).toBe(before);
+      hostOf().isReadOnly = true;
+      await wait();
+      // Not once it is another star's.
+      hostOf().value = 3;
+      await wait();
+      expect(root.getAttribute('aria-label')).toBe('3 out of 5 stars');
+      hostOf().isReadOnly = false;
+      await wait();
+      expect(root.getAttribute('aria-label')).toBe(before);
+      root.setAttribute('aria-label', after!);
+      radios()[1]!.focus();
+      hostOf().value = 5;
+      await wait();
+      expect(root.getAttribute('aria-label')).toBe(after);
+    }
+  });
+
   it('is not the one an average has for a page without scripts', async () => {
     document.body.innerHTML = markup('default-value="4" readonly').replace(
       'data-uni="rating"',
@@ -423,6 +529,24 @@ describe('mounting', () => {
 });
 
 describe('an element that goes away', () => {
+  it('keeps the value it got meanwhile, whatever star was picked', async () => {
+    document.body.innerHTML = markup();
+    await wait();
+    const host = hostOf();
+    const events: unknown[] = [];
+    host.addEventListener('valuechange', (event) => {
+      events.push((event as CustomEvent).detail);
+    });
+    radios()[3]!.click();
+    host.remove();
+    await wait();
+    host.value = 2;
+    document.body.append(host);
+    await wait();
+    expect(checked()).toEqual(['2']);
+    expect(events).toEqual([4]);
+  });
+
   it('is the same once it is back', async () => {
     document.body.innerHTML = markup('default-value="2"');
     const host = hostOf();

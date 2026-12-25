@@ -167,3 +167,44 @@ it('has no focused star once it is read-only', async () => {
   expect(container.querySelector('[role="img"]')).not.toBeNull();
   await end();
 });
+
+it.each(['before', 'after'])(
+  'has the name of the page again, written %s the parts',
+  async (place) => {
+    function Named({ isDone, name }: { isDone: boolean; name: string }) {
+      const rating = useRating({ defaultValue: 2, isReadOnly: isDone });
+      const own = { 'aria-label': name };
+      return (
+        <div
+          {...(place === 'before' ? own : {})}
+          {...rating.parts.root}
+          {...(place === 'after' && !isDone ? own : {})}
+        >
+          {[1, 2, 3].map((star) => (
+            <span key={star} {...rating.getItemProps('star', String(star))}>
+              <input {...rating.getItemProps('input', String(star))} />
+            </span>
+          ))}
+        </div>
+      );
+    }
+    const container = document.createElement('div');
+    document.body.append(container);
+    const root = createRoot(container);
+    const label = async (isDone: boolean, name: string) => {
+      await act(async () => root.render(<Named isDone={isDone} name={name} />));
+      return container.firstElementChild!.getAttribute('aria-label');
+    };
+    expect(await label(true, 'Food')).toBe(
+      '2 out of 3 stars'.replace('3', '5'),
+    );
+    expect(await label(false, 'Food')).toBe('Food');
+    expect(await label(true, 'Food')).toBe('2 out of 5 stars');
+    expect(await label(false, 'Food')).toBe('Food');
+    if (place === 'after') {
+      expect(await label(false, 'Drinks')).toBe('Drinks');
+    }
+    await act(async () => root.unmount());
+    container.remove();
+  },
+);
