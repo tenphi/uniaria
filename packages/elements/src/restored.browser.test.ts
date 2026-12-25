@@ -950,3 +950,22 @@ it('text typed after a hover wins over what came back', async () => {
   expect(input.value).toBe('new');
   expect(page.changes).toEqual([['new', 'input']]);
 });
+
+it('a radio that joins checked takes nothing from the one that came back', async () => {
+  const page = await loadingPage(radios());
+  page.host.defaultValue = 'free';
+  await settle();
+  const picked = page.control('uni-radio[value="pro"] input');
+  await page.restore(
+    () => (picked.checked = true),
+    () =>
+      page.host.firstElementChild!.insertAdjacentHTML(
+        'beforeend',
+        `<uni-radio value="late"><label data-uni="radio">
+          <input data-element="Input" type="radio" checked /></label></uni-radio>`,
+      ),
+  );
+  await settle();
+  expect(page.host.value).toBe('pro');
+  expect(page.submitted()).toEqual(['pro']);
+});

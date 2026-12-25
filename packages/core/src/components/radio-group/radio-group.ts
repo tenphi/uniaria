@@ -24,6 +24,13 @@ const flag = (isOn: boolean): string | undefined => (isOn ? '' : undefined);
 
 type Orientation = 'horizontal' | 'vertical';
 
+/** A radio as its group sees it. */
+export interface RadioMember {
+  input(): HTMLInputElement | null;
+  /** Whether Tab can reach it: not while it is natively disabled. */
+  canTakeFocus(): boolean;
+}
+
 export const radioGroup = defineBehavior({
   name: 'radio-group',
   parts: ['root', 'label', 'description', 'error', 'errorText'],
@@ -137,29 +144,51 @@ export const radioGroup = defineBehavior({
       }
     };
 
-    // How many radios each value has now, so the group stays reachable by
-    // Tab when its value matches none of them. Not state: every radio follows
-    // the group, so a change as each one joins would run them all each time
-    // (#612). Only the radio of the group's value changes the others' answer.
-    const items = new Map<string, number>();
+    // The radios of each value now, so the group stays reachable by Tab when
+    // its value matches none of them. Not state: every radio follows the
+    // group, so a change as each one joins would run them all each time
+    // (#612). Only the radios of the group's value change the others' answer.
+    const members = new Map<string, Set<RadioMember>>();
+    const selectedMembers = (): readonly RadioMember[] => {
+      const current = value();
+      return current === null ? [] : [...(members.get(current) ?? [])];
+    };
     const version = ctx.state(0);
-    const count = (item: string, change: 1 | -1) => {
-      const next = (items.get(item) ?? 0) + change;
-      const isListed = items.has(item);
-      if (next > 0) items.set(item, next);
-      else items.delete(item);
-      if (items.has(item) !== isListed && value() === item) {
-        version.set(version.get() + 1);
-      }
+    /** A radio of `item` joined, left or changed. */
+    const refresh = (item: string) => {
+      if (value() === item) version.set(version.get() + 1);
     };
-    const register = (item: string) => {
-      count(item, 1);
-      return () => count(item, -1);
+    const register = (item: string, member: RadioMember) => {
+      const own = members.get(item) ?? new Set();
+      members.set(item, own.add(member));
+      refresh(item);
+      return () => {
+        own.delete(member);
+        refresh(item);
+      };
     };
-    /** Tab enters at the selected radio, or at any when none is. */
+    /**
+     * Tab enters at the selected radio, or at any when none is, or when the
+     * selected one can't take focus.
+     */
     const isTabStop = (item: string) => {
       const current = value();
-      return current === item || current === null || !items.has(current);
+      return (
+        current === item ||
+        !selectedMembers().some((member) => member.canTakeFocus())
+      );
+    };
+    /**
+     * Writes every radio again where the browser unchecked the selected one,
+     * as another joined checked. One look for each that joins.
+     */
+    const keepChecked = () => {
+      const inputs = selectedMembers().flatMap(
+        (member) => member.input() ?? [],
+      );
+      if (inputs.length > 0 && !inputs.some((input) => input.checked)) {
+        radios.writeAgain();
+      }
     };
 
     // In a form, the form holds the value (Form spec, Field binds).
@@ -193,6 +222,8 @@ export const radioGroup = defineBehavior({
       setValue,
       adopt: group.adopt,
       register,
+      refresh,
+      keepChecked,
       /** Writes every radio's state again, as the browser may have changed it. */
       writeAgain: radios.writeAgain,
       isTabStop,

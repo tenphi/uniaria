@@ -97,8 +97,15 @@ export const checkbox = defineBehavior({
         if (owner && isParentProp) {
           return {
             isSelected: () => owner.api.parentState() === 'checked',
+            // A press toggles what the group holds: the input may still show
+            // the state before a checkbox joined or left in the same task.
             setSelected: (isSelected: boolean, change: ChangeOptions) =>
-              owner.api.setAll(isSelected, change),
+              owner.api.setAll(
+                change.reason === 'press'
+                  ? owner.api.parentState() !== 'checked'
+                  : isSelected,
+                change,
+              ),
             tickedEarly: (isSelected: boolean, input: HTMLInputElement) =>
               owner.api.tickedEarly(null, isSelected, input),
           };

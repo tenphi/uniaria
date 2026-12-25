@@ -4,6 +4,7 @@
  * counts the work.
  */
 
+import { keyboard, pointer, releaseInput } from '@uniaria/testing/browser';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import './checkbox';
@@ -14,9 +15,10 @@ import './radio-group';
 
 type Host = HTMLElement & Record<string, unknown>;
 
-const page = document.createElement('main');
+const page = document.createElement('form');
 
-afterEach(() => {
+afterEach(async () => {
+  await releaseInput();
   page.remove();
   page.replaceChildren();
 });
@@ -33,8 +35,13 @@ const radio = (value: string, attributes = '') =>
   `<uni-radio value="${value}"><input data-element="Input" type="radio" ${attributes} /></uni-radio>`;
 const checkbox = (value: string, attributes = '') =>
   `<uni-checkbox ${value}><input data-element="Input" type="checkbox" ${attributes} /></uni-checkbox>`;
+/** A group in a form, whose name isn't in the radios' markup. */
+const PLAN = (radios: string) =>
+  `<uni-radio-group name="plan">${radios}</uni-radio-group>`;
 const inputs = () => [...page.querySelectorAll('input')];
 const checked = () => inputs().map((input) => input.checked);
+/** What the form around the group sends. */
+const sent = () => new FormData(page).getAll('plan');
 
 describe('a radio that joins checked in its markup', () => {
   it.each(['', 'name="plan"'])(
@@ -70,7 +77,101 @@ describe('a radio that joins checked in its markup', () => {
       'plan',
     ]);
   });
+
+  it('nor in an input that takes the place of another', async () => {
+    const group = show(PLAN(radio('a') + radio('b') + radio('c')));
+    await pointer.click(inputs()[0]!);
+    expect(sent()).toEqual(['a']);
+    // A server renders the row again.
+    group.children[1]!.innerHTML =
+      '<label data-uni="radio"><input data-element="Input" type="radio" checked /> b</label>';
+    await news();
+    expect(group.value).toBe('a');
+    expect(checked()).toEqual([true, false, false]);
+    expect(sent()).toEqual(['a']);
+  });
+
+  it('nor one checked by a script before it joins', async () => {
+    const group = show(PLAN(radio('a') + radio('b')));
+    group.value = 'a';
+    await news();
+    const host = group.children[1]!;
+    host.replaceChildren();
+    await news();
+    const input = document.createElement('input');
+    input.type = 'radio';
+    input.dataset.element = 'Input';
+    input.checked = true;
+    host.append(input);
+    await news();
+    expect(checked()).toEqual([true, false]);
+    expect(sent()).toEqual(['a']);
+  });
 });
+
+it('of two radios with one value, the other is checked once the checked one leaves', async () => {
+  const group = show(PLAN(radio('a') + radio('b') + radio('a')));
+  group.value = 'a';
+  await news();
+  expect(sent()).toEqual(['a']);
+  for (const leaving of [2, 0]) {
+    const before = group.children[leaving]!;
+    before.remove();
+    await news();
+    expect(checked().filter(Boolean)).toHaveLength(1);
+    expect(sent()).toEqual(['a']);
+    group.append(before);
+    await news();
+    expect(sent()).toEqual(['a']);
+  }
+});
+
+it('Tab reaches the radios while the selected one is disabled, and only it once it is not', async () => {
+  const group = show(PLAN(radio('a') + radio('b') + radio('c')));
+  group.value = 'b';
+  await news();
+  const stops = () => inputs().map((input) => input.tabIndex);
+  const selected = group.children[1] as Host;
+  selected.isDisabled = true;
+  await news();
+  const before = document.createElement('button');
+  page.prepend(before);
+  before.focus();
+  await keyboard.press('Tab');
+  expect(document.activeElement).toBe(inputs()[0]);
+  selected.isDisabled = false;
+  await news();
+  expect(stops()).toEqual([-1, 0, -1]);
+  // One that keeps its focus while disabled is reached.
+  selected.isFocusableWhenDisabled = true;
+  selected.isDisabled = true;
+  await news();
+  expect(stops()).toEqual([-1, 0, -1]);
+});
+
+it.each(['joins', 'leaves'])(
+  'a script presses the parent in the task in which a checkbox %s',
+  async (what) => {
+    const group = show(
+      `<uni-checkbox-group>${checkbox('parent')}${checkbox('value="a"')}${checkbox('value="b"')}</uni-checkbox-group>`,
+    );
+    const last = group.lastElementChild!;
+    if (what === 'joins') last.remove();
+    group.defaultValue = ['a'];
+    await news();
+    if (what === 'joins') group.append(last);
+    else last.remove();
+    inputs()[0]!.click();
+    await news();
+    // As if the group had told the parent: not all, so all, and the reverse.
+    const isAll = what === 'joins';
+    expect(group.value).toEqual(isAll ? ['a', 'b'] : []);
+    expect([inputs()[0]!.checked, inputs()[0]!.indeterminate]).toEqual([
+      isAll,
+      false,
+    ]);
+  },
+);
 
 it('Tab reaches the radios once the selected one is gone, and only it when it is back', async () => {
   const group = show(
