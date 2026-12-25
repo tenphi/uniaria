@@ -30,8 +30,10 @@ const AHEAD: ReadonlyMap<string, number> = new Map([
   ['drawer', 56],
   ['meter', 57],
   ['progress', 57],
-  ['splitter', 55],
-  ['tag-field', 57],
+  ['form', 51],
+  ['splitter', 65],
+  ['tag-field', 59],
+  ['combobox', 59],
   ['command-palette', 58],
 ]);
 

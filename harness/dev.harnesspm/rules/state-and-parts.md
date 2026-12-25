@@ -73,6 +73,7 @@ type PartProps = {
   attrs: Record<string, string | undefined>; // ARIA values as strings; undefined removes
   on?: Partial<Record<keyof HTMLElementEventMap, (event: Event) => void>>; // DOM event names
   style?: Record<string, string | undefined>; // CSS custom properties, and layout a definition owns (virtual rows)
+  yieldedStyle?: Record<string, string>; // what `style` left to the consumer's
   properties?: Record<string, string | number | boolean | undefined>; // live DOM properties
 };
 ```
@@ -95,8 +96,21 @@ handler with its event.
   `tabindex` → `tabIndex`). The Vue adapter passes the native event and keeps
   DOM names, events as `on` and the capitalized name (`onKeydown`,
   `onFocusin`).
+- `yieldedStyle` holds each property a definition left to the consumer's
+  inline style, with the value its element was rendered with (Splitter's
+  `inline-styles.ts`). React and Vue render `{ ...yieldedStyle, ...style }`,
+  under the consumer's: one that left the rendered style would be cleared,
+  and what overlaps it too, as `flex-grow` does the consumer's `flex`. The
+  binder ignores it. A name left out of `style` alone is taken away (#589;
+  decided by the coordinating session, delegated by @tenphi on 2026-12-24).
 - Every part carries its part markers (below) and its state attributes
   (`data-state`, `data-disabled`, …).
+- A part with a focus, hover or press of its own (an option, a row) puts its
+  own state attributes after the component's. Written the other way round, it
+  shows the field's focus ring.
+- What a render counts or announces reads a part with `partElement()`, not
+  from a state its `partEffect()` sets. That state is one flush late, so a
+  part there from the start is announced as a change.
 - `properties` are live DOM properties no attribute holds once the user acts
   (an input's `value`, a checkbox's `checked` and `indeterminate`). The binder
   sets each only when it differs from the element; `undefined` leaves it

@@ -52,6 +52,7 @@ import {
   isEmpty,
   isRelated,
   isShallowEqual,
+  keepSame,
   keyOf,
   pathOf,
   readPath,
@@ -64,6 +65,9 @@ const flag = (isOn: boolean): string | undefined => (isOn ? '' : undefined);
 
 const EMPTY: Values = Object.freeze({});
 const NO_ERRORS: readonly unknown[] = Object.freeze([]);
+
+const isObject = (value: unknown): value is object =>
+  typeof value === 'object' && value !== null;
 
 /** What a submit resolves to. */
 export type SubmitStatus =
@@ -829,7 +833,7 @@ export const form = defineBehavior({
         const before = values.get();
         const oldDefaults = defaults.get();
         source = next;
-        const effective = withFieldDefaults(next);
+        const effective = keepSame(oldDefaults, withFieldDefaults(next));
         defaults.set(effective);
         let result = effective;
         if (mode !== 'all') {
@@ -850,6 +854,7 @@ export const form = defineBehavior({
         } else {
           changed.clear();
         }
+        result = keepSame(before, result);
         values.set(result);
         // Names whose value the defaults replaced lose touched, errors and
         // status.
@@ -877,12 +882,30 @@ export const form = defineBehavior({
     // Compared with the prop last followed, not with `source`, which
     // `setDefaultValues()` and `reset({ values })` replace: a restart (a
     // moved element, Vue's `<KeepAlive>`) keeps the defaults they set.
+    // By content: written inline, it is a new object on every render, and a
+    // render while a submit checks would drop the submit (#587).
     let followed = source;
     const followDefaults = () => {
-      const next = props.defaultValues() ?? EMPTY;
+      let next = props.defaultValues() ?? EMPTY;
+      if (next === followed) return;
+      // Objects only the field can compare, such as a class instance.
+      for (const record of records.values()) {
+        const isEqual = ownerOf(record)?.field.options().isEqual;
+        const value = readPath(followed, record.path);
+        const nextValue = readPath(next, record.path);
+        if (isEqual && isObject(value) && isObject(nextValue)) {
+          if (isEqual(value, nextValue)) {
+            next = writePath(next, record.path, value);
+          }
+        }
+      }
+      next = keepSame(followed, next);
       if (next === followed) return;
       followed = next;
-      if (next !== source) replaceDefaults(next, 'untouched', false);
+      if (keepSame(source, next) === source) return;
+      const before = values.get();
+      replaceDefaults(next, 'untouched', false);
+      if (submission && values.get() !== before) hasMovedInSubmit = true;
     };
     ctx.effect(followDefaults);
     ctx.watch(() => props.defaultValues(), followDefaults);
@@ -1172,6 +1195,8 @@ export const form = defineBehavior({
     const isSubmitting = ctx.state(false);
     const submitError = ctx.state<unknown>(undefined);
     let submission: Submission | undefined;
+    /** Whether new defaults moved a value since the submit started. */
+    let hasMovedInSubmit = false;
     let passing: Passing | undefined;
 
     /**
@@ -1231,7 +1256,15 @@ export const form = defineBehavior({
         const unbound = invalidUnbound();
         if (signal.aborted) return finish({ status: 'stale' });
         // Values that changed meanwhile settle it, as in UI Kit.
-        if (result.isStale || values.get() !== before) {
+        if (result.isStale || keepSame(before, values.get()) !== before) {
+          if (isDevelopmentMode && hasMovedInSubmit) {
+            warn(
+              'form: defaultValues changed while a submit was checking, so ' +
+                'the submit was dropped. If they hold the same data on every ' +
+                'render, keep objects of a class outside the component, or ' +
+                'give their field isEqual.',
+            );
+          }
           return finish({ status: 'stale' });
         }
         const errors: Record<string, readonly unknown[]> = {
@@ -1315,6 +1348,7 @@ export const form = defineBehavior({
           },
         };
         submission = current;
+        hasMovedInSubmit = false;
         ctx.batch(() => {
           submitError.set(undefined);
           isSubmitting.set(true);

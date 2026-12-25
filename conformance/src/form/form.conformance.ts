@@ -49,6 +49,10 @@ type Props = Readonly<Record<string, unknown>>;
 const PHASE = { phase: 7 } as const;
 /** An error shown on leaving a field waits for the reader (#484). */
 const PHASE_39 = { phase: 39 } as const;
+/** The same defaults, written anew, are no change (#587). */
+const PHASE_51 = { phase: 51 } as const;
+/** Focus the person didn't move leaves no field (#588). */
+const PHASE_52 = { phase: 52 } as const;
 
 const EVENTS = ['submitted', 'submitFailed', 'valuesChange'];
 
@@ -98,6 +102,21 @@ function textField(
       h('label', { part: 'label' }, label),
       h('input', { part: 'input', ...input }),
       fieldError(),
+    ),
+  );
+}
+
+/** A dialog, its button in front of it, that shows `content`. */
+function dialog(...content: TemplateNode[]): TemplateComponent {
+  return nested(
+    'dialog',
+    {},
+    h('button', { part: 'trigger', id: 'open' }, 'Enter code'),
+    h(
+      'dialog',
+      { part: 'root' },
+      h('h2', { part: 'title' }, 'Two-factor code'),
+      ...content,
     ),
   );
 }
@@ -1336,6 +1355,83 @@ export const formConformance = defineConformance<FormProps, FormState>(
       );
 
       scenario(
+        'the window losing focus leaves no field: nothing is checked or committed until focus moves on',
+        async ({ mount, keyboard }) => {
+          const mounted = await mount({
+            template: signUp([
+              textField('email', 'Email', { isRequired: true }),
+              numberField('quantity', 'Quantity'),
+            ]),
+          });
+          // What a browser sends as the person switches windows and comes
+          // back: the field stays the active element all the while.
+          const switchWindow = (control: HTMLElement) => {
+            control.dispatchEvent(new FocusEvent('blur'));
+            control.dispatchEvent(
+              new FocusEvent('focusout', { bubbles: true }),
+            );
+            expect(document.activeElement).toBe(control);
+          };
+          const comeBack = (control: HTMLElement) => {
+            control.dispatchEvent(new FocusEvent('focus'));
+            control.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+          };
+          const email = controlOf(mounted, 'email');
+          await focusEnd(keyboard, email);
+          switchWindow(email);
+          await pause(200);
+          expectError(mounted, 'email', null);
+          expect(fieldState(mounted, 'email')?.isTouched).toBe(false);
+          comeBack(email);
+          await keyboard.press('Tab');
+          await expect
+            .poll(() => fieldState(mounted, 'email')?.status)
+            .toBe('invalid');
+          expect(fieldState(mounted, 'email')?.isTouched).toBe(true);
+
+          const quantity = controlOf(mounted, 'quantity');
+          await focusEnd(keyboard, quantity);
+          await typeText(keyboard, '12');
+          switchWindow(quantity);
+          await pause(100);
+          expect(mounted.state().values.quantity ?? null).toBe(null);
+          comeBack(quantity);
+          await typeText(keyboard, '3');
+          await keyboard.press('Tab');
+          await expect.poll(() => mounted.state().values.quantity).toBe(123);
+        },
+        PHASE_52,
+      );
+
+      scenario(
+        'a dialog that opens checks no field focus only passed; leaving one does',
+        async ({ mount, keyboard, pointer }) => {
+          const mounted = await mount({
+            template: signUp([
+              dialog(
+                textField('code', 'Code', { isRequired: true }),
+                h('button', { type: 'button', id: 'done' }, 'Done'),
+              ),
+            ]),
+          });
+          await pointer.click(byId(mounted, 'open'));
+          const code = controlOf(mounted, 'code');
+          const root = code.closest('dialog')!;
+          await expect.poll(() => document.activeElement).toBe(root);
+          await pause(200);
+          expectError(mounted, 'code', null);
+          expect(fieldState(mounted, 'code')?.isTouched).toBe(false);
+          await keyboard.press('Tab');
+          expect(document.activeElement).toBe(code);
+          await keyboard.press('Tab');
+          await expect
+            .poll(() => fieldState(mounted, 'code')?.status)
+            .toBe('invalid');
+        },
+        PHASE_52,
+      );
+
+      scenario(
         'validate may return a list of errors, throw, or pass with true',
         async ({ mount }) => {
           const mounted = await mount({
@@ -1935,6 +2031,39 @@ export const formConformance = defineConformance<FormProps, FormState>(
       );
 
       scenario(
+        'the same defaults written anew during the checks leave the submit alone; others settle it stale',
+        async ({ mount }) => {
+          const { checks, validate } = asyncValidate();
+          const { calls, handleSubmit } = recorder();
+          // As a component gives them that writes them inline and renders.
+          const defaults = (username = 'ann') => ({
+            username,
+            address: { lines: ['1 Main St'], since: new Date(0) },
+          });
+          const mounted = await mount({
+            template: signUp([textField('username', 'Username', { validate })]),
+            props: { handleSubmit, defaultValues: defaults() },
+            events: EVENTS,
+          });
+          const kept = mounted.call('submit');
+          await expect.poll(() => checks.length).toBe(1);
+          await mounted.setProps({ defaultValues: defaults() });
+          checks[0]!.settle(null);
+          expect(await kept).toMatchObject({ status: 'submitted' });
+          expect(calls).toHaveLength(1);
+
+          const dropped = mounted.call('submit');
+          await expect.poll(() => checks.length).toBe(2);
+          await mounted.setProps({ defaultValues: defaults('bob') });
+          checks[1]!.settle(null);
+          expect(await dropped).toMatchObject({ status: 'stale' });
+          expect(calls).toHaveLength(1);
+          expect(controlOf(mounted, 'username').value).toBe('bob');
+        },
+        PHASE_51,
+      );
+
+      scenario(
         'cancelSubmit and reset abort a running submit, which settles stale',
         async ({ mount }) => {
           const { calls, handleSubmit } = recorder(
@@ -2286,6 +2415,39 @@ export const formConformance = defineConformance<FormProps, FormState>(
           });
         },
         PHASE,
+      );
+
+      scenario(
+        'the same defaults written anew keep what the fields show; one that changed moves only its own',
+        async ({ mount }) => {
+          const defaults = (email = 'a@b.co') => ({
+            notifications: ['email'],
+            email,
+          });
+          const mounted = await mount({
+            template: signUp([
+              checkboxGroup('notifications', 'Notifications', [
+                ['email', 'Email'],
+                ['sms', 'SMS'],
+              ]),
+              textField('email', 'Email'),
+            ]),
+            props: { defaultValues: defaults() },
+          });
+          await mounted.call('setFieldErrors', 'notifications', ['Pick two']);
+          await mounted.setProps({ defaultValues: defaults() });
+          expect(fieldState(mounted, 'notifications')).toMatchObject({
+            errors: ['Pick two'],
+            status: 'invalid',
+          });
+          await mounted.setProps({ defaultValues: defaults('c@d.co') });
+          expect(controlOf(mounted, 'email').value).toBe('c@d.co');
+          expect(fieldState(mounted, 'notifications')).toMatchObject({
+            errors: ['Pick two'],
+            status: 'invalid',
+          });
+        },
+        PHASE_51,
       );
 
       scenario(

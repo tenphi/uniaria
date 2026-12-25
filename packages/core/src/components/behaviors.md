@@ -36,7 +36,7 @@ Additive, so a definition of your own takes a few lines:
   with the default accessors and memoized on the array, in place of
   `collection`. Exactly one of each pair.
 - `mergePartProps(...parts)` in `@uniaria/core/dom` merges part props:
-  `attrs`, `style` and `properties` as a spread, `on` through
+  `attrs`, `style`, `yieldedStyle` and `properties` as a spread, `on` through
   `mergeHandlers`, so `rootProps()` and the root's own role meet.
 - `expose` is optional in `defineBehavior`: without it the state is an empty
   object, `NoState`.

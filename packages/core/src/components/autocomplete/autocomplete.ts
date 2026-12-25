@@ -474,9 +474,11 @@ export const autocomplete = defineBehavior({
 
     const isLoadingShown = createLoadingDelay(ctx, props);
 
-    // The option count, politely (Live announcements): in popup mode when
-    // the list opens and when it changes while open; inline whenever it
-    // changes while focus is in Autocomplete, never on focus or mount.
+    // The option count, politely (Live announcements), and only to a person in
+    // the field: options that arrive as the page loads, or a list the app
+    // opens, tell nobody anything (#576). In popup mode when the list opens
+    // and when it changes while open; inline whenever it changes, never on
+    // focus or mount.
     createCountAnnouncement(
       ctx,
       () => {
@@ -488,7 +490,8 @@ export const autocomplete = defineBehavior({
         return focusWithin.isFocusWithin() ? count : NO_COUNT;
       },
       props.optionCountAnnouncement,
-      isPopup,
+      (previous) =>
+        focusWithin.isFocusWithin() && (isPopup() || previous !== NO_COUNT),
     );
 
     // Typing, after TextInput took the text (Filtering, Keyboard): every

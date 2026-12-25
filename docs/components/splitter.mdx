@@ -378,10 +378,16 @@ the panel before it. Panel ids are made from the root's id and the key
 after the last panel, or a part whose key is no panel, gets nothing.
 
 Each style UniAria writes yields to the same property set inline by you, so
-`style="flex: none"` on a panel keeps it out of the layout. In React and
+`style="flex: none"` on a panel keeps it out of the layout. Set yours from
+the first render: UniAria looks once, as the part gets its element. In React and
 Vue, merge your inline styles with the part's
 (`style={{ ...part.style, ...yours }}`, or
 [`mergeProps`](../api/react.md#mergeprops)).
+
+- **To take your `flex` away later, set another.** Without one, the panel
+  doesn't get the layout back: in React it has no `flex` and is 0 px wide.
+- **Write the whole value in `flex`:** `flex: 0 0 200px`, not `flex` and then
+  `flex-basis`.
 
 ## Props
 

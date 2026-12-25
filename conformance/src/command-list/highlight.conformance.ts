@@ -380,22 +380,22 @@ export const commandListHighlightConformance = defineConformance<
         expect(details(mounted, 'action')).toEqual([]);
 
         // A screen reader hears how many there are first: it is told of the
-        // highlight half a second after it shows.
-        let shownAt: number | undefined;
+        // highlight half a second after it shows. Measured from before the
+        // results come: an observer hears that it shows only once the task is
+        // over, and on a busy machine the wait has long begun.
         let toldAt: number | undefined;
         const watcher = new MutationObserver(() => {
-          if (highlighted(mounted) === 'billing') shownAt ??= performance.now();
           if (told(mounted) === 'billing') toldAt ??= performance.now();
         });
-        watcher.observe(mounted.container, {
-          subtree: true,
-          attributeFilter: ['data-focused', 'aria-activedescendant'],
+        watcher.observe(input(mounted), {
+          attributeFilter: ['aria-activedescendant'],
         });
+        const from = performance.now();
         await mounted.setProps({ items: COMMANDS.slice(3), isLoading: false });
         expect(highlighted(mounted)).toBe('billing');
         await expect.poll(() => toldAt, { timeout: 3000 }).toBeDefined();
         watcher.disconnect();
-        expect(toldAt! - shownAt!).toBeGreaterThanOrEqual(490);
+        expect(toldAt! - from).toBeGreaterThanOrEqual(490);
         await keyboard.press('Enter');
         expect(details(mounted, 'action')).toEqual(['billing']);
       },

@@ -1043,7 +1043,7 @@ Inline mode adds four rules, since nothing closes:
 The option count is announced politely, from `optionCountAnnouncement`:
 
 - **Popup mode:** as Combobox's, when the list opens and when the count
-  changes while it is open.
+  changes while it is open, only while focus is in Autocomplete.
 - **Inline:** whenever the number of shown options changes while focus is
   in Autocomplete, whatever changed it: typing, items arriving for a
   server-side filter (`filter: false`), Escape clearing the text,
@@ -1051,6 +1051,15 @@ The option count is announced politely, from `optionCountAnnouncement`:
   read.
 - **Loading** (2026-12-06, #126): none while `isLoading`, and the count
   once it ends ([Loading](#loading)).
+- **Only to a person in the field** (#576; decided by the coordinating
+  session, delegated by @tenphi on 2026-12-24). Popup mode used to say every
+  change while open, so a list open from the start told its count as options
+  arrived with the page. Focus tells the two apart: who waits for options has
+  it in the field.
+  - Coming into the field says no count, as inline.
+  - A list the app opens with `open()` while nobody is in the field says none.
+  - Focus is asked for as the count is said, a task after the change, so a
+    list that opens just before focus arrives is counted.
 
 Development warns when the input or the list has no name. The list is
 named by the label or `labelledBy`, so an input named only by an

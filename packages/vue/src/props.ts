@@ -47,9 +47,10 @@ export function toVueAttrs(
   for (const [name, value] of Object.entries(props.attrs)) {
     if (value !== undefined) result[name] = value;
   }
-  if (props.style) {
+  if (props.style || props.yieldedStyle) {
     const style: Record<string, string> = {};
-    for (const [name, value] of Object.entries(props.style)) {
+    const all = { ...props.yieldedStyle, ...props.style };
+    for (const [name, value] of Object.entries(all)) {
       if (value !== undefined) style[name] = value;
     }
     result.style = style;

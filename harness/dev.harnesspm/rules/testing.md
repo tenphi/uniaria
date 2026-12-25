@@ -43,5 +43,8 @@ paths:
   only what its scenarios render, so `pnpm check` reruns what a change
   reaches. `scripts/components.test.mjs` checks the files, the page and the
   lists that name each component.
+- Test a virtualized list in a scroller with a `max-height`, and with a list
+  that scrolls by itself, as the default styles have it. A fixed height hides
+  rows that take no height, and a list that scrolls inside its scroller.
 - If one engine fails to launch locally, run the others by project name
   (`browser (chromium)`, `browser (webkit)`) and rely on CI for the rest.

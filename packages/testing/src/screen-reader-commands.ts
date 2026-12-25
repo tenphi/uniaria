@@ -33,6 +33,7 @@ import {
 import type {
   Heard,
   Listening,
+  NvdaMode,
   SpeakingClient,
   VoiceOverPace,
 } from './screen-reader-listening';
@@ -71,6 +72,12 @@ const guidepupFile = (path: string): unknown =>
 /** Everything NVDA has said since it was first started. */
 let nvdaPhrases: string[] | undefined;
 
+/** The mode NVDA last said it is in; it says so when the mode changes. */
+let nvdaMode: NvdaMode | undefined;
+
+/** Its mode now: a call, since NVDA changes it while the code waits. */
+const modeOfNvda = () => nvdaMode;
+
 /** Hooks into the NVDA client Guidepup keeps to itself. */
 function phrasesOfNvda(): string[] {
   if (nvdaPhrases) return nvdaPhrases;
@@ -78,14 +85,22 @@ function phrasesOfNvda(): string[] {
     NVDAClient: { prototype: SpeakingClient };
   };
   const phrases: string[] = [];
-  hearNvda(NVDAClient.prototype, (phrase) => {
-    phrases.push(phrase);
+  const log = (event: string) => {
     if (!isDiscovering()) return;
     // eslint-disable-next-line no-console
-    console.log(
-      `[nvda] ${new Date().toISOString()} says ${JSON.stringify(phrase)}`,
-    );
-  });
+    console.log(`[nvda] ${new Date().toISOString()} ${event}`);
+  };
+  hearNvda(
+    NVDAClient.prototype,
+    (phrase) => {
+      phrases.push(phrase);
+      log(`says ${JSON.stringify(phrase)}`);
+    },
+    (mode) => {
+      nvdaMode = mode;
+      log(`is in ${mode} mode`);
+    },
+  );
   return (nvdaPhrases = phrases);
 }
 
@@ -99,6 +114,11 @@ const isDiscovering = () => process.env.UNIARIA_SCREEN_READERS === 'discover';
  */
 const VOICEOVER_SETTINGS = {
   settings: { SCRShouldOutputVOInstructions: false },
+};
+
+/** NVDA says "Browse mode" and "Focus mode", where it would play a sound. */
+const NVDA_SETTINGS = {
+  settings: { virtualBuffers: { passThroughAudioIndication: false } },
 };
 
 /** Where Guidepup says how long it waits between two questions. */
@@ -239,8 +259,9 @@ async function enterPageWithVoiceOver(
 }
 
 /**
- * Switches windows until NVDA reports the browser's title, then puts NVDA
- * in browse mode at the top of the page, as `@guidepup/playwright` does.
+ * Switches windows until NVDA reports the browser's title, as
+ * `@guidepup/playwright` does, then moves into the page and to browse mode,
+ * and fails unless both came true.
  */
 async function enterPageWithNvda(
   guidepup: Guidepup,
@@ -253,6 +274,7 @@ async function enterPageWithNvda(
   const isBrowser = (window: string) =>
     (title.length > 0 && window.startsWith(title)) ||
     names.some((name) => window.includes(name));
+  nvdaMode = undefined;
   await nvda.perform(NVDAKeyCodeCommands.exitFocusMode, { capture: false });
   await delay(100);
   for (let attempt = 0; ; attempt++) {
@@ -277,32 +299,94 @@ async function enterPageWithNvda(
   await body.focus();
   await body.click();
   await body.blur();
-  // Firefox can leave NVDA on the whole browser after switching windows;
-  // moving to a focusable item and toggling the mode twice brings browse
-  // mode back (nvaccess/nvda#5758).
-  for (const command of [
-    NVDAKeyCodeCommands.readNextFocusableItem,
-    NVDAKeyCodeCommands.toggleBetweenBrowseAndFocusMode,
-    NVDAKeyCodeCommands.toggleBetweenBrowseAndFocusMode,
-    NVDAKeyCodeCommands.exitFocusMode,
-  ]) {
-    await nvda.perform(command, { capture: false });
-    await delay(100);
-  }
-  // Keys go where Chrome's own focus is, which can stay in its toolbar
-  // whatever the page focuses; F6 moves it on, back to the page.
-  for (let attempt = 0; ; attempt++) {
-    await nvda.perform(NVDAKeyCodeCommands.reportCurrentFocus);
-    const focus = clean(await nvda.lastSpokenPhrase());
-    if (focus.includes('document') || (title && focus.includes(title))) break;
-    if (attempt === 6) {
-      throw new Error(
-        `[@uniaria/testing] NVDA could not move Chrome's focus into the page: ${focus}.`,
-      );
+  for (let attempt = 0; attempt < 8; attempt++) {
+    // Keys go where Chrome's own focus is, which can be in its toolbar or
+    // tab strip whatever the page focuses; F6 moves it on, to the page.
+    if (!(await doKeysReach(context.page, nvda))) {
+      await nvda.press('F6', { capture: false });
+      await delay(300);
+      continue;
     }
-    await nvda.press('F6', { capture: false });
+    if (await enterBrowseMode(guidepup)) return;
+    // Firefox can leave NVDA on the whole browser after switching windows;
+    // moving to a focusable item brings it back (nvaccess/nvda#5758).
+    await nvda.perform(NVDAKeyCodeCommands.readNextFocusableItem, {
+      capture: false,
+    });
     await delay(300);
   }
+  await nvda.perform(NVDAKeyCodeCommands.reportCurrentFocus);
+  throw new Error(
+    `[@uniaria/testing] NVDA could not enter the page in browse mode. Its mode: ${modeOfNvda() ?? 'none said'}. Its focus: ${await nvda.lastSpokenPhrase()}.`,
+  );
+}
+
+/** Where `doKeysReach` notes a key, on each frame's window. */
+const KEY_SEEN = '__uniaria_key_seen__';
+
+/**
+ * Whether the operating system's keys go to the page, asked of the page: by
+ * what NVDA says of the focus, a tab is named like its page, and a page with
+ * a focused button says the button. Shift does nothing anywhere, but five in a
+ * row open Windows' Sticky Keys: the caller presses another key after each.
+ */
+async function doKeysReach(
+  page: BrowserCommandContext['page'],
+  nvda: Guidepup['nvda'],
+): Promise<boolean> {
+  // The tests run in an iframe, and the focus may be in it or around it.
+  const frames = page.frames();
+  await Promise.all(
+    frames.map((frame) =>
+      frame.evaluate((name) => {
+        const seen = window as unknown as Record<string, boolean>;
+        seen[name] = false;
+        window.addEventListener('keydown', () => (seen[name] = true), {
+          capture: true,
+          once: true,
+        });
+      }, KEY_SEEN),
+    ),
+  );
+  await nvda.press('Shift', { capture: false });
+  await delay(200);
+  const seen = await Promise.all(
+    frames.map((frame) =>
+      frame.evaluate(
+        (name) => (window as unknown as Record<string, boolean>)[name],
+        KEY_SEEN,
+      ),
+    ),
+  );
+  return seen.includes(true);
+}
+
+/**
+ * Ends in browse mode with NVDA's automatic switching on, as a person has
+ * it, and says whether it did. NVDA+Space changes the mode, and only NVDA
+ * knows from which. Turned to focus mode by hand it stays there, whatever
+ * has focus, and Escape doesn't leave it: a second press that went to
+ * Chrome's toolbar left whole runs without browse mode. So this goes by what
+ * NVDA says, and presses again if it has to.
+ */
+async function enterBrowseMode({
+  nvda,
+  NVDAKeyCodeCommands,
+}: Guidepup): Promise<boolean> {
+  for (let attempt = 0; attempt < 3; attempt++) {
+    nvdaMode = undefined;
+    await nvda.perform(NVDAKeyCodeCommands.toggleBetweenBrowseAndFocusMode, {
+      capture: false,
+    });
+    if ((await nextMode()) === 'browse') return true;
+  }
+  return false;
+}
+
+/** The mode NVDA says it changed to, waiting for it up to 2 seconds. */
+async function nextMode(): Promise<NvdaMode | undefined> {
+  for (let wait = 0; wait < 20 && !modeOfNvda(); wait++) await delay(100);
+  return modeOfNvda();
 }
 
 /** How many times `startReader` starts the screen reader before it fails. */
@@ -317,7 +401,9 @@ const START_ATTEMPTS = 3;
 async function startReader(name: ScreenReaderName, reader: Reader) {
   for (let attempt = 1; ; attempt++) {
     try {
-      await reader.start(name === 'voiceover' ? VOICEOVER_SETTINGS : undefined);
+      await reader.start(
+        name === 'voiceover' ? VOICEOVER_SETTINGS : NVDA_SETTINGS,
+      );
       return;
     } catch (error) {
       if (attempt === START_ATTEMPTS) throw error;
@@ -524,43 +610,32 @@ export const uniScreenReaderType: BrowserCommand<[text: string]> = async (
 export const uniScreenReaderReadFocus: BrowserCommand<[]> = () =>
   readFocus(active());
 
-/** Whether the page's focus is where a person types, in the tests' iframe. */
-async function isTyping(context: BrowserCommandContext): Promise<boolean> {
-  const frame = await context.frame();
-  return frame.evaluate(() => {
-    let element = document.activeElement;
-    while (element?.shadowRoot?.activeElement) {
-      element = element.shadowRoot.activeElement;
-    }
-    if (!(element instanceof HTMLElement)) return false;
-    return (
-      element.isContentEditable ||
-      element.matches(
-        'textarea, input:not([type="button"], [type="checkbox"], [type="color"], [type="file"], [type="image"], [type="radio"], [type="range"], [type="reset"], [type="submit"])',
-      )
-    );
-  });
-}
-
 /**
  * NVDA's own cursor moves only in browse mode. In a text field it is in focus
  * mode, where its Arrow Down goes to the page and it says "blank". Only from
  * there: in browse mode NVDA hands the Escape to the page, where it would close
- * a dialog. What it says of the mode is no part of what the scenario hears.
+ * a dialog. What it says meanwhile is no part of what the scenario hears.
  */
 async function leaveFocusMode(current: Running): Promise<void> {
   const { nvda, NVDAKeyCodeCommands } = current.guidepup;
   const from = (await nvda.spokenPhraseLog()).length;
+  nvdaMode = undefined;
   await nvda.perform(NVDAKeyCodeCommands.exitFocusMode);
+  const mode = await nextMode();
   const { length } = await nvda.spokenPhraseLog();
   for (let index = from; index < length; index++) current.hidden.add(index);
+  if (mode === 'browse') return;
+  nvdaMode = 'focus';
+  throw new Error(
+    '[@uniaria/testing] NVDA stays in focus mode, where its own cursor does not move.',
+  );
 }
 
 /** Moves the screen reader's cursor to the next item. */
-export const uniScreenReaderNext: BrowserCommand<[]> = async (context) => {
+export const uniScreenReaderNext: BrowserCommand<[]> = async () => {
   const current = active();
   await stopListening(current);
-  if (current.name === 'nvda' && (await isTyping(context))) {
+  if (current.name === 'nvda' && modeOfNvda() === 'focus') {
     await leaveFocusMode(current);
   }
   await current.reader.next();

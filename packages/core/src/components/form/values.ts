@@ -166,6 +166,48 @@ export function isShallowEqual(a: unknown, b: unknown): boolean {
 }
 
 /**
+ * `next`, with each part that holds the same as in `previous` replaced by
+ * that part: `previous` itself when all of it does. So values written anew
+ * with the same content, as an inline `defaultValues` is on every render,
+ * are no change. Arrays and plain objects are compared at any depth and
+ * dates by their time; every other object, such as a `File` or a class
+ * instance, is the same only as itself.
+ */
+export function keepSame<T>(previous: unknown, next: T): T {
+  /** Pairs being compared, for data that holds itself. */
+  const open = new Map<unknown, unknown>();
+  const keep = (a: unknown, b: unknown): unknown => {
+    if (Object.is(a, b)) return a;
+    if (a instanceof Date && b instanceof Date) {
+      return Object.is(a.getTime(), b.getTime()) ? a : b;
+    }
+    if (!isContainer(a) || !isContainer(b)) return b;
+    if (Array.isArray(a) !== Array.isArray(b)) return b;
+    if (open.has(b)) return open.get(b) === a ? a : b;
+    open.set(b, a);
+    const from = a as Record<string, unknown>;
+    const to = b as Record<string, unknown>;
+    const keys = Object.keys(to);
+    let isSame = keys.length === Object.keys(from).length;
+    let copy: Record<string, unknown> | undefined;
+    for (const key of keys) {
+      const isIn = Object.hasOwn(from, key);
+      const kept = isIn ? keep(from[key], to[key]) : to[key];
+      if (!isIn || !Object.is(kept, from[key])) isSame = false;
+      if (Object.is(kept, to[key])) continue;
+      copy ??= (Array.isArray(b) ? [...b] : { ...b }) as Record<
+        string,
+        unknown
+      >;
+      copy[key] = kept;
+    }
+    open.delete(b);
+    return isSame ? a : (copy ?? b);
+  };
+  return keep(previous, next) as T;
+}
+
+/**
  * Whether two paths are the same field or one holds the other: a write to
  * either changes the other's value.
  */

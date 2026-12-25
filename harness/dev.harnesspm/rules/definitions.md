@@ -208,6 +208,9 @@ paths:
   one, the value is controlled, `set()` writes the source and then calls
   the change callback, and `reset()` does nothing. Field binds a field's
   value to its form this way: the form holds it under the field's `name`.
+- A composer that writes the input's text for the user (a pick, a clear) uses
+  TextInput's `changeText()`, not its bindable's `set()`: a phone's keyboard
+  composes every word, and the typed text would stay on screen.
 - The core reads props only through getters and never keeps a copy.
 - Every change reports its details (owner, 2026-12-03, the change details
   spec, `packages/core/src/components/change-details.md`): a definition
