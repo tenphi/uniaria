@@ -992,6 +992,22 @@ describe('a code from the browser', () => {
     ]);
   });
 
+  it.each([
+    ['padding-left: 3px', 'padding', '0px 0px 0px 3px'],
+    ['border-bottom: 2px solid red', 'borderWidth', '0px 0px 2px'],
+    ['left: 5px', 'inset', '0px 0px 0px 5px'],
+    // A shorthand with a variable has no longhands to go on by.
+    ['padding-left: var(--own, 3px)', 'paddingLeft', '3px'],
+  ] as const)(
+    'one side of a shorthand: %s (#589)',
+    async (own, name, expected) => {
+      document.body.innerHTML = field('', `style="${own}"`);
+      await expect
+        .poll(() => getComputedStyle(document.querySelector('input')!)[name])
+        .toBe(expected);
+    },
+  );
+
   it('typed before the page was ready is kept, and not called complete', () => {
     document.body.innerHTML = '<div id="page"></div>';
     const page = document.getElementById('page')!;

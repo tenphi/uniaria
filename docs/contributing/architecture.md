@@ -307,7 +307,7 @@ interface PartProps {
   attrs: Record<string, string | undefined>; // undefined removes the attribute
   on?: Record<string, (event: Event) => void>; // keyed by DOM event name
   style?: Record<string, string | undefined>; // custom properties, layout styles
-  yieldedStyle?: Record<string, string>; // left to the consumer's inline style
+  baseStyle?: BaseStyle; // constant, under the consumer's inline style
   properties?: Record<string, string | number | boolean | undefined>;
 }
 ```
@@ -324,10 +324,11 @@ interface PartProps {
 - **`style`.** CSS custom properties, plus the layout properties a definition
   positions its parts with (a virtualized list's rows). `undefined` removes
   one.
-- **`yieldedStyle`.** The properties a definition left to the consumer's
-  inline style, with the values the element was rendered with. React and Vue
-  keep rendering them under the consumer's, so they don't clear what overlaps
-  them. The binder ignores them.
+- **`baseStyle`.** Inline styles that never change and lie under the
+  consumer's own: one `createBaseStyle()` per part. A value that changes is a
+  `var()`, whose variable is in `style`. So nothing has to guess whose a value
+  on an element is. The binder puts back what an element lacks of them, on each
+  write and after a framework's render.
 - **`properties`.** Live DOM properties that no attribute holds once the user
   acts: an input's `value`, a checkbox's `checked` and `indeterminate`. They
   are set only when they differ from the element; `undefined` leaves one

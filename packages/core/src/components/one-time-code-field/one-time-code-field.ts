@@ -24,7 +24,7 @@ import {
 } from '../../dom';
 import type { DomItemPartProps, DomPartProps } from '../../dom';
 import { onFormReset } from '../../dom/form-reset';
-import { createYieldingPart } from '../../dom/inline-styles';
+import { createOwnAttributes } from '../../dom/own-attributes';
 import type { ChangeDetails, PartProps } from '../../runtime';
 import { bindable, defineBehavior, event, prop } from '../../runtime';
 import { formFieldProps, heldReader, readFormProps } from '../field/binding';
@@ -41,7 +41,7 @@ import { passProps } from '../pass-props';
 import { textInput } from '../text-input/text-input';
 import type { CodeCharacters, Range } from './code';
 import { codeOf, editCode, holdsCode } from './code';
-import { COVER, LAYOUT } from './overlay';
+import { COVERED, INPUT_BASE, WRAPPER_BASE } from './overlay';
 import { defaultButton } from './submit';
 
 const flag = (isOn: boolean): string | undefined => (isOn ? '' : undefined);
@@ -282,11 +282,11 @@ export const oneTimeCodeField = defineBehavior({
       return () => observer?.disconnect();
     });
     // The consumer's own hints and inline styles win.
-    const ownInput = createYieldingPart(ctx, 'input', [
+    const inputHints = createOwnAttributes(ctx, 'input', [
       ...Object.keys(HINTS),
       'inputmode',
     ]);
-    const ownWrapper = createYieldingPart(ctx, 'wrapper', ['dir']);
+    const wrapperHints = createOwnAttributes(ctx, 'wrapper', ['dir']);
     // From the start on, the slots show the code and the input hides it. It
     // stays so: what a stopped field left on an element is still UniAria's.
     const isLive = ctx.state(false);
@@ -750,7 +750,7 @@ export const oneTimeCodeField = defineBehavior({
       slot,
       isComplete: () => shown().length === length(),
       hints: () =>
-        ownInput.attrs({
+        inputHints({
           ...HINTS,
           // Another string, from an attribute, counts as the default.
           inputmode:
@@ -758,12 +758,9 @@ export const oneTimeCodeField = defineBehavior({
               ? 'text'
               : 'numeric',
         }),
-      inputStyles: () =>
-        ownInput.styles(isLive.get() ? { ...LAYOUT, ...COVER } : LAYOUT),
-      // Without it the input would cover the page, and take every press.
-      wrapperStyles: () => ownWrapper.styles({ position: 'relative' }),
+      cover: () => (isLive.get() ? COVERED : {}),
       // The code goes left to right in every page.
-      direction: () => ownWrapper.attrs({ dir: 'ltr' }),
+      direction: () => wrapperHints({ dir: 'ltr' }),
       /** Whether a text is a code, or a part of one, as a paste is read. */
       takes: (raw: string) =>
         !editCode('', raw, raw.length, characters(), length()).isRefused,
@@ -823,7 +820,7 @@ export const oneTimeCodeField = defineBehavior({
       label: withState(parts.label),
       wrapper: {
         attrs: { ...parts.root.attrs, ...state, ...api.direction() },
-        ...api.wrapperStyles(),
+        baseStyle: WRAPPER_BASE,
       },
       // A disabled fieldset disables the input itself (Field spec, A
       // disabled fieldset).
@@ -836,7 +833,8 @@ export const oneTimeCodeField = defineBehavior({
             ...state,
             ...api.hints(),
           },
-          ...api.inputStyles(),
+          style: api.cover(),
+          baseStyle: INPUT_BASE,
           on: api.inputHandlers,
         },
         api.field.api.isNativelyDisabled(),

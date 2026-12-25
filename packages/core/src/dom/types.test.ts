@@ -1,28 +1,31 @@
 import { describe, expect, it, vi } from 'vitest';
 
+import { createBaseStyle } from './base-style';
 import { mergePartProps } from './types';
 
 describe('mergePartProps', () => {
   it('merges attrs, both styles and properties, later values winning', () => {
+    const first = createBaseStyle({ display: 'flex' });
+    const last = createBaseStyle({ display: 'grid' });
     const merged = mergePartProps(
       {
         attrs: { tabindex: '-1', role: 'list' },
         style: { '--a': '1' },
-        yieldedStyle: { 'flex-grow': '1' },
+        baseStyle: first,
         properties: { value: 'a' },
       },
       { attrs: { role: 'menubar', 'aria-label': undefined } },
       {
         attrs: {},
         style: { '--b': '2' },
-        yieldedStyle: { 'flex-basis': '0px' },
+        baseStyle: last,
         properties: { checked: true },
       },
     );
     expect(merged).toEqual({
       attrs: { tabindex: '-1', role: 'menubar', 'aria-label': undefined },
       style: { '--a': '1', '--b': '2' },
-      yieldedStyle: { 'flex-grow': '1', 'flex-basis': '0px' },
+      baseStyle: last,
       properties: { value: 'a', checked: true },
     });
   });

@@ -34,6 +34,7 @@ import {
 } from '../../dom';
 import { prefersReducedMotion } from '../../dom/motion';
 import { isOnText } from '../../dom/on-text';
+import { createOwnProperty } from '../../dom/own-property';
 import type { DomPartProps, InteractionContext } from '../../dom';
 import {
   createVelocityTracker,
@@ -61,6 +62,12 @@ const ANSWER = 600;
 
 const PROGRESS = '--drawer-progress';
 const HIDDEN = '--drawer-hidden-size';
+
+const registerProgress = createOwnProperty({
+  name: PROGRESS,
+  syntax: '<number>',
+  initialValue: '0',
+});
 
 /** Why a sheet asks for another snap point. */
 export type SnapReason = 'drag' | 'press' | 'step' | 'focus';
@@ -149,25 +156,6 @@ const NO_KEYBOARD = { isOpen: false, inset: 0, height: 0, offsetTop: 0 };
 
 /** Sizes a layout can't tell apart. */
 const isSame = (one: number, other: number) => Math.abs(one - other) < 0.5;
-
-/** Windows whose document has the progress variable registered. */
-const registered = new WeakSet<Window>();
-
-/** Registers the progress as a number that isn't inherited, once per page. */
-function registerProgress(view: Window & typeof globalThis): void {
-  if (registered.has(view)) return;
-  registered.add(view);
-  try {
-    view.CSS?.registerProperty?.({
-      name: PROGRESS,
-      syntax: '<number>',
-      inherits: false,
-      initialValue: '0',
-    });
-  } catch {
-    // Registered already, by another copy of UniAria or by the page.
-  }
-}
 
 /** An area that scrolls along the axis, inside the sheet or the sheet itself. */
 interface Scroller {
@@ -850,9 +838,7 @@ export function createSheet(
     ctx,
     part,
     (element) => {
-      registerProgress(
-        element.ownerDocument.defaultView as Window & typeof globalThis,
-      );
+      registerProgress(element);
       const { style } = element;
       const hasOwnOverscroll = style.overscrollBehavior !== '';
       if (!hasOwnOverscroll) style.overscrollBehavior = 'contain';

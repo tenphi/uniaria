@@ -546,11 +546,9 @@ describe('Splitter on the server', () => {
     const [files, editor] = panelStyles(
       renderToString(<Editor storage={storage} />),
     );
-    expect(files).toContain('flex-grow:35');
-    expect(files).toContain('flex-shrink:1');
-    expect(files).toContain('flex-basis:0px');
-    expect(editor).toContain('flex-grow:65');
-    expect(editor).toContain('flex-basis:0px');
+    expect(files).toContain('flex:var(--splitter-panel-flex)');
+    expect(files).toContain('--splitter-panel-flex:35 1 0px');
+    expect(editor).toContain('--splitter-panel-flex:65 1 0px');
   });
 
   it('renders the pixel default sizes without a cookie, and from a storage the server can’t read', () => {
@@ -561,9 +559,8 @@ describe('Splitter on the server', () => {
       const [files, editor] = panelStyles(
         renderToString(<Editor storage={storage} />),
       );
-      expect(files).toContain('flex-grow:0');
-      expect(files).toContain('flex-basis:240px');
-      expect(editor).toContain('flex-basis:480px');
+      expect(files).toContain('--splitter-panel-flex:0 0 240px');
+      expect(editor).toContain('--splitter-panel-flex:0 0 480px');
     }
   });
 });

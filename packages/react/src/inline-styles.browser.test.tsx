@@ -1,12 +1,11 @@
 /**
- * The consumer's inline styles over a part's, through later renders (#589).
- * UniAria yields a property the consumer set. Left out of the rendered
- * style, React would clear it, and a shorthand with it: `flex` over
- * `flex-grow`, or `padding` under `padding-left`. So it goes on rendering,
- * from the part's `yieldedStyle`.
+ * The consumer's inline styles over a part's constant ones
+ * (`PartProps.baseStyle`; #589, #601): through later renders, renders React
+ * throws away, and on other elements.
  */
 
-import { bindable, defineBehavior, prop } from '@uniaria/core';
+import { defineBehavior, prop } from '@uniaria/core';
+import { createBaseStyle } from '@uniaria/core/dom';
 import { keyboard, releaseInput } from '@uniaria/testing/browser';
 import {
   Activity,
@@ -22,6 +21,7 @@ import { createRoot } from 'react-dom/client';
 import type { Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { useOneTimeCodeField } from './one-time-code-field';
 import { useSplitter } from './splitter';
 import { useBehavior } from './use-behavior';
 
@@ -52,83 +52,50 @@ const find = (selector: string) =>
   container.querySelector<HTMLElement>(selector)!;
 const findPanel = (key: string) => find(`[id$="-panel-${key}"]`);
 
-/**
- * Yields as the definitions do: once its element is there, the names in
- * `yields` move to `yieldedStyle`, as if it had found the consumer's on the
- * element. It takes `drops` away, and `width` while `isPlain`, by leaving
- * them out.
- */
+const BASE = createBaseStyle({
+  padding: 'var(--box-size)',
+  'border-bottom': '2px solid red',
+  'flex-grow': '1',
+});
+
 const box = defineBehavior({
   name: 'box',
-  parts: ['root', 'extra'],
+  parts: ['root'],
   itemParts: ['row'],
-  props: {
-    yields: prop<readonly string[]>([], { attribute: false }),
-    drops: prop<readonly string[]>([], { attribute: false }),
-    size: prop('10px'),
-    isPlain: prop(false),
-    count: bindable(0),
-  },
+  props: { size: prop('10px'), hasBase: prop(true) },
   setup(ctx) {
-    const isRead = ctx.state(false);
-    ctx.effect(() => isRead.set(true));
-    /** The styles it yields, or those it doesn't. */
-    const pick = (isYielded: boolean) => {
-      const all: Record<string, string> = {
-        padding: ctx.props.size(),
-        'border-bottom': '2px solid red',
-        'flex-grow': '1',
-        ...(ctx.props.isPlain() ? {} : { '--size': ctx.props.size() }),
-      };
-      return Object.fromEntries(
-        Object.entries(all).filter(
-          ([name]) =>
-            !ctx.props.drops().includes(name) &&
-            (isRead.get() && ctx.props.yields().includes(name)) === isYielded,
-        ),
-      );
-    };
+    ctx.watch(
+      () => [ctx.props.size(), ctx.props.hasBase()].join(),
+      () => ctx.invalidateItems(),
+    );
     return {
-      styles: () => {
-        const style = pick(false);
-        const yieldedStyle = pick(true);
-        // A part whose styles are all yielded may return no `style`.
-        return Object.keys(style).length > 0
-          ? { style, yieldedStyle }
-          : { yieldedStyle };
-      },
+      styles: () => ({
+        style: { '--box-size': ctx.props.size() },
+        baseStyle: ctx.props.hasBase() ? BASE : undefined,
+      }),
     };
   },
-  expose: ({ props }) => ({ count: props.count.get() }),
-  connect: ({ api, props }) => ({
-    root: { attrs: {}, ...api.styles() },
-    extra: { attrs: {}, style: props.isPlain() ? undefined : { width: '7px' } },
-  }),
+  expose: () => ({}),
+  connect: ({ api }) => ({ root: { attrs: {}, ...api.styles() } }),
   connectItem: ({ api }) => ({ attrs: {}, ...api.styles() }),
 });
 
 interface BoxProps {
   readonly own: CSSProperties;
-  readonly yields: readonly string[];
-  readonly drops?: readonly string[];
   readonly size?: string;
-  readonly isPlain?: boolean;
-  readonly hasRoot?: boolean;
+  readonly hasBase?: boolean;
   readonly turn?: number;
 }
 
-function Box({ own, hasRoot = true, turn: _turn, ...props }: BoxProps) {
+function Box({ own, turn: _turn, ...props }: BoxProps) {
   const ui = useBehavior(box, props);
   const row = ui.getItemProps('row', 'a');
   return (
     <>
-      {hasRoot && (
-        <div
-          {...ui.parts.root}
-          style={{ ...(ui.parts.root.style as CSSProperties), ...own }}
-        />
-      )}
-      <div {...ui.parts.extra} />
+      <div
+        {...ui.parts.root}
+        style={{ ...(ui.parts.root.style as CSSProperties), ...own }}
+      />
       <p {...row} style={{ ...(row.style as CSSProperties), ...own }} />
     </>
   );
@@ -184,12 +151,15 @@ function Split({
 function Parts({
   keys = ['a', 'b'],
   pins = [],
+  pinAt,
   keyOf = (key) => key,
   size,
   show = (parts) => parts,
 }: {
   readonly keys?: readonly string[];
   readonly pins?: readonly string[];
+  /** A place whose panel has one, whichever panel it is. */
+  readonly pinAt?: number;
   /** The React key: another one is another element. */
   readonly keyOf?: (key: string, index: number) => string | number;
   /** The first panel's `defaultSize`. */
@@ -213,7 +183,9 @@ function Parts({
               {...panel}
               style={{
                 ...(panel.style as CSSProperties),
-                ...(pins.includes(key) ? { flex: '0 0 120px' } : {}),
+                ...(pins.includes(key) || index === pinAt
+                  ? { flex: '0 0 120px' }
+                  : {}),
               }}
             />
             {index < keys.length - 1 && (
@@ -267,7 +239,9 @@ describe.each(MODES)("the consumer's inline style%s", (_mode, wrap) => {
         const { style } = findPanel(key);
         expect(style.flex, `${key} at ${size}`).toBe('0 0 120px');
       }
-      expect(findPanel('b').style.flexGrow).toBe(String(50 - size / 2));
+      expect(getComputedStyle(findPanel('b')).flexGrow).toBe(
+        String(50 - size / 2),
+      );
     }
     expect(errors).not.toHaveBeenCalled();
   });
@@ -296,23 +270,23 @@ describe.each(MODES)("the consumer's inline style%s", (_mode, wrap) => {
     await new Promise((resolve) => setTimeout(resolve, 50));
     for (let turn = 1; turn < 4; turn++) {
       rerender(turn);
-      expect(findPanel('a').style.flex, `turn ${turn}`).toBe('0 0 120px');
-      expect(findPanel('b').style.flexGrow, `turn ${turn}`).toBe('60');
+      expect(getComputedStyle(findPanel('a')).flex, `turn ${turn}`).toBe(
+        '0 0 120px',
+      );
+      expect(getComputedStyle(findPanel('b')).flexGrow, `turn ${turn}`).toBe(
+        '60',
+      );
     }
     expect(errors).not.toHaveBeenCalled();
   });
 
   it.each([
-    ['a side over a shorthand', { paddingLeft: '3px' }, ['padding']],
-    [
-      'a longhand over a border',
-      { borderBottomWidth: '5px' },
-      ['border-bottom'],
-    ],
-  ] as const)('stays through later renders: %s', async (_name, own, yields) => {
+    ['a side over a shorthand', { paddingLeft: '3px' }],
+    ['a longhand over a border', { borderBottomWidth: '5px' }],
+  ] as const)('stays through later renders: %s', async (_name, own) => {
     const seen: string[] = [];
     for (let turn = 0; turn < 4; turn++) {
-      await render(wrap(<Box own={{ ...own }} yields={yields} turn={turn} />));
+      await render(wrap(<Box own={{ ...own }} turn={turn} />));
       for (const selector of ['[data-uni="box"]', 'p']) {
         seen.push(find(selector).style.cssText);
       }
@@ -325,38 +299,17 @@ describe.each(MODES)("the consumer's inline style%s", (_mode, wrap) => {
     expect(errors).not.toHaveBeenCalled();
   });
 
-  it('stays when UniAria yields every property, and returns no style', async () => {
-    const yields = ['padding', 'border-bottom', 'flex-grow', '--size'];
-    for (let turn = 0; turn < 4; turn++) {
-      await render(
-        wrap(<Box own={{ flex: '0 0 120px' }} yields={yields} turn={turn} />),
+  it('a part that has no base any more, and has one again', async () => {
+    const paddings = () =>
+      ['[data-uni="box"]', 'p'].map(
+        (each) => getComputedStyle(find(each)).padding,
       );
-      for (const selector of ['[data-uni="box"]', 'p']) {
-        const { flex, padding } = find(selector).style;
-        expect([flex, padding], `turn ${turn}`).toEqual(['0 0 120px', '10px']);
-      }
+    for (let round = 0; round < 2; round++) {
+      await render(wrap(<Box own={{}} size="4px" />));
+      expect(paddings()).toEqual(['4px', '4px']);
+      await render(wrap(<Box own={{}} hasBase={false} />));
+      expect(paddings()).toEqual(['0px', '0px']);
     }
-    expect(errors).not.toHaveBeenCalled();
-  });
-
-  it("a style the definition takes away goes, and doesn't come back on a new element", async () => {
-    const props = { own: {}, yields: [] };
-    await render(wrap(<Box {...props} size="4px" />));
-    expect(find('[data-uni="box"]').style.padding).toBe('4px');
-    expect(find('[data-element="Extra"]').style.width).toBe('7px');
-    for (let turn = 0; turn < 3; turn++) {
-      await render(
-        wrap(<Box {...props} drops={['padding']} isPlain turn={turn} />),
-      );
-      expect(find('[data-uni="box"]').style.padding).toBe('');
-      expect(find('p').style.padding).toBe('');
-      expect(find('[data-element="Extra"]').style.width).toBe('');
-    }
-    await render(wrap(<Box {...props} drops={['padding']} hasRoot={false} />));
-    await render(wrap(<Box {...props} drops={['padding']} />));
-    expect(find('[data-uni="box"]').style.padding).toBe('');
-    await render(wrap(<Box {...props} size="6px" />));
-    expect(find('[data-uni="box"]').style.padding).toBe('6px');
     expect(errors).not.toHaveBeenCalled();
   });
 
@@ -366,37 +319,13 @@ describe.each(MODES)("the consumer's inline style%s", (_mode, wrap) => {
       '--mine': '3px',
     } as CSSProperties;
     for (let turn = 0; turn < 3; turn++) {
-      await render(
-        wrap(<Box own={{ ...own }} yields={['padding']} turn={turn} />),
-      );
+      await render(wrap(<Box own={{ ...own }} turn={turn} />));
       for (const selector of ['[data-uni="box"]', 'p']) {
         const style = getComputedStyle(find(selector));
         expect(style.padding, `turn ${turn}`).toBe('10px 10px 10px 3px');
       }
     }
   });
-
-  it.each([
-    ['its own property', { padding: '3px' }],
-    ['a shorthand over it', { flex: '0 0 120px' }],
-  ] as const)(
-    "leaves nothing of UniAria's behind, once both took theirs away: %s",
-    async (_name, own) => {
-      const name = Object.keys(own)[0] as 'padding' | 'flex';
-      const props = { yields: ['padding', 'flex-grow'] };
-      const drops = ['padding', 'flex-grow'];
-      const styles = () =>
-        ['[data-uni="box"]', 'p'].map((each) => find(each).style[name]);
-      await render(wrap(<Box {...props} own={{ ...own }} />));
-      await render(wrap(<Box own={{ ...own }} yields={[]} drops={drops} />));
-      for (let turn = 0; turn < 3; turn++) {
-        await render(
-          wrap(<Box own={{}} yields={[]} drops={drops} turn={turn} />),
-        );
-        expect(styles(), `turn ${turn}`).toEqual(['', '']);
-      }
-    },
-  );
 
   it('stays through a render React throws away', async () => {
     let rerender!: (turn: number) => void;
@@ -410,7 +339,6 @@ describe.each(MODES)("the consumer's inline style%s", (_mode, wrap) => {
         <Suspense fallback="Loading">
           <Box
             own={{ flex: '0 0 120px' }}
-            yields={['flex-grow']}
             size={isWaiting ? '20px' : '10px'}
             turn={turn}
           />
@@ -425,7 +353,7 @@ describe.each(MODES)("the consumer's inline style%s", (_mode, wrap) => {
     for (let turn = 2; turn < 5; turn++) {
       rerender(turn);
       for (const selector of ['[data-uni="box"]', 'p']) {
-        const { flex, padding } = find(selector).style;
+        const { flex, padding } = getComputedStyle(find(selector));
         expect([flex, padding], `turn ${turn}`).toEqual(['0 0 120px', '10px']);
       }
     }
@@ -437,8 +365,8 @@ describe.each(MODES)("the consumer's inline style%s", (_mode, wrap) => {
 
   it('goes with its element: a new one without it follows the layout', async () => {
     const expectLayout = (name: string, grow: number) => {
-      const { style, offsetWidth } = findPanel('a');
-      expect([style.flex, offsetWidth], name).toEqual([
+      const panel = findPanel('a');
+      expect([getComputedStyle(panel).flex, panel.offsetWidth], name).toEqual([
         `${grow} 1 0px`,
         grow * 6,
       ]);
@@ -458,6 +386,56 @@ describe.each(MODES)("the consumer's inline style%s", (_mode, wrap) => {
     await show({ turn: 2 });
     expectLayout('a render after the keys', 52);
     expect(errors).not.toHaveBeenCalled();
+  });
+
+  it('comes with a new element, and stays as the layout changes (#601)', async () => {
+    const pinned = { pins: ['a'], keyOf: (key: string) => `${key}-pinned` };
+    await show({});
+    await show({ turn: 1 });
+    // Two ways and back, so each element has one before it.
+    for (let round = 0; round < 2; round++) {
+      await show(pinned);
+      expectPinned(`${round}: at the switch`);
+      await show({ ...pinned, turn: 1 });
+      expectPinned(`${round}: a render later`);
+      find('[aria-label="a"]').focus();
+      await keyboard.press('ArrowRight');
+      expectPinned(`${round}: after a key`);
+      expect(getComputedStyle(findPanel('b')).flexGrow).toBe(
+        String(49 - round),
+      );
+      await show({ ...pinned, turn: 2 });
+      expectPinned(`${round}: a render after the key`);
+      await show({});
+      expect(getComputedStyle(findPanel('a')).flex).toBe(`${51 + round} 1 0px`);
+    }
+    expect(errors).not.toHaveBeenCalled();
+  });
+
+  it('stays at its place under index keys, as the panels change order', async () => {
+    const placed = {
+      pinAt: 0,
+      keyOf: (_key: string, index: number) => index,
+    };
+    await show(placed);
+    await show({ ...placed, turn: 1 });
+    for (const [index, keys] of [
+      ['b', 'a'],
+      ['a', 'b'],
+    ].entries()) {
+      for (let turn = 0; turn < 3; turn++) {
+        const name = `order ${index}, turn ${turn}`;
+        await show({ ...placed, keys, turn });
+        const [first, second] = keys.map(findPanel) as [
+          HTMLElement,
+          HTMLElement,
+        ];
+        expect(first.style.flex, name).toBe('0 0 120px');
+        expect([first.offsetWidth, second.offsetWidth], name).toEqual([
+          120, 480,
+        ]);
+      }
+    }
   });
 
   it('comes with the parts, hidden before without it', async () => {
@@ -554,8 +532,328 @@ describe.each(MODES)("the consumer's inline style%s", (_mode, wrap) => {
     // Another element without it has the layout's.
     for (let turn = 0; turn < 3; turn++) {
       await render(wrap(<Root turn={turn} />));
-      const { flexDirection, display } = find('[data-uni="splitter"]').style;
+      const { flexDirection, display } = getComputedStyle(
+        find('[data-uni="splitter"]'),
+      );
       expect([flexDirection, display], `turn ${turn}`).toEqual(['row', 'flex']);
+    }
+    expect(errors).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['0 0 120px', 120],
+    ['none', 90],
+  ] as const)(
+    'flex: %s on a panel with a size in pixels',
+    async (flex, size) => {
+      function Fixed({ turn }: { readonly turn: number }) {
+        const split = useSplitter({
+          panels: [{ key: 'a', defaultSize: '200px' }, { key: 'b' }],
+        });
+        const panel = split.getItemProps('panel', 'a');
+        return (
+          <div {...split.parts.root} title={String(turn)}>
+            <div {...panel} style={{ ...(panel.style as CSSProperties), flex }}>
+              <div style={{ width: 90 }} />
+            </div>
+            <div {...split.getItemProps('handle', 'a')} aria-label="a" />
+            <div {...split.getItemProps('panel', 'b')} />
+          </div>
+        );
+      }
+      for (let turn = 0; turn < 3; turn++) {
+        await render(wrap(<Fixed turn={turn} />));
+        expect(findPanel('a').offsetWidth, `turn ${turn}`).toBe(size);
+      }
+      find('[aria-label="a"]').focus();
+      await keyboard.press('ArrowRight');
+      expect(findPanel('a').offsetWidth, 'after a key').toBe(size);
+    },
+  );
+
+  it('stays over a collapsed panel', async () => {
+    function Collapsed({ turn }: { readonly turn: number }) {
+      const split = useSplitter({
+        panels: [{ key: 'a', isCollapsible: true, minSize: 20 }, { key: 'b' }],
+        defaultLayout: { a: 0, b: 100 },
+      });
+      const panel = split.getItemProps('panel', 'a');
+      return (
+        <div {...split.parts.root} title={String(turn)}>
+          <div
+            {...panel}
+            style={{ ...(panel.style as CSSProperties), flex: '0 0 120px' }}
+          />
+          <div {...split.getItemProps('handle', 'a')} aria-label="a" />
+          <div {...split.getItemProps('panel', 'b')} />
+        </div>
+      );
+    }
+    for (let turn = 0; turn < 3; turn++) {
+      await render(wrap(<Collapsed turn={turn} />));
+      expect(findPanel('a').offsetWidth, `turn ${turn}`).toBe(120);
+    }
+  });
+
+  it('stays on an element that a child swaps and pins, as its owner renders', async () => {
+    let swap!: () => void;
+    function Child(props: { style?: CSSProperties }) {
+      const [isPinned, setPinned] = useState(false);
+      swap = () => flushSync(() => setPinned(true));
+      return isPinned ? (
+        <section {...props} style={{ ...props.style, flex: '0 0 120px' }} />
+      ) : (
+        <div {...props} />
+      );
+    }
+    function Owner({ turn }: { readonly turn: number }) {
+      const split = useSplitter({ panels: [{ key: 'a' }, { key: 'b' }] });
+      return (
+        <div {...split.parts.root} title={String(turn)}>
+          <Child {...(split.getItemProps('panel', 'a') as object)} />
+          <div {...split.getItemProps('handle', 'a')} aria-label="a" />
+          <div {...split.getItemProps('panel', 'b')} />
+        </div>
+      );
+    }
+    await render(wrap(<Owner turn={0} />));
+    find('[aria-label="a"]').focus();
+    await keyboard.press('ArrowRight');
+    swap();
+    for (let turn = 1; turn < 4; turn++) {
+      expect(findPanel('a').offsetWidth, `turn ${turn}`).toBe(120);
+      await render(wrap(<Owner turn={turn} />));
+      await keyboard.press('ArrowRight');
+    }
+    expect(findPanel('a').offsetWidth).toBe(120);
+  });
+
+  it('a `flexBasis` alone leaves a collapsed panel to its handle', async () => {
+    function Collapsed() {
+      const split = useSplitter({
+        panels: [{ key: 'a', isCollapsible: true, minSize: 20 }, { key: 'b' }],
+        defaultLayout: { a: 0, b: 100 },
+      });
+      const panel = split.getItemProps('panel', 'a');
+      return (
+        <div {...split.parts.root}>
+          <div
+            {...panel}
+            style={{ ...(panel.style as CSSProperties), flexBasis: '90px' }}
+          />
+          <div {...split.getItemProps('handle', 'a')} aria-label="a" />
+          <div {...split.getItemProps('panel', 'b')} />
+        </div>
+      );
+    }
+    await render(wrap(<Collapsed />));
+    find('[aria-label="a"]').focus();
+    await keyboard.press('Enter');
+    expect(getComputedStyle(findPanel('a')).flex).toBe('20 1 90px');
+  });
+
+  it('a pin taken away gives the layout back, on a panel with a size in pixels', async () => {
+    function Pixels({ flex }: { readonly flex?: string }) {
+      const split = useSplitter({
+        panels: [{ key: 'a', defaultSize: '200px' }, { key: 'b' }],
+      });
+      const panel = split.getItemProps('panel', 'a');
+      return (
+        <div {...split.parts.root}>
+          <div
+            {...panel}
+            style={{
+              ...(panel.style as CSSProperties),
+              ...(flex ? { flex } : {}),
+            }}
+          />
+          <div {...split.getItemProps('handle', 'a')} aria-label="a" />
+          <div {...split.getItemProps('panel', 'b')} />
+        </div>
+      );
+    }
+    for (let round = 0; round < 2; round++) {
+      await render(wrap(<Pixels flex="0 0 120px" />));
+      expect(findPanel('a').offsetWidth).toBe(120);
+      await render(wrap(<Pixels />));
+      expect(findPanel('a').offsetWidth).toBe(200);
+    }
+    expect(errors).not.toHaveBeenCalled();
+  });
+
+  describe('a part of `flex` (#589)', () => {
+    const flexes = (own: CSSProperties, key: string, size?: string) => {
+      function One({ turn }: { readonly turn: number }) {
+        const split = useSplitter({
+          panels: [
+            size ? { key: 'a', defaultSize: size as '200px' } : { key: 'a' },
+            { key: 'b' },
+          ],
+        });
+        const panel = split.getItemProps('panel', 'a');
+        return (
+          <div {...split.parts.root} title={String(turn)}>
+            <div
+              {...panel}
+              key={key}
+              style={{ ...(panel.style as CSSProperties), ...own }}
+            />
+            <div {...split.getItemProps('handle', 'a')} aria-label="a" />
+            <div {...split.getItemProps('panel', 'b')} />
+          </div>
+        );
+      }
+      return One;
+    };
+    const flexOf = async (
+      own: CSSProperties,
+      { key = 'one', size }: { key?: string; size?: string } = {},
+    ) => {
+      const One = flexes(own, key, size);
+      const seen: string[] = [];
+      for (let turn = 0; turn < 2; turn++) {
+        await render(wrap(<One turn={turn} />));
+        seen.push(getComputedStyle(findPanel('a')).flex);
+      }
+      expect(seen[1]).toBe(seen[0]);
+      find('[aria-label="a"]').focus();
+      await keyboard.press('ArrowRight');
+      return [seen[0], getComputedStyle(findPanel('a')).flex];
+    };
+
+    it.each([
+      [{ flexShrink: 0 }, '50 0 0px', '51 0 0px'],
+      [{ flexBasis: '90px' }, '50 1 90px', '51 1 90px'],
+      [{ flexGrow: 5 }, '5 1 0px', '5 1 0px'],
+      [{ flex: '1 1 0px' }, '1 1 0px', '1 1 0px'],
+    ] as const)('%o, and a key on the handle', async (own, first, moved) => {
+      expect(await flexOf(own)).toEqual([first, moved]);
+      expect(errors).not.toHaveBeenCalled();
+    });
+
+    it('a growth of theirs takes the panel out, whatever its size', async () => {
+      expect(await flexOf({ flex: 'none' }, { size: '50%' })).toEqual([
+        '0 0 auto',
+        '0 0 auto',
+      ]);
+    });
+  });
+
+  it.each([
+    { flexGrow: 5 },
+    { flexShrink: 0 },
+    { flexBasis: '90px' },
+    { flexGrow: 5, flexBasis: '90px' },
+    { flex: '0 0 120px' },
+  ])('%o taken away gives the layout back at once', async (own) => {
+    for (const size of [50, 51]) {
+      await render(wrap(<Split own={own} />));
+      await render(wrap(<Split own={{}} />));
+      expect(getComputedStyle(findPanel('a')).flex).toBe(`${size} 1 0px`);
+      find('[aria-label="a"]').focus();
+      await keyboard.press('ArrowRight');
+      expect(getComputedStyle(findPanel('a')).flex).toBe(`${size + 1} 1 0px`);
+      expect(findPanel('a').offsetWidth).toBe((size + 1) * 6);
+    }
+    // React's own warning, for a part of a shorthand that comes and goes.
+    for (const [message] of errors.mock.calls) {
+      expect(message).toContain('a style property during rerender');
+    }
+  });
+
+  it('a `flexBasis` in place of the whole style stays through an Activity', async () => {
+    function Alone({ isShown }: { readonly isShown: boolean }) {
+      const split = useSplitter({ panels: [{ key: 'a' }, { key: 'b' }] });
+      return (
+        <Activity mode={isShown ? 'visible' : 'hidden'}>
+          <div {...split.parts.root}>
+            <div
+              {...split.getItemProps('panel', 'a')}
+              style={{ flexBasis: '90px' }}
+            />
+            <div {...split.getItemProps('handle', 'a')} aria-label="a" />
+            <div {...split.getItemProps('panel', 'b')} />
+          </div>
+        </Activity>
+      );
+    }
+    for (const isShown of [true, false, true, false, true]) {
+      await render(wrap(<Alone isShown={isShown} />));
+      expect(findPanel('a').style.flexBasis).toBe('90px');
+      if (!isShown) continue;
+      expect(getComputedStyle(findPanel('a')).flex).toBe('50 1 90px');
+    }
+  });
+
+  it('a `flex` that equals ours in part may change later (#589)', async () => {
+    for (const [flex, turns] of [
+      ['1 1 0px', 2],
+      ['0 0 120px', 3],
+    ] as const) {
+      for (let turn = 0; turn < turns; turn++) {
+        await render(wrap(<Split own={{ flex }} turn={turn} />));
+        expect(findPanel('a').style.flex, `${flex}, turn ${turn}`).toBe(flex);
+      }
+      find('[aria-label="a"]').focus();
+      await keyboard.press('ArrowRight');
+      expect(findPanel('a').style.flex, `${flex}, after a key`).toBe(flex);
+    }
+    expect(findPanel('a').offsetWidth).toBe(120);
+  });
+
+  it('a panel holds a fixed size by its own size props', async () => {
+    function Fixed({ width }: { readonly width: number }) {
+      const size = '120px';
+      const split = useSplitter({
+        panels: [
+          { key: 'a', defaultSize: size, minSize: size, maxSize: size },
+          { key: 'b' },
+        ],
+      });
+      return (
+        <div
+          {...split.parts.root}
+          style={{ ...(split.parts.root.style as CSSProperties), width }}
+        >
+          <div {...split.getItemProps('panel', 'a')} />
+          <div {...split.getItemProps('handle', 'a')} aria-label="a" />
+          <div {...split.getItemProps('panel', 'b')} />
+        </div>
+      );
+    }
+    for (const width of [600, 900, 300]) {
+      await render(wrap(<Fixed width={width} />));
+      await expect.poll(() => findPanel('a').offsetWidth).toBe(120);
+      find('[aria-label="a"]').focus();
+      await keyboard.press('ArrowRight');
+      expect(findPanel('a').offsetWidth, String(width)).toBe(120);
+    }
+  });
+
+  it.each([
+    [{ paddingLeft: '3px' }, 'padding', '0px 0px 0px 3px'],
+    [{ borderBottom: '2px solid red' }, 'borderWidth', '0px 0px 2px'],
+    [{ left: '5px' }, 'inset', '0px 0px 0px 5px'],
+  ] as const)('one side of a shorthand: %o', async (own, name, expected) => {
+    function Code({ turn }: { readonly turn: number }) {
+      const { parts } = useOneTimeCodeField({ length: 4 });
+      return (
+        <div {...parts.root} title={String(turn)}>
+          <div {...parts.wrapper}>
+            <input
+              {...parts.input}
+              aria-label="Code"
+              style={{ ...(parts.input.style as CSSProperties), ...own }}
+            />
+          </div>
+        </div>
+      );
+    }
+    for (let turn = 0; turn < 3; turn++) {
+      await render(wrap(<Code turn={turn} />));
+      expect(getComputedStyle(find('input'))[name], `turn ${turn}`).toBe(
+        expected,
+      );
     }
     expect(errors).not.toHaveBeenCalled();
   });
