@@ -388,6 +388,7 @@ merge yours with the part's (`style={{ ...part.style, ...yours }}`, or
 - **Your `flex` may come and go.** Without it, the panel is back in the layout.
   In a custom element that takes until the layout's next change: set
   `flex: var(--splitter-panel-flex)` to have it at once.
+- **`all: unset` on a panel** takes it out of the layout too, as `flex: none` does.
 - **`--splitter-panel-flex` and `--splitter-direction`** are UniAria's. Read
   them, and don't set them.
 
