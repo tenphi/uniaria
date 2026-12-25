@@ -413,21 +413,24 @@ export const numberInput = defineBehavior({
       value: number | null,
       before: string,
       change: ChangeOptions,
+      isQuiet = false,
     ) => {
       const after = format(value);
       ctx.batch(() => {
         draft.set(undefined);
         if (!Object.is(value, committed())) report(value, change);
       });
-      if (after !== before) say(after);
+      if (after !== before && !isQuiet) say(after);
     };
 
     /** Commits typed or pasted text (spec → Value, Commit). */
-    const commit = (input: string, change: ChangeOptions) => {
-      if (!input.trim()) return settle(null, input, change);
+    const commit = (input: string, change: ChangeOptions, isQuiet = false) => {
+      if (!input.trim()) return settle(null, input, change, isQuiet);
       const value = parser().parse(input);
-      if (Number.isNaN(value)) return settle(committed(), input, change);
-      settle(shown(snap(value)), input, change);
+      if (Number.isNaN(value)) {
+        return settle(committed(), input, change, isQuiet);
+      }
+      settle(shown(snap(value)), input, change, isQuiet);
     };
     /**
      * Rounded to the precision the format shows, so the value is what the
@@ -583,10 +586,12 @@ export const numberInput = defineBehavior({
       { parts: { root: 'input' } },
     );
 
-    // Typed and left before the page hydrated: no blur commits it.
+    editing.api.ownedBy(props.value.isControlled);
+    // Typed and left before the page hydrated: no blur commits it, and nobody
+    // is there to hear it.
     editing.api.onLeft(() => {
       const typed = draft.get();
-      if (typed !== undefined) commit(typed, changeOf('commit'));
+      if (typed !== undefined) commit(typed, changeOf('commit'), true);
     });
 
     // Each edit is checked before the browser applies it.
@@ -953,6 +958,7 @@ export const numberInput = defineBehavior({
       isDisabled,
       increment,
       decrement,
+      ownedBy: editing.api.ownedBy,
       /**
        * Sets the number as a commit does, snapped and rounded as the field
        * shows it: the agent bridge's path (agent bridge spec, Runtime

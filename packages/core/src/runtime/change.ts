@@ -76,7 +76,22 @@ export interface ChangeOptions {
   readonly source?: ChangeSource;
   /** Present on details passed on: cancelling the new ones cancels these. */
   cancel?(): void;
+  /**
+   * For a definition that shows a value its owner hasn't taken yet (TextInput's
+   * draft): reports before this one still wait for their answer, so the value
+   * the owner holds is old. A value controlled by its props is then reported
+   * also when it equals that one (#604). Details passed on keep it.
+   */
+  readonly hasPending?: boolean;
 }
+
+/** The details made with `hasPending`, which consumers don't see. */
+const pendingDetails = new WeakSet<object>();
+
+/** Whether reports before this change wait for their owner's answer. */
+export const hasPendingReports = (options?: ChangeOptions): boolean =>
+  options !== undefined &&
+  (options.hasPending === true || pendingDetails.has(options));
 
 let override: ChangeSource | null = null;
 
@@ -110,7 +125,7 @@ export function createChangeDetails(
 ): ChangeDetails {
   let isCanceled = false;
   const passedOn = options?.cancel ? options : null;
-  return {
+  const details: ChangeDetails = {
     reason: options?.reason ?? fallbackReason,
     ...(options?.event === undefined ? {} : { event: options.event }),
     source: changeSource(options),
@@ -123,4 +138,6 @@ export function createChangeDetails(
       return isCanceled;
     },
   };
+  if (hasPendingReports(options)) pendingDetails.add(details);
+  return details;
 }

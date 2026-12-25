@@ -27,6 +27,7 @@ import {
   warn,
 } from '../../dom';
 import type { DomPartProps } from '../../dom';
+import { cleanedDefaultOf, isEdited } from '../../dom/edited';
 import { followRestored } from '../../dom/restored';
 import { createLeave, holdsFocus, passingFocus } from '../../dom/focusable';
 import type { Bindable, Linked } from '../../runtime';
@@ -87,7 +88,7 @@ export interface FieldOwnError {
 }
 
 /** How Field alone follows a native control: by its value or its checked state. */
-type NativeKind = 'value' | 'checked' | 'multiple';
+type NativeKind = 'value' | 'checked' | 'multiple' | 'file';
 
 function nativeKindOf(element: unknown): NativeKind | null {
   if (!element || typeof element !== 'object') return null;
@@ -98,6 +99,7 @@ function nativeKindOf(element: unknown): NativeKind | null {
   if (control.localName === 'textarea') return 'value';
   if (control.localName !== 'input') return null;
   const { type } = control as HTMLInputElement;
+  if (type === 'file') return 'file';
   return type === 'checkbox' || type === 'radio' ? 'checked' : 'value';
 }
 
@@ -111,32 +113,50 @@ function readNative(element: HTMLElement, kind: NativeKind): unknown {
   return (element as HTMLInputElement).value;
 }
 
+/** A multiple select's keys, as Field compares and writes them. */
+const keysOf = (value: unknown): string =>
+  JSON.stringify(Array.isArray(value) ? value.map(String) : []);
+
 /** What Field writes to its native control for `value`; a multiple select has its options. */
 function nativeValueOf(
   kind: NativeKind | null,
   value: unknown,
 ): string | boolean | undefined {
   if (kind === 'checked') return value === true;
-  if (kind !== 'value') return undefined;
-  return value === null || value === undefined ? '' : String(value);
+  if (kind === null || kind === 'multiple') return undefined;
+  const text = value === null || value === undefined ? '' : String(value);
+  // The browser throws for a path: only a person picks a file.
+  return kind === 'file' && text !== '' ? undefined : text;
 }
 
 /**
- * The value a native control holds when nobody has changed it: its
- * `defaultValue` or `defaultChecked`, and for a `<select>`, which has
- * neither, the option HTML selects from the markup: the last `selected`
- * one, else the first enabled one.
+ * The default the markup gives a native control, as it holds it after a reset:
+ * cleaned by the browser (a color's letters, a number out of a range), and
+ * for a `<select>` what a copy of it chooses from the options.
  */
-function ownDefaultOf(element: HTMLElement, kind: NativeKind): unknown {
-  if (kind === 'checked') return (element as HTMLInputElement).defaultChecked;
-  if (element.localName !== 'select') {
-    return (element as HTMLInputElement).defaultValue;
+function nativeDefaultOf(element: HTMLElement, kind: NativeKind): unknown {
+  if (element.localName === 'select') {
+    return readNative(element.cloneNode(true) as HTMLElement, kind);
   }
-  const options = Array.from((element as HTMLSelectElement).options);
-  const chosen =
-    options.findLast((option) => option.defaultSelected) ??
-    options.find((option) => !option.disabled);
-  return chosen?.value ?? '';
+  if (kind === 'checked') return (element as HTMLInputElement).defaultChecked;
+  if (kind === 'file') return '';
+  return cleanedDefaultOf(element as HTMLInputElement);
+}
+
+/** What the control holds as long as nobody has changed it. */
+function untouchedOf(element: HTMLElement, kind: NativeKind): unknown {
+  if (kind === 'value') {
+    // Nobody picks a disabled option. WebKit starts with one of a disabled
+    // group, which its copy doesn't.
+    const isUntouched =
+      element.localName === 'select'
+        ? (element as HTMLSelectElement).selectedOptions[0]?.closest(
+            'option:disabled, optgroup:disabled',
+          )
+        : !isEdited(element as HTMLInputElement);
+    if (isUntouched) return readNative(element, kind);
+  }
+  return nativeDefaultOf(element, kind);
 }
 
 /** The empty-required message's kind for Field alone's control. */
@@ -249,6 +269,9 @@ export const field = defineBehavior({
       });
     bindTo(props.value);
 
+    /** Whether the page's code holds the value, and not the form. */
+    const hasOwner = () => valueOf().isControlled() && !bound();
+
     // Focus in Field alone's control; a composing field reports its own.
     const isFocused = ctx.state(false);
     const isFocusWithin = () =>
@@ -287,11 +310,13 @@ export const field = defineBehavior({
     // A multiple select's selection is on its options, not in a property
     // `connect()` can write, so Field sets each option's `selected` while a
     // form or the consumer controls the value (Form spec, Field binds).
+    /** An early change on screen until its owner has answered. */
+    const early = ctx.state<{ readonly value: unknown } | null>(null);
     const selection = (): string | null => {
       if (handed || native.get() !== 'multiple') return null;
       if (!props.value.isControlled()) return null;
-      const value = props.value.get();
-      return JSON.stringify(Array.isArray(value) ? value.map(String) : []);
+      if (early.get()) return keysOf(early.get()!.value);
+      return keysOf(props.value.get());
     };
     const select = (keys: string | null) => {
       const control = partElement(ctx, 'control') as HTMLSelectElement | null;
@@ -313,7 +338,7 @@ export const field = defineBehavior({
     };
     const nativeControl = () =>
       handed || native.get() === null ? null : partElement(ctx, 'control');
-    followRestored(ctx, nativeControl, {
+    const askInTurn = followRestored(ctx, nativeControl, {
       held: () => {
         const kind = native.get();
         const control = partElement(ctx, 'control');
@@ -330,16 +355,14 @@ export const field = defineBehavior({
           (option) => option.value,
         ),
       ],
-      isControlled: props.value.isControlled,
+      hasOwner: () => hasOwner(),
       take: (value) => {
         const control = nativeControl();
-        if (value === null || !control) return false;
-        const canAsk = !isDisabled() && !isReadOnly() && !isHeld(value);
-        if (canAsk) {
+        if (value === null || !control) return;
+        if (!isDisabled() && !isReadOnly() && !isHeld(value)) {
           props.value.set(value, changeOf('input', undefined, control));
         }
         writeNative();
-        return canAsk;
       },
       write: writeNative,
     });
@@ -481,7 +504,7 @@ export const field = defineBehavior({
       const kind = nativeKindOf(control);
       if (!control || kind === null || kind === 'multiple') return undefined;
       const value = readNative(control, kind);
-      const ownDefault = ownDefaultOf(control, kind);
+      const ownDefault = untouchedOf(control, kind);
       return Object.is(value, ownDefault) ? undefined : { value, ownDefault };
     };
     const register = () => {
@@ -527,23 +550,72 @@ export const field = defineBehavior({
       const control = partElement(ctx, 'control');
       const kind = nativeKindOf(control);
       return control && kind && kind !== 'multiple'
-        ? ownDefaultOf(control, kind)
+        ? nativeDefaultOf(control, kind)
         : undefined;
     };
     /** The markup's default, for the form, where the field has no other. */
+    const adoptable = () =>
+      registered && valueOf().getDefault() === undefined
+        ? markupDefault()
+        : undefined;
     const adoptMarkupDefault = () => {
-      const value = markupDefault();
-      if (value === undefined || !registered) return;
-      if (valueOf().getDefault() !== undefined) return;
-      bound()?.api.adoptDefault(pathOf(registered.key), toForm(value));
+      const value = adoptable();
+      if (value === undefined) return;
+      bound()?.api.adoptDefault(pathOf(registered!.key), toForm(value));
     };
     ctx.effect(() => {
       register();
       return release;
     });
+    // Changed before the page's scripts ran (#518, #595): read once, before
+    // the binder writes the value over it, and after the form took it. Only
+    // where this control or its label was in the page before the field: Vue
+    // sets a value the way a person does.
+    const page = (ctx.env.document ?? globalThis.document) as
+      Document | undefined;
+    const served = [ctx.ids.label, ctx.ids.control].map(
+      (id) => page?.getElementById?.(id) ?? null,
+    );
+    let isNew = served.some(Boolean);
+    ctx.effect(() => {
+      if (!isNew) return;
+      isNew = false;
+      const control = partElement(ctx, 'control');
+      const kind = nativeKindOf(control);
+      if (handed || !control || !kind || isDisabled() || isReadOnly()) return;
+      if (!served.includes(control)) {
+        const label = partElement(ctx, 'label');
+        if (!label || !served.includes(label)) return;
+      }
+      const value = readNative(control, kind);
+      const isSame = (other: unknown) =>
+        JSON.stringify(value) === JSON.stringify(other);
+      if (isSame(untouchedOf(control, kind))) return;
+      if (props.value.isControlled()) {
+        const held = props.value.get();
+        if (
+          isSame(
+            kind === 'multiple'
+              ? JSON.parse(keysOf(held))
+              : nativeValueOf(kind, held),
+          )
+        ) {
+          return;
+        }
+        // Not written over, for the caret in it.
+        early.set({ value });
+      }
+      askInTurn(
+        control,
+        () => {
+          props.value.set(value, changeOf('input', undefined, control));
+        },
+        () => early.set(null),
+      );
+    });
     ctx.watch(() => bound()?.instance, register);
     ctx.watch(key, register);
-    ctx.watch(markupDefault, adoptMarkupDefault);
+    ctx.watch(adoptable, adoptMarkupDefault);
 
     // Focus leaving a bound field is a blur for its form. Not when only the
     // window lost focus, nor when focus passed on its way into a dialog that
@@ -713,11 +785,20 @@ export const field = defineBehavior({
       isNativelyDisabled,
       isReadOnly,
       isBound: () => bound() !== undefined,
+      hasOwner,
       errors,
       status,
       view,
       submitAttrs,
       value: () => valueOf().get(),
+      /** What Field writes to its native control. */
+      written: () =>
+        props.value.isControlled()
+          ? nativeValueOf(
+              native.get(),
+              (early.get() ?? { value: props.value.get() }).value,
+            )
+          : undefined,
       native: () => (handed ? null : native.get()),
       /** Field alone follows its control's value and focus. */
       controlHandlers: () => (handed ? undefined : controlHandlers),
@@ -776,13 +857,9 @@ export const field = defineBehavior({
     };
     const has = api.isRendered;
     const errors = api.errors();
-    const native = api.native();
     // Field alone writes its native control while a form or the consumer
     // controls the value; otherwise the control keeps what it holds.
-    const value = props.value.get();
-    const written = props.value.isControlled()
-      ? nativeValueOf(native, value)
-      : undefined;
+    const written = api.written();
     const properties =
       written === undefined
         ? undefined

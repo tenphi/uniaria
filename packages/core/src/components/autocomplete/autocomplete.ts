@@ -258,6 +258,7 @@ export const autocomplete = defineBehavior({
       }),
       { parts: { root: 'input' } },
     );
+    editing.api.ownedBy(props.inputValue.isControlled);
     /** The text on screen. */
     // A controlled `null` is the empty text, as in TextField.
     const text = (): string => editing.api.text() ?? '';
@@ -794,6 +795,7 @@ export const autocomplete = defineBehavior({
       row: () => row,
       text,
       onLeft: editing.api.onLeft,
+      ownedBy: editing.api.ownedBy,
       revertText,
       isFiltering,
       isShown,

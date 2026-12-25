@@ -891,6 +891,9 @@ export const tagField = defineBehavior({
     // nothing.
     let fromForm: unknown;
     let asKeys: readonly string[] = [];
+    search.api.ownedBy(
+      () => props.inputValue.isControlled() || field.hasOwner(),
+    );
     field.bindValue({
       value,
       link: (select) => ctx.link(formLink, select),
@@ -967,6 +970,34 @@ export const tagField = defineBehavior({
       if (element && (!isTaken || value.isControlled())) syncHidden(element);
       return isTaken;
     };
+    // Values the browser took out again after the start (#583): it
+    // knows only the options written at the start.
+    const writeHidden = () => {
+      const element = hiddenSelect();
+      if (element) syncHidden(element);
+    };
+    const heldKeys = () =>
+      Array.from(
+        hiddenSelect()?.selectedOptions ?? [],
+        (option) => option.value,
+      );
+    followRestored(ctx, hiddenSelect, {
+      held: heldKeys,
+      value: values,
+      hasOwner: () => field.hasOwner(),
+      take: (keys) => {
+        const left = values().filter((key) => keys.includes(key));
+        if (!canEdit() || left.length === values().length) {
+          return writeHidden();
+        }
+        setValue(
+          left,
+          changeOf('input', undefined, hiddenSelect() ?? undefined),
+        );
+      },
+      write: writeHidden,
+    });
+
     ctx.watch(tags, () => {
       const element = hiddenSelect();
       if (element) syncHidden(element);
@@ -983,36 +1014,6 @@ export const tagField = defineBehavior({
           style.removeProperty(name);
         }
       };
-    });
-
-    // Values the browser took out again after the start (#583): it
-    // knows only the options written at the start.
-    const writeHidden = () => {
-      const element = hiddenSelect();
-      if (element) syncHidden(element);
-    };
-    const heldKeys = () =>
-      Array.from(
-        hiddenSelect()?.selectedOptions ?? [],
-        (option) => option.value,
-      );
-    followRestored(ctx, hiddenSelect, {
-      held: heldKeys,
-      value: values,
-      isControlled: props.value.isControlled,
-      take: (keys) => {
-        const left = values().filter((key) => keys.includes(key));
-        if (!canEdit() || left.length === values().length) {
-          writeHidden();
-          return false;
-        }
-        setValue(
-          left,
-          changeOf('input', undefined, hiddenSelect() ?? undefined),
-        );
-        return true;
-      },
-      write: writeHidden,
     });
 
     // A change asked for commits once it took: at once uncontrolled, once

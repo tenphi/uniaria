@@ -43,6 +43,8 @@ type MountedCode = Mounted<CodeFieldProps, CodeFieldState>;
 const PHASE = { phase: 58 } as const;
 const REVIEWED = { phase: 63 } as const;
 const REVIEWED_AGAIN = { phase: 66 } as const;
+/** An owner that answers later hears every code that was shown (#604). */
+const LATE = { phase: 69 } as const;
 const SCREEN_READER = { phase: 58, needs: ['screenReader'] } as const;
 const EVENTS = ['valueChange', 'valueComplete', 'focusChange'];
 const PARTS = [
@@ -983,6 +985,31 @@ export const oneTimeCodeFieldConformance = defineConformance<
         expect(details(mounted, 'valueComplete')).toEqual(['482915']);
       },
       PHASE,
+    );
+
+    scenario(
+      'for a digit typed again before its owner answered',
+      async ({ mount, keyboard }) => {
+        const mounted = await mount({
+          template: page(code()),
+          props: { value: '482915' },
+          events: EVENTS,
+        });
+        await placeCaret(mounted, 6);
+        await keyboard.press('Backspace');
+        await keyboard.press('5');
+        expect(shown(mounted)).toBe('482915');
+        expect(details(mounted, 'valueChange')).toEqual(['48291', '482915']);
+        expect(details(mounted, 'valueComplete')).toEqual(['482915']);
+        await mounted.setProps({ value: '48291' });
+        expect(shown(mounted)).toBe('482915');
+        await mounted.setProps({ value: '482915' });
+        inputOf(mounted).blur();
+        await new Promise((resolve) => setTimeout(resolve, 50));
+        expect(shown(mounted)).toBe('482915');
+        expect(details(mounted, 'valueComplete')).toEqual(['482915']);
+      },
+      LATE,
     );
 
     scenario(

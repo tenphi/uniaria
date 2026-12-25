@@ -80,20 +80,46 @@ page looks right from the first paint after hydration.
 
 A page from the server can be used before its scripts load. In React and Vue,
 UniAria keeps what a person did in a native control by then, and calls your
-change callback once, as if they had done it after hydration:
+change callback once, as if they had done it after hydration. In a
+[Form](../components/form.mdx), the form takes the value, and some fields don't call
+their own callback for it. This covers:
 
 - text typed into a text field, a number field, a combo box, a tag field or a
   command list;
-- a checkbox or a switch turned on or off, and a radio picked;
-- a slider moved with the keyboard.
+- a checkbox or a switch turned on or off, a radio picked, and a star of a rating;
+- a slider moved with the keyboard;
+- what a person picked or typed in a native control in a [Field](../components/field.mdx).
 
 If focus has already left a number field, a combo box or a tag field, its text
 is committed right away, as on blur. A controlled value asks your component as
-usual, so you can still refuse the change.
+usual, so you can still refuse the change. A checkbox group gets all ticks in one
+change.
+
+Controlled fields ask one after another, and your component renders each answer before
+the next one asks. So fields that share one state object (`setForm({ ...form, name })`)
+all keep what a person did. All of it happens as the page hydrates: a press on Submit
+right after sends every value.
+
+Two things to know when you control the values:
+
+- **Set the state in the callback itself.** If you set it later (after a request, in a
+  timer or in `startTransition`), or keep it in a store outside React, give it a
+  function. Otherwise each field writes over the last one's change:
+  `setForm((form) => ({ ...form, name }))`.
+- **Keep a field in the same place in the tree.** If one field's answer moves another
+  one to a new parent, key or branch, React and Vue make that field anew, and its early
+  text is lost.
+
+A native control in a Field counts only if Field can tell that the server rendered it:
+by the `id` it gives the control or its label. If the control has an `id` of your own,
+and its label too or there is no label part, pass that `id` as `controlId`. In a shadow
+root, such a control reports nothing.
 
 A radio picked in an uncontrolled group without a default becomes the group's
-default instead, without a callback. Custom elements do the same with text and
-ticks: what a control holds when its element upgrades is its starting state.
+default instead, without a callback. In a Form, so does one picked in a controlled
+group without a default: its owner isn't asked. Custom elements do the same with
+text, and with ticks in a group without a default: what a control holds when its
+element upgrades is its starting state.
 
 **After the Back button** the browser may load the page again and put back what a
 person had entered. Chromium does that a few milliseconds after `DOMContentLoaded`,
@@ -110,13 +136,8 @@ These start from their default again:
 - A select whose chosen option loads later. It is empty instead, and reports that, when
   its default was there already.
 - In a slider with two thumbs, one that was past the other's default stops there.
-- Values that came back before React or Vue started
-  ([#595](https://github.com/tenphi/uniaria/issues/595)): in a select and a tag field,
-  whose hidden `<select>` has no options in the HTML, in a group of radios or
-  checkboxes, in a [Field](../components/field.mdx) around a native control, and in
-  several controlled fields that write one state object, where only the last one stays.
-  In React this is usual when nothing else on the page is still loading, in Vue only
-  when its script starts late (an `async` script, a dynamic import).
+- A select and a tag field on a page from the server, when the values came back before
+  React or Vue started. Their hidden `<select>` has no options in the HTML.
 
 If a custom element's script can run after the page is parsed (an `async` script, a
 dynamic import), write the `name` on its inner input too: the browser finds the control

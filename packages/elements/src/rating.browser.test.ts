@@ -8,6 +8,8 @@ import { createHistory } from '@uniaria/core/history';
 import { rating } from '@uniaria/core/rating';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { comeBack } from '../../core/src/dom/restored.fixture';
+
 import './form';
 import type { UniFormElement } from './form';
 import './rating';
@@ -100,6 +102,54 @@ describe('before the element starts', () => {
     expect(checked()).toEqual(['4']);
     expect(hostOf().instance.getState().value).toBe(4);
     expect(events).toEqual([4]);
+  });
+});
+
+describe('after Back', () => {
+  it.each([
+    [
+      '',
+      markup(
+        'step="0.5"',
+        stars((star) => [star - 0.5, star]),
+      ),
+      '3.5',
+    ],
+    [
+      ' in a Form',
+      `<uni-form><form>${markup('default-value="2"')}</form></uni-form>`,
+      '4',
+    ],
+  ])(
+    'a star put back%s is the rating, reported once',
+    async (_where, html, key) => {
+      const restore = comeBack();
+      document.body.innerHTML = html;
+      const events: unknown[] = [];
+      const host = hostOf();
+      host.addEventListener('valuechange', (event) => events.push(event));
+      await wait(50);
+      const picked = radios().find((radio) => radio.value === key)!;
+      await restore(() => (picked.checked = true));
+      await wait(50);
+      expect(checked()).toEqual([key]);
+      expect(hostOf().instance.getState().value).toBe(Number(key));
+      expect(events).toHaveLength(1);
+      vi.restoreAllMocks();
+    },
+  );
+
+  it('a value the page sets meanwhile stays', async () => {
+    const restore = comeBack();
+    document.body.innerHTML = markup('default-value="1"');
+    await wait(50);
+    await restore(
+      () => (radios()[4]!.checked = true),
+      () => (hostOf().value = 2),
+    );
+    await wait(50);
+    expect(checked()).toEqual(['2']);
+    vi.restoreAllMocks();
   });
 });
 

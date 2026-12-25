@@ -211,6 +211,8 @@ named with `aria-label` and the label's id.
   defined: the default styles lay the radios there, and the docs give a snippet. The reference to the label (`aria-labelledby`) comes once the page is
   interactive, as Field's. On a page without JavaScript, write the whole name yourself:
   `aria-label="Average 4.2 out of 5 stars"` on the root.
+- **A star picked before the scripts run,** or put back by the browser after Back, counts
+  as picked: it is asked for once, in its turn among the page's fields (#595).
 - **Idle cost:** none.
 - **Agent bridge:** kind `rating`. State: `value`, `max`. Actions: `setValue`, and
   `clear` with the `clear` part. None when read-only. `setValue` takes a number, also as
