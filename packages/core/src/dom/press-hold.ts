@@ -173,6 +173,8 @@ export function createPressHold(
   const longPress = (event: Event) => {
     const press = engine.active();
     if (!press?.isOver) return;
+    // The item went away while it was held (#607).
+    if (!engine.options.element(press.key)) return end(event);
     const target = engine.targetOf(press);
     const isKey = press.pointerType === 'keyboard';
     // Text stays unselectable until the finger lifts, as in UI Kit: the

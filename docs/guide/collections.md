@@ -144,6 +144,15 @@ order they were selected, with `selectionMode` `'single'` (the default) or
 `'multiple'`. Like any [bindable value](./state.md#values-the-user-changes),
 pass `defaultValue` or control it with `value` and `onValueChange`.
 
+Give React's `key` and Vue's `:key` the item's key too, never its index. With an
+index, another order hands an element from one item to another, and what
+belongs to the element stays on it: a press that began there, the offset of a
+drag, in Vue also the attributes of its last item.
+
+A child component that renders an item keeps one root element. When it swaps
+its root in Vue, UniAria hears of the new one only once the component that owns
+the list renders again.
+
 Keys without an item stay in the value, so a selection survives while items
 load.
 

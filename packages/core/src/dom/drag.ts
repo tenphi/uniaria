@@ -216,7 +216,7 @@ const ARROWS: Record<string, readonly [number, number]> = {
 
 interface Running {
   readonly down: PointerEvent;
-  readonly element: HTMLElement;
+  element: HTMLElement;
   readonly pointerType: Exclude<PointerType, 'virtual' | 'keyboard'>;
   hasStarted: boolean;
   hasMovedFar: boolean;
@@ -233,6 +233,8 @@ interface Running {
   /** Set once this drag asked for pointer lock: releases it. */
   releaseLock: (() => void) | undefined;
   last: PointerEvent;
+  /** Goes on with the part's new element. */
+  follow(element: HTMLElement): void;
   stop(): void;
 }
 
@@ -436,7 +438,7 @@ export function createDrag(
 
     const capture = () => {
       try {
-        element.setPointerCapture(event.pointerId);
+        drag.element.setPointerCapture(event.pointerId);
       } catch {
         // A synthetic press has no active pointer to capture.
       }
@@ -545,14 +547,18 @@ export function createDrag(
       isLocked: false,
       releaseLock: undefined,
       last: event,
+      follow(next) {
+        drag.element = next;
+        capture();
+      },
       stop() {
         for (const [type, listener] of listeners) {
           doc.removeEventListener(type, listener);
         }
         doc.removeEventListener('keydown', onKeyDown, true);
         view?.removeEventListener('blur', onBlur);
-        if (element.hasPointerCapture?.(event.pointerId)) {
-          element.releasePointerCapture(event.pointerId);
+        if (drag.element.hasPointerCapture?.(event.pointerId)) {
+          drag.element.releasePointerCapture(event.pointerId);
         }
         drag.releaseLock?.();
         if (pointerType === 'touch') restoreTextSelection(element);
@@ -630,6 +636,16 @@ export function createDrag(
   ctx.watch(isDisabled, (disabled) => {
     if (disabled) cancelWith('disabled');
   });
+  // The part or the item gets another element in the middle of a drag, or
+  // none. A touch sends its pointer events to what it pressed, and the page
+  // hears none once that is gone, unless something else captures it (#607).
+  ctx.watch(
+    () => (isDragging.get() ? dragged() : null),
+    (element) => {
+      if (!running || running.element.isConnected) return;
+      running.follow(element ?? running.element.ownerDocument.documentElement);
+    },
+  );
   // Stopping mid-drag ends it as canceled, with the `stop` cause, so the
   // definition decides whether to keep or put back what it moved.
   ctx.effect(() => () => cancelWith('stop'));

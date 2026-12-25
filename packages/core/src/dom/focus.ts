@@ -63,8 +63,18 @@ export function createFocus(
   partEffect(ctx, part, (element) => {
     modalityTrackerFor(element);
     if (focusedElementIn(element) === element) enter(element);
-    return leave;
+    return () => {
+      if (!isFocused.get()) return;
+      // The part may get another element that takes focus, or this one back,
+      // as React gives a ref made anew on each render. Neither is a blur, so
+      // it is asked once the render is over (#607).
+      queueMicrotask(() => {
+        const now = partElement(ctx, part);
+        if (!now || focusedElementIn(now) !== now) ctx.batch(leave);
+      });
+    };
   });
+  ctx.effect(() => leave);
 
   return {
     isFocused: () => isFocused.get(),

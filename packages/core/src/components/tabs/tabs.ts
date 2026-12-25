@@ -384,7 +384,10 @@ export const tabs = defineBehavior({
     // Each change a tab or panel shows names its keys (see the module notes).
     followItems(ctx, selectedKey);
     followItems(ctx, tabStop);
-    followFocusedItem(ctx, focusedKey, tabElement);
+    followFocusedItem(ctx, focusedKey, {
+      element: tabElement,
+      keys: () => collection().keys,
+    });
     followItems(ctx, () =>
       focusWithin.isFocusVisible() ? focusedKey.get() : null,
     );
@@ -746,12 +749,14 @@ export const tabs = defineBehavior({
     }
     const isDisabled = isListDisabled || item.isDisabled;
     const isFocused = api.focusedKey() === key;
+    const type = api.buttonType(key);
     const href = api.hrefOf(key);
     const tab: DomItemPartProps = {
       attrs: {
         id: itemId(base, 'tab', key),
         role: 'tab',
-        type: api.buttonType(key),
+        // Left out, not `undefined`, which would take the consumer's away.
+        ...(type === undefined ? {} : { type }),
         'aria-selected': String(isShown),
         'aria-controls': api.isRendered('panel', key)
           ? itemId(base, 'panel', key)

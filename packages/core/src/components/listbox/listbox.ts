@@ -336,7 +336,14 @@ export const listbox = defineBehavior({
 
     // Each change an option shows names its keys (see the module notes).
     followItems(ctx, tabStop);
-    followFocusedItem(ctx, focusedKey, optionElement);
+    followFocusedItem(ctx, focusedKey, {
+      element: optionElement,
+      keys: () => collection().keys,
+      onMove(key, element) {
+        lastFocused.set(key);
+        markRecoverable(element);
+      },
+    });
     followItems(ctx, highlightedKey.get);
     followItems(ctx, value);
     followItems(ctx, () =>
