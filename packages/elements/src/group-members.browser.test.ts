@@ -117,6 +117,28 @@ it('a parent checkbox counts the checkboxes that join, leave and lock', async ()
   expect(parent()).toEqual([true, false]);
 });
 
+it('a parent checkbox is right in the frame in which one joins or leaves, and nothing is reported', async () => {
+  const group = show(
+    `<uni-checkbox-group>${checkbox('parent')}${checkbox('value="a"')}</uni-checkbox-group>`,
+  );
+  group.value = ['a'];
+  await news();
+  const changes: unknown[] = [];
+  group.addEventListener('valuechange', (event) => changes.push(event));
+  const frame = () => new Promise((resolve) => requestAnimationFrame(resolve));
+  const parent = () => [inputs()[0]!.checked, inputs()[0]!.indeterminate];
+
+  await frame();
+  group.insertAdjacentHTML('beforeend', checkbox('value="b"'));
+  await frame();
+  expect(parent()).toEqual([false, true]);
+  group.lastElementChild!.remove();
+  await frame();
+  expect(parent()).toEqual([true, false]);
+  expect(changes).toEqual([]);
+  expect(group.value).toEqual(['a']);
+});
+
 it('checkboxes checked in their markup are the group’s value, and stay checked', async () => {
   const group = show(
     `<uni-checkbox-group>${['a', 'b', 'c']
