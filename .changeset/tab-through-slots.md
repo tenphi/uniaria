@@ -14,3 +14,5 @@ In a Dialog, Drawer or modal Popover, Tab also stops where the browser's own Tab
 A non-modal Popover in a shadow root stays open while focus goes to content it slots.
 
 A Dialog, Drawer or Popover opened from a link that is then removed closes without an error, and returns focus to the next place it can.
+
+A `<summary>` that is not the label of its own `<details>`, such as one in a slot, no longer counts as focusable anywhere, as in the browser.

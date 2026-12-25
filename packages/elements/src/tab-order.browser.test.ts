@@ -163,6 +163,8 @@ async function walk(count: number, isBackward: boolean) {
   return seen;
 }
 
+type Popover = HTMLElement & { readonly isOpen: boolean; open(): void };
+
 const isChromium = /Chrome\//.test(navigator.userAgent);
 
 describe.each(Object.entries(CONTENT))('%s', (_name, content) => {
@@ -249,4 +251,39 @@ it('a popover in a shadow root stays open as focus goes to what it slots', async
   await pause(100);
   expect(popover.isOpen).toBe(true);
   expect(at()).toBe('slotted');
+});
+
+it('Tab out of a popover goes past the component that is its trigger', async () => {
+  document.body.innerHTML = `
+    <uni-popover non-modal><div data-uni-part="popover-trigger" tabindex="0" id="trigger"></div>
+      ${button('next')}
+      <div data-uni="popover" aria-label="More">${button('own')}</div></uni-popover>`;
+  const trigger = document.querySelector<HTMLElement>('#trigger')!;
+  trigger.attachShadow({ mode: 'open' }).innerHTML = button('in the trigger');
+  const popover = document.querySelector('uni-popover') as Popover;
+  trigger.focus();
+  popover.open();
+  await expect.poll(() => popover.isOpen).toBe(true);
+  await pause(100);
+  document.querySelector<HTMLElement>('[data-stop="own"]')!.focus();
+  await keyboard.tab();
+  expect(at()).toBe('next');
+});
+
+it('a popover stays open as focus goes to what one over it slots', async () => {
+  document.body.innerHTML = `<div id="host">${button('slotted')}</div>`;
+  const root = document.querySelector('#host')!.attachShadow({ mode: 'open' });
+  root.innerHTML = `
+    <uni-popover non-modal><div data-uni="popover" aria-label="First">${button('first')}</div></uni-popover>
+    <uni-popover non-modal dismissable="false"><div data-uni="popover" aria-label="Second"><slot></slot></div></uni-popover>`;
+  const popovers = [...root.querySelectorAll<Popover>('uni-popover')];
+  for (const popover of popovers) {
+    popover.open();
+    await expect.poll(() => popover.isOpen).toBe(true);
+    await pause(50);
+  }
+  root.querySelector<HTMLElement>('[data-stop="first"]')!.focus();
+  document.querySelector<HTMLElement>('[data-stop="slotted"]')!.focus();
+  await pause(100);
+  expect(popovers.map(({ isOpen }) => isOpen)).toEqual([true, true]);
 });

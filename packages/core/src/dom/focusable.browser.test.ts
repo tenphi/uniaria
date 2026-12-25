@@ -227,6 +227,14 @@ it('nextTabStop takes radios of one name in two forms as two groups', () => {
   ).toBe('b');
 });
 
+it('nextTabStop takes any radio when it looks for what a script can focus', () => {
+  const root = render(`
+    <input type="radio" name="x" id="a" tabindex="-1" />
+    <input type="radio" name="x" id="b" tabindex="-1" checked />`);
+  expect(nextTabStop(root, null)).toBe(null);
+  expect(nextTabStop(root, null, { isTabbable: false })?.id).toBe('a');
+});
+
 describe('holdsFocus', () => {
   /** What `holdsFocus(root)` says while each `focusout` runs. */
   function answers(root: HTMLElement): boolean[] {
