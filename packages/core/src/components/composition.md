@@ -347,7 +347,9 @@ These rules are the TextField spec's, moved:
 - **Controlled and buffered.** While a controlled consumer hasn't answered,
   the typed text (the draft) stays on screen. An echo of a reported value
   is left alone, and any other value is written at once and drops the
-  draft. A value the consumer never takes goes back on blur.
+  draft. A value the consumer never takes goes back on blur. Until it has
+  answered, a text that equals the value it holds is reported too
+  (`hasPending`; change details spec, Runtime changes 1).
 - **IME.** The value is never written mid-composition.
 - **Cancelling.** Added on 2026-12-08 (owner, #362): a typed edit whose
   change is cancelled (`details.cancel()`, here or by the composer the

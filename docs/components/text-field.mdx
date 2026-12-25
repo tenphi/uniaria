@@ -421,6 +421,8 @@ that updates late loses no keystrokes and the caret stays put:
 - A new `value` that echoes what the field reported leaves the input alone.
 - Any other `value`, such as a transformed one or one set from elsewhere,
   replaces the text at once, and the caret moves to the end.
+- Every text that was on screen is reported, also one that equals the `value` you
+  still hold while an answer is on its way.
 - Text you never accept goes back to your `value` when the input loses focus.
 - An edit you cancel goes back at once, with its caret (see
   [Filtering keystrokes](#filtering-keystrokes)).
