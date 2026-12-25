@@ -143,6 +143,7 @@ export function setupField(
     kind: 'text',
     defaultTrigger: 'blur',
     isFocusWithin: input.api.isFocusWithin,
+    holdsFocus: input.api.holdsFocus,
     focusTarget: input.api.focusTarget,
     check,
     submitControls: () => {

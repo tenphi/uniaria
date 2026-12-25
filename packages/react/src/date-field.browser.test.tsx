@@ -197,3 +197,20 @@ it("has no spinbutton on an iPhone, whose VoiceOver can't focus one, and says th
   expect(names[1]!.textContent).toBe('Due date');
   expect(month!.getAttribute('aria-label')).toBe('month');
 });
+
+it('goes on with a half typed year after the window lost focus', async () => {
+  const onValueChange = vi.fn();
+  render(<Due locale="en-US" onValueChange={onValueChange} />);
+  const year = inputs()[2]!;
+  year.focus();
+  await keyboard.press('2');
+  await keyboard.press('0');
+  // The browser tells the input, which stays the active element.
+  year.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+  expect(onValueChange).not.toHaveBeenCalled();
+  year.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+  await keyboard.press('3');
+  await keyboard.press('1');
+  await expect.poll(() => onValueChange.mock.calls.length).toBe(1);
+  expect(onValueChange.mock.calls[0]![0]).toBe('2031-04-05');
+});

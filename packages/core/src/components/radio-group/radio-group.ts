@@ -164,6 +164,7 @@ export const radioGroup = defineBehavior({
       kind: 'radio',
       defaultTrigger: 'change',
       isFocusWithin: focusWithin.isFocusWithin,
+      holdsFocus: focusWithin.holdsFocus,
       // Its tab stop: the checked radio, else the first enabled one.
       focusTarget: () => {
         const enabled = groupRadios().filter((radio) => !radio.disabled);

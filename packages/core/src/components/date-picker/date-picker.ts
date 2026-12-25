@@ -1070,6 +1070,7 @@ export const datePicker = defineBehavior({
       kind: 'text',
       defaultTrigger: 'blur',
       isFocusWithin: focusWithin.isFocusWithin,
+      holdsFocus: focusWithin.holdsFocus,
       focusTarget,
       check(): Issue | null {
         const key = problem();

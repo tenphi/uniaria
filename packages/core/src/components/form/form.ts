@@ -1257,6 +1257,8 @@ export const form = defineBehavior({
         if (signal.aborted) return finish({ status: 'stale' });
         // Values that changed meanwhile settle it, as in UI Kit.
         if (result.isStale || keepSame(before, values.get()) !== before) {
+          // Never sent with the values it checked: an object made anew may be
+          // another record's, and `handleSubmit` that record's already.
           if (isDevelopmentMode && hasMovedInSubmit) {
             warn(
               'form: defaultValues changed while a submit was checking, so ' +
