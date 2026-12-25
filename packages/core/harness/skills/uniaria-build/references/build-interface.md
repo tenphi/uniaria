@@ -8,6 +8,7 @@
 | A button that stays on or off                           | ToggleButton     | `toggle-button`       | `<uni-toggle-button>`                        |
 | A text input or text area                               | TextField        | `text-field`          | `<uni-text-field>`                           |
 | A number with steppers                                  | NumberField      | `number-field`        | `<uni-number-field>`                         |
+| Files to attach or upload                               | FileField        | `file-field`          | `<uni-file-field>`                           |
 | A code from a message, a slot per character             | OneTimeCodeField | `one-time-code-field` | `<uni-one-time-code-field>`                  |
 | One checkbox                                            | Checkbox         | `checkbox`            | `<uni-checkbox>`                             |
 | Several checkboxes, one list value                      | CheckboxGroup    | `checkbox-group`      | `<uni-checkbox-group>`                       |

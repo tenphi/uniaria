@@ -15,6 +15,7 @@ import { commandPalette } from '../components/command-palette/command-palette';
 import { commandList } from '../components/command-list/command-list';
 import { menuList } from '../components/menu-list/menu-list';
 import { numberField } from '../components/number-field/number-field';
+import { fileField } from '../components/file-field/file-field';
 import { oneTimeCodeField } from '../components/one-time-code-field/one-time-code-field';
 import { numberInput } from '../components/number-input/number-input';
 import { popover } from '../components/popover/popover';
@@ -108,6 +109,12 @@ describe('each surface declares the protocol the spec lists', () => {
     [tooltip, 'tooltip', ['open'], ['setOpen']],
     [tabs, 'tabs', ['value'], ['setValue']],
     [slider, 'slider', ['value', 'min', 'max', 'step'], ['setValue']],
+    [
+      fileField,
+      'file-input',
+      ['value', 'multiple', 'accept'],
+      ['remove', 'clear'],
+    ],
     [oneTimeCodeField, 'otp-input', ['value'], ['setValue', 'clear']],
     [rating, 'rating', ['value', 'max'], ['setValue', 'clear']],
     [progress, 'progress', ['value', 'min', 'max', 'text'], []],

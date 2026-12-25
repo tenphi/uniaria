@@ -36,8 +36,9 @@ paths: ['/packages/elements/**']
   `gridHeading`, `weekday` and `dayNumber` (the names and numbers of a month),
   its `monthSelect` and `yearSelect` (their `<option>`s), DateField's
   and TimeField's `separator` (what the language puts between the segments),
-  Progress's and Meter's `valueText`, and OneTimeCodeField's `slot` (its
-  character) are the ones there are
+  Progress's and Meter's `valueText`, OneTimeCodeField's `slot` (its
+  character) and FileField's `value` (the files' names or number) are the ones
+  there are
   (Select spec, Resolved questions 10 and 11; the items spec, Resolved
   questions 5; the Form spec, Resolved questions 5; the Slider spec, Anatomy;
   the Dates spec, Fixed places; the Progress and Meter and the OneTimeCodeField

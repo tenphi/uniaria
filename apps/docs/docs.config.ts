@@ -85,6 +85,7 @@ export default defineDocsConfig({
               '/components/fieldset',
               '/components/text-field',
               '/components/number-field',
+              '/components/file-field',
               '/components/one-time-code-field',
               '/components/checkbox',
               '/components/checkbox-group',

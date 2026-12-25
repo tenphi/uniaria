@@ -29,6 +29,7 @@ import './listbox';
 import './menu';
 import './menu-list';
 import './number-field';
+import './file-field';
 import './one-time-code-field';
 import './popover';
 import './radio';

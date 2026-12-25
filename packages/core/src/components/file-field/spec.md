@@ -153,7 +153,8 @@ Read-only and disabled refuse them all.
 `capture` on an input asks a phone for its camera: `"environment"` for the back one,
 `"user"` for the front one. A desktop ignores it.
 
-- **Only the camera:** write `capture` on the input.
+- **Only the camera:** write `capture` on the input, with `accept="image/*"` for
+  Chrome on Android.
 - **"Choose files" and "Take a photo":** the second button calls
   `open({ capture: 'environment', accept: 'image/*' })`. Both apply to that one dialog.
   Chrome on Android opens the camera only when `accept` is empty or names only images
@@ -226,14 +227,14 @@ of which yields to an inline value of yours:
 
 - **Chosen before the page was interactive:** they are in the input when the field
   starts.
-- **Put back by the browser after Back:** in Chromium they come after `load`, without an
-  event, and are there on `pageshow` (measured). So a field that starts before the page
-  has loaded reads the input once more then
-  ([#583](https://github.com/tenphi/uniaria/issues/583), a helper for every field).
+- **Put back by the browser after Back:** in Chromium they come just after the page is
+  parsed, without an event. The field reads its input once more then, as every field
+  does ([#583](https://github.com/tenphi/uniaria/issues/583)).
   Files made by a script, such as a pasted picture, don't come back.
 
 Both are a choice: checked, and reported once, with reason `input` and no event. Nothing
-is announced.
+is announced. Several controlled fields ask their owners one after another
+([#595](https://github.com/tenphi/uniaria/issues/595)).
 
 ## Checks
 
@@ -287,9 +288,9 @@ interface FileRejection {
   `validateFile` returned a text.
 - **The error part shows it** without any code, through `errorText`. With `''` nothing
   is shown or said, and the field isn't invalid.
-- **What takes it away:** the next choice, `clear()`, a value from props with fewer
-  files, `removeFile(key)` or a `remove` part with its key, and the field turning
-  disabled or read-only.
+- **What takes it away:** the next choice, fewer files in the value (whoever removed
+  them), `clear()`, a reset, `removeFile(key)` or a `remove` part with its key, and the
+  field turning disabled or read-only.
 - **It doesn't stop a submit.** Nothing wrong is in the field. An error that the submit
   finds shows in its place. TagField differs: its refused text is still in the input.
 
@@ -529,10 +530,10 @@ The scenarios settle the phrases of the virtual screen reader.
 
 ## Before the scripts run
 
-| Where                             | What a person sees and can use                                                                                                                                                 |
-| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| React's and Vue's HTML            | The trigger with the input over it, `accept`, `multiple`, `name` and "No file chosen". The dialog opens and a native form submits.                                             |
-| An element that isn't defined yet | The page's own markup: the same, with `accept` and `multiple` on the input. The default styles lay the input over the trigger. Without them the native input shows, and works. |
+| Where                             | What a person sees and can use                                                                                                                                                                    |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| React's and Vue's HTML            | The trigger with the input over it, `accept`, `multiple` and `name`. The dialog opens and a native form submits. The `value` part is empty, as Select's, unless you write "No file chosen" in it. |
+| An element that isn't defined yet | The page's own markup: the same, with `accept` and `multiple` on the input. The default styles lay the input over the trigger. Without them the native input shows, and works.                    |
 
 What waits for the scripts: dropping, pasting, the checks, the list, and the name of the
 chosen file in the `value` part.

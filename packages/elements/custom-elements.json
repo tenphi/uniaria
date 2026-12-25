@@ -8515,6 +8515,441 @@
     },
     {
       "kind": "javascript-module",
+      "path": "dist/file-field.js",
+      "declarations": [
+        {
+          "kind": "class",
+          "name": "UniFileField",
+          "description": "Files that a person chooses, checked, listed and submitted with the form, over the browser's own file input.",
+          "customElement": true,
+          "tagName": "uni-file-field",
+          "superclass": { "name": "HTMLElement" },
+          "attributes": [
+            {
+              "name": "multiple",
+              "description": "Several files. A second choice adds to the first.",
+              "type": { "text": "boolean" },
+              "default": "false",
+              "fieldName": "allowsMultiple"
+            },
+            {
+              "name": "accept",
+              "description": "As HTML's: `\"image/*,.pdf\"`. For the dialog, and checked.",
+              "type": { "text": "string" },
+              "fieldName": "accept"
+            },
+            {
+              "name": "max-files",
+              "description": "How many files the field holds, with `allowsMultiple`.",
+              "type": { "text": "number" },
+              "default": "Infinity",
+              "fieldName": "maxFiles"
+            },
+            {
+              "name": "max-size",
+              "description": "The largest file, in bytes.",
+              "type": { "text": "number" },
+              "default": "Infinity",
+              "fieldName": "maxSize"
+            },
+            {
+              "name": "remove-label",
+              "description": "Names a remove button, before the file's name.",
+              "type": { "text": "string" },
+              "default": "\"Remove\"",
+              "fieldName": "removeLabel"
+            },
+            {
+              "name": "clear-label",
+              "description": "The clear button's name.",
+              "type": { "text": "string" },
+              "default": "\"Clear\"",
+              "fieldName": "clearLabel"
+            },
+            {
+              "name": "required-description",
+              "description": "Ends the input's description while the field is required.",
+              "type": { "text": "string" },
+              "default": "\"Required\"",
+              "fieldName": "requiredDescription"
+            },
+            {
+              "name": "locale",
+              "description": "For the size in a message.",
+              "type": { "text": "string" },
+              "fieldName": "locale"
+            },
+            {
+              "name": "disabled",
+              "description": "Native `disabled` on the input and the buttons.",
+              "type": { "text": "boolean" },
+              "default": "false",
+              "fieldName": "isDisabled"
+            },
+            {
+              "name": "readonly",
+              "description": "Nothing opens or is removed. The files are still submitted.",
+              "type": { "text": "boolean" },
+              "default": "false",
+              "fieldName": "isReadOnly"
+            },
+            {
+              "name": "required",
+              "description": "`aria-required=\"true\"` on the input.",
+              "type": { "text": "boolean" },
+              "default": "false",
+              "fieldName": "isRequired"
+            },
+            {
+              "name": "invalid",
+              "description": "`aria-invalid=\"true\"` on the input, and the error shown and announced.",
+              "type": { "text": "boolean" },
+              "fieldName": "isInvalid"
+            },
+            {
+              "name": "labelled-by",
+              "description": "More ids that name the input.",
+              "type": { "text": "string" },
+              "fieldName": "labelledBy"
+            },
+            {
+              "name": "described-by",
+              "description": "More ids for `aria-describedby`.",
+              "type": { "text": "string" },
+              "fieldName": "describedBy"
+            },
+            {
+              "name": "name",
+              "description": "Sets `name`.",
+              "type": { "text": "string" },
+              "fieldName": "name"
+            },
+            {
+              "name": "validation-trigger",
+              "description": "Sets `validationTrigger`.",
+              "type": { "text": "string" },
+              "fieldName": "validationTrigger"
+            },
+            {
+              "name": "validation-delay",
+              "description": "Sets `validationDelay`.",
+              "type": { "text": "number" },
+              "fieldName": "validationDelay"
+            },
+            {
+              "name": "depends-on",
+              "description": "Sets `dependsOn`.",
+              "type": { "text": "unknown[]" },
+              "default": "[]",
+              "fieldName": "dependsOn"
+            },
+            {
+              "name": "preserve",
+              "description": "Sets `shouldPreserve`.",
+              "type": { "text": "boolean" },
+              "default": "true",
+              "fieldName": "shouldPreserve"
+            },
+            {
+              "name": "tooltip",
+              "description": "The id of the element its `tooltip` link names.",
+              "type": { "text": "string" }
+            },
+            {
+              "name": "form",
+              "description": "The id of the element its `form` link names; an empty value means none.",
+              "type": { "text": "string" }
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "value",
+              "type": { "text": "readonly File[]" },
+              "description": "The files, always as a list. Files you set aren't checked. Reads the current value; setting it controls the value, and `undefined` lets it go."
+            },
+            {
+              "kind": "field",
+              "name": "defaultValue",
+              "type": { "text": "readonly File[]" },
+              "description": "The files, always as a list. Files you set aren't checked.",
+              "default": "[]"
+            },
+            {
+              "kind": "field",
+              "name": "allowsMultiple",
+              "type": { "text": "boolean" },
+              "description": "Several files. A second choice adds to the first.",
+              "default": "false",
+              "attribute": "multiple"
+            },
+            {
+              "kind": "field",
+              "name": "accept",
+              "type": { "text": "string" },
+              "description": "As HTML's: `\"image/*,.pdf\"`. For the dialog, and checked.",
+              "attribute": "accept"
+            },
+            {
+              "kind": "field",
+              "name": "maxFiles",
+              "type": { "text": "number" },
+              "description": "How many files the field holds, with `allowsMultiple`.",
+              "default": "Infinity",
+              "attribute": "max-files"
+            },
+            {
+              "kind": "field",
+              "name": "maxSize",
+              "type": { "text": "number" },
+              "description": "The largest file, in bytes.",
+              "default": "Infinity",
+              "attribute": "max-size"
+            },
+            {
+              "kind": "field",
+              "name": "validateFile",
+              "type": {
+                "text": "(file, { files }) => boolean | string | null | undefined"
+              },
+              "description": "A check of your own. `false` or a text refuses the file."
+            },
+            {
+              "kind": "field",
+              "name": "getValueText",
+              "type": { "text": "(files) => string" },
+              "description": "What the `value` part shows."
+            },
+            {
+              "kind": "field",
+              "name": "removeLabel",
+              "type": { "text": "string" },
+              "description": "Names a remove button, before the file's name.",
+              "default": "\"Remove\"",
+              "attribute": "remove-label"
+            },
+            {
+              "kind": "field",
+              "name": "clearLabel",
+              "type": { "text": "string" },
+              "description": "The clear button's name.",
+              "default": "\"Clear\"",
+              "attribute": "clear-label"
+            },
+            {
+              "kind": "field",
+              "name": "rejectionMessage",
+              "type": { "text": "(rejections) => string" },
+              "description": "What the error says about refused files. `''` says nothing."
+            },
+            {
+              "kind": "field",
+              "name": "addAnnouncement",
+              "type": { "text": "(names) => string" },
+              "description": "What a screen reader says after files were added. `''` says nothing."
+            },
+            {
+              "kind": "field",
+              "name": "removeAnnouncement",
+              "type": { "text": "(names) => string" },
+              "description": "The same after a press on `remove` or `clear`."
+            },
+            {
+              "kind": "field",
+              "name": "requiredDescription",
+              "type": { "text": "string" },
+              "description": "Ends the input's description while the field is required.",
+              "default": "\"Required\"",
+              "attribute": "required-description"
+            },
+            {
+              "kind": "field",
+              "name": "locale",
+              "type": { "text": "string" },
+              "description": "For the size in a message.",
+              "attribute": "locale"
+            },
+            {
+              "kind": "field",
+              "name": "isDisabled",
+              "type": { "text": "boolean" },
+              "description": "Native `disabled` on the input and the buttons.",
+              "default": "false",
+              "attribute": "disabled"
+            },
+            {
+              "kind": "field",
+              "name": "isReadOnly",
+              "type": { "text": "boolean" },
+              "description": "Nothing opens or is removed. The files are still submitted.",
+              "default": "false",
+              "attribute": "readonly"
+            },
+            {
+              "kind": "field",
+              "name": "isRequired",
+              "type": { "text": "boolean" },
+              "description": "`aria-required=\"true\"` on the input.",
+              "default": "false",
+              "attribute": "required"
+            },
+            {
+              "kind": "field",
+              "name": "isInvalid",
+              "type": { "text": "boolean" },
+              "description": "`aria-invalid=\"true\"` on the input, and the error shown and announced.",
+              "attribute": "invalid"
+            },
+            {
+              "kind": "field",
+              "name": "inputId",
+              "type": { "text": "string" },
+              "description": "The input's `id` where it has none of its own."
+            },
+            {
+              "kind": "field",
+              "name": "labelElementType",
+              "type": { "text": "string" },
+              "description": "The label's tag.",
+              "default": "\"label\""
+            },
+            {
+              "kind": "field",
+              "name": "labelledBy",
+              "type": { "text": "string" },
+              "description": "More ids that name the input.",
+              "attribute": "labelled-by"
+            },
+            {
+              "kind": "field",
+              "name": "describedBy",
+              "type": { "text": "string" },
+              "description": "More ids for `aria-describedby`.",
+              "attribute": "described-by"
+            },
+            {
+              "kind": "field",
+              "name": "name",
+              "type": { "text": "string" },
+              "description": "The `name` prop.",
+              "attribute": "name"
+            },
+            {
+              "kind": "field",
+              "name": "validate",
+              "type": { "text": "string" },
+              "description": "The `validate` prop."
+            },
+            {
+              "kind": "field",
+              "name": "validationTrigger",
+              "type": { "text": "string" },
+              "description": "The `validationTrigger` prop.",
+              "attribute": "validation-trigger"
+            },
+            {
+              "kind": "field",
+              "name": "validationDelay",
+              "type": { "text": "number" },
+              "description": "The `validationDelay` prop.",
+              "attribute": "validation-delay"
+            },
+            {
+              "kind": "field",
+              "name": "validationMessages",
+              "type": { "text": "string" },
+              "description": "The `validationMessages` prop."
+            },
+            {
+              "kind": "field",
+              "name": "dependsOn",
+              "type": { "text": "unknown[]" },
+              "description": "The `dependsOn` prop.",
+              "default": "[]",
+              "attribute": "depends-on"
+            },
+            {
+              "kind": "field",
+              "name": "isEqual",
+              "type": { "text": "string" },
+              "description": "The `isEqual` prop."
+            },
+            {
+              "kind": "field",
+              "name": "shouldPreserve",
+              "type": { "text": "boolean" },
+              "description": "The `shouldPreserve` prop.",
+              "default": "true",
+              "attribute": "preserve"
+            },
+            {
+              "kind": "field",
+              "name": "instance",
+              "type": { "text": "Instance" },
+              "readonly": true,
+              "description": "The behavior instance the element drives."
+            },
+            {
+              "kind": "method",
+              "name": "open",
+              "description": "The `open` action, as `instance.actions.open()`."
+            },
+            {
+              "kind": "method",
+              "name": "addFiles",
+              "description": "The `addFiles` action, as `instance.actions.addFiles()`."
+            },
+            {
+              "kind": "method",
+              "name": "removeFile",
+              "description": "The `removeFile` action, as `instance.actions.removeFile()`."
+            },
+            {
+              "kind": "method",
+              "name": "clear",
+              "description": "The `clear` action, as `instance.actions.clear()`."
+            }
+          ],
+          "events": [
+            {
+              "name": "valuechange",
+              "type": { "text": "CustomEvent<readonly File[]>" },
+              "description": "A person or an action asks for other files. Never for a value you set. `detail` is the new `value`, and `reason`, `source` and `event` say why. Cancelable: `preventDefault()` keeps the value."
+            },
+            {
+              "name": "fileschange",
+              "type": { "text": "CustomEvent" },
+              "description": "The files are others now, whoever changed them. An element renders its list from it."
+            },
+            {
+              "name": "filesreject",
+              "type": { "text": "CustomEvent" },
+              "description": "Files were refused. Each has `key`, `file`, `reason`, `maxSize`, `maxFiles` and `message`."
+            }
+          ]
+        }
+      ],
+      "exports": [
+        {
+          "kind": "js",
+          "name": "UniFileField",
+          "declaration": {
+            "name": "UniFileField",
+            "module": "dist/file-field.js"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "uni-file-field",
+          "declaration": {
+            "name": "UniFileField",
+            "module": "dist/file-field.js"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "javascript-module",
       "path": "dist/progress.js",
       "declarations": [
         {
@@ -11156,7 +11591,7 @@
               "name": "max-tags",
               "description": "The most values the field holds, locked ones included.",
               "type": { "text": "number" },
-              "default": "null",
+              "default": "Infinity",
               "fieldName": "maxTags"
             },
             {
@@ -11535,7 +11970,7 @@
               "name": "maxTags",
               "type": { "text": "number" },
               "description": "The most values the field holds, locked ones included.",
-              "default": "null",
+              "default": "Infinity",
               "attribute": "max-tags"
             },
             {

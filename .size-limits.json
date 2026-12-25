@@ -52,5 +52,6 @@
   "@uniaria/react/progress": 13.5,
   "@uniaria/react/meter": 13.5,
   "@uniaria/react/one-time-code-field": 25,
+  "@uniaria/react/file-field": 31.5,
   "@uniaria/react/rating": 29
 }

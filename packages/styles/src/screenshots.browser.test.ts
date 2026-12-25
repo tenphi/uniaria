@@ -34,6 +34,7 @@ import '@uniaria/elements/radio';
 import '@uniaria/elements/radio-group';
 import '@uniaria/elements/select';
 import '@uniaria/elements/meter';
+import '@uniaria/elements/file-field';
 import '@uniaria/elements/one-time-code-field';
 import '@uniaria/elements/progress';
 import '@uniaria/elements/rating';
@@ -893,6 +894,32 @@ const slider = (label: string, props: SliderProps) => `
     </div>
   </uni-slider>`;
 
+const fileField = (props: FieldProps & { files?: readonly string[] } = {}) => `
+  <uni-file-field${fieldFlags(props)}>
+    <div data-uni="file-field">
+      <label data-element="Label">Attachments</label>
+      <label data-element="Trigger">
+        Choose files
+        <input data-element="Input" type="file" multiple />
+      </label>
+      <span data-element="Value">No file chosen</span>
+      ${
+        props.files
+          ? `<ul data-element="List">${props.files
+              .map(
+                (name, index) => `
+          <li data-element="Item" data-key="${index}">${name}
+            <button data-element="Remove" data-key="${index}">×</button>
+          </li>`,
+              )
+              .join('')}</ul>`
+          : ''
+      }
+      <p data-element="Description">Up to 5 MB each.</p>
+      <p data-element="Error">Add a file.</p>
+    </div>
+  </uni-file-field>`;
+
 const codeField = (label: string, value: string, attributes = '') => `
   <uni-one-time-code-field default-value="${value}"${attributes}>
     <div data-uni="one-time-code-field">
@@ -1605,6 +1632,17 @@ const GALLERIES: readonly Gallery[] = [
       },
       { title: 'Message deleted', action: { label: 'Undo' } },
     ],
+  },
+  {
+    name: 'file-field',
+    html: [
+      fileField(),
+      fileField({ files: ['report.pdf', 'photo.png'] }),
+      fileField({ isInvalid: true }),
+      fileField({ isDisabled: true, files: ['report.pdf'] }),
+    ].join(''),
+    columns: 2,
+    isFocused: true,
   },
   {
     name: 'one-time-code-field',

@@ -1,0 +1,22 @@
+<uni-file-field id="attachments" max-size="5000000" max-files="5">
+  <div data-uni="file-field">
+    <label data-element="Label">Attachments</label>
+    <label data-element="Trigger">
+      Choose files
+      <input
+        data-element="Input"
+        type="file"
+        name="attachments"
+        accept="image/*,.pdf"
+        multiple
+      />
+    </label>
+    <span data-element="Value">No file chosen</span>
+    <ul data-element="List"></ul>
+    <button data-element="Clear" hidden>Clear</button>
+    <p data-element="Description">
+      Up to 5 images or PDFs, 5 MB each. They stay in your browser.
+    </p>
+    <p data-element="Error" hidden><span data-element="ErrorText"></span></p>
+  </div>
+</uni-file-field>

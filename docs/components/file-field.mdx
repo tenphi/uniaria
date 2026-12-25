@@ -1,0 +1,523 @@
+---
+title: FileField
+description: Files that a person chooses, checked, listed and submitted with the form, over the browser's own file input.
+---
+
+import { Preview, Tab, Tabs } from '@tenphi/cookbook/components';
+
+import css from './demos/file-field.css?raw';
+import html from './demos/file-field.html?raw';
+import javascript from './demos/file-field.js?raw';
+
+A person chooses files. The field checks them, lists them, and submits them with
+its form. The control is the browser's own `<input type="file">`, laid invisibly
+over a label that looks like your button. So the dialog opens and the form
+submits before any script runs.
+
+FileField adds what the native input doesn't do: a second choice adds files
+instead of replacing them, one file can be removed, and the size, number and type
+are checked.
+
+<Preview
+  title="FileField"
+  scripts={['/demo/file-field.js']}
+  html={html}
+  css={css}
+  javascript={javascript}
+/>
+
+## Usage
+
+<Tabs label="Usage">
+<Tab label="React">
+
+```tsx
+import { getFileKey } from '@uniaria/core/file-field';
+import { useFileField, useFileFieldState } from '@uniaria/react/file-field';
+
+export function Attachments() {
+  const field = useFileField({
+    name: 'attachments',
+    allowsMultiple: true,
+    accept: 'image/*,.pdf',
+    maxSize: 5_000_000,
+  });
+  const files = useFileFieldState(field, (state) => state.value);
+  return (
+    <div {...field.parts.root}>
+      <label {...field.parts.label}>Attachments</label>
+      <label {...field.parts.trigger}>
+        Choose files
+        <input {...field.parts.input} />
+      </label>
+      <span {...field.parts.value}>No file chosen</span>
+      <ul {...field.parts.list}>
+        {files.map((file) => {
+          const key = getFileKey(file);
+          return (
+            <li key={key} {...field.getItemProps('item', key)}>
+              {file.name}
+              <button {...field.getItemProps('remove', key)}>×</button>
+            </li>
+          );
+        })}
+      </ul>
+      <p {...field.parts.description}>Up to 5 MB each</p>
+      <p {...field.parts.error}>
+        <span {...field.parts.errorText} />
+      </p>
+    </div>
+  );
+}
+```
+
+</Tab>
+<Tab label="Vue">
+
+```vue
+<script setup lang="ts">
+import { getFileKey } from '@uniaria/core/file-field';
+import { useFileField, useFileFieldState } from '@uniaria/vue/file-field';
+
+const field = useFileField({
+  name: 'attachments',
+  allowsMultiple: true,
+  accept: 'image/*,.pdf',
+  maxSize: 5_000_000,
+});
+const files = useFileFieldState(field, (state) => state.value);
+</script>
+
+<template>
+  <div v-bind="field.parts.root">
+    <label v-bind="field.parts.label">Attachments</label>
+    <label v-bind="field.parts.trigger">
+      Choose files
+      <input v-bind="field.parts.input" />
+    </label>
+    <span v-bind="field.parts.value">No file chosen</span>
+    <ul v-bind="field.parts.list">
+      <li
+        v-for="file in files"
+        :key="getFileKey(file)"
+        v-bind="field.getItemProps('item', getFileKey(file))"
+      >
+        {{ file.name }}
+        <button v-bind="field.getItemProps('remove', getFileKey(file))">
+          ×
+        </button>
+      </li>
+    </ul>
+    <p v-bind="field.parts.description">Up to 5 MB each</p>
+    <p v-bind="field.parts.error"><span v-bind="field.parts.errorText" /></p>
+  </div>
+</template>
+```
+
+</Tab>
+<Tab label="HTML">
+
+```html
+<uni-file-field id="attachments" max-size="5000000">
+  <div data-uni="file-field">
+    <label data-element="Label">Attachments</label>
+    <label data-element="Trigger">
+      Choose files
+      <input
+        data-element="Input"
+        type="file"
+        name="attachments"
+        accept="image/*,.pdf"
+        multiple
+      />
+    </label>
+    <span data-element="Value">No file chosen</span>
+    <ul data-element="List"></ul>
+    <p data-element="Description">Up to 5 MB each</p>
+    <p data-element="Error" hidden><span data-element="ErrorText"></span></p>
+  </div>
+</uni-file-field>
+
+<script type="module">
+  import '@uniaria/elements/file-field';
+
+  const field = document.querySelector('#attachments');
+  field.addEventListener('fileschange', ({ detail }) => {
+    // Render an item per { key, file }, as in the demo above.
+  });
+</script>
+```
+
+The element takes `accept`, `multiple` and `name` from the input, so write them
+there: they work before the script loads too.
+
+</Tab>
+</Tabs>
+
+- **The trigger is a `label` around the input,** never a `<button>`: a button can't
+  hold an input. For a button of your own, call `open()` from its press.
+- **Render the list when a person can choose several files.** For several files, a
+  screen reader reads only "3 files" on the input, so the list is where it finds
+  their names.
+- **For one file, leave `allowsMultiple` out.** A second choice then replaces the
+  first. The `value` part shows the name, and a `clear` button takes it out.
+
+### What is checked
+
+Every file is checked in this order. The first check that fails gives the reason.
+
+| Reason    | When                                                       | Message                            |
+| --------- | ---------------------------------------------------------- | ---------------------------------- |
+| `limit`   | Several files at once, without `allowsMultiple`.           | `You can add only one file`        |
+| `folder`  | It is a folder.                                            | `"photos" is a folder`             |
+| `type`    | `accept` doesn't have it.                                  | `"b.exe" is not an accepted type`  |
+| `size`    | It is larger than `maxSize`, in bytes.                     | `"a.png" is larger than 5 MB`      |
+| `invalid` | `validateFile` returned `false` or a text.                 | `"a.png" can't be added`, or yours |
+| `limit`   | `maxFiles` is reached. The first files that fit are taken. | `You can add up to 3 files`        |
+
+- **A refused file never joins the value,** and doesn't stop a submit. The error part
+  says why until the next choice.
+- **For other words** or another language, use `rejectionMessage`. It gets the list
+  of refusals.
+- **The same file again** is skipped without a message.
+- **`accept`** matches an extension with the file's name, and a type with the file's
+  type. Some files have no type, so list both: `image/*,.heic`.
+- **A check of your own** gets the file and the ones that stay beside it. This one
+  limits the size of all together:
+
+```ts
+const field = useFileField({
+  allowsMultiple: true,
+  validateFile: (file, { files }) => {
+    const total = files.reduce((sum, each) => sum + each.size, file.size);
+    return total <= 20_000_000 || 'All files together can be up to 20 MB';
+  },
+});
+```
+
+⚠️ Check again on the server. Nothing here is protection.
+
+### Uploading
+
+FileField doesn't upload. You do, and keep the state of each file under its key. A
+file stays in the value until its upload is done, and longer if you like.
+
+```tsx
+import { useState } from 'react';
+import { getFileKey } from '@uniaria/core/file-field';
+import { useFileField, useFileFieldState } from '@uniaria/react/file-field';
+
+type Upload = 'uploading' | 'done' | 'failed';
+
+export function Uploads(props: { send(file: File): Promise<void> }) {
+  const [uploads, setUploads] = useState<Record<string, Upload>>({});
+  const upload = async (file: File) => {
+    const set = (state: Upload) =>
+      setUploads((all) => ({ ...all, [getFileKey(file)]: state }));
+    set('uploading');
+    try {
+      await props.send(file);
+      set('done');
+    } catch {
+      set('failed');
+    }
+  };
+  const field = useFileField({
+    allowsMultiple: true,
+    onFilesChange: (items) => {
+      for (const { key, file } of items) {
+        if (!(key in uploads)) void upload(file);
+      }
+    },
+  });
+  const files = useFileFieldState(field, (state) => state.value);
+  return (
+    <div {...field.parts.root}>
+      <label {...field.parts.label}>Attachments</label>
+      <label {...field.parts.trigger}>
+        Choose files
+        <input {...field.parts.input} />
+      </label>
+      <ul {...field.parts.list}>
+        {files.map((file) => {
+          const key = getFileKey(file);
+          return (
+            <li key={key} {...field.getItemProps('item', key)}>
+              {file.name}: {uploads[key]}
+              {uploads[key] === 'failed' && (
+                <button type="button" onClick={() => upload(file)}>
+                  Try again
+                </button>
+              )}
+              <button {...field.getItemProps('remove', key)}>×</button>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
+```
+
+- **A bar per file:** put a [Progress](./progress.mdx) in the item. It moves without
+  a render.
+- **A removed file** is gone from the value. Stop its upload in `onFilesChange`.
+- **A file that changed on disk** after it was chosen can't be read any more, and the
+  upload fails.
+- **Files the server already has** are no `File`s. Render rows of your own for them in
+  the same list, and count them in `maxFiles` and `isRequired`.
+
+### Only an upload button
+
+With `value={[]}` the field never keeps a file: take the files in `onValueChange`.
+The same file can be chosen again. Leave `name` out in a Form.
+
+```tsx
+const avatar = useFileField({
+  value: [],
+  accept: 'image/*',
+  onValueChange: ([file]) => file && upload(file),
+});
+```
+
+### The camera
+
+`capture` on the input opens the camera of a phone. A computer ignores it.
+
+- **Only the camera:** `<input {...parts.input} capture="environment" />` with
+  `accept: 'image/*'`, which Chrome on Android needs for it. `"user"` is the front
+  camera.
+- **Both ways:** give a second button `open()` with `capture`. It counts for that one
+  dialog.
+
+```tsx
+<button
+  type="button"
+  onClick={() =>
+    field.actions.open({ capture: 'environment', accept: 'image/*' })
+  }
+>
+  Take a photo
+</button>
+```
+
+Browsers open the dialog only from a press, so call `open()` in the press itself,
+not after an `await`.
+
+### A picture of the file
+
+```tsx
+function Picture({ file }: { file: File }) {
+  const [url, setUrl] = useState<string>();
+  useEffect(() => {
+    const next = URL.createObjectURL(file);
+    setUrl(next);
+    return () => URL.revokeObjectURL(next);
+  }, [file]);
+  return <img src={url} alt="" />;
+}
+```
+
+### Files as tags
+
+Leave the list out, and give the files to a [TagGroup](./tag-group.mdx):
+
+```tsx
+const tags = useTagGroup({
+  items: files,
+  getKey: getFileKey,
+  getTextValue: (file) => file.name,
+  onRemove: (keys) => keys.forEach((key) => field.actions.removeFile(key)),
+});
+```
+
+### In a form
+
+- **A form that the browser posts** needs `method="post"` and
+  `enctype="multipart/form-data"`. Without it, only the names are sent.
+- **In a UniAria [Form](./form.mdx),** the value is `File | null`, or `File[]` with
+  `allowsMultiple`. JSON can't hold a `File`, so send a `FormData`.
+- **A reset** goes back to `defaultValue`, usually to no files.
+- **After Back,** the browser puts the chosen files back in some browsers. They count
+  as a choice.
+
+## Anatomy
+
+| Part          | Element                 | Notes                                                                                                                                                                                                              |
+| ------------- | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `root`        | any; usually `div`      | The outermost element, around the others.                                                                                                                                                                          |
+| `label`       | `label` by default      | As [Field](./field.mdx)'s. A press on it opens the dialog.                                                                                                                                                         |
+| `trigger`     | `label`                 | What looks like the button, around the input. UniAria writes `position: relative` inline.                                                                                                                          |
+| `input`       | `input type="file"`     | Lies over the trigger, and takes the focus and the press. UniAria writes the styles that lay it there. Your own inline ones win. A `title` of yours goes here.                                                     |
+| `value`       | any; usually `span`     | Optional. UniAria writes "No file chosen", the file's name or "3 files". Write the first text in it yourself, for the page before the script runs. Hidden from screen readers, which hear the same from the input. |
+| `list`        | `ul`                    | Optional. The list, named by the label.                                                                                                                                                                            |
+| `item`        | `li`                    | One per file, keyed by `getFileKey(file)`: `getItemProps('item', key)`, or `data-key` on the element. Put anything in it.                                                                                          |
+| `remove`      | `button`, inside `item` | Removes the file. Named "Remove report.pdf".                                                                                                                                                                       |
+| `clear`       | `button`                | Optional. Removes all files. Hidden while there are none. In HTML, write `hidden` on it, so it doesn't show before the script runs.                                                                                |
+| `description` | any                     | As Field's.                                                                                                                                                                                                        |
+| `error`       | any                     | As Field's error. It also shows what was refused.                                                                                                                                                                  |
+| `errorText`   | any, inside `error`     | UniAria writes why files were refused here, or a [Form](./form.mdx)'s first error.                                                                                                                                 |
+
+A part keeps an `id` you give it, and everything that refers to the part follows it
+(see [Ids](../guide/accessibility.md#ids)).
+
+- **Without a trigger,** such as a chat whose menu has "Attach", write `hidden` on the
+  input and call `open()`. You then move the focus after a file is removed and after a
+  failed submit.
+
+## Props
+
+| Prop                     | Attribute                     | Type                                                          | Default           | Description                                                            |
+| ------------------------ | ----------------------------- | ------------------------------------------------------------- | ----------------- | ---------------------------------------------------------------------- |
+| `value` / `defaultValue` | —                             | `readonly File[]`                                             | `[]`              | The files, always as a list. Files you set aren't checked.             |
+| `allowsMultiple`         | `multiple` (or the input's)   | `boolean`                                                     | `false`           | Several files. A second choice adds to the first.                      |
+| `accept`                 | `accept` (or the input's)     | `string`                                                      | —                 | As HTML's: `"image/*,.pdf"`. For the dialog, and checked.              |
+| `maxFiles`               | `max-files`                   | `number`                                                      | `Infinity`        | How many files the field holds, with `allowsMultiple`.                 |
+| `maxSize`                | `max-size`                    | `number`                                                      | `Infinity`        | The largest file, in bytes.                                            |
+| `validateFile`           | —                             | `(file, { files }) => boolean \| string \| null \| undefined` | —                 | A check of your own. `false` or a text refuses the file.               |
+| `getValueText`           | —                             | `(files) => string`                                           | English           | What the `value` part shows.                                           |
+| `rejectionMessage`       | —                             | `(rejections) => string`                                      | English           | What the error says about refused files. `''` says nothing.            |
+| `removeLabel`            | `remove-label`                | `string`                                                      | `'Remove'`        | Names a remove button, before the file's name.                         |
+| `clearLabel`             | `clear-label`                 | `string`                                                      | `'Clear'`         | The clear button's name.                                               |
+| `addAnnouncement`        | —                             | `(names) => string`                                           | English           | What a screen reader says after files were added. `''` says nothing.   |
+| `removeAnnouncement`     | —                             | `(names) => string`                                           | English           | The same after a press on `remove` or `clear`.                         |
+| `requiredDescription`    | `required-description`        | `string`                                                      | `'Required'`      | Ends the input's description while the field is required.              |
+| `locale`                 | `locale`                      | `string`                                                      | the page's `lang` | For the size in a message.                                             |
+| `isDisabled`             | `disabled`                    | `boolean`                                                     | `false`           | Native `disabled` on the input and the buttons.                        |
+| `isReadOnly`             | `readonly`                    | `boolean`                                                     | `false`           | Nothing opens or is removed. The files are still submitted.            |
+| `isRequired`             | `required`                    | `boolean`                                                     | `false`           | `aria-required="true"` on the input.                                   |
+| `isInvalid`              | `invalid`                     | `boolean`                                                     | —                 | `aria-invalid="true"` on the input, and the error shown and announced. |
+| `inputId`                | —                             | `string`                                                      | generated         | The input's `id` where it has none of its own.                         |
+| `labelElementType`       | — (read from the label's tag) | `string`                                                      | `'label'`         | The label's tag.                                                       |
+| `labelledBy`             | `labelled-by`                 | `string`                                                      | —                 | More ids that name the input.                                          |
+| `describedBy`            | `described-by`                | `string`                                                      | —                 | More ids for `aria-describedby`.                                       |
+
+In a [Form](./form.mdx), it also takes `name`, `form`, `validate` and the rest of
+[Field's props for the form](./form.mdx#field-props-for-the-form).
+
+`@uniaria/core/file-field` has two helpers:
+
+- **`getFileKey(file)`** is a key that stays with a `File` object. Two files can share
+  a name.
+- **`formatFileSize(bytes, locale)`** gives "1.5 MB". A megabyte is 1,000,000 bytes.
+
+## Events
+
+| Event         | Callback prop   | Detail            | When                                                                                       |
+| ------------- | --------------- | ----------------- | ------------------------------------------------------------------------------------------ |
+| `valuechange` | `onValueChange` | `File[]`          | A person or an action asks for other files. Never for a value you set.                     |
+| `fileschange` | `onFilesChange` | `{ key, file }[]` | The files are others now, whoever changed them. An element renders its list from it.       |
+| `filesreject` | `onFilesReject` | `FileRejection[]` | Files were refused. Each has `key`, `file`, `reason`, `maxSize`, `maxFiles` and `message`. |
+| `focuschange` | `onFocusChange` | `boolean`         | The input gained or lost focus.                                                            |
+
+`onValueChange` gets `(value, details)`, and `details.cancel()` refuses the change.
+See [Why a value changed](../guide/state.md#why-a-value-changed).
+
+## Actions
+
+| Action                       | What it does                                              |
+| ---------------------------- | --------------------------------------------------------- |
+| `open({ capture, accept }?)` | Opens the dialog, from a press. Focus stays where it was. |
+| `addFiles(files)`            | Adds files from your code, with every check.              |
+| `removeFile(key)`            | Removes a file, or a refusal.                             |
+| `clear()`                    | Removes all files and refusals.                           |
+
+They do nothing while the field is disabled or read-only. They move no focus and
+announce no removal.
+
+## State
+
+| Field            | Type              | Meaning                                                                |
+| ---------------- | ----------------- | ---------------------------------------------------------------------- |
+| `value`          | `File[]`          | The files.                                                             |
+| `rejections`     | `FileRejection[]` | The refused files of the last choice, for a list of your own.          |
+| `isFull`         | `boolean`         | `maxFiles` is reached, with `allowsMultiple`.                          |
+| `isFocused`      | `boolean`         | The input has focus.                                                   |
+| `isFocusVisible` | `boolean`         | It got it from the keyboard.                                           |
+| `isDisabled`     | `boolean`         | The `isDisabled` prop, the form's, or a disabled fieldset.             |
+| `isReadOnly`     | `boolean`         | The `isReadOnly` prop, or the form's.                                  |
+| `isRequired`     | `boolean`         | The `isRequired` prop.                                                 |
+| `isInvalid`      | `boolean`         | Something was refused, the `isInvalid` prop, or the form holds errors. |
+| `isErrorShown`   | `boolean`         | The error is shown: invalid and not disabled.                          |
+
+A component renders only for the state it reads. One that doesn't read `value`
+renders nothing as files are chosen, and the `value` part still shows them.
+
+## Styling
+
+| Attribute                                                            | On                       | When                       |
+| -------------------------------------------------------------------- | ------------------------ | -------------------------- |
+| `data-uni="file-field"`                                              | root                     | Always.                    |
+| `data-element`                                                       | every other part         | Always.                    |
+| `data-empty`                                                         | every part but the items | There is no file.          |
+| `data-full`                                                          | every part but the items | `maxFiles` is reached.     |
+| `data-focused`, `data-focus-visible`                                 | root, trigger            | The input has focus.       |
+| `data-hovered`                                                       | trigger                  | A mouse or pen is over it. |
+| `data-hovered`, `data-pressed`, `data-focused`, `data-focus-visible` | `remove`, `clear`        | The button's own.          |
+| `data-disabled`, `data-readonly`                                     | every part               | The field is.              |
+| `data-invalid`, `data-required`                                      | every part but the items | As on every field.         |
+
+- **The input can't be seen,** so draw the focus ring on the trigger.
+- **For a pressed trigger** use `:active`.
+- **A large area that opens the dialog:** make the trigger that large.
+
+### Before the page is interactive
+
+- **React and Vue** have the input over the trigger in the server's HTML.
+- **Custom elements** have only your markup until they are defined. The default styles
+  lay the input over the trigger. Without them the browser's own input shows, and
+  works. With your own CSS, add:
+
+```css
+[data-uni='file-field'] [data-element='Trigger'] {
+  position: relative;
+}
+[data-uni='file-field'] [data-element='Input'] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+}
+```
+
+A file chosen before the scripts run is checked and reported once they do.
+
+### Default styles
+
+The optional [`@uniaria/styles`](../guide/default-styles.md) package styles every
+part, as in the demo above, whose CSS tab holds only the page's layout. The trigger
+looks like a Button, with what is chosen beside it, and each file is a box under them.
+
+## Keyboard
+
+| Key          | Where             | Behavior                                         |
+| ------------ | ----------------- | ------------------------------------------------ |
+| Enter, Space | the input         | Opens the dialog. Enter doesn't submit the form. |
+| Enter, Space | `remove`, `clear` | Removes the file, or all of them.                |
+
+After a file is removed by a press, focus goes to the next remove button, else the
+previous one, else the input.
+
+## Accessibility
+
+There is no WAI-ARIA pattern for it: a native file input needs none.
+
+- **The input is the control,** not a button beside a hidden input. So a screen reader
+  says the chosen file as its value, and "invalid", which ARIA has none of for a
+  button: "Attachments Choose files: report.pdf, button, Up to 5 MB each".
+- **"Required" is part of the description,** since neither VoiceOver nor NVDA says
+  `aria-required` on a file input.
+- **Added and removed files are announced:** "Added report.pdf", "Removed photo.png".
+- **Agents.** The [agent bridge](../guide/agents.md#components) lists it as
+  `file-input`, with `remove` and `clear`. An agent can't open the dialog, so it asks
+  the person.
+
+## Compared with other libraries
+
+- **The native input takes the focus.** React Aria's FileTrigger and UI SDK use a button
+  that opens a hidden input. That button does nothing before the scripts run.
+- **Files add up,** as in UI SDK. React Aria gives you each choice, and you keep the
+  files.
+- **Several files on a single field are all refused.** UI SDK takes the first, whose
+  order comes from the system.

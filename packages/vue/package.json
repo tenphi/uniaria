@@ -200,6 +200,11 @@
       "types": "./dist/toast-region.d.ts",
       "default": "./dist/toast-region.js"
     },
+    "./file-field": {
+      "uniaria-source": "./src/file-field.ts",
+      "types": "./dist/file-field.d.ts",
+      "default": "./dist/file-field.js"
+    },
     "./progress": {
       "uniaria-source": "./src/progress.ts",
       "types": "./dist/progress.d.ts",

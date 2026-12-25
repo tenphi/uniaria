@@ -85,6 +85,13 @@ const identity = <T>(value: T) => value;
  */
 export interface FieldOwnError {
   readonly message: string;
+  /**
+   * It doesn't fail a submit, and gives way to an error one finds: a file
+   * FileField refused isn't in the field, so nobody could fix it there.
+   */
+  readonly isPassive?: boolean;
+  /** It isn't announced: found as the page loaded. */
+  readonly isSilent?: boolean;
 }
 
 /** How Field alone follows a native control: by its value or its checked state. */
@@ -231,7 +238,10 @@ export const field = defineBehavior({
     let handed: FieldBinding<unknown> | undefined;
     // A composer's own error, shown ahead of the form's.
     let readOwnError: (() => FieldOwnError | null) | undefined;
-    const ownError = (): FieldOwnError | null => readOwnError?.() ?? null;
+    const ownError = (): FieldOwnError | null => {
+      const error = readOwnError?.() ?? null;
+      return error?.isPassive && errors().length > 0 ? null : error;
+    };
     const valueOf = (): Bindable<unknown> => handed?.value ?? props.value;
     const toForm = (value: unknown) => (handed?.toForm ?? identity)(value);
     const toField = (value: unknown) => (handed?.toField ?? identity)(value);
@@ -468,7 +478,10 @@ export const field = defineBehavior({
       element: () => partElement(ctx, 'root') ?? partElement(ctx, 'control'),
       focusTarget: () => handed?.focusTarget?.() ?? partElement(ctx, 'control'),
       hasFocus: isFocusWithin,
-      ownError: () => ownError()?.message ?? null,
+      ownError: () => {
+        const error = ownError();
+        return error && !error.isPassive ? error.message : null;
+      },
       announcement: () =>
         references(
           isRendered('label') ? ctx.ids.label : props.labelledBy(),
@@ -667,7 +680,7 @@ export const field = defineBehavior({
     // an error that appears: the error part's text once the binder wrote
     // it, else the message itself.
     ctx.watch(ownError, (error) => {
-      if (error === null) return;
+      if (error === null || error.isSilent) return;
       ctx.afterFlush(() => {
         const element = partElement(ctx, 'error');
         const doc =

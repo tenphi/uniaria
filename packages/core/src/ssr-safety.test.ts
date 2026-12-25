@@ -50,6 +50,7 @@ const entries = {
     import('./components/command-palette/index'),
   '@uniaria/core/tag-group': () => import('./components/tag-group/index'),
   '@uniaria/core/toast-region': () => import('./components/toast-region/index'),
+  '@uniaria/core/file-field': () => import('./components/file-field/index'),
   '@uniaria/core/progress': () => import('./components/progress/index'),
   '@uniaria/core/meter': () => import('./components/meter/index'),
   '@uniaria/core/calendar': () => import('./components/calendar/index'),

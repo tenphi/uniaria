@@ -40,6 +40,7 @@ export default defineConfig({
     'menu-list': 'src/menu-list.ts',
     'tag-group': 'src/tag-group.ts',
     'toast-region': 'src/toast-region.ts',
+    'file-field': 'src/file-field.ts',
     progress: 'src/progress.ts',
     meter: 'src/meter.ts',
     calendar: 'src/calendar.ts',
