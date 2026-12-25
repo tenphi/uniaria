@@ -63,7 +63,8 @@
 import { isDevelopmentMode, warn } from '#dev';
 import { isComposing } from './events';
 import { settleEscape } from './layers';
-import { deepActiveElement, topModalDialog } from './modal-dialogs';
+import { topModalDialog } from './modal-dialogs';
+import { deepActiveElement } from './shadow';
 import { isApple } from './platform';
 import {
   ariaKeyshortcuts,

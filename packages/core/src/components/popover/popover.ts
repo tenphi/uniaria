@@ -62,7 +62,9 @@ import type {
   PositionArea,
   PressEvent,
 } from '../../dom';
+import { focusedElementIn } from '../../dom/focusable';
 import { focusOrigin, noteReturn, returnFocus } from '../../dom/return-focus';
+import { containsDeep, deepActiveElement } from '../../dom/shadow';
 import type { ChangeOptions, PartProps } from '../../runtime';
 import { bindable, defineBehavior, event, prop } from '../../runtime';
 import { NO_ITEM_PARTS, TRIGGER_PARTS, button } from '../button/button';
@@ -402,10 +404,12 @@ export const popover = defineBehavior({
         !isOpenNow() &&
         root.matches(':popover-open')
       ) {
-        const active = root.ownerDocument.activeElement as HTMLElement | null;
+        const active = deepActiveElement(
+          root.ownerDocument,
+        ) as HTMLElement | null;
         shownAtStart = {
           root,
-          focused: active && root.contains(active) ? active : null,
+          focused: containsDeep(root, active) ? active : null,
         };
       }
       return () => {
@@ -430,7 +434,7 @@ export const popover = defineBehavior({
         // Nothing opens it: the binder removed its `popover`, which hid it
         // and moved focus out, and it shows again as content.
         const { focused } = shown;
-        if (focused?.isConnected && root.contains(focused)) {
+        if (focused?.isConnected && containsDeep(root, focused)) {
           focused.focus({ preventScroll: true });
         }
         return;
@@ -620,13 +624,15 @@ export const popover = defineBehavior({
     ctx.watch(props.isInline, (isInline) => {
       const root = partElement(ctx, 'root');
       const document = root?.ownerDocument;
-      const active = document?.activeElement as HTMLElement | null | undefined;
-      const focused = root && active && root.contains(active) ? active : null;
+      const active = document && deepActiveElement(document);
+      const focused = containsDeep(root, active)
+        ? (active as HTMLElement)
+        : null;
       if (isInline && isOpen.get()) isOpen.set(false);
       if (!focused) return;
       ctx.afterFlush(() => {
         if (isInline) {
-          if (focused.isConnected && document?.activeElement !== focused) {
+          if (focused.isConnected && focusedElementIn(focused) !== focused) {
             focused.focus({ preventScroll: true });
           }
           return;
@@ -666,7 +672,7 @@ export const popover = defineBehavior({
         // element, as Select's, needn't.
         const focused = focusAtStart;
         focusAtStart = null;
-        if (focused?.isConnected && root.contains(focused)) {
+        if (focused?.isConnected && containsDeep(root, focused)) {
           focused.focus({ preventScroll: true });
         } else if (props.shouldFocusOnOpen()) {
           focusInside(root);
@@ -680,16 +686,16 @@ export const popover = defineBehavior({
           clearTimeout(checks);
           const isRemoved = !root.isConnected && isShown() && !isStopping;
           // Read before hiding, which drops focus inside to the body.
-          const active = document.activeElement;
+          const active = deepActiveElement(document);
           const trigger = triggerElement();
           const invoker = openedBy;
           openedBy = null;
           const isHandedOff =
             active !== null &&
             active !== document.body &&
-            !root.contains(active) &&
-            !trigger?.contains(active) &&
-            !invoker?.contains(active);
+            !containsDeep(root, active) &&
+            !containsDeep(trigger, active) &&
+            !containsDeep(invoker, active);
           if (isNative && root.matches(':popover-open')) {
             toggleItself(() => root.hidePopover());
           }

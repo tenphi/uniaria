@@ -84,10 +84,12 @@ import type {
   PositionArea,
   PressEvent,
 } from '../../dom';
+import { focusedElementIn, holdsFocus } from '../../dom/focusable';
 import { addLongPress } from '../../dom/press';
 import { containingScopeOf } from '../../dom/focus-scope';
 import { pinToPoint } from '../../dom/position';
 import { awaitReturn, noteReturn } from '../../dom/return-focus';
+import { containsDeep, deepActiveElement } from '../../dom/shadow';
 import type {
   ActionDetails,
   ChangeDetails,
@@ -392,9 +394,9 @@ export const menu = defineBehavior({
     /** What has focus, unless that is nothing or inside the popup. */
     const focusedOutside = (): HTMLElement | null => {
       const doc = (targetElement() ?? popupElement())?.ownerDocument;
-      const active = doc?.activeElement as HTMLElement | null | undefined;
+      const active = doc && (deepActiveElement(doc) as HTMLElement | null);
       if (!doc || !active || active === doc.body) return null;
-      return popupElement()?.contains(active) ? null : active;
+      return containsDeep(popupElement(), active) ? null : active;
     };
 
     /**
@@ -501,8 +503,10 @@ export const menu = defineBehavior({
       const parent = parentMenu();
       const doc = returnTo.ownerDocument;
       const isLost = () => {
-        const active = doc.activeElement;
-        return active === null || active === doc.body || popup.contains(active);
+        const active = deepActiveElement(doc);
+        return (
+          active === null || active === doc.body || containsDeep(popup, active)
+        );
       };
       if (!isLost()) return;
       const stopAwaiting = awaitReturn(popup);
@@ -532,8 +536,7 @@ export const menu = defineBehavior({
           if (shouldFocusOnOpen) {
             ctx.afterFlush(() => {
               const popup = popupElement();
-              const active = popup?.ownerDocument.activeElement;
-              if (!isOpen.get() || !popup || popup.contains(active ?? null)) {
+              if (!isOpen.get() || !popup || holdsFocus(popup)) {
                 return;
               }
               partElement(ctx, 'list')?.focus();
@@ -762,7 +765,7 @@ export const menu = defineBehavior({
     /** Focuses the trigger without scrolling, unless it has focus. */
     const focusTrigger = () => {
       const trigger = triggerElement();
-      if (trigger && trigger.ownerDocument.activeElement !== trigger) {
+      if (trigger && focusedElementIn(trigger) !== trigger) {
         trigger.focus({ preventScroll: true });
       }
     };

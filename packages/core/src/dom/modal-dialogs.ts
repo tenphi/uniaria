@@ -10,6 +10,7 @@
  */
 
 import { layerElements } from './layers';
+import { deepActiveElement } from './shadow';
 
 const isModalDialog = (target: EventTarget): target is HTMLDialogElement =>
   (target as Element).localName === 'dialog' &&
@@ -22,15 +23,6 @@ const isModalDialog = (target: EventTarget): target is HTMLDialogElement =>
  */
 const isClosing = (dialog: Element) =>
   dialog.matches('[data-uni][data-exiting]');
-
-/** The element focus is on, inside shadow roots too. */
-export function deepActiveElement(doc: Document): Element | null {
-  let active = doc.activeElement;
-  while (active?.shadowRoot?.activeElement) {
-    active = active.shadowRoot.activeElement;
-  }
-  return active;
-}
 
 /** The `<dialog>`s around `element`, innermost first, across shadow roots. */
 export function dialogsAround(element: Element): Element[] {

@@ -43,6 +43,7 @@ import type {
   DomPartProps,
   PositionArea,
 } from '../../dom';
+import { focusedElementIn, holdsFocus } from '../../dom/focusable';
 import { onFormReset } from '../../dom/form-reset';
 import { containingScopeOf } from '../../dom/focus-scope';
 import { followRestored } from '../../dom/restored';
@@ -309,8 +310,7 @@ export const select = defineBehavior({
         // As the closing phase starts, not after it (Focus; CUB-4839).
         const popup = partElement(ctx, 'popover');
         const trigger = triggerElement();
-        const active = popup?.ownerDocument.activeElement;
-        if (popup && trigger && active && popup.contains(active)) {
+        if (trigger && holdsFocus(popup)) {
           restoreFocus(
             trigger,
             closeReason === 'scroll' ? { preventScroll: true } : undefined,
@@ -361,7 +361,7 @@ export const select = defineBehavior({
     /** Focuses the trigger without scrolling, unless it has focus. */
     const focusTrigger = () => {
       const trigger = triggerElement();
-      if (trigger && trigger.ownerDocument.activeElement !== trigger) {
+      if (trigger && focusedElementIn(trigger) !== trigger) {
         trigger.focus({ preventScroll: true });
       }
     };

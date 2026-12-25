@@ -49,9 +49,10 @@
  * tracker's.
  */
 
-import { isFocusable } from './focusable';
+import { focusedElementIn, isFocusable } from './focusable';
 import { scrollBehavior } from './motion';
 import { isIOS } from './platform';
+import { deepActiveElement } from './shadow';
 import type { InteractionContext } from './types';
 import { partEffect } from './types';
 
@@ -214,7 +215,7 @@ function installFocusWrapper(view: LockWindow, state: LockState): void {
       focus.call(this, { ...options, preventScroll: true });
       if (options?.preventScroll) return;
       afterKeyboard(view, () => {
-        if (this.ownerDocument.activeElement === this) scrollIntoView(this);
+        if (focusedElementIn(this) === this) scrollIntoView(this);
       });
     },
   });
@@ -243,7 +244,7 @@ function isAdjustingSelection(target: Element): boolean {
   }
   const field = target as Partial<HTMLInputElement>;
   return (
-    target.ownerDocument.activeElement === target &&
+    focusedElementIn(target) === target &&
     field.selectionStart != null &&
     field.selectionEnd != null &&
     field.selectionStart < field.selectionEnd
@@ -281,7 +282,7 @@ function isKeyboardOpen(view: Window): boolean {
  */
 function afterKeyboard(view: Window, callback: () => void): void {
   const isSettled = () =>
-    isKeyboardOpen(view) === willOpenKeyboard(view.document.activeElement);
+    isKeyboardOpen(view) === willOpenKeyboard(deepActiveElement(view.document));
   view.requestAnimationFrame(() => {
     view.requestAnimationFrame(() => {
       const viewport = view.visualViewport;

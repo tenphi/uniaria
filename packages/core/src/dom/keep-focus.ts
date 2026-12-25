@@ -54,21 +54,10 @@
 
 import { focusedElementIn } from './focusable';
 import { restoreFocus } from './restore-focus';
+import { containsDeep } from './shadow';
 
 /** How long focus that a change in the tree drops is still put back, in ms. */
 const KEEP_FOCUS_MS = 10_000;
-
-/** A shadow root's host, or the parent node. */
-const parentOf = (node: Node): Node | null =>
-  node.parentNode ?? (node as Partial<ShadowRoot>).host ?? null;
-
-/** Whether `ancestor` holds `node`, across shadow roots. */
-function holds(ancestor: Node, node: Node): boolean {
-  for (let current: Node | null = node; current; current = parentOf(current)) {
-    if (current === ancestor) return true;
-  }
-  return false;
-}
 
 /**
  * Whether focus is lost for `element`: on the body or nowhere, or where it
@@ -84,7 +73,7 @@ function isFocusLost(element: HTMLElement): boolean {
     !active.isConnected ||
     active.matches(':disabled') ||
     active.closest('[inert]') !== null ||
-    holds(active, element)
+    containsDeep(active, element)
   );
 }
 
@@ -102,7 +91,7 @@ export function keepFocus(
   const element = target();
   if (element?.isConnected) {
     const active = focusedElementIn(element);
-    if (!isFocusLost(element) && !(active && holds(element, active))) {
+    if (!isFocusLost(element) && !(active && containsDeep(element, active))) {
       return noop;
     }
   }
@@ -146,7 +135,11 @@ export function keepFocus(
   const onFocusIn = (event: FocusEvent) => {
     const node = (event.composedPath()[0] ?? event.target) as Node | null;
     const current = target();
-    if (node && current && (holds(current, node) || holds(node, current))) {
+    if (
+      node &&
+      current &&
+      (containsDeep(current, node) || containsDeep(node, current))
+    ) {
       return;
     }
     stop();

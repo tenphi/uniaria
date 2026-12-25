@@ -43,6 +43,7 @@
 
 import { isFocusShown } from './focusable';
 import { isMac } from './platform';
+import { deepActiveElement } from './shadow';
 import { isVirtualClick } from './virtual-click';
 
 export type Modality = 'keyboard' | 'pointer' | 'virtual';
@@ -157,11 +158,8 @@ export function isFocusVisibleKey(
   if (!event || (event.type !== 'keydown' && event.type !== 'keyup')) {
     return true;
   }
-  let active = (event.target as Node | null)?.ownerDocument?.activeElement;
-  // The document's is the host of a shadow root that holds the focus.
-  while (active?.shadowRoot?.activeElement) {
-    active = active.shadowRoot.activeElement;
-  }
+  const doc = (event.target as Node | null)?.ownerDocument;
+  const active = doc && deepActiveElement(doc);
   const isTyping = isTextInput || (active != null && isTextField(active));
   return !isTyping || TEXT_INPUT_KEYS.has((event as KeyboardEvent).key);
 }
@@ -290,9 +288,9 @@ function createTracker(view: Window): ModalityTracker {
 
   // A forms library that focuses the first invalid field on submit.
   const onInvalid = () => {
-    const active = document.activeElement;
+    const active = deepActiveElement(document);
     queueMicrotask(() => {
-      if (document.activeElement !== active) notify('keyboard', null);
+      if (deepActiveElement(document) !== active) notify('keyboard', null);
     });
   };
 
