@@ -15,9 +15,11 @@ import { useCheckboxGroup } from './checkbox-group';
 import { useField } from './field';
 import type { FormHandle } from './form';
 import { useForm } from './form';
+import { useOneTimeCodeField } from './one-time-code-field';
 import { OwnerProvider } from './owner';
 import { useRadio } from './radio';
 import { useRadioGroup } from './radio-group';
+import { useTextField } from './text-field';
 
 let root: Root | undefined;
 let container: HTMLElement;
@@ -469,4 +471,142 @@ it('a radio picked early that starts late gives way to a newer choice', async ()
   expect(onValueChange).not.toHaveBeenCalled();
   expect(radios.map((radio) => radio.checked)).toEqual([false, true, false]);
   expect(radios[2]!.isConnected).toBe(true);
+});
+
+describe('in a Form, untouched', () => {
+  it.each<[string, NativeProps, unknown]>([
+    ['a range', { own: { type: 'range' } }, '50'],
+    [
+      'a range past its end',
+      { own: { type: 'range', defaultValue: 500 } },
+      '100',
+    ],
+    ['a color', { own: { type: 'color' } }, '#000000'],
+    [
+      'capitals',
+      { own: { type: 'color', defaultValue: '#ABCDEF' } },
+      '#abcdef',
+    ],
+    ['no number', { own: { type: 'number', defaultValue: 'abc' } }, ''],
+    ['a list', { tag: 'select', own: { size: 3, children: GROUPS } }, ''],
+    ['a select', { tag: 'select', own: { children: GROUPS } }, 'b'],
+  ])('%s sends what it shows', async (_name, props, value) => {
+    let form!: FormHandle;
+    const onSubmit = vi.fn();
+    function App() {
+      form = useForm({ handleSubmit: onSubmit });
+      return (
+        <OwnerProvider owner={form}>
+          <form {...form.parts.root}>
+            <Native {...props} field={{ name: 'field', isRequired: true }} />
+          </form>
+        </OwnerProvider>
+      );
+    }
+    const check = async () => {
+      expect(control().value).toBe(value);
+      const { values, isDirty } = form.instance.getState();
+      expect([values, isDirty]).toEqual([{ field: value }, false]);
+      container.querySelector('form')!.requestSubmit();
+      await wait();
+      expect(onSubmit).toHaveBeenCalledTimes(value === '' ? 0 : 1);
+      expect(control().value).toBe(value);
+    };
+    await hydrate(<App />);
+    await check();
+    root!.unmount();
+    onSubmit.mockClear();
+    root = createRoot(container);
+    root.render(<App />);
+    await wait();
+    await check();
+  });
+});
+
+it('a code typed early stays after Tab, reported once', async () => {
+  const onValueChange = vi.fn();
+  function Code() {
+    const { parts, getItemProps } = useOneTimeCodeField({ onValueChange });
+    return (
+      <div {...parts.root}>
+        <label {...parts.label}>Code</label>
+        <div {...parts.wrapper}>
+          {['0', '1', '2', '3', '4', '5'].map((key) => (
+            <span key={key} {...getItemProps('slot', key)} />
+          ))}
+          <input {...parts.input} />
+        </div>
+      </div>
+    );
+  }
+  await hydrate(<Code />, (page) => {
+    const input = page.querySelector('input')!;
+    input.focus();
+    input.setRangeText('123456', 0, 0, 'end');
+  });
+  const input = container.querySelector('input')!;
+  input.blur();
+  await wait();
+  expect(input.value).toBe('123456');
+  expect(onValueChange.mock.calls.map(([value]) => value)).toEqual(['123456']);
+});
+
+it.each([false, true])(
+  'a text whose change is cancelled goes back (owned: %s)',
+  async (isOwned) => {
+    function Refusing() {
+      const { parts } = useTextField({
+        ...(isOwned ? { value: 'Ann' } : { defaultValue: 'Ann' }),
+        onValueChange: (_value, details) => details.cancel(),
+      });
+      return (
+        <div {...parts.root}>
+          <label {...parts.label}>Name</label>
+          <input {...parts.input} />
+        </div>
+      );
+    }
+    await hydrate(<Refusing />, (page) => {
+      const input = page.querySelector('input')!;
+      input.focus();
+      input.setRangeText('Bob', 0, 3, 'end');
+    });
+    expect(container.querySelector('input')!.value).toBe('Ann');
+  },
+);
+
+it('a field that its own answer hides follows its owner once it is back', async () => {
+  let load!: () => void;
+  const loaded = new Promise<void>((resolve) => (load = resolve));
+  let choose!: (value: string) => void;
+  function Details({ of }: { readonly of: string }) {
+    if (of === 'b') use(loaded);
+    return null;
+  }
+  function App() {
+    const [value, setValue] = useState<unknown>('a');
+    choose = setValue;
+    return (
+      <Suspense>
+        <Details of={value as string} />
+        <Native
+          tag="select"
+          field={{ value, onValueChange: setValue }}
+          own={{
+            children: ['a', 'b', 'c'].map((each) => (
+              <option key={each}>{each}</option>
+            )),
+          }}
+        />
+      </Suspense>
+    );
+  }
+  await hydrate(<App />, (page) => (page.querySelector('select')!.value = 'b'));
+  expect(control().checkVisibility()).toBe(false);
+  load();
+  await vi.waitFor(() => expect(control().checkVisibility()).toBe(true), 5000);
+  expect(control().value).toBe('b');
+  choose('c');
+  await wait();
+  expect(control().value).toBe('c');
 });

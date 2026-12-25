@@ -205,6 +205,8 @@ export const textInput = defineBehavior({
       draft.set(typed);
       let isLater = false;
       askInTurn(element, () => {
+        // A composer compares with the text from before the change.
+        draft.set(undefined);
         apply(typed, changeOf('input', undefined, element), true);
         isLeft = element.ownerDocument.activeElement !== element;
         // The composer's own effect has run already.

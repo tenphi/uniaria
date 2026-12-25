@@ -262,8 +262,8 @@ export function followRestored<Held>(
       else
         missed.push(() => element() === at && askInTurn(control, ask, onDone));
     });
-    // After the time for the answer.
-    if (onDone) line.push(() => !isGone && ctx.batch(onDone));
+    // After the time for the answer, which may have stopped the instance.
+    if (onDone) line.push(() => ctx.batch(onDone));
     runLine(view);
   };
 
@@ -314,6 +314,10 @@ export function followRestored<Held>(
     };
     // Once the binder has written the value.
     ctx.afterFlush(() => attempt(follower.note));
+    // And once its form, which starts later in React, holds the value too.
+    queueMicrotask(() => {
+      if (following) attempt(follower.note);
+    });
     followers.add(follower);
     following = shared;
     return () => {

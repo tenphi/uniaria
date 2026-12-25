@@ -8,6 +8,7 @@ import { afterEach, expect, it } from 'vitest';
 
 import './checkbox';
 import './checkbox-group';
+import './form';
 
 afterEach(() => {
   document.body.replaceChildren();
@@ -107,4 +108,34 @@ it('a reset of a group that is owned asks for the value it started with', async 
   expect(
     [...form.querySelectorAll('input')].map((each) => each.checked),
   ).toEqual([true, false]);
+});
+
+it('a tick in a form joins the default of its group, boxes defined last', async () => {
+  const run = crypto.randomUUID();
+  const box = `early-${run}-checkbox`;
+  const template = document.createElement('template');
+  template.innerHTML = `<uni-form><form><uni-checkbox-group name="channels">
+    <div data-uni="checkbox-group">${['mail', 'sms']
+      .map(
+        (value) => `<${box} value="${value}"><label data-uni="checkbox">
+          <input data-element="Input" type="checkbox"${value === 'mail' ? ' checked' : ''} />
+          <span data-element="Label">${value}</span></label></${box}>`,
+      )
+      .join('')}</div></uni-checkbox-group></form></uni-form>`;
+  const host = template.content.querySelector('uni-checkbox-group')!;
+  Object.assign(host, { defaultValue: ['mail'] });
+  document.body.append(template.content);
+  const inputs = [...document.querySelectorAll('input')];
+  inputs[1]!.checked = true;
+  const wait = () => new Promise((resolve) => setTimeout(resolve, 50));
+  await wait();
+  const Checkbox = customElements.get('uni-checkbox')!;
+  customElements.define(box, class extends Checkbox {});
+  await wait();
+  expect(inputs.map((input) => input.checked)).toEqual([true, true]);
+  expect(
+    document.querySelector('uni-form')!.instance.getState().values,
+  ).toEqual({
+    channels: ['mail', 'sms'],
+  });
 });

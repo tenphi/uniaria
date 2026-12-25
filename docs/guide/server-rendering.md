@@ -80,7 +80,9 @@ page looks right from the first paint after hydration.
 
 A page from the server can be used before its scripts load. In React and Vue,
 UniAria keeps what a person did in a native control by then, and calls your
-change callback once, as if they had done it after hydration:
+change callback once, as if they had done it after hydration. In a
+[Form](../components/form.mdx), the form takes the value, and some fields don't call
+their own callback for it. This covers:
 
 - text typed into a text field, a number field, a combo box, a tag field or a
   command list;
@@ -98,17 +100,26 @@ the next one asks. So fields that share one state object (`setForm({ ...form, na
 all keep what a person did. All of it happens as the page hydrates: a press on Submit
 right after sends every value.
 
-That needs a state you set in the callback itself. If you set it later (after a
-request, in a timer or in `startTransition`), give it a function, or each field writes
-over the last one's change: `setForm((form) => ({ ...form, name }))`.
+Two things to know when you control the values:
+
+- **Set the state in the callback itself.** If you set it later (after a request, in a
+  timer or in `startTransition`), or keep it in a store outside React, give it a
+  function. Otherwise each field writes over the last one's change:
+  `setForm((form) => ({ ...form, name }))`.
+- **Keep a field in the same place in the tree.** If one field's answer moves another
+  one to a new parent, key or branch, React makes that field anew, and its early text
+  is lost.
 
 A native control in a Field counts only if Field can tell that the server rendered it:
-by the `id` it gives the control or its label. If both have an `id` of your own, or
-the field is in a shadow root, pass the control's `id` as `controlId`.
+by the `id` it gives the control or its label. If the control has an `id` of your own,
+and its label too or there is no label part, pass that `id` as `controlId`. In a shadow
+root, such a control reports nothing.
 
 A radio picked in an uncontrolled group without a default becomes the group's
-default instead, without a callback. Custom elements do the same with text and
-ticks: what a control holds when its element upgrades is its starting state.
+default instead, without a callback. In a Form, so does one picked in a controlled
+group without a default: its owner isn't asked. Custom elements do the same with
+text, and with ticks in a group without a default: what a control holds when its
+element upgrades is its starting state.
 
 **After the Back button** the browser may load the page again and put back what a
 person had entered. Chromium does that a few milliseconds after `DOMContentLoaded`,

@@ -27,7 +27,7 @@ import {
   warn,
 } from '../../dom';
 import type { DomPartProps } from '../../dom';
-import { isEdited } from '../../dom/edited';
+import { cleanedDefaultOf, isEdited } from '../../dom/edited';
 import { followRestored } from '../../dom/restored';
 import { createLeave, holdsFocus, passingFocus } from '../../dom/focusable';
 import type { Bindable, Linked } from '../../runtime';
@@ -130,44 +130,33 @@ function nativeValueOf(
 }
 
 /**
- * The value a native control holds when nobody has changed it: its
- * `defaultValue` or `defaultChecked`, and for a `<select>`, which has
- * neither, the option HTML selects from the markup: the last `selected`
- * one, else the first enabled one.
+ * The default the markup gives a native control, as it holds it after a reset:
+ * cleaned by the browser (a color's letters, a number out of a range), and
+ * for a `<select>` what a copy of it chooses from the options.
  */
-function ownDefaultOf(element: HTMLElement, kind: NativeKind): unknown {
-  if (kind === 'checked') return (element as HTMLInputElement).defaultChecked;
-  if (element.localName !== 'select') {
-    return (element as HTMLInputElement).defaultValue;
+function nativeDefaultOf(element: HTMLElement, kind: NativeKind): unknown {
+  if (element.localName === 'select') {
+    return readNative(element.cloneNode(true) as HTMLElement, kind);
   }
-  const options = Array.from((element as HTMLSelectElement).options);
-  const chosen =
-    options.findLast((option) => option.defaultSelected) ??
-    options.find((option) => !option.disabled);
-  return chosen?.value ?? '';
+  if (kind === 'checked') return (element as HTMLInputElement).defaultChecked;
+  if (kind === 'file') return '';
+  return cleanedDefaultOf(element as HTMLInputElement);
 }
 
-/**
- * What the control holds before a person changes it: as the browser cleans its
- * default (a color's letters, a number out of a range), and for a `<select>`
- * as a copy of it chooses from the markup.
- */
+/** What the control holds as long as nobody has changed it. */
 function untouchedOf(element: HTMLElement, kind: NativeKind): unknown {
-  if (element.localName === 'select') {
+  if (kind === 'value') {
     // Nobody picks a disabled option. WebKit starts with one of a disabled
     // group, which its copy doesn't.
-    const [option] = (element as HTMLSelectElement).selectedOptions;
-    const isPickable = !option?.closest('option:disabled, optgroup:disabled');
-    return readNative(
-      isPickable || kind === 'multiple'
-        ? (element.cloneNode(true) as HTMLElement)
-        : element,
-      kind,
-    );
+    const isUntouched =
+      element.localName === 'select'
+        ? (element as HTMLSelectElement).selectedOptions[0]?.closest(
+            'option:disabled, optgroup:disabled',
+          )
+        : !isEdited(element as HTMLInputElement);
+    if (isUntouched) return readNative(element, kind);
   }
-  if (kind !== 'value') return ownDefaultOf(element, kind);
-  const control = element as HTMLInputElement;
-  return isEdited(control) ? control.defaultValue : control.value;
+  return nativeDefaultOf(element, kind);
 }
 
 /** The empty-required message's kind for Field alone's control. */
@@ -555,15 +544,18 @@ export const field = defineBehavior({
       const control = partElement(ctx, 'control');
       const kind = nativeKindOf(control);
       return control && kind && kind !== 'multiple'
-        ? ownDefaultOf(control, kind)
+        ? nativeDefaultOf(control, kind)
         : undefined;
     };
     /** The markup's default, for the form, where the field has no other. */
+    const adoptable = () =>
+      registered && valueOf().getDefault() === undefined
+        ? markupDefault()
+        : undefined;
     const adoptMarkupDefault = () => {
-      const value = markupDefault();
-      if (value === undefined || !registered) return;
-      if (valueOf().getDefault() !== undefined) return;
-      bound()?.api.adoptDefault(pathOf(registered.key), toForm(value));
+      const value = adoptable();
+      if (value === undefined) return;
+      bound()?.api.adoptDefault(pathOf(registered!.key), toForm(value));
     };
     ctx.effect(() => {
       register();
@@ -617,7 +609,7 @@ export const field = defineBehavior({
     });
     ctx.watch(() => bound()?.instance, register);
     ctx.watch(key, register);
-    ctx.watch(markupDefault, adoptMarkupDefault);
+    ctx.watch(adoptable, adoptMarkupDefault);
 
     // Focus leaving a bound field is a blur for its form. Not when only the
     // window lost focus, nor when focus passed on its way into a dialog that

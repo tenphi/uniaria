@@ -201,12 +201,12 @@ export const checkboxGroup = defineBehavior({
     });
     /**
      * Whether a tick is a change, and not the group's start. In a form, the
-     * form decides whether they make the default: its own defaults come first
-     * (Field's `markupDefault`).
+     * ticks are the start as long as no other default gave the form a value.
      */
     const hasOwnValue = () =>
-      !labelling.api.isBound() &&
-      (props.value.isControlled() || props.value.get().length > 0);
+      labelling.api.isBound()
+        ? adopted.get().length === 0 && value().length > 0
+        : props.value.isControlled() || props.value.get().length > 0;
     const adopt = (item: string) => {
       // One ticked early asks for a change instead.
       if (!isPristine || early.has(item) || adopted.get().includes(item)) {
