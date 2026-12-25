@@ -68,6 +68,14 @@ export interface PartProps {
    */
   readonly style?: Readonly<Record<string, string | undefined>>;
   /**
+   * The properties a definition left to the consumer's inline style, each
+   * with the value the part last gave it. React and Vue keep rendering them,
+   * under the consumer's: one that left the style would be cleared, and what
+   * overlaps it too, as `flex-grow` does the consumer's `flex` (#589). The
+   * binder ignores them.
+   */
+  readonly yieldedStyle?: Readonly<Record<string, string>>;
+  /**
    * Live DOM properties no attribute holds once the user acts: an input's
    * `value`, a checkbox's `checked` and `indeterminate`. The binder sets each
    * when it differs from the element; `undefined` leaves it alone. React

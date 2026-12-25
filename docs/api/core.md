@@ -551,16 +551,18 @@ interface PartProps {
   attrs: Record<string, string | undefined>;
   on?: Record<string, (event: never) => void>;
   style?: Record<string, string | undefined>;
+  yieldedStyle?: Record<string, string>;
   properties?: Record<string, string | number | boolean | undefined>;
 }
 ```
 
-| Field        | Description                                                                                                                                                                                                                                                                                  |
-| ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `attrs`      | Attributes by DOM name. Values are strings: `'true'` and `'false'` for ARIA, `''` for a boolean attribute or a state attribute that is on (`data-pressed=""`). `undefined` removes the attribute. UniAria owns every attribute a part has ever returned here.                                |
-| `on`         | Handlers by DOM event name: `click`, `keydown`, `focusin`, `focusout`, `input`. Each receives the native event, never a framework's, and runs in a batch. Use `focusin` and `focusout` for focus entering or leaving a subtree.                                                              |
-| `style`      | CSS custom properties (`--anchor-width`), and the kebab-case properties a definition lays its parts out with (a virtualized row's `translate`). `undefined` removes one.                                                                                                                     |
-| `properties` | Live DOM properties no attribute holds once the user acts: an input's `value`, a checkbox's `checked` and `indeterminate`. Each is set only when it differs from the element; `undefined` leaves it alone. React renders `value` and `checked` once, as `defaultValue` and `defaultChecked`. |
+| Field          | Description                                                                                                                                                                                                                                                                                  |
+| -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `attrs`        | Attributes by DOM name. Values are strings: `'true'` and `'false'` for ARIA, `''` for a boolean attribute or a state attribute that is on (`data-pressed=""`). `undefined` removes the attribute. UniAria owns every attribute a part has ever returned here.                                |
+| `on`           | Handlers by DOM event name: `click`, `keydown`, `focusin`, `focusout`, `input`. Each receives the native event, never a framework's, and runs in a batch. Use `focusin` and `focusout` for focus entering or leaving a subtree.                                                              |
+| `style`        | CSS custom properties (`--anchor-width`), and the kebab-case properties a definition lays its parts out with (a virtualized row's `translate`). `undefined` removes one.                                                                                                                     |
+| `yieldedStyle` | The properties a definition left to the consumer's inline style, each with the value `style` last gave it. React and Vue keep rendering them under the consumer's, so they don't clear what overlaps them (`flex-grow` and the consumer's `flex`). Nothing else writes them.                 |
+| `properties`   | Live DOM properties no attribute holds once the user acts: an input's `value`, a checkbox's `checked` and `indeterminate`. Each is set only when it differs from the element; `undefined` leaves it alone. React renders `value` and `checked` once, as `defaultValue` and `defaultChecked`. |
 
 The runtime types handlers as `(event: never) => void` because it has no DOM
 types. Write definitions with `DomPartProps` from
