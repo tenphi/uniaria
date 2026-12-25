@@ -257,8 +257,10 @@ need a spec change.
 Focus scope, not built yet: the focus manager (§5.44-45; Toolbar walks
 the tabbable elements in its root with `focusableWalker` itself, as React
 Aria's `useToolbar` does with its own), the cancelable restore event (§5.22-23),
-waiting for CSS transitions before restoring in virtual modality (§5.25)
-and shadow DOM (§5.49). The top-layer exception (§5.11) is persistent
+waiting for CSS transitions before restoring in virtual modality (§5.25).
+Shadow DOM (§5.49, #602): a scope sees focus across shadow roots
+(`dom/shadow.ts`), but Tab in it skips what a nested shadow root or a slot
+holds, since the walker sees one tree. The top-layer exception (§5.11) is persistent
 layers (below). Focus-within doesn't
 watch for a focused control becoming disabled in Firefox (§4.7).
 

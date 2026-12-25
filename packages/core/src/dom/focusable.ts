@@ -25,6 +25,7 @@
  *   checked radio is tabbable, or the first one when none is checked.
  */
 
+import { deepActiveElement } from './shadow';
 import type { InteractionContext } from './types';
 
 const FOCUSABLE = [
@@ -83,11 +84,7 @@ export function isFocusable(element: Element): boolean {
  * nothing has it, when focus a script moves would match.
  */
 export function isFocusShown(doc: Document): boolean {
-  let active = doc.activeElement;
-  // The document's is the host of a shadow root that holds the focus.
-  while (active?.shadowRoot?.activeElement) {
-    active = active.shadowRoot.activeElement;
-  }
+  const active = deepActiveElement(doc);
   return !active || active === doc.body || active.matches(':focus-visible');
 }
 
