@@ -121,6 +121,30 @@ export const radioGroup = defineBehavior({
       });
     };
 
+    let picked: HTMLInputElement | undefined;
+    /**
+     * The radio a person picked before the page's scripts ran (#518). Each
+     * radio asks as it starts, and the first one looks at them all: once the
+     * default's is written, the browser unchecks the picked one. Through
+     * `input`, since the group's root isn't known yet.
+     */
+    const pickedEarly = (
+      input: HTMLInputElement,
+    ): HTMLInputElement | undefined => {
+      const root = input.getRootNode() as Document | ShadowRoot;
+      return (picked ??= Array.from(
+        root.querySelectorAll<HTMLInputElement>('input[type="radio"]'),
+      ).find(
+        (radio) =>
+          radio.checked &&
+          !radio.defaultChecked &&
+          (radio === input ||
+            (input.name !== '' &&
+              radio.name === input.name &&
+              radio.form === input.form)),
+      ));
+    };
+
     // The arrow key whose click checks the next radio, while it runs.
     let navigation: KeyboardEvent | null = null;
 
@@ -309,6 +333,7 @@ export const radioGroup = defineBehavior({
       /** `name` and `form` for each radio. */
       submitAttrs: () => ({ ...labelling.api.submitAttrs(), name: name() }),
       isSelected: (item: string) => value() === item,
+      pickedEarly,
       select,
       setValue,
       adopt,

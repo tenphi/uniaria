@@ -106,6 +106,8 @@ export const checkbox = defineBehavior({
               isSelected: () => owner.api.isSelected(value),
               setSelected: (isSelected: boolean, change: ChangeOptions) =>
                 owner.api.setSelected(value, isSelected, change),
+              tickedEarly: (isSelected: boolean, input: HTMLInputElement) =>
+                owner.api.tickedEarly(value, isSelected, input),
             }
           : undefined;
       },

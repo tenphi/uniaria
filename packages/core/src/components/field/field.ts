@@ -111,6 +111,10 @@ function readNative(element: HTMLElement, kind: NativeKind): unknown {
   return (element as HTMLInputElement).value;
 }
 
+/** A multiple select's keys, as Field compares and writes them. */
+const keysOf = (value: unknown): string =>
+  JSON.stringify(Array.isArray(value) ? value.map(String) : []);
+
 /** What Field writes to its native control for `value`; a multiple select has its options. */
 function nativeValueOf(
   kind: NativeKind | null,
@@ -129,6 +133,11 @@ function nativeValueOf(
  */
 function ownDefaultOf(element: HTMLElement, kind: NativeKind): unknown {
   if (kind === 'checked') return (element as HTMLInputElement).defaultChecked;
+  if (kind === 'multiple') {
+    return Array.from((element as HTMLSelectElement).options)
+      .filter((option) => option.defaultSelected)
+      .map((option) => option.value);
+  }
   if (element.localName !== 'select') {
     return (element as HTMLInputElement).defaultValue;
   }
@@ -284,8 +293,7 @@ export const field = defineBehavior({
     const selection = (): string | null => {
       if (handed || native.get() !== 'multiple') return null;
       if (!props.value.isControlled()) return null;
-      const value = props.value.get();
-      return JSON.stringify(Array.isArray(value) ? value.map(String) : []);
+      return keysOf(props.value.get());
     };
     const select = (keys: string | null) => {
       const control = partElement(ctx, 'control') as HTMLSelectElement | null;
@@ -307,7 +315,7 @@ export const field = defineBehavior({
     };
     const nativeControl = () =>
       handed || native.get() === null ? null : partElement(ctx, 'control');
-    followRestored(ctx, nativeControl, {
+    const askInTurn = followRestored(ctx, nativeControl, {
       held: () => {
         const kind = native.get();
         const control = partElement(ctx, 'control');
@@ -336,6 +344,39 @@ export const field = defineBehavior({
         return canAsk;
       },
       write: writeNative,
+    });
+    // Changed before the page's scripts ran (#518, #595): read once, before
+    // the binder writes the value over it. Only in the server's HTML, which
+    // has the ids already: Vue sets a value the way a person does.
+    const page = (ctx.env.document ?? globalThis.document) as
+      Document | undefined;
+    let isNew = [ctx.ids.label, ctx.ids.control].some(
+      (id) => page?.getElementById?.(id) != null,
+    );
+    ctx.effect(() => {
+      if (!isNew) return;
+      isNew = false;
+      const control = partElement(ctx, 'control');
+      const kind = nativeKindOf(control);
+      if (handed || !control || !kind || isDisabled() || isReadOnly()) return;
+      const value = readNative(control, kind);
+      const isSame = (other: unknown) =>
+        JSON.stringify(value) === JSON.stringify(other);
+      if (isSame(ownDefaultOf(control, kind))) return;
+      if (
+        props.value.isControlled() &&
+        isSame(
+          kind === 'multiple'
+            ? JSON.parse(keysOf(props.value.get()))
+            : nativeValueOf(kind, props.value.get()),
+        )
+      ) {
+        return;
+      }
+      askInTurn(control, () => {
+        props.value.set(value, changeOf('input', undefined, control));
+        return true;
+      });
     });
     const controlHandlers = {
       input: onNativeChange,

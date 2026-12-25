@@ -14,6 +14,10 @@
  * (measured, #585). It takes what it finds as it did when it started
  * (`edited.ts`, #518). Only a page that somebody came back to has anything to
  * restore, so in any other nothing listens and nothing waits.
+ *
+ * What a person changed before the components started and what the browser puts
+ * back later are asked for in one line (`askInTurn()`), so an owner that
+ * renders its answer gets the time for it before the next field asks (#595).
  */
 
 import type { InteractionContext } from './types';
@@ -43,22 +47,27 @@ export interface RestoredOptions<Held> {
 interface Follower {
   /** Remembers what the control and the component hold now. */
   note(): void;
-  /** Reads the control; what it returns settles it, when it has to be. */
-  read(): Settle | undefined;
+  /** Reads the control, and asks for what it holds when it has to. */
+  read(): void;
 }
 
 /**
- * Settles one control, unless it is among those a person `touched` meanwhile.
- * Returns what tells whether an owner still has to answer, if one has.
+ * One field's turn to ask, unless its control is among those a person
+ * `touched` meanwhile. Returns what tells whether an owner still has to
+ * answer, if one has.
  */
-type Settle = (touched: ReadonlySet<Element>) => (() => boolean) | undefined;
+type Turn = (touched: ReadonlySet<Element>) => (() => boolean) | undefined;
 
-/** A window's controls: shared by copies of UniAria. */
-interface Restoring {
+/** A window's state: shared by copies of UniAria. */
+interface Shared {
   /** The controls to read; none is added once they have been read. */
-  followers: Set<Follower> | null;
+  followers?: Set<Follower> | null;
+  /** The fields whose turn hasn't come. */
+  readonly line: Turn[];
+  /** Whether an owner has to answer. */
+  isWaiting: boolean;
   /** While what the browser put back is being taken. */
-  isSettling: boolean;
+  isRestoring: boolean;
 }
 
 /**
@@ -69,9 +78,16 @@ interface Restoring {
 const ANSWER_TIME = 100;
 
 const KEY = Symbol.for('@uniaria/restored');
-type Holder = Window & { [KEY]?: Restoring };
+type Holder = Window & { [KEY]?: Shared };
 
-/** Runs one follower's part: a consumer's error leaves the others alone. */
+const sharedOf = (view: Window): Shared =>
+  ((view as Holder)[KEY] ??= {
+    line: [],
+    isWaiting: false,
+    isRestoring: false,
+  });
+
+/** Runs one field's part: a consumer's error leaves the others alone. */
 function attempt<T>(run: () => T): T | undefined {
   try {
     return run();
@@ -86,16 +102,13 @@ function attempt<T>(run: () => T): T | undefined {
 const afterTwoTimeouts = (run: () => void) => setTimeout(() => setTimeout(run));
 
 /**
- * Settles in the order the controls started. An owner that answers with a
- * render gets the time for it before the next control: four fields of one
- * React state object would each write over the last one's change.
+ * Lets the fields in line ask. One whose owner has to answer gets the time for
+ * a render before the next one asks: fields of one React state object would
+ * each write over the last one's change.
  */
-function settleAll(
-  view: Window,
-  restoring: Restoring,
-  settles: readonly Settle[],
-): void {
-  const queue = [...settles];
+function runLine(view: Window): void {
+  const shared = sharedOf(view);
+  if (shared.isWaiting) return;
   const touched = new Set<Element>();
   // An event tells a person's change from one the page's own code made.
   const onChange = (event: Event) => {
@@ -105,16 +118,13 @@ function settleAll(
   const listen = (method: 'addEventListener' | 'removeEventListener') => {
     for (const type of ['input', 'change']) view[method](type, onChange, true);
   };
-  let isListening = false;
   const next = () => {
-    while (queue.length > 0) {
-      const settle = queue.shift()!;
-      restoring.isSettling = true;
-      const isAsking = attempt(() => settle(touched));
-      restoring.isSettling = false;
-      if (!isAsking || queue.length === 0) continue;
-      if (!isListening) listen('addEventListener');
-      isListening = true;
+    while (shared.line.length > 0) {
+      const turn = shared.line.shift()!;
+      const isAsking = attempt(() => turn(touched));
+      if (!isAsking) continue;
+      if (!shared.isWaiting) listen('addEventListener');
+      shared.isWaiting = true;
       // Not by the clock, which a test may have stopped.
       let isLate = false;
       setTimeout(() => {
@@ -125,37 +135,33 @@ function settleAll(
       afterTwoTimeouts(look);
       return;
     }
-    if (isListening) listen('removeEventListener');
+    if (!shared.isWaiting) return;
+    shared.isWaiting = false;
+    listen('removeEventListener');
   };
   next();
 }
 
 /** The window's followers, while the browser may still restore its values. */
 function followersOf(view: Window): Set<Follower> | null {
-  const holder = view as Holder;
-  if (holder[KEY]) return holder[KEY].followers;
+  const shared = sharedOf(view);
+  if (shared.followers !== undefined) return shared.followers;
+  shared.followers = null;
   // A window without a layout (jsdom) has no such method.
   const [navigation] = (view.performance?.getEntriesByType?.('navigation') ??
     []) as PerformanceNavigationTiming[];
-  const restoring: Restoring = (holder[KEY] = {
-    followers: null,
-    isSettling: false,
-  });
   if (navigation?.type !== 'back_forward' || navigation.loadEventEnd > 0) {
     return null;
   }
-  const followers = (restoring.followers = new Set<Follower>());
+  const followers = (shared.followers = new Set<Follower>());
   const read = () => {
-    if (!restoring.followers) return;
-    restoring.followers = null;
+    if (!shared.followers) return;
+    shared.followers = null;
     view.removeEventListener('pageshow', read);
-    // All of them before the first one settles: one field's change makes its
+    // All of them before the first one asks: one field's change makes its
     // form write the others again, over what the browser had put back.
-    settleAll(
-      view,
-      restoring,
-      [...followers].flatMap((each) => attempt(() => each.read()) ?? []),
-    );
+    for (const each of followers) attempt(() => each.read());
+    runLine(view);
   };
   view.addEventListener('pageshow', read);
   // A module script runs while the page is `interactive`, before the event.
@@ -183,12 +189,16 @@ function followersOf(view: Window): Set<Follower> | null {
  * error it finds then, since several fields can have one.
  */
 export const isSettlingRestored = (view: Window | null | undefined): boolean =>
-  (view as Holder | null | undefined)?.[KEY]?.isSettling ?? false;
+  (view as Holder | null | undefined)?.[KEY]?.isRestoring ?? false;
 
 /**
  * Follows the control `element()` returns until the browser has put its
  * values back. What it holds then, when the component didn't write it, is the
  * person's: the component takes it, unless its own value changed meanwhile.
+ *
+ * Returns `askInTurn(control, ask)`, for what the component finds in its control as it
+ * starts: `ask` runs at once, or after the fields that wait for an owner. Like
+ * `take`, it returns whether it asked for a change.
  */
 export function followRestored<Held>(
   ctx: InteractionContext,
@@ -203,14 +213,44 @@ export function followRestored<Held>(
       changed === element() ||
       (partElement(ctx, 'root')?.contains(changed) ?? false),
   }: RestoredOptions<Held>,
-): void {
+): (control: HTMLElement, ask: () => boolean) => void {
+  // Strict Mode stops and starts it at once: not gone, then.
+  let isGone = false;
+  ctx.effect(() => {
+    isGone = false;
+    return () => {
+      isGone = true;
+    };
+  });
+  const turnFor =
+    (ask: () => boolean): Turn =>
+    (touched) => {
+      // Gone, or changed by the person, while another's owner answered.
+      if (isGone) return;
+      if ([...touched].some((changed) => owns(changed))) {
+        ctx.batch(write);
+        return;
+      }
+      // Now: another field's callback may have changed it.
+      const before = JSON.stringify(value());
+      // One that throws may have set its state before.
+      let hasAsked = true;
+      attempt(() =>
+        ctx.batch(() => {
+          hasAsked = ask();
+        }),
+      );
+      if (!hasAsked || !isControlled()) return;
+      const isAsking = () => !isGone && JSON.stringify(value()) === before;
+      return isAsking() ? isAsking : undefined;
+    };
+
   elementEffect(ctx, element, (control) => {
     const view = control.ownerDocument.defaultView;
     const followers = view && followersOf(view);
     if (!followers) return;
     let written: string | undefined;
     let before: string | undefined;
-    let isFollowing = true;
     const follower: Follower = {
       note() {
         written = JSON.stringify(held());
@@ -220,35 +260,33 @@ export function followRestored<Held>(
         const now = held();
         if (written === undefined || JSON.stringify(now) === written) return;
         const hasChanged = JSON.stringify(value()) !== before;
-        return (touched) => {
-          // Gone, or changed by the person, while another's owner answered.
-          if (!isFollowing) return undefined;
-          if (hasChanged || [...touched].some((changed) => owns(changed))) {
-            ctx.batch(write);
-            return undefined;
-          }
-          // Another field's callback may have changed it since.
-          const asked = JSON.stringify(value());
-          // One that throws may have set its state before.
-          let hasAsked = true;
-          attempt(() =>
-            ctx.batch(() => {
-              hasAsked = take(now);
-            }),
-          );
-          if (!hasAsked || !isControlled()) return undefined;
-          const isAsking = () =>
-            isFollowing && JSON.stringify(value()) === asked;
-          return isAsking() ? isAsking : undefined;
-        };
+        const shared = sharedOf(view);
+        shared.line.push(
+          turnFor(() => {
+            if (hasChanged) {
+              write();
+              return false;
+            }
+            shared.isRestoring = true;
+            try {
+              return take(now);
+            } finally {
+              shared.isRestoring = false;
+            }
+          }),
+        );
       },
     };
     // Once the binder has written the value.
     ctx.afterFlush(() => attempt(follower.note));
     followers.add(follower);
-    return () => {
-      isFollowing = false;
-      followers.delete(follower);
-    };
+    return () => followers.delete(follower);
   });
+
+  return (control, ask) => {
+    const view = control.ownerDocument.defaultView;
+    if (!view) return;
+    sharedOf(view).line.push(turnFor(ask));
+    runLine(view);
+  };
 }

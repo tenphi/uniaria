@@ -17,6 +17,7 @@ import { useAutocomplete } from './autocomplete';
 import { useCheckbox } from './checkbox';
 import { useCheckboxGroup } from './checkbox-group';
 import { useCombobox } from './combobox';
+import { useField } from './field';
 import { useForm } from './form';
 import { countStarts, hydrated } from './hydration.fixture';
 import { useNumberField } from './number-field';
@@ -44,7 +45,8 @@ afterEach(async () => {
   vi.restoreAllMocks();
 });
 
-const settle = () => new Promise((resolve) => setTimeout(resolve, 50));
+// Longer than the 100 ms an owner has to answer an early change.
+const settle = () => new Promise((resolve) => setTimeout(resolve, 150));
 
 /** The server's HTML, which `before` uses as a person does, then hydrated. */
 async function hydrate(
@@ -405,8 +407,7 @@ describe('a tick', () => {
     expect(input.checked).toBe(false);
   });
 
-  it('counts in its group', async () => {
-    const onValueChange = vi.fn();
+  describe('in a group', () => {
     function Color({ value }: { value: string }) {
       const { parts } = useCheckbox({ value });
       return (
@@ -416,21 +417,85 @@ describe('a tick', () => {
         </label>
       );
     }
-    function Colors() {
-      const group = useCheckboxGroup({ onValueChange });
+    interface ColorsProps {
+      readonly value?: readonly string[];
+      readonly defaultValue?: readonly string[];
+      onValueChange(value: readonly string[]): void;
+    }
+    function Colors(props: ColorsProps) {
+      const group = useCheckboxGroup(props);
       return (
         <OwnerProvider owner={group}>
           <div {...group.parts.root}>
             <span {...group.parts.label}>Colors</span>
             <Color value="red" />
             <Color value="blue" />
+            <Color value="green" />
           </div>
         </OwnerProvider>
       );
     }
-    const input = await hydrate(<Colors />, (field) => field.click());
-    expect(input.checked).toBe(true);
-    expect(onValueChange.mock.calls.map(([value]) => value)).toEqual([['red']]);
+    const boxes = () => [...container.querySelectorAll('input')];
+    const checked = () => boxes().map((box) => box.checked);
+    /** Ticks blue and green, and takes red out where it is on. */
+    const change = (first: HTMLInputElement) => {
+      if (first.checked) first.click();
+      for (const box of boxes().slice(1)) box.click();
+    };
+
+    it('counts there', async () => {
+      const onValueChange = vi.fn();
+      const input = await hydrate(
+        <Colors onValueChange={onValueChange} />,
+        (field) => field.click(),
+      );
+      expect(input.checked).toBe(true);
+      expect(onValueChange.mock.calls.map(([value]) => value)).toEqual([
+        ['red'],
+      ]);
+    });
+
+    it('is one change with the others', async () => {
+      const onValueChange = vi.fn();
+      await hydrate(
+        <StrictMode>
+          <Colors defaultValue={['red']} onValueChange={onValueChange} />
+        </StrictMode>,
+        change,
+      );
+      expect(checked()).toEqual([false, true, true]);
+      expect(onValueChange.mock.calls.map(([value]) => value)).toEqual([
+        ['blue', 'green'],
+      ]);
+      expect(onValueChange.mock.calls[0]![1]).toMatchObject({
+        reason: 'press',
+      });
+    });
+
+    it('is asked of the owner once with the others', async () => {
+      const asked: unknown[] = [];
+      function Owned({ isFixed = false }) {
+        const [value, setValue] = useState<readonly string[]>([]);
+        return (
+          <Colors
+            value={value}
+            onValueChange={(next) => {
+              asked.push(next);
+              if (!isFixed) setValue(next);
+            }}
+          />
+        );
+      }
+      await hydrate(<Owned />, change);
+      expect(checked()).toEqual([false, true, true]);
+      root!.unmount();
+      await hydrate(<Owned isFixed />, change);
+      expect(checked()).toEqual([false, false, false]);
+      expect(asked).toEqual([
+        ['blue', 'green'],
+        ['blue', 'green'],
+      ]);
+    });
   });
 });
 
@@ -445,6 +510,7 @@ describe('a radio picked', () => {
     );
   }
   interface PlansProps {
+    readonly name?: string;
     readonly value?: string | null;
     readonly defaultValue?: string;
     readonly isReadOnly?: boolean;
@@ -462,6 +528,9 @@ describe('a radio picked', () => {
       </OwnerProvider>
     );
   }
+  /** Picks the last radio, which the first one's default would uncheck. */
+  const pickLast = (radio: HTMLInputElement) =>
+    [...radio.closest('div')!.querySelectorAll('input')].at(-1)!.click();
   const checked = () =>
     Array.from(container.querySelectorAll('input'), (radio) => radio.checked);
 
@@ -476,6 +545,59 @@ describe('a radio picked', () => {
     expect(checked()).toEqual([true, false]);
     expect(onValueChange.mock.calls.map(([value]) => value)).toEqual(['pro']);
     expect(onValueChange.mock.calls[0]![1]).toMatchObject({ reason: 'press' });
+  });
+
+  it('replaces a default that comes before it', async () => {
+    const onValueChange = vi.fn();
+    await hydrate(
+      <StrictMode>
+        <Plans defaultValue="pro" onValueChange={onValueChange} />
+      </StrictMode>,
+      pickLast,
+    );
+    expect(checked()).toEqual([false, true]);
+    expect(onValueChange.mock.calls.map(([value]) => value)).toEqual(['free']);
+  });
+
+  it('counts in its own form only', async () => {
+    const onValueChange = vi.fn();
+    const groups = [1, 2].map((key) => (
+      <form key={key}>
+        <Plans name="plan" defaultValue="pro" onValueChange={onValueChange} />
+      </form>
+    ));
+    await hydrate(<>{groups}</>, () => {
+      for (const form of container.querySelectorAll('form')) {
+        pickLast(form.querySelector('input')!);
+      }
+    });
+    expect(checked()).toEqual([false, true, false, true]);
+    expect(onValueChange.mock.calls.map(([value]) => value)).toEqual([
+      'free',
+      'free',
+    ]);
+  });
+
+  it('is asked of an owner whose radio comes before it', async () => {
+    const asked: unknown[] = [];
+    function Owned({ isFixed = false }) {
+      const [value, setValue] = useState<string | null>('pro');
+      return (
+        <Plans
+          value={value}
+          onValueChange={(next) => {
+            asked.push(next);
+            if (!isFixed) setValue(next);
+          }}
+        />
+      );
+    }
+    await hydrate(<Owned />, pickLast);
+    expect(checked()).toEqual([false, true]);
+    root!.unmount();
+    await hydrate(<Owned isFixed />, pickLast);
+    expect(checked()).toEqual([true, false]);
+    expect(asked).toEqual(['free', 'free']);
   });
 
   it('is asked of the owner, who may refuse it', async () => {
@@ -560,5 +682,176 @@ describe('a slider moved', () => {
     expect(input.value).toBe('20');
     expect(onValueChange).not.toHaveBeenCalled();
     expect(onValueCommit).not.toHaveBeenCalled();
+  });
+});
+
+describe('a native control in a Field', () => {
+  interface PlanProps {
+    readonly value?: unknown;
+    readonly name?: string;
+    readonly isDisabled?: boolean;
+    readonly isMultiple?: boolean;
+    readonly markup?: readonly string[];
+    onValueChange?(value: unknown): void;
+  }
+  function Plan({ isMultiple, markup, ...props }: PlanProps) {
+    const { parts } = useField(props);
+    return (
+      <div {...parts.root}>
+        <label {...parts.label}>Plan</label>
+        <select {...parts.control} multiple={isMultiple} defaultValue={markup}>
+          <option>free</option>
+          <option>team</option>
+          <option>pro</option>
+        </select>
+      </div>
+    );
+  }
+  /** The page has no input: the select, as a person used it. */
+  const pick =
+    (...keys: readonly string[]) =>
+    () => {
+      for (const option of select().options) {
+        option.selected = keys.includes(option.value);
+      }
+    };
+  const select = () => container.querySelector('select')!;
+  const picked = () =>
+    Array.from(select().selectedOptions, (option) => option.value);
+
+  it('reports what a person picked, once', async () => {
+    const onValueChange = vi.fn();
+    await hydrate(
+      <StrictMode>
+        <Plan onValueChange={onValueChange} />
+      </StrictMode>,
+      pick('pro'),
+    );
+    expect(picked()).toEqual(['pro']);
+    expect(onValueChange.mock.calls.map(([value]) => value)).toEqual(['pro']);
+    expect(onValueChange.mock.calls[0]![1]).toMatchObject({ reason: 'input' });
+  });
+
+  it('asks its owner', async () => {
+    const asked: unknown[] = [];
+    function Owned({ isFixed = false, first = 'team' as unknown }) {
+      const [value, setValue] = useState(first);
+      return (
+        <Plan
+          value={value}
+          isMultiple={Array.isArray(first)}
+          onValueChange={(next) => {
+            asked.push(next);
+            if (!isFixed) setValue(next);
+          }}
+        />
+      );
+    }
+    await hydrate(<Owned />, pick('pro'));
+    expect(picked()).toEqual(['pro']);
+    root!.unmount();
+    await hydrate(<Owned isFixed />, pick('pro'));
+    expect(picked()).toEqual(['team']);
+    root!.unmount();
+    await hydrate(<Owned first={['free']} />, pick('free', 'pro'));
+    expect(picked()).toEqual(['free', 'pro']);
+    expect(asked).toEqual(['pro', 'pro', ['free', 'pro']]);
+  });
+
+  it('reports nothing that nobody picked, and nothing while disabled', async () => {
+    const onValueChange = vi.fn();
+    for (const app of [
+      <Plan onValueChange={onValueChange} />,
+      <Plan value="team" onValueChange={onValueChange} />,
+      <Plan value={['team', 'pro']} isMultiple onValueChange={onValueChange} />,
+      <Plan markup={['pro']} isMultiple onValueChange={onValueChange} />,
+    ]) {
+      await hydrate(app, () => undefined);
+      root!.unmount();
+    }
+    await hydrate(
+      <Plan value="team" isDisabled onValueChange={onValueChange} />,
+      pick('pro'),
+    );
+    expect(picked()).toEqual(['team']);
+    expect(onValueChange).not.toHaveBeenCalled();
+  });
+});
+
+it('fields of one state object all keep their text', async () => {
+  const reports: string[] = [];
+  let held = {};
+  function Address() {
+    const [form, setForm] = useState({ first: '', last: '', city: '' });
+    held = form;
+    return (
+      <>
+        {(['first', 'last', 'city'] as const).map((name) => (
+          <Name
+            key={name}
+            name={name}
+            value={form[name]}
+            onValueChange={(value) => {
+              reports.push(value);
+              setForm({ ...form, [name]: value });
+            }}
+          />
+        ))}
+      </>
+    );
+  }
+  const inputs = () => [...container.querySelectorAll('input')];
+  await hydrate(
+    <StrictMode>
+      <Address />
+    </StrictMode>,
+    () => {
+      for (const input of inputs()) type(`my ${input.name}`)(input);
+      // Focus is in the last one, whose caret stays.
+      inputs()[2]!.setSelectionRange(1, 1);
+    },
+  );
+  await settle();
+  const texts = ['my first', 'my last', 'my city'];
+  expect(inputs().map((input) => input.value)).toEqual(texts);
+  expect(Object.values(held)).toEqual(texts);
+  expect(reports).toEqual(texts);
+  expect(inputs()[2]!.selectionStart).toBe(1);
+});
+
+describe('behind an owner that has to answer', () => {
+  const inputs = () => [...container.querySelectorAll('input')];
+
+  it('a number that was left is committed in its turn', async () => {
+    const onValueChange = vi.fn();
+    await hydrate(
+      <>
+        <Name value="fixed" />
+        <Amount onValueChange={onValueChange} />
+      </>,
+      () => {
+        for (const input of inputs()) typeAndLeave('1234')(input);
+      },
+    );
+    expect(inputs()[1]!.value).toBe('1,234');
+    expect(onValueChange.mock.calls.map(([value]) => value)).toEqual([1234]);
+  });
+
+  it('a field that is gone asks nothing', async () => {
+    const onValueChange = vi.fn();
+    function Page() {
+      const [isShown, setShown] = useState(true);
+      return (
+        <>
+          <Name value="fixed" onValueChange={() => setShown(false)} />
+          {isShown && <Name value="" onValueChange={onValueChange} />}
+        </>
+      );
+    }
+    await hydrate(<Page />, () => {
+      for (const input of inputs()) type('Ann')(input);
+    });
+    expect(inputs()).toHaveLength(1);
+    expect(onValueChange).not.toHaveBeenCalled();
   });
 });

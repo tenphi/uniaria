@@ -74,6 +74,8 @@ type ToggleContext = SetupContext<
 export interface ExternalSelection {
   isSelected(): boolean;
   setSelected(isSelected: boolean, change: ChangeOptions): void;
+  /** Takes what a person did before the start, with the others' in one change. */
+  tickedEarly?(isSelected: boolean, input: HTMLInputElement): void;
 }
 
 /** Where the state comes from when it isn't only the props. */
@@ -237,14 +239,23 @@ export function createToggle(ctx: ToggleContext, options: ToggleOptions = {}) {
     const input = partElement(ctx, 'input') as HTMLInputElement | null;
     if (!input || input.checked === input.defaultChecked) return;
     if (input.checked === isSelected()) return;
-    if (input.checked === (props.isSelected.get() === true)) return;
-    select(input.checked, changeOf('press', undefined, input));
+    // In a group, only a tick is an own default: being off says nothing.
+    const isOwnDefault = input.checked === (props.isSelected.get() === true);
+    if (isOwnDefault && (input.checked || !external())) return;
+    const isOn = input.checked;
+    if (isDisabled() || isReadOnly()) return;
+    const selection = external();
+    if (selection?.tickedEarly) return selection.tickedEarly(isOn, input);
+    askInTurn(input, () => {
+      select(isOn, changeOf('press', undefined, input));
+      return true;
+    });
   });
 
   // Put back by the browser after the start (#583).
   const inputElement = () =>
     partElement(ctx, 'input') as HTMLInputElement | null;
-  followRestored(ctx, inputElement, {
+  const askInTurn = followRestored(ctx, inputElement, {
     held: () => inputElement()?.checked ?? false,
     value: isSelected,
     isControlled: () => !external() && props.isSelected.isControlled(),

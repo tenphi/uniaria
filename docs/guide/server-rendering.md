@@ -85,11 +85,17 @@ change callback once, as if they had done it after hydration:
 - text typed into a text field, a number field, a combo box, a tag field or a
   command list;
 - a checkbox or a switch turned on or off, and a radio picked;
-- a slider moved with the keyboard.
+- a slider moved with the keyboard;
+- what a native control in a [Field](../components/field.mdx) holds.
 
 If focus has already left a number field, a combo box or a tag field, its text
 is committed right away, as on blur. A controlled value asks your component as
-usual, so you can still refuse the change.
+usual, so you can still refuse the change. A checkbox group gets all ticks in one
+change.
+
+Several controlled fields ask one after another. Each waits until your component has
+rendered the answer to the one before, 100 ms at most. So fields that share one state
+object (`setForm({ ...form, name })`) all keep what a person did.
 
 A radio picked in an uncontrolled group without a default becomes the group's
 default instead, without a callback. Custom elements do the same with text and
@@ -110,13 +116,8 @@ These start from their default again:
 - A select whose chosen option loads later. It is empty instead, and reports that, when
   its default was there already.
 - In a slider with two thumbs, one that was past the other's default stops there.
-- Values that came back before React or Vue started
-  ([#595](https://github.com/tenphi/uniaria/issues/595)): in a select and a tag field,
-  whose hidden `<select>` has no options in the HTML, in a group of radios or
-  checkboxes, in a [Field](../components/field.mdx) around a native control, and in
-  several controlled fields that write one state object, where only the last one stays.
-  In React this is usual when nothing else on the page is still loading, in Vue only
-  when its script starts late (an `async` script, a dynamic import).
+- A select and a tag field on a page from the server, when the values came back before
+  React or Vue started. Their hidden `<select>` has no options in the HTML.
 
 If a custom element's script can run after the page is parsed (an `async` script, a
 dynamic import), write the `name` on its inner input too: the browser finds the control

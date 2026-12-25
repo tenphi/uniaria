@@ -423,8 +423,9 @@ change: React rendered later than two nested timeouts in 1 of 600 Backs at a
 sixth of the speed. A field that a person changes meanwhile, told by its
 `input` or `change`, is left alone. A Select's option, a tag, a slider, a clear
 button and Reset fire neither, so one used in that tenth of a second is
-overwritten. A value that changed between
-`DOMContentLoaded` and the read wins too. A form checks what came back
+overwritten. A value that changed between `DOMContentLoaded` and the read wins
+too. What a component finds in its control as it starts (#518) asks in the same
+line (`askInTurn()`, #595). A form checks what came back
 without announcing the errors. The browser saves no
 control with `autocomplete="off"` and no hidden input (measured, #586). With a
 real Back in an iframe (measured on CI), Firefox puts the values back before

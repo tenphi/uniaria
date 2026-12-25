@@ -5,12 +5,16 @@
 
 import { releaseInput } from '@uniaria/testing/browser';
 import type { App, VNodeChild } from 'vue';
-import { createSSRApp, defineComponent, h } from 'vue';
+import { createApp, createSSRApp, defineComponent, h, ref } from 'vue';
 import { renderToString } from 'vue/server-renderer';
-import { afterEach, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 
 import { useCheckbox } from './checkbox';
+import { useCheckboxGroup } from './checkbox-group';
+import { useField } from './field';
 import { useNumberField } from './number-field';
+import { useRadio } from './radio';
+import { useRadioGroup } from './radio-group';
 import { useSlider } from './slider';
 import { useTextField } from './text-field';
 
@@ -36,7 +40,8 @@ async function hydrate(
   before(input);
   app = createSSRApp(Root);
   app.mount(container);
-  await new Promise((resolve) => setTimeout(resolve, 50));
+  // Longer than the 100 ms an owner has to answer an early change.
+  await new Promise((resolve) => setTimeout(resolve, 150));
   return input;
 }
 
@@ -135,4 +140,126 @@ it.each([
   );
   expect(Number(input.value)).toBe(expected);
   expect(changes).toEqual(Array.from({ length: times }, () => expected));
+});
+
+const boxes = () => [...document.querySelectorAll('input')];
+
+it("keeps a radio picked after the default's", async () => {
+  const changes: unknown[] = [];
+  const Plan = defineComponent({
+    props: { value: { type: String, required: true } },
+    setup(props) {
+      const { parts } = useRadio({ value: props.value });
+      return () =>
+        h('label', parts.root, [
+          h('input', parts.input),
+          h('span', parts.label, props.value),
+        ]);
+    },
+  });
+  await hydrate(
+    () => {
+      const { parts } = useRadioGroup({
+        defaultValue: 'free',
+        onValueChange: (value) => changes.push(value),
+      });
+      return () =>
+        h('div', parts.root, [
+          h('span', parts.label, 'Plan'),
+          ...['free', 'team', 'pro'].map((value) => h(Plan, { value })),
+        ]);
+    },
+    () => boxes()[2]!.click(),
+  );
+  expect(boxes().map((radio) => radio.checked)).toEqual([false, false, true]);
+  expect(changes).toEqual(['pro']);
+});
+
+it('asks the owner of a group once for all ticks', async () => {
+  const changes: unknown[] = [];
+  const Color = defineComponent({
+    props: { value: { type: String, required: true } },
+    setup(props) {
+      const { parts } = useCheckbox({ value: props.value });
+      return () =>
+        h('label', parts.root, [
+          h('input', parts.input),
+          h('span', parts.label, props.value),
+        ]);
+    },
+  });
+  await hydrate(
+    () => {
+      const value = ref<readonly string[]>(['red']);
+      const { parts } = useCheckboxGroup(() => ({
+        value: value.value,
+        onValueChange: (next: readonly string[]) => {
+          changes.push(next);
+          value.value = next;
+        },
+      }));
+      return () =>
+        h('div', parts.root, [
+          h('span', parts.label, 'Colors'),
+          ...['red', 'blue', 'green'].map((key) => h(Color, { value: key })),
+        ]);
+    },
+    () => {
+      for (const box of boxes()) box.click();
+    },
+  );
+  expect(boxes().map((box) => box.checked)).toEqual([false, true, true]);
+  expect(changes).toEqual([['blue', 'green']]);
+});
+
+describe('a native control in a Field', () => {
+  const changes: unknown[] = [];
+  const Country =
+    (own: Record<string, unknown> = {}, tag = 'select') =>
+    () => {
+      changes.length = 0;
+      const { parts } = useField({
+        onValueChange: (value) => changes.push(value),
+      });
+      return () =>
+        h('div', parts.root, [
+          h('label', parts.label, 'Country'),
+          h(
+            tag,
+            { ...parts.control, ...own },
+            tag === 'select'
+              ? ['de', 'fr'].map((key) => h('option', { value: key }, key))
+              : undefined,
+          ),
+          h('input', { hidden: true }),
+        ]);
+    };
+
+  it('reports what a person picked', async () => {
+    await hydrate(Country(), () => {
+      document.querySelector('select')!.value = 'fr';
+    });
+    expect(document.querySelector('select')!.value).toBe('fr');
+    expect(changes).toEqual(['fr']);
+  });
+
+  it.each([
+    ['select', 'fr'],
+    ['input', 'Ann'],
+    ['textarea', 'Ann'],
+  ])('reports no value that the page gave a %s', async (tag, value) => {
+    await hydrate(Country({ value }, tag), () => undefined);
+    expect(changes).toEqual([]);
+    app!.unmount();
+    const container = document.createElement('div');
+    document.body.replaceChildren(container);
+    app = createApp(defineComponent({ setup: Country({ value }, tag) }));
+    app.mount(container);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(
+      container.querySelector<HTMLInputElement>('[data-element="Control"]')!
+        .value,
+    ).toBe(value);
+    expect(changes).toEqual([]);
+  });
 });
