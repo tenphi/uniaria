@@ -1248,6 +1248,8 @@ export const splitter = defineBehavior({
       /** A handle's inline style, minus the consumer's. */
       handleStyle: (key: string) =>
         styles.style(`handle:${key}`, { 'touch-action': 'none' }),
+      /** What each left to the consumer's: `root`, `panel:files`. */
+      yieldedStyle: styles.yielded,
       /** Collapses a panel: the public action, reported with `action`. */
       collapse: (key: string): boolean =>
         collapse(String(key), changeOf('action')),
@@ -1349,6 +1351,7 @@ export const splitter = defineBehavior({
           'data-dragging': flag(api.isDragging()),
         },
         style: api.rootStyle(),
+        yieldedStyle: api.yieldedStyle('root'),
       },
     };
   },
@@ -1375,6 +1378,7 @@ export const splitter = defineBehavior({
           ...state,
         },
         style: api.panelStyle(key, index),
+        yieldedStyle: api.yieldedStyle(`panel:${key}`),
       };
     }
     // A handle sits between its panel and the next one.
@@ -1423,6 +1427,7 @@ export const splitter = defineBehavior({
         'data-hovered': flag(!isOff && api.hoveredKey() === key),
       },
       style: api.handleStyle(key),
+      yieldedStyle: api.yieldedStyle(`handle:${key}`),
       on: api.handleHandlers(key),
     };
     return handle as PartProps;

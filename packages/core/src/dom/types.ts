@@ -35,6 +35,8 @@ export interface DomPartProps {
   readonly attrs: Readonly<Record<string, string | undefined>>;
   readonly on?: DomHandlers;
   readonly style?: Readonly<Record<string, string | undefined>>;
+  /** `PartProps.yieldedStyle`. */
+  readonly yieldedStyle?: Readonly<Record<string, string>>;
   readonly properties?: Readonly<
     Record<string, string | number | boolean | undefined>
   >;
@@ -238,7 +240,7 @@ function mergedPair(
 
 /**
  * Merges the part props of several interactions and the definition's own
- * for one part: `attrs`, `style` and `properties` as spreading them in
+ * for one part: `attrs`, both styles and `properties` as spreading them in
  * argument order would, later values winning, and `on` as `mergeHandlers()`
  * does, so every handler runs, in argument order. Handlers made once stay
  * one set, however often they are merged.
@@ -257,6 +259,7 @@ export function mergePartProps(
 ): DomItemPartProps {
   let attrs: Record<string, string | undefined> = {};
   let style: Record<string, string | undefined> | undefined;
+  let yieldedStyle: Record<string, string> | undefined;
   let properties:
     Record<string, string | number | boolean | undefined> | undefined;
   let on: DomItemHandlers | undefined;
@@ -264,6 +267,9 @@ export function mergePartProps(
   for (const part of parts) {
     if (part.attrs) attrs = { ...attrs, ...part.attrs };
     if (part.style) style = { ...style, ...part.style };
+    if (part.yieldedStyle) {
+      yieldedStyle = { ...yieldedStyle, ...part.yieldedStyle };
+    }
     if (part.properties) properties = { ...properties, ...part.properties };
     if (part.on) {
       let next = part.on;
@@ -280,6 +286,7 @@ export function mergePartProps(
     ...(on ? { on } : {}),
     ...(key === undefined ? {} : { key }),
     ...(style ? { style } : {}),
+    ...(yieldedStyle ? { yieldedStyle } : {}),
     ...(properties ? { properties } : {}),
   };
 }
