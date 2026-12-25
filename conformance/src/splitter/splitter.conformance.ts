@@ -554,7 +554,7 @@ export const splitterConformance = defineConformance<
         });
         const root = mounted.part();
         expect(root.style.display).toBe('flex');
-        expect(root.style.flexDirection).toBe('row');
+        expect(getComputedStyle(root).flexDirection).toBe('row');
         for (const [key, size] of [
           ['files', 25],
           ['editor', 75],
@@ -612,7 +612,7 @@ export const splitterConformance = defineConformance<
         expect(resizer.getAttribute('role')).toBe('slider');
         // For VoiceOver's "more" (#530).
         expect(resizer.hasAttribute('aria-orientation')).toBe(false);
-        expect(mounted.part().style.flexDirection).toBe('column');
+        expect(getComputedStyle(mounted.part()).flexDirection).toBe('column');
         for (const element of [
           mounted.part(),
           ...mounted.parts('panel'),
@@ -669,7 +669,7 @@ export const splitterConformance = defineConformance<
         const editor = panel(mounted, 'editor');
         const resizer = handle(mounted, 'files');
         expect(root.style.display).toBe('inline-flex');
-        expect(root.style.flexDirection).toBe('row');
+        expect(getComputedStyle(root).flexDirection).toBe('row');
         expect(files.style.minWidth).toBe('40px');
         expect(files.style.minHeight).toBe('0px');
         expect(grow(files)).toBe(50);
@@ -718,7 +718,7 @@ export const splitterConformance = defineConformance<
           expect(files.style.minWidth).toBe('0px');
           expect(grow(panel(mounted, 'editor'))).toBe(50);
           expect(mounted.part().style.display).toBe('inline-flex');
-          expect(mounted.part().style.flexDirection).toBe('row');
+          expect(getComputedStyle(mounted.part()).flexDirection).toBe('row');
           expect(handle(mounted, 'files').style.touchAction).toBe('pan-y');
         }
       },
