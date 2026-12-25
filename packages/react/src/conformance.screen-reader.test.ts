@@ -26,6 +26,7 @@ import { listbox } from '@uniaria/core/listbox';
 import { menu } from '@uniaria/core/menu';
 import { menuList } from '@uniaria/core/menu-list';
 import { numberField } from '@uniaria/core/number-field';
+import { oneTimeCodeField } from '@uniaria/core/one-time-code-field';
 import { popover } from '@uniaria/core/popover';
 import { radio } from '@uniaria/core/radio';
 import { radioGroup } from '@uniaria/core/radio-group';
@@ -73,6 +74,7 @@ registerDefinitions([
   menu,
   menuList,
   numberField,
+  oneTimeCodeField,
   popover,
   radio,
   radioGroup,
@@ -94,7 +96,7 @@ registerDefinitions([
 ]);
 for (const suite of suites) {
   runConformance(reactAdapter, [suite], {
-    phase: phaseOf(suite.component),
+    phase: phaseOf(suite),
     screenReader: true,
     exports: { createToastQueue },
   });

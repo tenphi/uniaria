@@ -90,4 +90,7 @@ group }) => …)` in `conformance/src/<name>/`. They name the component by
 - **Phases.** A scenario declares the roadmap phase whose features it needs
   (`{ phase: 2 }`); an adapter run declares the phase it has reached
   (`runConformance(adapter, suites, { phase: 1 })`) and later scenarios are
-  skipped, not failed.
+  skipped, not failed. A suite that mounts one component to test another in it
+  (a form with a file field) names the one it waits for, as the third argument
+  of `defineConformance`: `{ phaseOf: 'file-field' }`. Without it, another
+  change to `form` would turn its scenarios on too early.

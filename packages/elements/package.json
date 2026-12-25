@@ -33,7 +33,9 @@
     "./src/tooltip.ts",
     "./dist/tooltip.js",
     "./src/number-field.ts",
+    "./src/one-time-code-field.ts",
     "./dist/number-field.js",
+    "./dist/one-time-code-field.js",
     "./src/listbox.ts",
     "./dist/listbox.js",
     "./src/select.ts",
@@ -150,6 +152,11 @@
       "uniaria-source": "./src/number-field.ts",
       "types": "./dist/number-field.d.ts",
       "default": "./dist/number-field.js"
+    },
+    "./one-time-code-field": {
+      "uniaria-source": "./src/one-time-code-field.ts",
+      "types": "./dist/one-time-code-field.d.ts",
+      "default": "./dist/one-time-code-field.js"
     },
     "./listbox": {
       "uniaria-source": "./src/listbox.ts",

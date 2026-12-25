@@ -10,6 +10,7 @@ import { dialog } from '@uniaria/core/dialog';
 import { field } from '@uniaria/core/field';
 import { form } from '@uniaria/core/form';
 import { numberField } from '@uniaria/core/number-field';
+import { oneTimeCodeField } from '@uniaria/core/one-time-code-field';
 import { radio } from '@uniaria/core/radio';
 import { radioGroup } from '@uniaria/core/radio-group';
 import { select } from '@uniaria/core/select';
@@ -29,6 +30,7 @@ runComponent(form, [
   dialog,
   field,
   numberField,
+  oneTimeCodeField,
   radio,
   radioGroup,
   select,

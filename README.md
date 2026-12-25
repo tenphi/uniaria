@@ -21,7 +21,7 @@ Documentation: [uniaria.tenphi.me](https://uniaria.tenphi.me).
 | `@uniaria/styles`   | Optional default styles: prebuilt CSS and Tasty style objects                                |
 
 The components are Button, ToggleButton, Field, Fieldset, TextField (inputs
-and textareas), Checkbox, CheckboxGroup, Switch, RadioGroup, Dialog, Drawer, Popover,
+and textareas), OneTimeCodeField, Checkbox, CheckboxGroup, Switch, RadioGroup, Dialog, Drawer, Popover,
 Tooltip, ToastRegion, NumberField, Listbox, Select, Autocomplete, Combobox,
 MenuList, Menu, CommandList, CommandPalette, Form, Tabs, Tree, TagGroup, TagField, Slider, Progress, Meter, Calendar, DateField, TimeField,
 DatePicker, Splitter,
