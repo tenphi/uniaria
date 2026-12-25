@@ -53,6 +53,8 @@ const PHASE_39 = { phase: 39 } as const;
 const PHASE_51 = { phase: 51 } as const;
 /** Focus the person didn't move leaves no field (#588). */
 const PHASE_52 = { phase: 52 } as const;
+/** A value that is only too short yet waits for the blur (#590). */
+const PHASE_67 = { phase: 67 } as const;
 
 const EVENTS = ['submitted', 'submitFailed', 'valuesChange'];
 
@@ -1128,6 +1130,78 @@ export const formConformance = defineConformance<FormProps, FormState>(
           expectError(mounted, 'nickname', 'Use at least 4 characters');
         },
         PHASE,
+      );
+
+      scenario(
+        'typing over an error shows no "too short" until focus leaves; validate isn’t asked about half a value',
+        async ({ mount, keyboard }) => {
+          const asked: unknown[] = [];
+          const validate = (value: unknown) => {
+            asked.push(value);
+            return value === 'taken' ? 'Already taken' : null;
+          };
+          const mounted = await mount({
+            template: signUp([
+              textField('name', 'Name', { validate }, { minlength: '4' }),
+              textField(
+                'code',
+                'Code',
+                { validationTrigger: 'submit' },
+                { minlength: '4' },
+              ),
+            ]),
+          });
+          await mounted.call('setFieldErrors', 'name', ['That name is wrong']);
+          expectError(mounted, 'name', 'That name is wrong');
+          controlOf(mounted, 'name').focus();
+          await typeText(keyboard, 'tak');
+          await pause(100);
+          expectError(mounted, 'name', null);
+          expect(statusOf(mounted, 'name')).toBe('unvalidated');
+          expect(asked).toEqual([]);
+          await keyboard.tab();
+          await expect.poll(() => statusOf(mounted, 'name')).toBe('invalid');
+          expectError(mounted, 'name', 'Use at least 4 characters');
+
+          // Every other check runs while an error shows, as before.
+          await focusEnd(keyboard, controlOf(mounted, 'name'));
+          await typeText(keyboard, 'e');
+          await expect.poll(() => asked).toEqual(['take']);
+          expect(statusOf(mounted, 'name')).toBe('valid');
+
+          // Also a field that checks on submit only, once it held one back.
+          await mounted.call('setFieldErrors', 'code', ['That code is wrong']);
+          controlOf(mounted, 'code').focus();
+          await typeText(keyboard, '12');
+          await pause(100);
+          expectError(mounted, 'code', null);
+          await keyboard.tab();
+          await expect.poll(() => statusOf(mounted, 'code')).toBe('invalid');
+          expectError(mounted, 'code', 'Use at least 4 characters');
+        },
+        PHASE_67,
+      );
+
+      scenario(
+        'a submit still reports a value that is too short while focus is in its field',
+        async ({ mount, keyboard }) => {
+          const { calls, handleSubmit } = recorder();
+          const mounted = await mount({
+            template: signUp([
+              textField('name', 'Name', {}, { minlength: '4' }),
+            ]),
+            props: { handleSubmit },
+          });
+          await mounted.call('setFieldErrors', 'name', ['That name is wrong']);
+          controlOf(mounted, 'name').focus();
+          await typeText(keyboard, 'an');
+          expectError(mounted, 'name', null);
+          await keyboard.press('Enter');
+          await expect.poll(() => statusOf(mounted, 'name')).toBe('invalid');
+          expectError(mounted, 'name', 'Use at least 4 characters');
+          expect(calls).toEqual([]);
+        },
+        PHASE_67,
       );
 
       scenario(
