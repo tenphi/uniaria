@@ -51,6 +51,7 @@ export interface DatePickerState
       'month' | 'heading' | 'dates' | 'canGoPrevious' | 'canGoNext'
     > {
   isOpen: boolean;
+  isExiting: boolean;
 }
 
 /**
