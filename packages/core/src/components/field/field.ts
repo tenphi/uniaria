@@ -258,7 +258,13 @@ export const field = defineBehavior({
     const native = ctx.state<NativeKind | null>(null);
     partEffect(ctx, 'control', (element) => {
       native.set(nativeKindOf(element));
-      return () => native.set(null);
+      // It may have had focus first (`autofocus`), and can lose it without a
+      // `focusout` as it leaves the page (WebKit, Firefox).
+      if (!handed) isFocused.set(holdsFocus(element));
+      return () => {
+        native.set(null);
+        isFocused.set(false);
+      };
     });
     /** Whether a multiple select's keys are the ones the value has. */
     const isHeld = (keys: unknown): boolean => {

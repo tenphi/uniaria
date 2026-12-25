@@ -434,9 +434,7 @@ export function createVirtualizer(
   );
 
   // A row that moved is written again; rows that stay put keep their props.
-  ctx.watch(geometry.get, () => {
-    if (isOn()) ctx.invalidateItems(renderedKeys());
-  });
+  ctx.watchItems(geometry.get, () => (isOn() ? renderedKeys() : []));
 
   // Loading more: once per row count, when the rows in view, without the
   // overscan, near the last row (UI SDK).

@@ -335,17 +335,18 @@ export const listbox = defineBehavior({
       });
 
     // Each change an option shows names its keys (see the module notes).
-    const invalidate = (key: string | null) => {
-      if (key !== null) ctx.invalidateItems([key]);
-    };
     followItems(ctx, tabStop);
     followFocusedItem(ctx, focusedKey, optionElement);
     followItems(ctx, highlightedKey.get);
     followItems(ctx, value);
-    ctx.watch(isHighlightVisible.get, () => invalidate(highlightedKey.get()));
-    ctx.watch(focusWithin.isFocusVisible, () => invalidate(focusedKey.get()));
+    followItems(ctx, () =>
+      isHighlightVisible.get() ? highlightedKey.get() : null,
+    );
+    followItems(ctx, () =>
+      focusWithin.isFocusVisible() ? focusedKey.get() : null,
+    );
     // Every option follows it, from a prop or a fieldset.
-    ctx.watch(isDisabled, () => ctx.invalidateItems());
+    ctx.watchItems(isDisabled);
 
     // Selection (Selection): presses, ranges from an anchor, select-all.
     const selection = createSelection<ChangeOptions>({

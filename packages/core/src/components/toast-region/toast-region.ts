@@ -62,7 +62,7 @@ import type {
   PressEvent,
 } from '../../dom';
 import { afterFrame } from '../../dom/after-frame';
-import { focusedElementIn } from '../../dom/focusable';
+import { focusedElementIn, holdsFocus } from '../../dom/focusable';
 import { isOpenLayer } from '../../dom/layers';
 import { deepActiveElement } from '../../dom/shadow';
 import { animationsBefore, exitAnimations } from '../../dom/presence';
@@ -753,6 +753,14 @@ export const toastRegion = defineBehavior({
       },
       focusout: () => focusedPart.set(null),
     };
+    // A region that starts again may have lost focus without hearing of it, as
+    // it left the page (WebKit, Firefox).
+    for (const part of FOCUS_PARTS) {
+      ctx.itemEffect(part, (key, element) => {
+        if (focusedPart.get() !== nameOf(part, key)) return;
+        if (!holdsFocus(element as Element)) focusedPart.set(null);
+      });
+    }
 
     const toastOf = (key: string) =>
       isLive(key) ? lane?.records.get(key)?.toast : undefined;
@@ -861,7 +869,7 @@ export const toastRegion = defineBehavior({
       focusWithin.isFocusVisible,
       pending.keys,
     ];
-    for (const read of changes) ctx.watch(read, () => ctx.invalidateItems());
+    for (const read of changes) ctx.watchItems(read);
 
     if (isDevelopmentMode) {
       ctx.effect(() => {

@@ -80,10 +80,13 @@ it('selects with the first click after it was moved in the page', async () => {
         </div>
       </div>
     </uni-listbox>
+    <div data-t="mouse" style="position: fixed; right: 0; bottom: 0; width: 80px; height: 20px"></div>
     <div data-t="far"></div>`;
   document.body.append(container);
   const host = container.querySelector<UniListboxElement>('uni-listbox')!;
   await settle();
+  // Nothing about an option changes: a hovered one would be written again.
+  await pointer.move(container.querySelector('[data-t="mouse"]')!);
   container.querySelector('[data-t="far"]')!.append(host);
   await settle();
   await pointer.click(container.querySelector('[data-key="banana"]')!);

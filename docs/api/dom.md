@@ -243,8 +243,8 @@ connectItem: ({ api }, _part, key) =>
   interaction writes an item again by itself when its state changes: moving
   hover rewrites two items, not the list.
 - **`followItems(ctx, read)`** does the same for state of your own. `read()`
-  returns a key, `null` or a list of keys. Without it, call
-  `ctx.invalidateItems(keys)`.
+  returns a key, `null` or a list of keys. For state that isn't a key, use
+  [`ctx.watchItems()`](./core.md#item-parts).
 - **Order.** Handlers run in the order you merge them, and a press leaves
   alone a key that one before it prevented. Put roving focus first, so a
   Space typed into its typeahead doesn't press.

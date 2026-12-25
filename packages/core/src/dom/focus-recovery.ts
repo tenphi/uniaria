@@ -31,7 +31,7 @@
  */
 
 import type { ListCollection } from '../collections';
-import { focusedElementIn } from './focusable';
+import { focusedElementIn, holdsFocus } from './focusable';
 import type {
   DomItemHandlers,
   DomKeyedPartProps,
@@ -111,7 +111,7 @@ export interface FocusRecovery {
 }
 
 export function createFocusRecovery(
-  ctx: Pick<InteractionContext, 'watch'>,
+  ctx: Pick<InteractionContext, 'watch' | 'effect'>,
   options: FocusRecoveryOptions,
 ): FocusRecovery {
   // Nothing renders these, so they aren't state.
@@ -158,6 +158,14 @@ export function createFocusRecovery(
     }
     focusOn(options.container?.() ?? null);
   };
+
+  // A list that starts again may have lost focus without hearing of it
+  // (`followFocusedItem()`), and then has none to give back.
+  ctx.effect(() => {
+    if (holdsFocus(heldElement)) return;
+    held = null;
+    heldElement = null;
+  });
 
   ctx.watch(options.collection, (_next, previous) => {
     const key = held;

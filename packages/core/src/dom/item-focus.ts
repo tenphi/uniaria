@@ -15,7 +15,7 @@ import { followItems } from './types';
  * no longer holds it once the list starts again.
  */
 export function followFocusedItem(
-  ctx: Pick<ItemInteractionContext, 'watch' | 'invalidateItems' | 'effect'>,
+  ctx: Pick<ItemInteractionContext, 'watchItems' | 'effect'>,
   focused: { get(): string | null; set(key: null): void },
   element: (key: string) => Element | null | undefined,
 ): void {

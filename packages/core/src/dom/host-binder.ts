@@ -211,13 +211,16 @@ export function createHostBinder<D extends AnyDefinition>(
       start() {
         root ??= host.getRootNode();
         for (const type of CHANGING) listenFromRoot(root, type, host);
+        // Again, for a host that was moved: items with nothing new to write
+        // don't ask for their events once more.
+        for (const type of delegated)
+          listenFromRoot(root, type, host, dispatch);
       },
       stop() {
         if (!root) return;
         for (const type of [...delegated, ...CHANGING]) {
           unlistenFromRoot(root, type, host);
         }
-        delegated.clear();
         root = undefined;
       },
     };

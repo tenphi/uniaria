@@ -799,6 +799,9 @@ export function setupSegments(
     // Focus and digits from before the page's script ran: in the order the
     // server wrote, else in the page's.
     if (holdsFocus(element)) focusedPlace.set(index);
+    // Or gone without a `focusout`, as its field left the page (WebKit,
+    // Firefox).
+    else if (focusedPlace.get() === index) focusedPlace.set(null);
     if (!element.hasAttribute('data-type')) {
       inherited.set(localeOf(element) ?? 'en-US');
     }
@@ -983,7 +986,7 @@ export function setupSegments(
     focusedPlace.get,
     focusWithin.isFocusVisible,
   ] as (() => unknown)[]) {
-    ctx.watch(read, () => ctx.invalidateItems());
+    ctx.watchItems(read);
   }
 
   if (isDevelopmentMode) {

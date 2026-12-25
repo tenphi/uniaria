@@ -385,19 +385,18 @@ export const tabs = defineBehavior({
     followItems(ctx, selectedKey);
     followItems(ctx, tabStop);
     followFocusedItem(ctx, focusedKey, tabElement);
-    ctx.watch(focusWithin.isFocusVisible, () => {
-      const key = focusedKey.get();
-      if (key !== null) ctx.invalidateItems([key]);
-    });
+    followItems(ctx, () =>
+      focusWithin.isFocusVisible() ? focusedKey.get() : null,
+    );
     // Every tab follows it, from a prop or a fieldset.
+    ctx.watchItems(isDisabled);
     ctx.watch(isDisabled, (isOn) => {
       if (isOn) indicatorHoverKey.set(null);
-      ctx.invalidateItems();
     });
     // Every panel's `hidden` follows them: support, known once a panel
     // attaches, and the panel the browser is revealing.
-    ctx.watch(findable.canFind, () => ctx.invalidateItems());
-    ctx.watch(findable.revealingPanel, () => ctx.invalidateItems());
+    ctx.watchItems(findable.canFind);
+    ctx.watchItems(findable.revealingPanel);
 
     /**
      * Moves focus to a tab after a key, and scrolls it into view for a list

@@ -317,7 +317,7 @@ export const commandList = defineBehavior({
       () => true,
     );
     // Each command shows whether it is filtered out.
-    ctx.watch(filter.visible, () => ctx.invalidateItems());
+    ctx.watchItems(filter.visible);
 
     const collectionOf = (
       items: readonly unknown[],
@@ -734,11 +734,8 @@ export const commandList = defineBehavior({
     // Each change a command shows names its keys (see the module notes).
     followItems(ctx, highlighted);
     followItems(ctx, pending.keys);
-    ctx.watch(isHighlightVisible, () => {
-      const key = highlighted();
-      if (key !== null) ctx.invalidateItems([key]);
-    });
-    ctx.watch(isDisabled, () => ctx.invalidateItems());
+    followItems(ctx, () => (isHighlightVisible() ? highlighted() : null));
+    ctx.watchItems(isDisabled);
 
     /** The name of the open page: its command's text. */
     const pageName = () => {

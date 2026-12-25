@@ -162,7 +162,7 @@ export function setupField(
 
   // A disabled fieldset disables the native controls itself (Field spec,
   // A disabled fieldset).
-  ctx.watch(field.isNativelyDisabled, () => ctx.invalidateItems());
+  ctx.watchItems(field.isNativelyDisabled);
 
   return {
     field: labelling,

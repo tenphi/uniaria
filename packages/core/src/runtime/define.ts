@@ -361,6 +361,17 @@ export interface SetupContext<
    * props rewrites every item by itself; any other change needs this.
    */
   invalidateItems(keys?: Iterable<string>): void;
+  /**
+   * Has items written again when `read()` changes, as `watch()` compares it:
+   * the ones `keys` names, or without it all of them. Use it rather than
+   * `watch()` for what items show: it also counts what changed while the
+   * instance was stopped, since they still show the old state as it starts
+   * again.
+   */
+  watchItems<T>(
+    read: () => T,
+    keys?: (value: T, previous: T) => Iterable<string>,
+  ): void;
   /** Groups changes so the store flushes once. */
   batch<T>(fn: () => T): T;
   /**
@@ -551,7 +562,8 @@ export interface Definition<
   readonly itemParts?: readonly string[];
   /**
    * Props for one item part of one item. Called only for rendered items,
-   * and cached until `ctx.invalidateItems()` names the key or props change.
+   * and cached until `ctx.invalidateItems()` or `ctx.watchItems()` names the
+   * key, or props change.
    * Its handlers get the item's key as their second argument, so return the
    * same ones for every item: nothing is made per item or per write.
    */

@@ -2177,19 +2177,67 @@ describe('item parts', () => {
     expect(instance.connectItem('row', 'a').attrs['data-tone']).toBe('loud');
   });
 
-  it('reports every item once it starts again, not at the first start', () => {
-    const instance = createInstance(rows);
+  it('has the items of watchItems() written again, also for a change while it was stopped', () => {
+    const seen: string[] = [];
+    const list = defineBehavior({
+      name: 'list',
+      parts: ['root'],
+      itemParts: ['row'],
+      props: {},
+      setup(ctx) {
+        const hovered = ctx.state<string | null>(null);
+        const isBusy = ctx.state(false);
+        const other = ctx.state(0);
+        ctx.watch(hovered.get, (key) => seen.push(`hovered ${key}`));
+        ctx.watch(other.get, (value) => seen.push(`other ${value}`));
+        ctx.watchItems(hovered.get, (next, previous) =>
+          [next, previous].filter((key) => key !== null),
+        );
+        ctx.watchItems(isBusy.get);
+        return { hovered, isBusy, other };
+      },
+      expose: () => ({}),
+      connect: () => ({ root: { attrs: {} } }),
+      connectItem: ({ api }, _part, key) => ({
+        attrs: { 'data-hovered': api.hovered.get() === key ? '' : undefined },
+      }),
+    });
+    const instance = createInstance(list);
+    const { hovered, isBusy, other } = instance.api;
     const reported: (readonly string[] | null)[] = [];
     instance.subscribeItems((keys) => reported.push(keys));
+    const isHovered = (key: string) =>
+      instance.connectItem('row', key).attrs['data-hovered'] === '';
+    /** What a restart has written, with `change` made while stopped. */
+    const restart = (change?: () => void) => {
+      reported.length = 0;
+      seen.length = 0;
+      instance.stop();
+      change?.();
+      instance.start();
+      return [...reported];
+    };
+
+    // Set before the first start: nothing shows an older state.
+    hovered.set('a');
     instance.start();
     expect(reported).toEqual([]);
+    hovered.set('b');
+    expect(reported).toEqual([['b', 'a']]);
+    expect(isHovered('b')).toBe(true);
+    isBusy.set(true);
+    expect(reported).toEqual([['b', 'a'], null]);
 
-    // What changed as it stopped, or since, reached no item.
-    instance.stop();
-    instance.start();
-    expect(reported).toEqual([null]);
-    instance.start();
-    expect(reported).toEqual([null]);
+    // Nothing changed, or nothing that items show.
+    expect(restart()).toEqual([]);
+    expect(restart(() => other.set(1))).toEqual([]);
+    expect(restart(() => hovered.set(null))).toEqual([['b']]);
+    expect(isHovered('b')).toBe(false);
+    expect(restart(() => isBusy.set(false))).toEqual([null]);
+    // A plain watcher reports changes as they happen, and these are over.
+    expect(seen).toEqual([]);
+    other.set(2);
+    expect(seen).toEqual(['other 2']);
     instance.stop();
   });
 

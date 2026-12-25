@@ -390,7 +390,7 @@ export const tagGroup = defineBehavior({
       presses,
     });
     // Every tag follows it, from a prop or a fieldset.
-    ctx.watch(isDisabled, () => ctx.invalidateItems());
+    ctx.watchItems(isDisabled);
 
     const tagHandlers = mergeHandlers(
       // Before the roving focus, which would take Space for typeahead.
@@ -413,12 +413,11 @@ export const tagGroup = defineBehavior({
     });
 
     // Each change a tag shows names its keys (see the module notes).
-    ctx.watch(focusWithin.isFocusVisible, () => {
-      const key = roving.focusedKey();
-      if (key !== null) ctx.invalidateItems([key]);
-    });
+    followItems(ctx, () =>
+      focusWithin.isFocusVisible() ? roving.focusedKey() : null,
+    );
     followItems(ctx, value);
-    ctx.watch(hint.id, () => ctx.invalidateItems());
+    ctx.watchItems(hint.id);
 
     // The empty part describes the list while it is empty, once rendered.
     const hasEmpty = ctx.state(false);

@@ -419,6 +419,27 @@ const mouse = commands as unknown as {
   uniPointerUp(button: 'left'): Promise<void>;
 };
 
+it('checks a field that had focus before its control was found, once it is left', async () => {
+  const container = parse(`
+    <uni-form><form data-uni="form" novalidate>
+      <uni-field required>
+        <label data-element="Label">Note</label>
+        <input name="note" />
+      </uni-field>
+    </form></uni-form>`);
+  document.body.append(container);
+  const input = inputNamed(container, 'note');
+  // As `autofocus` does, or a person quicker than the page's scripts.
+  input.focus();
+  input.dataset.element = 'Control';
+  await settle();
+  expect(stateOf(container).fields.note?.errors).toEqual([]);
+  input.blur();
+  await expect
+    .poll(() => stateOf(container).fields.note?.errors)
+    .toHaveLength(1);
+});
+
 describe('a submit button outside the form', () => {
   it('holds the blur’s check while pressed, so its click submits', async () => {
     const container = parse(`

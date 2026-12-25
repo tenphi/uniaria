@@ -37,6 +37,7 @@ type Context = Pick<
   | 'itemEffect'
   | 'itemElement'
   | 'invalidateItems'
+  | 'watchItems'
 >;
 
 export type ItemSize = number | ((key: string) => number);
@@ -216,9 +217,9 @@ export function createVirtualList(
 
   // A row that moved is written again, and so is a group whose label row
   // is out of view.
-  ctx.watch(virtual.layoutVersion, () => {
-    if (isOn()) ctx.invalidateItems([...renderedKeys(), ...renderedSections()]);
-  });
+  ctx.watchItems(virtual.layoutVersion, () =>
+    isOn() ? [...renderedKeys(), ...renderedSections()] : [],
+  );
 
   return {
     isOn,

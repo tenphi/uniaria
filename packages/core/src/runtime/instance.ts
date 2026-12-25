@@ -185,6 +185,8 @@ interface Watcher {
   read(): unknown;
   callback(value: unknown, previous: unknown): void;
   value: unknown;
+  /** From `watchItems()`: also called for a change while stopped. */
+  readonly isForItems?: boolean;
 }
 
 /** An item part's props, for the versions they were computed from. */
@@ -756,6 +758,14 @@ export function createInstance<D extends AnyDefinition>(
 
     // The readers match the schema by construction; the generic types can't
     // see that, so they are cast once here.
+    const watch = (
+      read: () => unknown,
+      callback: Watcher['callback'],
+      isForItems?: boolean,
+    ) => {
+      const value = isStarted ? read() : undefined;
+      watchers.push({ read, callback, value, isForItems });
+    };
     const ctx: SetupContext<string, PropsSchema, EventsSchema> = {
       props: readers as never,
       ids: scopedIds,
@@ -766,14 +776,7 @@ export function createInstance<D extends AnyDefinition>(
         effects.push(effect);
         if (isStarted) store.batch(() => runEffect(effect));
       },
-      watch(read, callback) {
-        const watcher: Watcher = {
-          read,
-          callback: callback as Watcher['callback'],
-          value: isStarted ? read() : undefined,
-        };
-        watchers.push(watcher);
-      },
+      watch: (read, callback) => watch(read, callback as Watcher['callback']),
       emit(name, detail, change) {
         const callback = readProps()[callbackName(name)] as Callback;
         if (scoped.events[name]?.isAction) {
@@ -824,6 +827,16 @@ export function createInstance<D extends AnyDefinition>(
         if (isStarted) store.batch(() => runItemEffects(entry));
       },
       invalidateItems,
+      watchItems: (
+        read,
+        keys?: (value: never, previous: never) => Iterable<string>,
+      ) =>
+        watch(
+          read,
+          (next, previous) =>
+            invalidateItems(keys?.(next as never, previous as never)),
+          true,
+        ),
       batch: store.batch,
       afterFlush: store.afterFlush,
       owner(ownerDefinition) {
@@ -1068,12 +1081,17 @@ export function createInstance<D extends AnyDefinition>(
       // may have changed while this one didn't follow it (an id it adopted
       // as its elements attached), so their caches go.
       if (following?.size) changes++;
-      // What changed as it stopped (a hovered item) reached no item, since no
-      // watcher ran: each is written again.
-      if (hasStarted) invalidateItems();
-      hasStarted = true;
       store.batch(() => {
-        for (const watcher of watchers) watcher.value = watcher.read();
+        for (const watcher of watchers) {
+          const previous = watcher.value;
+          const next = (watcher.value = watcher.read());
+          // What changed as it stopped, or since (the hovered item, a value
+          // its form holds), has reached no item yet.
+          if (hasStarted && watcher.isForItems && !Object.is(next, previous)) {
+            watcher.callback(next, previous);
+          }
+        }
+        hasStarted = true;
         for (const effect of effects) runEffect(effect);
         for (const entry of itemEffects) runItemEffects(entry);
       });

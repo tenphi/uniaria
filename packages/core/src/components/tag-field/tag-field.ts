@@ -1831,18 +1831,14 @@ export const tagField = defineBehavior({
     });
 
     // Each change a tag shows names its keys: its text, its lock, its error.
-    ctx.watch(tags, (next) => {
-      ctx.invalidateItems();
-      ctx.emit('tagsChange', next);
-    });
-    ctx.watch(
-      () =>
-        tags()
-          .map((tag) =>
-            tag.error ? (errorDescriptions.id(tag.error) ?? '') : '',
-          )
-          .join(' '),
-      () => ctx.invalidateItems(),
+    ctx.watchItems(tags);
+    ctx.watch(tags, (next) => ctx.emit('tagsChange', next));
+    ctx.watchItems(() =>
+      tags()
+        .map((tag) =>
+          tag.error ? (errorDescriptions.id(tag.error) ?? '') : '',
+        )
+        .join(' '),
     );
 
     if (isDevelopmentMode) {
