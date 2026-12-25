@@ -28,6 +28,7 @@ import {
   labellingProps,
   validityProps,
 } from '../field/labelling';
+import { followRestored } from '../../dom/restored';
 import { formLink } from '../form/link';
 import { keysOf } from '../listbox/keys';
 
@@ -264,6 +265,45 @@ export const checkboxGroup = defineBehavior({
           ),
         ),
     );
+    // Put back by the browser after the start (#583): one change for them
+    // all, since a controlled group answers each one on a render, so the
+    // second would undo the first. Each checkbox writes its own state again.
+    followRestored(ctx, () => children()[0]?.input() ?? null, {
+      held: () =>
+        children().map(
+          (member) =>
+            [member.value()!, member.input()?.checked ?? false] as const,
+        ),
+      value,
+      isControlled: props.value.isControlled,
+      take: (ticks) => {
+        const locked = children()
+          .filter((member) => member.isLocked())
+          .map((member) => member.value());
+        const ticked = new Map(
+          ticks.filter(([item]) => !locked.includes(item)),
+        );
+        const current = value();
+        const kept = current.filter((item) => ticked.get(item) !== false);
+        const added = [...ticked].flatMap(([item, isTicked]) =>
+          isTicked && !kept.includes(item) ? [item] : [],
+        );
+        const next = [...kept, ...added];
+        const canAsk =
+          !isSame(next, current) &&
+          !labelling.api.isDisabled() &&
+          !labelling.api.isReadOnly();
+        if (canAsk) {
+          const input = children()[0]?.input() ?? undefined;
+          setValue(next, changeOf('press', undefined, input));
+        }
+        return canAsk;
+      },
+      write: () => undefined,
+      // A parent counts, and no other field that the group holds.
+      owns: (changed) =>
+        members.get().some((member) => member.input() === changed),
+    });
     /** The values a parent counts: `allValues`, else its checkboxes'. */
     const childValues = (): readonly string[] => {
       const all = props.allValues();

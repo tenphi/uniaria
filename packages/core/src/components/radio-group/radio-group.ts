@@ -304,6 +304,7 @@ export const radioGroup = defineBehavior({
       isFocusWithin: focusWithin.isFocusWithin,
       isFocusVisible: focusWithin.isFocusVisible,
       value,
+      isControlled: props.value.isControlled,
       name,
       /** `name` and `form` for each radio. */
       submitAttrs: () => ({ ...labelling.api.submitAttrs(), name: name() }),

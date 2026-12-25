@@ -55,6 +55,7 @@ import {
 } from '../../dom';
 import type { DomHandlers, DomPartProps, DragDetail } from '../../dom';
 import { isEdited } from '../../dom/edited';
+import { followRestored } from '../../dom/restored';
 import { focusedElementIn, focusFromPress } from '../../dom/focusable';
 import { onFormReset } from '../../dom/form-reset';
 import { createPendingCommit } from '../../dom/pending-commit';
@@ -418,6 +419,24 @@ export const slider = defineBehavior({
       writeInputs();
     };
 
+    /** Takes where a person or the browser left the inputs, with no event. */
+    const takeInputs = (targets: readonly (number | null)[]) => {
+      let next = values();
+      let moved: HTMLInputElement | null = null;
+      targets.forEach((target, index) => {
+        if (target === null) return;
+        next = moveThumb(next, index, target, range());
+        moved = inputElement(index);
+      });
+      if (moved === null) return;
+      const input: HTMLInputElement = moved;
+      changeNow(next, () => changeOf('input', undefined, input));
+    };
+    const inputNumbers = () =>
+      values().map((_value, index) => {
+        const input = inputElement(index);
+        return input ? Number(input.value) : null;
+      });
     // An input moved before the instance started, in a page the server
     // rendered, or restored by the browser: read once, before the binder
     // writes the value over it, and counts as an adjustment (#518).
@@ -426,15 +445,25 @@ export const slider = defineBehavior({
       if (!isNew) return;
       isNew = false;
       if (isLocked()) return;
-      let next = values();
-      let moved: HTMLInputElement | undefined;
-      values().forEach((_value, index) => {
-        const input = inputElement(index);
-        if (!input || !isEdited(input)) return;
-        next = moveThumb(next, index, Number(input.value), range());
-        moved = input;
-      });
-      if (moved) changeNow(next, () => changeOf('input', undefined, moved));
+      takeInputs(
+        inputNumbers().map((target, index) =>
+          target !== null && isEdited(inputElement(index)!) ? target : null,
+        ),
+      );
+    });
+    // Put back by the browser after the start (#583).
+    followRestored(ctx, () => inputElement(0), {
+      held: inputNumbers,
+      value: values,
+      isControlled: props.value.isControlled,
+      take: (targets) => {
+        // What didn't take goes back on the elements.
+        const canAsk = !isLocked();
+        if (canAsk) takeInputs(targets);
+        writeInputs();
+        return canAsk;
+      },
+      write: writeInputs,
     });
 
     // The pointer: one drag on the track, from a press on a thumb, which

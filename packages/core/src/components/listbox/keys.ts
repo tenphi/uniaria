@@ -17,6 +17,16 @@ export function keysOf(
   return keys ?? NO_KEYS;
 }
 
+/** The same keys in any order: what holds them may have an order of its own. */
+export function hasSameKeys(
+  a: readonly string[],
+  b: readonly string[],
+): boolean {
+  if (a.length !== b.length) return false;
+  const keys = new Set(a);
+  return b.every((key) => keys.has(key));
+}
+
 /** `value`, with a controlled `null` read as no keys. */
 export function keyList(
   value: Bindable<readonly string[]>,

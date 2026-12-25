@@ -79,6 +79,7 @@ import type {
 import { createLeave, passingFocus } from '../../dom/focusable';
 import { onFormReset } from '../../dom/form-reset';
 import { createPendingCommit } from '../../dom/pending-commit';
+import { followRestored } from '../../dom/restored';
 import type {
   ChangeDetails,
   ChangeOptions,
@@ -105,7 +106,7 @@ import {
 } from '../field/labelling';
 import { formLink } from '../form/link';
 import type { Name } from '../form/values';
-import { keyList } from '../listbox/keys';
+import { hasSameKeys, keyList } from '../listbox/keys';
 import { renderedKeysChange, virtualProps } from '../listbox/virtual-list';
 import { passProps } from '../pass-props';
 import { popover } from '../popover/popover';
@@ -223,16 +224,6 @@ const references = (...ids: (string | undefined)[]): string | undefined =>
 
 const isSameKeys = (a: readonly string[], b: readonly string[]): boolean =>
   a.length === b.length && a.every((key, index) => key === b[index]);
-
-/**
- * The same values in any order: a controlled consumer may sort what it
- * gets, and the change still took.
- */
-const hasSameKeys = (a: readonly string[], b: readonly string[]): boolean => {
-  if (a.length !== b.length) return false;
-  const keys = new Set(a);
-  return b.every((key) => keys.has(key));
-};
 
 const isSameTags = (
   a: readonly TagFieldTag[],
@@ -992,6 +983,36 @@ export const tagField = defineBehavior({
           style.removeProperty(name);
         }
       };
+    });
+
+    // Values the browser took out again after the start (#583): it
+    // knows only the options written at the start.
+    const writeHidden = () => {
+      const element = hiddenSelect();
+      if (element) syncHidden(element);
+    };
+    const heldKeys = () =>
+      Array.from(
+        hiddenSelect()?.selectedOptions ?? [],
+        (option) => option.value,
+      );
+    followRestored(ctx, hiddenSelect, {
+      held: heldKeys,
+      value: values,
+      isControlled: props.value.isControlled,
+      take: (keys) => {
+        const left = values().filter((key) => keys.includes(key));
+        if (!canEdit() || left.length === values().length) {
+          writeHidden();
+          return false;
+        }
+        setValue(
+          left,
+          changeOf('input', undefined, hiddenSelect() ?? undefined),
+        );
+        return true;
+      },
+      write: writeHidden,
     });
 
     // A change asked for commits once it took: at once uncontrolled, once
@@ -1769,8 +1790,8 @@ export const tagField = defineBehavior({
       ctx.emit('focusChange', isFocusWithin);
     };
     // Typed and left before the page hydrated: no blur adds it.
-    ctx.effect(() => {
-      if (search.api.takeLeft() && props.shouldCommitOnBlur()) {
+    search.api.onLeft(() => {
+      if (props.shouldCommitOnBlur()) {
         commitText(changeOf('commit'), { isLeaving: true });
       }
     });

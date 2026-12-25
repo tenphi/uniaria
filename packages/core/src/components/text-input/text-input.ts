@@ -37,6 +37,7 @@ import {
 } from '../../dom';
 import type { DomPartProps } from '../../dom';
 import { isEdited } from '../../dom/edited';
+import { followRestored } from '../../dom/restored';
 import { onFormReset } from '../../dom/form-reset';
 import type { ChangeOptions } from '../../runtime';
 import { bindable, defineBehavior, event, prop } from '../../runtime';
@@ -202,15 +203,48 @@ export const textInput = defineBehavior({
       apply(element.value, changeOf('input', undefined, element), true);
       isLeft = element.ownerDocument.activeElement !== element;
     });
+    let settleLeft: (() => void) | undefined;
     /**
-     * Whether such text was left before the instance started, so no blur
-     * will come: for a composer that settles the text on blur. True once.
+     * Runs `settle` once for such text that focus had left already, so no
+     * blur will come: for a composer that settles the text on blur. The same
+     * for text the browser puts back later.
      */
-    const takeLeft = () => {
-      const wasLeft = isLeft;
-      isLeft = false;
-      return wasLeft;
+    const onLeft = (settle: () => void) => {
+      settleLeft = settle;
+      ctx.effect(() => {
+        if (!isLeft) return;
+        isLeft = false;
+        settle();
+      });
     };
+    // Put back by the browser after the start (#583).
+    const inputElement = () =>
+      partElement(ctx, 'root') as HTMLInputElement | null;
+    followRestored(ctx, inputElement, {
+      held: () => inputElement()?.value ?? '',
+      // Not the draft, which is no answer of the owner's.
+      value: () => props.value.get(),
+      isControlled: props.value.isControlled,
+      take: (restored) => {
+        const element = inputElement();
+        // One on screen already was asked for, or is the owner's.
+        if (
+          !element ||
+          isDisabled() ||
+          props.isReadOnly() ||
+          restored === text()
+        ) {
+          writeAgain();
+          return false;
+        }
+        const isFocused = element.ownerDocument.activeElement === element;
+        const change = changeOf('input', undefined, element);
+        const outcome = apply(restored, change, isFocused);
+        if (outcome === 'taken' && !isFocused) settleLeft?.();
+        return true;
+      },
+      write: writeAgain,
+    });
 
     // Where the caret goes back to once a cancelled composition ends: an
     // input method owns its text until then (UI SDK's `typed()`).
@@ -326,7 +360,7 @@ export const textInput = defineBehavior({
       text,
       setText,
       changeText,
-      takeLeft,
+      onLeft,
       /**
        * Sets the text as typing does: it shows at once, while an owner that
        * holds the value answers late (CommandPalette starting over).

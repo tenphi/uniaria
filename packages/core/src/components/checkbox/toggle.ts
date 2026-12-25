@@ -19,6 +19,7 @@ import {
 } from '../../dom';
 import type { DomPartProps } from '../../dom';
 import { onFormReset } from '../../dom/form-reset';
+import { followRestored } from '../../dom/restored';
 import type {
   BindableSpec,
   ChangeOptions,
@@ -238,6 +239,30 @@ export function createToggle(ctx: ToggleContext, options: ToggleOptions = {}) {
     if (input.checked === isSelected()) return;
     if (input.checked === (props.isSelected.get() === true)) return;
     select(input.checked, changeOf('press', undefined, input));
+  });
+
+  // Put back by the browser after the start (#583).
+  const inputElement = () =>
+    partElement(ctx, 'input') as HTMLInputElement | null;
+  followRestored(ctx, inputElement, {
+    held: () => inputElement()?.checked ?? false,
+    value: isSelected,
+    isControlled: () => !external() && props.isSelected.isControlled(),
+    take: (isChecked) => {
+      const input = inputElement();
+      // A group takes its checkboxes' in one change, and a parent's state
+      // follows the others.
+      const canAsk = !external() && !isDisabled() && !isReadOnly();
+      if (
+        !input ||
+        !canAsk ||
+        !select(isChecked, changeOf('press', undefined, input))
+      ) {
+        writeAgain();
+      }
+      return canAsk;
+    },
+    write: writeAgain,
   });
 
   // Read-only and a focusable disabled control: the browser puts back
