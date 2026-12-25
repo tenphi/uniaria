@@ -131,6 +131,9 @@ export const textInput = defineBehavior({
     ): TextOutcome => {
       const isControlled = props.value.isControlled();
       const isDrafted = isControlled && isTyping;
+      // The owner hasn't answered yet: typed back, the text it still holds is a
+      // change all the same (#604).
+      const hasPending = pending.length > 0 && typed !== text();
       if (isDrafted) pending.push(typed);
       // A cancelled edit, here or by a composer the change passed on to,
       // puts the text from before it back in the element, a draft the
@@ -140,6 +143,7 @@ export const textInput = defineBehavior({
       let isCanceled = false;
       const isTaken = props.value.set(typed, {
         ...change,
+        hasPending,
         cancel: () => {
           isCanceled = true;
         },
@@ -147,7 +151,7 @@ export const textInput = defineBehavior({
       // A value bound to a form is the form's, so a cancel there only
       // records the veto (change details spec, Cancelling): the text
       // stayed, and nothing goes back.
-      if (isCanceled && Object.is(props.value.get(), typed)) {
+      if (isCanceled && !hasPending && Object.is(props.value.get(), typed)) {
         isCanceled = false;
       }
       if (isCanceled) {

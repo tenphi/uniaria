@@ -35,7 +35,7 @@ import type {
 import { linkTarget, partMarker } from './define';
 import { createActionReport } from './action';
 import type { ChangeOptions } from './change';
-import { createChangeDetails } from './change';
+import { createChangeDetails, hasPendingReports } from './change';
 import type { ObservedChange } from './observe';
 import { reportChange } from './observe';
 import { isBatched, recordOf, sharedRecordOf, viewOf } from './record';
@@ -648,7 +648,13 @@ export function createInstance<D extends AnyDefinition>(
           changed();
         },
         set(value, change?: ChangeOptions) {
-          if (Object.is(value, get())) return true;
+          // Equal to what the owner holds is no change, unless it holds an old
+          // value and hears of the newer ones later (`hasPending`).
+          const isOld =
+            hasPendingReports(change) &&
+            bound() === null &&
+            readProps()[key] !== undefined;
+          if (!isOld && Object.is(value, get())) return true;
           const previous = get();
           return store.batch(() => {
             const target = bound();

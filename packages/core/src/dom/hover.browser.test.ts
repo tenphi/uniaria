@@ -50,6 +50,10 @@ function over(target: Element) {
   );
 }
 
+function leave(target: Element, pointerType = 'mouse') {
+  target.dispatchEvent(new PointerEvent('pointerleave', { pointerType }));
+}
+
 let x = 0;
 
 /** A move that did move the pointer: a resting one stays where it was. */
@@ -137,6 +141,18 @@ describe('createHover', () => {
     expect(isHovered()).toBe(false);
   });
 
+  it('comes back as the mouse moves on after a tap on the part itself', () => {
+    const { root, isHovered } = mount();
+    enter(root);
+    touch(root);
+    leave(root, 'touch');
+    expect(isHovered()).toBe(false);
+    move(root);
+    expect(isHovered()).toBe(true);
+    leave(root);
+    expect(isHovered()).toBe(false);
+  });
+
   it('comes back as the mouse moves on after a touch elsewhere', () => {
     const { root, outside, isHovered } = mount();
     enter(root);
@@ -204,9 +220,6 @@ function mountItems() {
   return { instance, binder, item, hovered };
 }
 
-const leave = (target: Element) =>
-  target.dispatchEvent(new PointerEvent('pointerleave'));
-
 describe('createItemHover', () => {
   it('hovers one item at a time, and writes only the items it changes', () => {
     const { instance, item, hovered } = mountItems();
@@ -231,6 +244,18 @@ describe('createItemHover', () => {
     instance.sync();
     expect(hovered()).toBe(null);
     enter(item('a'));
+    expect(hovered()).toBe(null);
+  });
+
+  it('comes back as the mouse moves on after a tap on the item itself', () => {
+    const { item, hovered } = mountItems();
+    enter(item('a'));
+    touch(item('a'));
+    leave(item('a'), 'touch');
+    expect(hovered()).toBe(null);
+    move(item('a'));
+    expect(hovered()).toBe('a');
+    leave(item('a'));
     expect(hovered()).toBe(null);
   });
 

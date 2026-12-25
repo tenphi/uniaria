@@ -26,8 +26,8 @@
  *   native `pointerover` and `pointerout` behind its enter and leave events.
  *   When the pointer moves between two React elements, React builds both
  *   from the one `pointerout`, so the entered node is its `relatedTarget`.
- * - A touch elsewhere ends the hover of a part or an item that a mouse still
- *   rests on. The browser sends that mouse no new pointerenter, so its next
+ * - A touch, there or elsewhere, ends the hover of a part or an item that a
+ *   mouse still rests on. The browser sends that mouse no new pointerenter, so its next
  *   real move there hovers again (`followHover`).
  * - While hovered, a document `pointerover` that lands outside the part ends
  *   hover too: a part that is removed or shrinks under a still pointer gets
@@ -115,11 +115,18 @@ function enteredNode(event: PointerEvent): Node | null {
   ) as Node | null;
 }
 
+interface HoverFollower {
+  /** Ends the hover until the mouse moves on `element` again. */
+  pause(): void;
+  /** Stops it all. */
+  stop(): void;
+}
+
 /**
- * Ends the hover of `element` once a pointer comes over something else. A touch
- * takes no mouse away, and the browser sends the one that rests there no new
- * pointerenter: `resume()` gets its next move, unless the hover goes elsewhere
- * before. Returns what stops it all.
+ * Ends the hover of `element` once a pointer comes over something else. A
+ * finger, there or on the element itself, takes no mouse away, and the browser
+ * sends the one that rests there no new pointerenter: `resume()` gets its next
+ * move, unless the hover goes elsewhere before.
  */
 function followHover(
   ctx: InteractionContext,
@@ -134,38 +141,35 @@ function followHover(
     end(): void;
     resume(move: PointerEvent): void;
   },
-): () => void {
+): HoverFollower {
   const document = element.ownerDocument;
   let isWaiting = false;
-  const stopWaiting = () => {
-    isWaiting = false;
-    element.removeEventListener('pointermove', onMove);
-  };
   const onMove = (move: PointerEvent) => {
     // WebKit sends a resting mouse a move after a scroll.
     if (modalityTrackerFor(element)?.isRestingMove(move)) return;
     ctx.batch(() => resume(move));
   };
-  const onOver = (over: PointerEvent) => {
-    if (element.contains(over.target as Node | null)) return;
-    if (over.pointerType !== 'touch') {
-      // The mouse is elsewhere by now.
-      if (isWaiting) return stop();
-      if (!isEndedBy(over)) return;
-      stop();
-      return ctx.batch(end);
-    }
+  const pause = () => {
     if (isWaiting) return;
     isWaiting = true;
     ctx.batch(end);
     element.addEventListener('pointermove', onMove);
   };
+  const onOver = (over: PointerEvent) => {
+    if (element.contains(over.target as Node | null)) return;
+    if (over.pointerType === 'touch') return pause();
+    // The mouse is elsewhere by now.
+    if (isWaiting) return stop();
+    if (!isEndedBy(over)) return;
+    stop();
+    ctx.batch(end);
+  };
   const stop = () => {
     document.removeEventListener('pointerover', onOver, true);
-    stopWaiting();
+    element.removeEventListener('pointermove', onMove);
   };
   document.addEventListener('pointerover', onOver, true);
-  return stop;
+  return { pause, stop };
 }
 
 export function createHover(
@@ -173,14 +177,14 @@ export function createHover(
   options: HoverOptions,
 ): Hover {
   const isHovered = ctx.state(false);
-  let stopTracking: (() => void) | undefined;
+  let tracking: HoverFollower | undefined;
   const currentPart = () =>
     typeof options.part === 'string' ? options.part : options.part();
   const hoverable = () => partElement(ctx, currentPart());
 
   const end = () => {
-    stopTracking?.();
-    stopTracking = undefined;
+    tracking?.stop();
+    tracking = undefined;
     isHovered.set(false);
   };
 
@@ -195,8 +199,8 @@ export function createHover(
       return;
     }
     isHovered.set(true);
-    stopTracking?.();
-    stopTracking = followHover(ctx, element, {
+    tracking?.stop();
+    tracking = followHover(ctx, element, {
       isEndedBy: () => true,
       end: () => isHovered.set(false),
       resume: start,
@@ -219,7 +223,9 @@ export function createHover(
   // and leave events, so the target may be a descendant.
   const leave = (event: PointerEvent) => {
     const element = hoverable();
-    if (element?.contains(event.target as Node | null)) end();
+    if (!element?.contains(event.target as Node | null)) return;
+    if (event.pointerType === 'touch') tracking?.pause();
+    else end();
   };
 
   return {
@@ -252,14 +258,14 @@ export function createItemHover(
       : (ctx.itemElement(options.part, key) as HTMLElement | null);
   /** The item hovered, or to be hovered again once the mouse moves on it. */
   let followed: string | null = null;
-  let stopTracking: (() => void) | undefined;
+  let tracking: HoverFollower | undefined;
   const setHovered = (key: string | null) => {
     if (followed === key && hovered.get() === key) return;
-    stopTracking?.();
+    tracking?.stop();
     followed = key;
     hovered.set(key);
     const element = key === null ? null : elementOf(key);
-    stopTracking =
+    tracking =
       key !== null && element
         ? followHover(ctx, element, {
             // A mouse that goes on tells by its pointerleave.
@@ -285,8 +291,8 @@ export function createItemHover(
   };
 
   ctx.effect(() => () => {
-    stopTracking?.();
-    stopTracking = undefined;
+    tracking?.stop();
+    tracking = undefined;
     followed = null;
   });
 
@@ -311,7 +317,10 @@ export function createItemHover(
     pointerenter(event, key) {
       if (canHover(key, event)) setHovered(key);
     },
-    pointerleave: (_event, key) => leave(key),
+    pointerleave(event, key) {
+      if (event.pointerType !== 'touch') leave(key);
+      else if (followed === key) tracking?.pause();
+    },
   };
   return {
     hoveredKey: hovered.get,
