@@ -1,6 +1,6 @@
 ---
 title: FileField
-description: Files that a person chooses, checked, listed and submitted with the form, over the browser's own file input.
+description: Files that a person chooses, drops or pastes, checked, listed and submitted with the form, over the browser's own file input.
 ---
 
 import { Preview, Tab, Tabs } from '@tenphi/cookbook/components';
@@ -9,7 +9,7 @@ import css from './demos/file-field.css?raw';
 import html from './demos/file-field.html?raw';
 import javascript from './demos/file-field.js?raw';
 
-A person chooses files. The field checks them, lists them, and submits them with
+A person chooses files, drops them or pastes them. The field checks them, lists them, and submits them with
 its form. The control is the browser's own `<input type="file">`, laid invisibly
 over a label that looks like your button. So the dialog opens and the form
 submits before any script runs.
@@ -165,6 +165,56 @@ there: they work before the script loads too.
   their names.
 - **For one file, leave `allowsMultiple` out.** A second choice then replaces the
   first. The `value` part shows the name, and a `clear` button takes it out.
+
+### Dropping and pasting
+
+Nothing to turn on: files can be dropped on the field, and pasted while the focus is
+in it.
+
+- **A larger area:** put a `dropZone` part around the trigger. Then only it takes
+  drops, and the rest of the field doesn't.
+- **The whole page:** `fileScope="page"` (`file-scope="page"` in HTML). A file may then
+  be dropped or pasted anywhere, except where a smaller area is.
+- **A file dropped beside the area does nothing.** The browser would open it, and a
+  half-filled form could be lost.
+- **For a chat,** put the text field inside the root. A screenshot pasted into it is
+  attached. Text wins where the clipboard has both, such as cells copied from a table.
+- **Folders** are refused with a message.
+
+```tsx
+<div {...field.parts.dropZone}>
+  <label {...field.parts.trigger}>
+    Choose files
+    <input {...field.parts.input} />
+  </label>
+  <span>or drop them here</span>
+</div>
+```
+
+Show where files go with the state attributes. No render is needed:
+
+```css
+[data-element='DropZone'][data-file-drag] {
+  border-style: dashed;
+}
+[data-element='DropZone'][data-drop-target] {
+  background: aliceblue;
+}
+/* Some of the files surely won't be taken. */
+[data-element='DropZone'][data-drop-rejecting] {
+  background: mistyrose;
+}
+```
+
+- **An overlay over the whole page** needs `pointer-events: none`, or it covers the
+  smaller areas.
+- **An iframe** takes the drag away from the page. Turn it off meanwhile:
+  `:root:has([data-file-drag]) iframe { pointer-events: none }`.
+- **A listener of your own** keeps a drop if it calls `preventDefault()` first.
+- **For a component of your own,** such as a tree's folders, use
+  [`createFileDrop`](../api/dom.md#createfiledrop).
+
+A drop is a shortcut for those who use a mouse. Keep the button beside it.
 
 ### What is checked
 
@@ -358,6 +408,7 @@ If you control `value`, take them out in one change instead:
 | `trigger`     | `label`                 | What looks like the button, around the input. UniAria writes `position: relative` inline.                                                                                                                          |
 | `input`       | `input type="file"`     | Lies over the trigger, and takes the focus and the press. UniAria writes the styles that lay it there. Your own inline ones win. A `title` of yours goes here.                                                     |
 | `value`       | any; usually `span`     | Optional. UniAria writes "No file chosen", the file's name or "3 files". Write the first text in it yourself, for the page before the script runs. Hidden from screen readers, which hear the same from the input. |
+| `dropZone`    | any; usually `div`      | Optional. Takes the drops, where the root would. No role and no tab stop.                                                                                                                                          |
 | `list`        | `ul`                    | Optional. The list, named by the label.                                                                                                                                                                            |
 | `item`        | `li`                    | One per file, keyed by `getFileKey(file)`: `getItemProps('item', key)`, or `data-key` on the element. Put anything in it.                                                                                          |
 | `remove`      | `button`, inside `item` | Removes the file. Named "Remove report.pdf".                                                                                                                                                                       |
@@ -383,6 +434,7 @@ A part keeps an `id` you give it, and everything that refers to the part follows
 | `maxFiles`               | `max-files`                   | `number`                                                      | `Infinity`        | How many files the field holds, with `allowsMultiple`.                 |
 | `maxSize`                | `max-size`                    | `number`                                                      | `Infinity`        | The largest file, in bytes.                                            |
 | `validateFile`           | —                             | `(file, { files }) => boolean \| string \| null \| undefined` | —                 | A check of your own. `false` or a text refuses the file.               |
+| `fileScope`              | `file-scope`                  | `'field' \| 'page'`                                           | `'field'`         | Where files can be dropped and pasted.                                 |
 | `getValueText`           | —                             | `(files) => string`                                           | English           | What the `value` part shows.                                           |
 | `rejectionMessage`       | —                             | `(rejections) => string`                                      | English           | What the error says about refused files. `''` says nothing.            |
 | `removeLabel`            | `remove-label`                | `string`                                                      | `'Remove'`        | Names a remove button, before the file's name.                         |
@@ -435,35 +487,41 @@ announce no removal.
 
 ## State
 
-| Field            | Type              | Meaning                                                                |
-| ---------------- | ----------------- | ---------------------------------------------------------------------- |
-| `value`          | `File[]`          | The files.                                                             |
-| `rejections`     | `FileRejection[]` | The refused files of the last choice, for a list of your own.          |
-| `isFull`         | `boolean`         | `maxFiles` is reached, with `allowsMultiple`.                          |
-| `isFocused`      | `boolean`         | The input has focus.                                                   |
-| `isFocusVisible` | `boolean`         | It got it from the keyboard.                                           |
-| `isDisabled`     | `boolean`         | The `isDisabled` prop, the form's, or a disabled fieldset.             |
-| `isReadOnly`     | `boolean`         | The `isReadOnly` prop, or the form's.                                  |
-| `isRequired`     | `boolean`         | The `isRequired` prop.                                                 |
-| `isInvalid`      | `boolean`         | Something was refused, the `isInvalid` prop, or the form holds errors. |
-| `isErrorShown`   | `boolean`         | The error is shown: invalid and not disabled.                          |
+| Field              | Type              | Meaning                                                                |
+| ------------------ | ----------------- | ---------------------------------------------------------------------- |
+| `value`            | `File[]`          | The files.                                                             |
+| `rejections`       | `FileRejection[]` | The refused files of the last choice, for a list of your own.          |
+| `isFull`           | `boolean`         | `maxFiles` is reached, with `allowsMultiple`.                          |
+| `isDropTarget`     | `boolean`         | Files are where the field would take them.                             |
+| `isDropRejecting`  | `boolean`         | And some of them surely won't be taken.                                |
+| `isFileDragActive` | `boolean`         | Files are over the page, wherever.                                     |
+| `isFocused`        | `boolean`         | The input has focus.                                                   |
+| `isFocusVisible`   | `boolean`         | It got it from the keyboard.                                           |
+| `isDisabled`       | `boolean`         | The `isDisabled` prop, the form's, or a disabled fieldset.             |
+| `isReadOnly`       | `boolean`         | The `isReadOnly` prop, or the form's.                                  |
+| `isRequired`       | `boolean`         | The `isRequired` prop.                                                 |
+| `isInvalid`        | `boolean`         | Something was refused, the `isInvalid` prop, or the form holds errors. |
+| `isErrorShown`     | `boolean`         | The error is shown: invalid and not disabled.                          |
 
 A component renders only for the state it reads. One that doesn't read `value`
 renders nothing as files are chosen, and the `value` part still shows them.
 
 ## Styling
 
-| Attribute                                                            | On                       | When                       |
-| -------------------------------------------------------------------- | ------------------------ | -------------------------- |
-| `data-uni="file-field"`                                              | root                     | Always.                    |
-| `data-element`                                                       | every other part         | Always.                    |
-| `data-empty`                                                         | every part but the items | There is no file.          |
-| `data-full`                                                          | every part but the items | `maxFiles` is reached.     |
-| `data-focused`, `data-focus-visible`                                 | root, trigger            | The input has focus.       |
-| `data-hovered`                                                       | trigger                  | A mouse or pen is over it. |
-| `data-hovered`, `data-pressed`, `data-focused`, `data-focus-visible` | `remove`, `clear`        | The button's own.          |
-| `data-disabled`, `data-readonly`                                     | every part               | The field is.              |
-| `data-invalid`, `data-required`                                      | every part but the items | As on every field.         |
+| Attribute                                                            | On                       | When                                       |
+| -------------------------------------------------------------------- | ------------------------ | ------------------------------------------ |
+| `data-uni="file-field"`                                              | root                     | Always.                                    |
+| `data-element`                                                       | every other part         | Always.                                    |
+| `data-empty`                                                         | every part but the items | There is no file.                          |
+| `data-full`                                                          | every part but the items | `maxFiles` is reached.                     |
+| `data-file-drag`                                                     | every part but the items | Files are over the page.                   |
+| `data-drop-target`                                                   | every part but the items | Files are where the field would take them. |
+| `data-drop-rejecting`                                                | every part but the items | And some of them surely won't be taken.    |
+| `data-focused`, `data-focus-visible`                                 | root, trigger            | The input has focus.                       |
+| `data-hovered`                                                       | trigger                  | A mouse or pen is over it.                 |
+| `data-hovered`, `data-pressed`, `data-focused`, `data-focus-visible` | `remove`, `clear`        | The button's own.                          |
+| `data-disabled`, `data-readonly`                                     | every part               | The field is.                              |
+| `data-invalid`, `data-required`                                      | every part but the items | As on every field.                         |
 
 - **The input can't be seen,** so draw the focus ring on the trigger.
 - **For a pressed trigger** use `:active`.
@@ -496,6 +554,8 @@ A file chosen before the scripts run is checked and reported once they do.
 The optional [`@uniaria/styles`](../guide/default-styles.md) package styles every
 part, as in the demo above, whose CSS tab holds only the page's layout. The trigger
 looks like a Button, with what is chosen beside it, and each file is a box under them.
+A drop zone is a dashed box around the trigger. While files are over the area it lights
+up, or turns red where some won't be taken.
 
 ## Keyboard
 
@@ -503,6 +563,7 @@ looks like a Button, with what is chosen beside it, and each file is a box under
 | ------------ | ----------------- | ------------------------------------------------ |
 | Enter, Space | the input         | Opens the dialog. Enter doesn't submit the form. |
 | Enter, Space | `remove`, `clear` | Removes the file, or all of them.                |
+| Ctrl/⌘ + V   | in the field      | Pastes files.                                    |
 
 After a file is removed by a press, focus goes to the next remove button, else the
 previous one, else the input.

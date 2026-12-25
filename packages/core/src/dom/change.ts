@@ -61,8 +61,8 @@ export function sourceOf(event?: unknown, element?: unknown): ChangeSource {
   if (isPressEvent(event)) return fromPointerType(event.pointerType);
   if (isDomEvent(event)) {
     if ('key' in event && typeof event.key === 'string') return 'keyboard';
-    // A wheel event is a mouse event with no click behind it.
-    if (event.type === 'wheel') return 'mouse';
+    // A wheel event and a drop are mouse events with no click behind them.
+    if (event.type === 'wheel' || event.type === 'drop') return 'mouse';
     const { pointerType } = event as Partial<PointerEvent>;
     if (typeof pointerType === 'string' && pointerType !== '') {
       return fromPointerType(pointerType);

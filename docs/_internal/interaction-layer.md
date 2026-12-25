@@ -544,6 +544,19 @@ Kit have no wheel picker: their date and time fields are spinbutton
 segments. Touch and momentum are the browser's own scrolling, unverified
 on a device.
 
+Files from outside (FileField spec, step 2) are `createFileDrop` in
+`dom/file-drop.ts`, with `readPastedFiles` and `followPastes`. UI SDK's
+`file-drop.ts` gave the tracking of page drags, the guard and the rule about a
+paste's text. Where it differs: one tracker per window works out who gets the files
+in the capture phase, before any area's own handler, so the innermost area wins
+whichever framework it is in; each area takes them in its part's handler, so an event
+that the page prevented there stays with the page; and what ends a drag is the
+`dragleave` of the last entered element, not a set of entered ones. An element that is
+removed sends none (measured), so after a second without any event the drag is over.
+A closed shadow root enters and leaves as its host, which is counted. With real drags in
+Chromium (DevTools' `Input.dispatchDragEvent`): a file dropped beside the area opened a
+new tab without it, and nothing happens with it.
+
 Drag (issue #111) is React Aria's `useMove`, which Cube UI Kit's resizable
 panels and column resizers use, with UI SDK's `bindDrag` additions. From
 React Aria: the press's default is prevented (no text selection, no native

@@ -1,10 +1,13 @@
 /**
  * What FileField knows of files, with no DOM (FileField spec, Checks): a key
- * for each, which two are the same file, what `accept` takes, the checks in
- * their order, and their messages in English.
+ * for each, which two are the same file, the checks in
+ * their order, and their messages in English. What `accept` takes is in
+ * `dom/accept.ts`, which a drag asks too.
  */
 
 import { warn, isDevelopmentMode } from '#dev';
+
+import { acceptTokens, isAccepted } from '../../dom/accept';
 
 /** Why a file was refused. */
 export type FileRejectionReason =
@@ -75,46 +78,16 @@ export const hasSameFiles = (
 export const isSameList = (a: readonly File[], b: readonly File[]): boolean =>
   a.length === b.length && a.every((file, index) => file === b[index]);
 
-/** A type without its parameters: `text/csv; charset=utf-8` is `text/csv`. */
-const essence = (type: string) => type.split(';')[0]!.trim().toLowerCase();
-
-const EXTENSION = /^\.[^\s/]+$/;
-const TYPE = /^[^\s/]+\/[^\s/]+$/;
-
 /** The tokens of an `accept` that say something; the others are ignored. */
-export function acceptTokens(accept: string | undefined): readonly string[] {
-  const all = (accept ?? '')
-    .split(',')
-    .map((token) => token.trim().toLowerCase())
-    .filter(Boolean);
-  const known = all.filter(
-    (token) => token === '*' || EXTENSION.test(token) || TYPE.test(token),
-  );
-  if (isDevelopmentMode && known.length < all.length) {
-    const unknown = all.filter((token) => !known.includes(token));
+function tokensOf(accept: string | undefined): readonly string[] {
+  const { known, unknown } = acceptTokens(accept);
+  if (isDevelopmentMode && unknown.length > 0) {
     warn(
       `file-field: "${unknown.join(', ')}" in \`accept\` is neither an ` +
         'extension (".pdf") nor a type ("image/*"), so it is ignored.',
     );
   }
   return known;
-}
-
-function takes(token: string, name: string, type: string): boolean {
-  if (token === '*' || token === '*/*') return true;
-  if (token.startsWith('.')) return name.endsWith(token);
-  if (type === '') return false;
-  return token.endsWith('/*')
-    ? type.startsWith(token.slice(0, -1))
-    : type === token;
-}
-
-/** Whether `accept`, as its tokens, takes a file; no tokens take any. */
-export function isAccepted(file: File, tokens: readonly string[]): boolean {
-  if (tokens.length === 0) return true;
-  const name = file.name.toLowerCase();
-  const type = essence(file.type);
-  return tokens.some((token) => takes(token, name, type));
 }
 
 export interface FileRules {
@@ -162,7 +135,7 @@ export function checkFiles(
       rejected: [...files, ...folders].map((file) => refuse(file, 'limit')),
     };
   }
-  const tokens = acceptTokens(rules.accept);
+  const tokens = tokensOf(rules.accept);
   const staying = allowsMultiple ? held : [];
   const accepted: File[] = [];
   const rejected = folders.map((file) => refuse(file, 'folder'));
