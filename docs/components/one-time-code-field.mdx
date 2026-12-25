@@ -271,7 +271,10 @@ run for a digit corrected in a full code, since the next one may be wrong too, n
   handlers run. Nothing is sent while it is disabled or
   [pending](./button.mdx), or when a handler prevents the click.
 - **Not while a UniAria [Form](./form.mdx) is submitting.**
-- **The same code is never sent twice by itself.** Enter does nothing for one second
+- **The same code is never sent twice by itself.** A code counts as sent once the
+  form's `submit` event came with it, whoever submitted the form, until a reset. In a
+  UniAria Form that includes a submit that the form's checks refuse: to try again,
+  press the button or Enter. Enter does nothing for one second
   after it, so the habit of pressing Enter doesn't send it again. After that, Enter
   sends it as always.
 
@@ -293,6 +296,9 @@ form.actions.focusInvalid();
 The last line brings focus back from the submit button, and a screen reader says the
 error with the field. Once the person types again, the field is checked again, and
 says "Use at least 6 characters" until the code is full.
+
+Empty it once the answer is there, not inside `onValueComplete`: React and Vue still
+hold the typed code then.
 
 Without a Form, control the value and `isInvalid`, and clear the error in
 `onValueChange`:

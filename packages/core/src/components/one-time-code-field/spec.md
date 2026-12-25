@@ -167,18 +167,18 @@ caret it says "5", "1".
 **replaces the whole code at once** (a paste, autofill), or ends **a code typed over a
 full one, from the first slot to the last**. After `valueChange`.
 
-| What happens                                       | Reported?                                                                                                       |
-| -------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| One digit corrected in a full code                 | No. A second one may be wrong too.                                                                              |
-| A code typed over a full one, from the first slot  | Yes, once, with the last digit. A digit equal to the old one counts too. Any other edit starts the count again. |
-| A digit deleted, and one typed in its place        | Yes, the code is full again.                                                                                    |
-| Another code pasted over a full one                | Yes.                                                                                                            |
-| The same code pasted again                         | No, nothing changed.                                                                                            |
-| A value from props, a form's `setValue()` or reset | No.                                                                                                             |
-| A code typed before the page was interactive       | No, but `valueChange` is.                                                                                       |
-| An agent's `setValue`                              | Yes, but the form isn't submitted by itself.                                                                    |
-| A change the app cancelled                         | No.                                                                                                             |
-| A change the owner of `value` answers later        | Yes, at once, with what was typed.                                                                              |
+| What happens                                       | Reported?                                                                                                                                                                                            |
+| -------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| One digit corrected in a full code                 | No. A second one may be wrong too.                                                                                                                                                                   |
+| A code typed over a full one, from the first slot  | Yes, once, with the last digit. A digit equal to the old one counts too. Backspace over the last digits only moves the count back, and any other edit starts it again, as does a value from the app. |
+| A digit deleted, and one typed in its place        | Yes, the code is full again.                                                                                                                                                                         |
+| Another code pasted over a full one                | Yes.                                                                                                                                                                                                 |
+| The same code pasted again                         | No, nothing changed.                                                                                                                                                                                 |
+| A value from props, a form's `setValue()` or reset | No.                                                                                                                                                                                                  |
+| A code typed before the page was interactive       | No. In React and Vue `valueChange` is, except in a Form, which takes the code as its value. A custom element takes it as its default.                                                                |
+| An agent's `setValue`                              | Yes, but the form isn't submitted by itself.                                                                                                                                                         |
+| A change the app cancelled                         | No.                                                                                                                                                                                                  |
+| A change the owner of `value` answers later        | Yes, at once, with what was typed.                                                                                                                                                                   |
 
 A code typed over a full one was decided by the coordinating session, delegated by @tenphi
 on 2026-12-24: after a wrong code, people press the first slot and type.
@@ -195,8 +195,9 @@ does. It comes after `valueComplete`.
 - **The form's checks run,** as for any submit. A field that is still invalid
   because of the last code submits the new one.
 - **The same code is never sent twice by itself,** whatever was sent in between, until the
-  form is reset. To try again, press Enter or the
-  button.
+  form is reset. A code counts as sent once the form's `submit` event came with it, whoever
+  submitted: not where the button or the browser's own validation stopped it. A submit that
+  the checks of UniAria's Form refuse counts. To try again, press Enter or the button.
 - **While the form is submitting,** it sends nothing, and the code doesn't count as sent.
 - **Enter right after it does nothing** for one second, while the code is the same.
   People press Enter out of habit, and a code works only once. Form ignores that

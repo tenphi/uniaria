@@ -92,14 +92,16 @@ function messageCode(
   return codes.size === 1 && code?.length === length ? code : null;
 }
 
-/** Whether a text is a whole code at least, with nothing else in it. */
+/** Whether a text is exactly one whole code. */
 export function holdsCode(
   text: string,
   characters: CodeCharacters,
   length: number,
 ): boolean {
   const all = Array.from(plain(text, characters));
-  return all.length >= length && all.every((each) => isTaken(each, characters));
+  return (
+    all.length === length && all.every((each) => isTaken(each, characters))
+  );
 }
 
 /** A range of an input's text; a caret where both are the same. */

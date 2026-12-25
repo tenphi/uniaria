@@ -153,6 +153,16 @@ describe('an input method', () => {
     events.length = 0;
     edit(input, 'x');
     expect(events).toEqual([['valuechange', 'x']]);
+    // Nor is what it had then remembered.
+    host.value = 'x';
+    await wait();
+    host.value = '';
+    await wait();
+    edit(input, 'x');
+    expect(events).toEqual([
+      ['valuechange', 'x'],
+      ['valuechange', 'x'],
+    ]);
   });
 
   it('drops what is no code once it is done', () => {
@@ -197,6 +207,30 @@ describe('an input method', () => {
     edit(input, '4b12cd', composing);
     compose(input, 'compositionend');
     expect(events).toHaveLength(2);
+  });
+
+  it('that takes its text out before the final one, as in WebKit, corrects one digit', () => {
+    const { input, events, slots } = show(field('default-value="482915"'));
+    const swap = (value: string, inputType: string, caret: number) => {
+      input.value = value;
+      input.setSelectionRange(caret, caret);
+      const event = new InputEvent('input', {
+        bubbles: true,
+        isComposing: true,
+      });
+      // Chromium drops a type it doesn't know.
+      Object.defineProperty(event, 'inputType', { value: inputType });
+      input.dispatchEvent(event);
+    };
+    input.focus();
+    input.setSelectionRange(2, 3);
+    compose(input, 'compositionstart');
+    edit(input, '487915', composing, 3);
+    swap('48915', 'deleteCompositionText', 2);
+    swap('487915', 'insertFromComposition', 3);
+    compose(input, 'compositionend');
+    expect(slots()).toBe('487915');
+    expect(events).toEqual([['valuechange', '487915']]);
   });
 
   it('puts the selection back that a refused text was over', () => {
@@ -314,6 +348,91 @@ describe('a second code', () => {
       expect(slots()).toBe(code);
       expect(completed(events).at(-1)).toBe(code);
     }
+  });
+
+  const back = (input: HTMLInputElement, value: string, caret: number) =>
+    edit(input, value, { inputType: 'deleteContentBackward' }, caret);
+
+  it('is not reported as a mix while a typo in it is corrected', () => {
+    const { input, events, slots } = show(field('default-value="482915"'));
+    input.focus();
+    retype(input, '118');
+    back(input, '11915', 2);
+    edit(input, '117915', {}, 3);
+    expect(completed(events)).toEqual([]);
+    ['2', '0', '3'].forEach((digit, index) => {
+      const { value } = input;
+      const at = 3 + index;
+      edit(input, value.slice(0, at) + digit + value.slice(at), {}, at + 1);
+    });
+    expect(slots()).toBe('117203');
+    expect(completed(events)).toEqual(['117203']);
+  });
+
+  it('is reported where the last slot, or the first, was emptied before', () => {
+    const { input, events } = show(field('default-value="482915"'));
+    input.focus();
+    retype(input, '11');
+    input.setSelectionRange(6, 6);
+    back(input, '11291', 5);
+    edit(input, '112917');
+    expect(completed(events)).toEqual(['112917']);
+    input.setSelectionRange(0, 1);
+    back(input, '12917', 0);
+    edit(input, '512917', {}, 1);
+    expect(completed(events)).toEqual(['112917', '512917']);
+  });
+
+  it('starts again after a code from the app', () => {
+    const { host, input, events } = show(field('default-value="482915"'));
+    input.focus();
+    retype(input, '111');
+    host.value = '666666';
+    host.value = undefined;
+    input.value = '666666';
+    retype(input, '222', 3);
+    expect(completed(events)).toEqual([]);
+  });
+
+  it('goes on after an event that changes nothing', () => {
+    const { input, events } = show(field('default-value="482915"'));
+    input.focus();
+    retype(input, '111');
+    // Undo with nothing to undo, and Firefox after a composition.
+    edit(input, '111915', { inputType: 'historyUndo' }, 3);
+    edit(input, '111915', { inputType: 'insertCompositionText' }, 3);
+    ['2', '2', '2'].forEach((digit, index) => {
+      const at = 3 + index;
+      const { value } = input;
+      edit(input, value.slice(0, at) + digit + value.slice(at), {}, at + 1);
+    });
+    expect(completed(events)).toEqual(['111222']);
+  });
+
+  it('a script inserts at the end of half a one is not cut from its start', () => {
+    const { input, slots } = show(field('default-value="48"'));
+    input.focus();
+    input.setSelectionRange(2, 2);
+    document.dispatchEvent(new Event('selectionchange'));
+    input.value = '48482915';
+    input.dispatchEvent(
+      new InputEvent('input', { bubbles: true, inputType: 'insertText' }),
+    );
+    expect(slots()).toBe('482915');
+  });
+
+  it('may be emptied by the one who hears it', async () => {
+    const { host, input, slots } = show(field());
+    host.value = '';
+    host.addEventListener('valuechange', (event) => {
+      host.value = (event as CustomEvent<string>).detail;
+    });
+    host.addEventListener('valuecomplete', () => (host.value = ''));
+    input.focus();
+    edit(input, '482915', { inputType: 'insertFromPaste' });
+    await wait();
+    expect(slots()).toBe('______');
+    expect(input.value).toBe('');
   });
 
   it('starts at the first slot once the app emptied the last', async () => {
@@ -486,6 +605,72 @@ describe('submitting by itself', () => {
     edit(input, '482915');
     await wait(20);
     expect(sent.map(([code]) => code)).toEqual(['482915']);
+  });
+
+  it('counts a code as sent once the form heard it, whoever sent it', async () => {
+    const { form, input, sent } = inForm('<button>Send</button>');
+    input.focus();
+    edit(input, '482915');
+    // A password manager that fills in and clicks at once.
+    form.querySelector('button')!.click();
+    await wait(20);
+    expect(sent).toHaveLength(1);
+  });
+
+  it('counts no code as sent that the browser refused', async () => {
+    const { form, input, sent } = inForm(
+      '<input name="other" required /><button>Send</button>',
+    );
+    const other = form.querySelector<HTMLInputElement>('[name="other"]')!;
+    input.focus();
+    edit(input, '482915');
+    await wait(20);
+    expect(sent).toEqual([]);
+    other.value = 'x';
+    input.setSelectionRange(6, 6);
+    edit(input, '48291', { inputType: 'deleteContentBackward' });
+    edit(input, '482915');
+    await wait(20);
+    expect(sent).toHaveLength(1);
+  });
+
+  it('leaves Enter to the browser once the field went away before it sent', async () => {
+    const { host, input, sent } = inForm('<button>Send</button>');
+    const parent = host.parentNode!;
+    input.focus();
+    edit(input, '482915');
+    host.remove();
+    await wait(20);
+    parent.prepend(host);
+    await wait();
+    const enter = new KeyboardEvent('keydown', {
+      key: 'Enter',
+      bubbles: true,
+      cancelable: true,
+    });
+    input.dispatchEvent(enter);
+    expect(enter.defaultPrevented).toBe(false);
+    expect(sent).toEqual([]);
+  });
+
+  it('leaves Enter to the browser for a code that was sent before', async () => {
+    const { input, sent } = inForm('<button>Send</button>');
+    input.focus();
+    for (const code of ['111111', '222222']) {
+      input.select();
+      edit(input, code);
+      await wait(20);
+    }
+    expect(sent).toHaveLength(2);
+    input.select();
+    edit(input, '111111');
+    const enter = new KeyboardEvent('keydown', {
+      key: 'Enter',
+      bubbles: true,
+      cancelable: true,
+    });
+    input.dispatchEvent(enter);
+    expect(enter.defaultPrevented).toBe(false);
   });
 
   it('never sends a code twice, whatever came between', async () => {

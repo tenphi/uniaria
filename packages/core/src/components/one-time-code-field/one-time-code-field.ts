@@ -148,10 +148,12 @@ export const oneTimeCodeField = defineBehavior({
     let lastDetails: ChangeDetails | undefined;
     /**
      * A code typed over a full one, from the first slot on: the code before,
-     * and the slot that comes next. The edits count, not the changes, since a
-     * digit may equal the old one.
+     * the slot that comes next, and what the last edit left. The edits count,
+     * not the changes, since a digit may equal the old one.
      */
-    let retyped: { readonly from: string; readonly next: number } | undefined;
+    let retyped:
+      | { readonly from: string; readonly next: number; readonly text: string }
+      | undefined;
     /**
      * The code before an input method began, and what it made of it since: its
      * own text is on screen until it is done. And where it began.
@@ -164,6 +166,8 @@ export const oneTimeCodeField = defineBehavior({
           isReported: boolean;
         }
       | undefined;
+    /** WebKit takes an input method's text out before it writes the final one. */
+    let isSwapping = false;
     const text = ctx.use(
       textInput,
       passProps(props, [], {
@@ -175,6 +179,8 @@ export const oneTimeCodeField = defineBehavior({
           // An input method's text that is no code yet waits for its end:
           // TextInput keeps it on screen.
           if (text.api.isComposing() && next !== typed) return;
+          // Taken out only to be put in again (WebKit).
+          if (isSwapping) return;
           // What the person saw, which an owner may not have answered yet.
           const before = composed ?? shown();
           if (next === before) return;
@@ -188,8 +194,9 @@ export const oneTimeCodeField = defineBehavior({
           if (composed !== undefined) composed = next;
           if (!isEditing || next.length !== length()) return;
           // A digit corrected in a full code isn't the end of it: the next
-          // one may be wrong too.
-          if (before.length < length() || isWhole) {
+          // one may be wrong too. Nor is one put back while a code is typed over
+          // another.
+          if (isWhole || (before.length < length() && !retyped)) {
             filled = { value: next, details };
           }
         },
@@ -316,11 +323,19 @@ export const oneTimeCodeField = defineBehavior({
     /** Every code sent so far: none goes twice by itself. */
     const sentCodes = new Set<string>();
     let sending: ReturnType<typeof setTimeout> | undefined;
+    const isSubmitting = () =>
+      (
+        ctx.link(formLink)?.instance.getState() as
+          { readonly isSubmitting?: boolean } | undefined
+      )?.isSubmitting === true;
     /**
      * Submits as Enter does: a click on the form's first submit button, or
      * nothing at all while that is disabled. A button that prevents its click,
      * as a pending one does, sends nothing. Not while the form is submitting,
-     * which ignores another: the code then counts as not sent.
+     * which ignores another. A code counts as sent once the form's `submit`
+     * event came with it, whoever submitted: not where the button or the
+     * browser's own validation stopped it, and also where a password manager
+     * was faster.
      */
     const submit = () => {
       const input = inputOf();
@@ -332,28 +347,23 @@ export const oneTimeCodeField = defineBehavior({
       if (labelling.api.isDisabled() || labelling.api.isReadOnly()) return;
       const button = defaultButton(form);
       if (button?.matches(':disabled')) return;
-      const linked = ctx.link(formLink)?.instance.getState() as
-        { readonly isSubmitting?: boolean } | undefined;
-      if (linked?.isSubmitting) return;
-      const last = sent;
-      sent = { code: current, at: view.performance.now() };
-      sentCodes.add(current);
-      if (!button) {
+      if (isSubmitting()) return;
+      if (button) {
+        button.dispatchEvent(
+          new view.MouseEvent('click', {
+            bubbles: true,
+            cancelable: true,
+            composed: true,
+            view,
+          }),
+        );
+      } else {
         // From the prototype: a control named `requestSubmit` shadows it.
         view.HTMLFormElement.prototype.requestSubmit.call(form);
-        return;
       }
-      const isPressed = button.dispatchEvent(
-        new view.MouseEvent('click', {
-          bubbles: true,
-          cancelable: true,
-          composed: true,
-          view,
-        }),
-      );
-      if (isPressed) return;
-      sentCodes.delete(current);
-      sent = last;
+      if (sentCodes.has(current)) {
+        sent = { code: current, at: view.performance.now() };
+      }
     };
     const send = () => {
       clearTimeout(sending);
@@ -362,7 +372,10 @@ export const oneTimeCodeField = defineBehavior({
         submit();
       });
     };
-    ctx.effect(() => () => clearTimeout(sending));
+    ctx.effect(() => () => {
+      clearTimeout(sending);
+      sending = undefined;
+    });
     /** Reports a code that was filled, once the edit is done. */
     const settle = (maySend: boolean) => {
       // A code typed over another may end in the old one's last digit, which
@@ -383,7 +396,10 @@ export const oneTimeCodeField = defineBehavior({
       isEditing = isWhole = false;
       if (!done) return;
       if (composition) composition.isReported = true;
+      const isHeld = code() === done.value;
       ctx.emit('valueComplete', done.value, done.details);
+      // Emptied by the one who heard it, before TextInput showed the value.
+      if (isHeld && code() !== done.value) text.api.revert();
       if (maySend && props.shouldSubmitOnComplete()) send();
     };
     const onKeyDown = (keyEvent: KeyboardEvent) => {
@@ -398,6 +414,8 @@ export const oneTimeCodeField = defineBehavior({
         // Enter is the submit that waits, a moment early.
         clearTimeout(sending);
         sending = undefined;
+        // Sent before: Enter is how a person sends it again.
+        if (sentCodes.has(shown())) return;
         keyEvent.preventDefault();
         submit();
       }
@@ -455,15 +473,23 @@ export const oneTimeCodeField = defineBehavior({
         isWhole = edit.isWhole;
         former = isWhole ? origin : undefined;
         const { from, selection: at } = edit;
-        const isInPlace =
-          !isWhole &&
-          at.end > from &&
-          before.length === length() &&
-          edit.text.length === length();
-        const run = from === 0 ? { from: origin, next: 0 } : retyped;
+        // What another hand wrote since ends the count, and so does an edit
+        // elsewhere. One that takes the last digits back moves it back, and
+        // one that changes nothing leaves it.
+        const open = retyped?.text === origin ? retyped : undefined;
+        const gone = before.length - edit.text.length;
+        const isInserted = at.end > from;
+        const isFull =
+          before.length === length() && edit.text.length === length();
+        const run =
+          open?.next === (isInserted ? from : from + gone)
+            ? open
+            : from === 0 && isInserted && isFull
+              ? { from: origin }
+              : undefined;
         retyped =
-          isInPlace && run?.next === from
-            ? { from: run.from, next: at.end }
+          run && !isWhole
+            ? { from: run.from, next: at.end, text: edit.text }
             : undefined;
         if (retyped?.next === length()) {
           isWhole = true;
@@ -482,7 +508,11 @@ export const oneTimeCodeField = defineBehavior({
       const over = heard ?? selection.get();
       replaced = undefined;
       isEditing = true;
+      if (inputType === 'deleteCompositionText') isSwapping = true;
       if (isComposing || text.api.isComposing()) return;
+      // Left over where the app emptied the field meanwhile.
+      composed = composition = undefined;
+      isSwapping = false;
       const before = shown();
       // The browser fills a field in with a plain event, all of it. A script or
       // a password manager may do it as an edit that says nothing before.
@@ -507,6 +537,7 @@ export const oneTimeCodeField = defineBehavior({
     };
     const onCompositionStart = (startEvent: CompositionEvent) => {
       const input = startEvent.target as HTMLInputElement;
+      isSwapping = false;
       composed = shown();
       composition = {
         code: composed,
@@ -521,6 +552,7 @@ export const oneTimeCodeField = defineBehavior({
       const input = endEvent.target as HTMLInputElement;
       const before = composed ?? shown();
       isEditing = true;
+      isSwapping = false;
       // Its text may be in the code already, and reported.
       cleanEdit(input, before, composition?.selection, composition?.code);
       if (composition?.isReported) isWhole = false;
@@ -599,7 +631,13 @@ export const oneTimeCodeField = defineBehavior({
       initial ??= props.value.get();
       const { form } = element as HTMLInputElement;
       if (!form) return;
-      return onFormReset(form, (resetEvent) => {
+      const onSubmit = () => {
+        if (shown().length === length() && !isSubmitting()) {
+          sentCodes.add(shown());
+        }
+      };
+      form.addEventListener('submit', onSubmit, true);
+      const stopReset = onFormReset(form, (resetEvent) => {
         sent = undefined;
         sentCodes.clear();
         props.value.reset({
@@ -608,6 +646,10 @@ export const oneTimeCodeField = defineBehavior({
           change: changeOf('reset', resetEvent),
         });
       });
+      return () => {
+        form.removeEventListener('submit', onSubmit, true);
+        stopReset();
+      };
     });
 
     const slot = (key: string) => {
