@@ -458,7 +458,7 @@ export const numberInput = defineBehavior({
       return isInRange ? inside : value;
     };
     // Untouched text is never judged: a consumer's value stays as given.
-    const commitDraft = (event: Event) => {
+    const commitDraft = (event?: Event) => {
       const current = draft.get();
       if (current !== undefined) commit(current, changeOf('commit', event));
     };
@@ -720,8 +720,13 @@ export const numberInput = defineBehavior({
         resyncTimer = setTimeout(writeAgain);
       };
       const stopReset = onFormReset(form, onReset);
+      // A submit that leaves focus in the input, such as code's: before
+      // anything on the form reads the value.
+      const onSubmit = (event: Event) => ctx.batch(() => commitDraft(event));
+      form.addEventListener('submit', onSubmit, true);
       return () => {
         stopReset();
+        form.removeEventListener('submit', onSubmit, true);
         clearTimeout(resyncTimer);
       };
     });
@@ -980,6 +985,8 @@ export const numberInput = defineBehavior({
         max: max() ?? null,
         step: step() ?? null,
       }),
+      /** Takes the typed text as the value, as leaving the input does. */
+      takeTyped: () => ctx.batch(commitDraft),
       /** The bounds and step as props give them, for a form's checks. */
       min,
       max,

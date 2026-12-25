@@ -1071,6 +1071,7 @@ export const datePicker = defineBehavior({
       defaultTrigger: 'blur',
       isFocusWithin: focusWithin.isFocusWithin,
       holdsFocus: focusWithin.holdsFocus,
+      settle: () => ctx.batch(() => ends.forEach((each) => each.settle())),
       focusTarget,
       check(): Issue | null {
         const key = problem();
