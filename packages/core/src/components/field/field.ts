@@ -279,26 +279,25 @@ export const field = defineBehavior({
 
     // Field alone's native control.
     const native = ctx.state<NativeKind | null>(null);
-    // React takes a control out before the one in its place gets focus, so
-    // whether focus is gone is asked after both: a swap is no blur.
-    const askFocus = () => {
-      if (!isFocused.get()) return;
-      queueMicrotask(() => {
-        if (holdsFocus(partElement(ctx, 'control'))) return;
-        ctx.batch(() => isFocused.set(false));
-      });
-    };
     partEffect(ctx, 'control', (element) => {
       native.set(nativeKindOf(element));
-      // It may have had focus first (`autofocus`), and can lose it without a
-      // `focusout` as it leaves the page (WebKit, Firefox).
+      // It may have had focus first (`autofocus`).
       if (!handed && holdsFocus(element)) isFocused.set(true);
-      else askFocus();
       return () => {
         native.set(null);
-        askFocus();
+        if (!isFocused.get()) return;
+        // Gone, without a `focusout` (WebKit, Firefox), or about to give its
+        // focus to the control in its place, as React swaps one, or hands a
+        // ref made anew on each render. That is no blur, so it is asked
+        // after both.
+        queueMicrotask(() => {
+          if (holdsFocus(partElement(ctx, 'control'))) return;
+          ctx.batch(() => isFocused.set(false));
+        });
       };
     });
+    // No blur either: a stop, as when an element moves elsewhere.
+    ctx.effect(() => () => isFocused.set(false));
     /** Whether a multiple select's keys are the ones the value has. */
     const isHeld = (keys: unknown): boolean => {
       const current = props.value.get();

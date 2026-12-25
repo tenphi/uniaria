@@ -15,7 +15,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 
 import { useCommandPalette } from './command-palette';
 import { useDialog } from './dialog';
-import { useField } from './field';
+import { useField, useFieldState } from './field';
 import { useForm, useFormState } from './form';
 import { mergeProps } from './merge-props';
 import { OwnerProvider } from './owner';
@@ -355,6 +355,51 @@ it.each([
     expect(asked).toHaveLength(1);
   },
 );
+
+it('checks no field as it renders with a ref made anew', async () => {
+  const validate = vi.fn((value: unknown) =>
+    String(value).length < 5 ? 'Too short' : undefined,
+  );
+  function Contact() {
+    const field = useField({ name: 'contact', validate });
+    const own = useRef<HTMLElement | null>(null);
+    const value = useFieldState(field, (state) => state.value);
+    return (
+      <>
+        <label {...field.parts.label}>Contact {String(value ?? '')}</label>
+        <input
+          {...mergeProps(field.parts.control, {
+            ref: (element: HTMLElement | null) => {
+              own.current = element;
+            },
+          })}
+        />
+      </>
+    );
+  }
+  function Page() {
+    const team = useForm({ validationTrigger: 'blur' });
+    return (
+      <OwnerProvider owner={team}>
+        <form {...team.parts.root}>
+          <Contact />
+          <button type="submit">Send</button>
+        </form>
+      </OwnerProvider>
+    );
+  }
+  const container = mount(<Page />);
+  const input = await find<HTMLInputElement>(container, 'input');
+  await pointer.click(input);
+  for (const key of 'abc') await keyboard.press(key);
+  await expect
+    .poll(() => container.querySelector('label')?.textContent)
+    .toBe('Contact abc');
+  await settle();
+  expect(validate).not.toHaveBeenCalled();
+  await keyboard.press('Tab');
+  await expect.poll(() => input.getAttribute('aria-invalid')).toBe('true');
+});
 
 it('leaves the field a dialog gave its first focus when a second one opens over it', async () => {
   let opened!: Opened;

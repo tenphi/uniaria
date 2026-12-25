@@ -8,3 +8,5 @@
 - The same went for focus in DateField, TimeField, a list below its Autocomplete, a toast's button and a Splitter's handle. A few of them also pulled focus back as they returned.
 - A custom element with items, such as `<uni-listbox>`, lost the first click after it was moved. Now that click counts.
 - A field with `autofocus` in a Form never told its form that focus had left, so a check on blur didn't run.
+- DateField, TimeField and DatePicker put their old date back over one that was set while they were out of the page, and the new one was lost. Now they show the new one.
+- Two things a Form decides reached a field, but not its items: a read-only Form left the tags' remove buttons in a TagField, and an error it set gave Calendar's grid no `data-invalid`.

@@ -3,14 +3,17 @@
  * `<KeepAlive>` or React's `<Activity>`. A list may have thousands of items,
  * so it writes the ones that changed meanwhile, and no other.
  */
-import { pointer, releaseInput } from '@uniaria/testing/browser';
+import { keyboard, pointer, releaseInput } from '@uniaria/testing/browser';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import type { UniElement } from './define-element';
 import './autocomplete';
+import type { UniDateFieldElement } from './date-field';
+import './date-field';
 import './listbox';
 import './menu-list';
 import './tabs';
+import type { UniTagGroupElement } from './tag-group';
 import './tag-group';
 import './tree';
 
@@ -113,4 +116,72 @@ describe.each(LISTS)('a %s that is moved', (name, content) => {
     expect(page.contains(item)).toBe(true);
     expect(isDisabled()).toBe(false);
   });
+});
+
+// A hidden description that all items name, or one per item.
+describe.each([
+  [
+    'removable tag-group',
+    'tag-group',
+    `<div data-element="List" aria-label="Letters">${items('Tag')}</div>`,
+    (host: Element) => {
+      (host as UniTagGroupElement).allowsRemoving = true;
+    },
+  ],
+  [
+    'menu-list with shortcuts',
+    'menu-list',
+    items('Item').replaceAll('data-element', 'data-shortcut="F2" data-element'),
+    null,
+  ],
+] as const)('a %s that is moved', (_, name, content, prepare) => {
+  it('keeps the description of its items, and writes none', async () => {
+    const { page, item, move } = await render(name, content);
+    prepare?.(page.querySelector(`uni-${name}`)!);
+    item.focus();
+    // Told after a key press only.
+    await keyboard.press('ArrowDown');
+    const description = () => {
+      const id = item.getAttribute('aria-describedby');
+      return id && document.getElementById(id)?.textContent;
+    };
+    await expect.poll(description).toBeTruthy();
+    const text = description();
+    (document.activeElement as HTMLElement).blur();
+    await settle();
+    expect(await move()).toEqual([]);
+    expect(description()).toBe(text);
+  });
+});
+
+it('shows the date that was set while its field was out of the page', async () => {
+  const page = document.body.appendChild(document.createElement('div'));
+  page.innerHTML = `
+    <uni-date-field locale="de">
+      <div data-uni="date-field">
+        <span data-element="Label">Due</span>
+        <div data-element="Wrapper">
+          <input data-element="Segment" data-key="0" />
+          <input data-element="Segment" data-key="1" />
+          <input data-element="Segment" data-key="2" />
+        </div>
+      </div>
+    </uni-date-field>`;
+  const host = page.querySelector<UniDateFieldElement>('uni-date-field')!;
+  const shown = () =>
+    [...host.querySelectorAll('input')].map(({ value }) => value).join('.');
+  await settle();
+  host.value = '2026-04-05';
+  await expect.poll(shown).toBe('05.04.2026');
+  const changes: unknown[] = [];
+  host.addEventListener('valuechange', (event) =>
+    changes.push((event as CustomEvent).detail),
+  );
+  host.remove();
+  host.value = '2027-08-19';
+  page.append(host);
+  await settle();
+  expect(shown()).toBe('19.08.2027');
+  expect(host.value).toBe('2027-08-19');
+  expect(changes).toEqual([]);
 });

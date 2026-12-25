@@ -550,8 +550,8 @@ export const commandList = defineBehavior({
         reveal(opener);
       }
       descendant.hold(PLACE_DELAY);
-      ctx.invalidateItems();
     });
+    ctx.watchItems(pages.open);
 
     /**
      * Runs a command (Running a command) and keeps the highlight on it. A

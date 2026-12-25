@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { commands, userEvent } from 'vitest/browser';
 
+import './calendar';
 import './checkbox';
 import './checkbox-group';
 import './field';
@@ -11,6 +12,7 @@ import type { UniFormElement } from './form';
 import './radio';
 import './radio-group';
 import type { UniRadioGroupElement } from './radio-group';
+import './tag-field';
 import './text-field';
 
 afterEach(() => {
@@ -438,6 +440,46 @@ it('checks a field that had focus before its control was found, once it is left'
   await expect
     .poll(() => stateOf(container).fields.note?.errors)
     .toHaveLength(1);
+});
+
+it('shows on the items of a field what its form says', async () => {
+  const container = parse(`
+    <uni-form><form data-uni="form" novalidate>
+      <uni-tag-field name="people">
+        <div data-uni="tag-field">
+          <label data-element="Label">People</label>
+          <div data-element="TagList">
+            <span data-element="Tag" data-key="ada">ada
+              <button data-element="TagRemove" data-key="ada">×</button>
+            </span>
+          </div>
+          <input data-element="Input" />
+        </div>
+      </uni-tag-field>
+      <uni-calendar name="day">
+        <div data-uni="calendar" aria-label="Day">
+          <table data-element="Grid" data-key="0"></table>
+        </div>
+      </uni-calendar>
+    </form></uni-form>`);
+  document.body.append(container);
+  const form = formIn(container);
+  const tag = container.querySelector('[data-element="Tag"]')!;
+  const remove = container.querySelector<HTMLElement>(
+    '[data-element="TagRemove"]',
+  )!;
+  const grid = container.querySelector('[data-element="Grid"]')!;
+  form.instance.actions.setValue('people', ['ada']);
+  await expect.poll(() => tag.hasAttribute('data-removable')).toBe(true);
+  expect(remove.hidden).toBe(false);
+
+  form.isReadOnly = true;
+  await expect.poll(() => tag.hasAttribute('data-readonly')).toBe(true);
+  expect(tag.hasAttribute('data-removable')).toBe(false);
+  expect(remove.hidden).toBe(true);
+
+  form.instance.actions.setFieldErrors('day', ['Taken']);
+  await expect.poll(() => grid.hasAttribute('data-invalid')).toBe(true);
 });
 
 describe('a submit button outside the form', () => {

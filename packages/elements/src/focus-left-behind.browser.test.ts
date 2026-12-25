@@ -11,6 +11,8 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import './autocomplete';
 import './date-field';
+import './field';
+import './form';
 import './menu-list';
 import './splitter';
 import './time-field';
@@ -164,6 +166,33 @@ it("shows a toast's button as focused only while it is", async () => {
   await expect.poll(() => element.hasAttribute('data-focused')).toBe(true);
   await takeOutAndBack(host);
   expect(element.hasAttribute('data-focused')).toBe(false);
+});
+
+it('checks no field that moves away with focus in it', async () => {
+  const container = document.body.appendChild(document.createElement('div'));
+  container.innerHTML = `
+    <uni-form><form data-uni="form" novalidate>
+      <uni-field required>
+        <label data-element="Label">Note</label>
+        <input data-element="Control" name="note" />
+      </uni-field>
+      <div id="target"></div>
+    </form></uni-form>`;
+  const note = () =>
+    container.querySelector('uni-form')!.instance.getState().fields.note;
+  const field = container.querySelector('uni-field')!;
+  const input = field.querySelector('input')!;
+  await expect.poll(note).toBeDefined();
+  input.focus();
+  isHeldBack = true;
+  container.querySelector('#target')!.append(field);
+  isHeldBack = false;
+  await settle();
+  expect(note()?.errors).toEqual([]);
+  // Left there, it is checked.
+  input.focus();
+  input.blur();
+  await expect.poll(() => note()?.errors).toHaveLength(1);
 });
 
 const items = (tag: string, part: string, parts = '') => `

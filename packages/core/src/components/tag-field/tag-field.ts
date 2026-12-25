@@ -1833,6 +1833,8 @@ export const tagField = defineBehavior({
 
     // Each change a tag shows names its keys: its text, its lock, its error.
     ctx.watchItems(tags);
+    // A form can lock the field too.
+    ctx.watchItems(isReadOnly);
     ctx.watch(tags, (next) => ctx.emit('tagsChange', next));
     ctx.watchItems(() =>
       tags()

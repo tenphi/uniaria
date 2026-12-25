@@ -880,6 +880,7 @@ export const calendar = defineBehavior({
       today,
       isDisabled,
       isReadOnly,
+      field.isInvalid,
       hasHeading.get,
       headed.get,
       named.get,

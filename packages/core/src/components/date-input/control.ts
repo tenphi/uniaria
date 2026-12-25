@@ -790,6 +790,7 @@ export function setupSegments(
   };
 
   const onLeft = createLeave(ctx);
+  const adopted = new WeakSet<Element>();
   ctx.itemEffect('segment', (key, raw) => {
     const element = raw as HTMLInputElement;
     const index = indexOf(key);
@@ -805,7 +806,12 @@ export function setupSegments(
     if (!element.hasAttribute('data-type')) {
       inherited.set(localeOf(element) ?? 'en-US');
     }
-    if (element.value !== element.defaultValue) adopt(index);
+    // Once: later the text there is the field's own, and may be an old one,
+    // when the date was set while the field was out of the page.
+    if (!adopted.has(element)) {
+      adopted.add(element);
+      if (element.value !== element.defaultValue) adopt(index);
+    }
     // React's own `beforeinput` isn't the browser's. Leaving is heard here
     // too, before the box hears that focus left it: a form then checks the
     // date as it is at the end.
