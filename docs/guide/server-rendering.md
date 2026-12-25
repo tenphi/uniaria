@@ -100,15 +100,20 @@ the next one asks. So fields that share one state object (`setForm({ ...form, na
 all keep what a person did. All of it happens as the page hydrates: a press on Submit
 right after sends every value.
 
-Two things to know when you control the values:
+Three things to know when you control the values:
 
 - **Set the state in the callback itself.** If you set it later (after a request, in a
   timer or in `startTransition`), or keep it in a store outside React, give it a
   function. Otherwise each field writes over the last one's change:
-  `setForm((form) => ({ ...form, name }))`.
+  `setForm((form) => ({ ...form, name }))`. The same goes for a value that an effect
+  copies into the state object: the next field asks before the effect has run.
 - **Keep a field in the same place in the tree.** If one field's answer moves another
   one to a new parent, key or branch, React and Vue make that field anew, and its early
   text is lost.
+- **In Vue, let UniAria hold a native control's value.** Vue writes a `:value`, and a
+  `v-model` on a checkbox or a `<select>`, over what a person did, before a
+  [Field](../components/field.mdx) sees it. Give the value to `useField()` instead
+  (`value` and `onValueChange`). A `v-model` on a text input keeps the text.
 
 A native control in a Field counts only if Field can tell that the server rendered it:
 by the `id` it gives the control or its label. If the control has an `id` of your own,
@@ -120,6 +125,11 @@ default instead, without a callback. In a Form, so does one picked in a controll
 group without a default: its owner isn't asked. Custom elements do the same with
 text, and with ticks in a group without a default: what a control holds when its
 element upgrades is its starting state.
+
+**A default in a React Form** is in the server's HTML only if the form has it. Put it
+in the form's `defaultValues`: one on the field itself (`defaultValue`,
+`defaultSelected`) shows once the page hydrates. A native control in a Field shows its
+value then too, unless you write it on the control yourself.
 
 **After the Back button** the browser may load the page again and put back what a
 person had entered. Chromium does that a few milliseconds after `DOMContentLoaded`,
