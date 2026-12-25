@@ -193,7 +193,38 @@ it('nextTabStop follows two slots, and the order a script assigned', () => {
   slot.assign(...[...manual.children].reverse());
   const shown = slot.assignedElements().map(({ id }) => id);
   expect(walk(false)).toEqual(shown);
+  // As on screen, on purpose: Chromium's own Tab follows the markup here.
   expect(walk(true)).toEqual([...shown].reverse());
+});
+
+it('nextTabStop goes on past a link and a form that has a field named host', () => {
+  const root = render(`
+    <a id="l" href="https://example.com/"><b>Icon</b></a>
+    <form id="f"><label><input id="p" name="port" /></label>
+      <label><input id="h" name="host" /></label></form>
+    <a><b>No link</b></a><button id="z"></button>`);
+  const order = ['l', 'p', 'h', 'z'];
+  for (const isBackward of [false, true]) {
+    const expected = isBackward ? [...order].reverse() : order;
+    const seen: (string | undefined)[] = [];
+    let from: Element | null = null;
+    for (let step = 0; step < 5; step++) {
+      from = nextTabStop(root, from, { isBackward, isWrapping: true });
+      seen.push(from?.id);
+    }
+    expect(seen).toEqual([...expected, expected[0]]);
+  }
+});
+
+it('nextTabStop takes radios of one name in two forms as two groups', () => {
+  const root = render(`
+    <form><input type="radio" name="x" id="a" /></form><button id="m"></button>
+    <form><input type="radio" name="x" id="b" /></form>`);
+  const [a, b] = ['#a', '#b'].map((id) => root.querySelector(id)!);
+  expect(nextTabStop(root, b!, { isWrapping: true })?.id).toBe('a');
+  expect(
+    nextTabStop(root, a!, { isBackward: true, isWrapping: true })?.id,
+  ).toBe('b');
 });
 
 describe('holdsFocus', () => {

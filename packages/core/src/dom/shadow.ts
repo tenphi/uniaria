@@ -25,7 +25,9 @@ export function deepestActive(from: Element | null): Element | null {
  */
 export const parentAcross = (node: Node): Node | null =>
   (node as Partial<Element>).assignedSlot ??
-  node.parentNode ??
+  // Not `node.parentNode`: a form has its fields by name in place of its own
+  // properties, and one named so would send a walk up back down for ever.
+  (Reflect.get(Node.prototype, 'parentNode', node) as Node | null) ??
   (node as Partial<ShadowRoot>).host ??
   null;
 
@@ -53,12 +55,31 @@ export function rootsAround(node: Node): Node[] {
   return roots;
 }
 
-/** The first or last child as the page is drawn. */
-function childAcross(element: Element, isLast: boolean): Element | null {
+/**
+ * The first or last child as the page is drawn. With `tabindex="-1"` on a
+ * host or a slot, Tab passes over what is in it too.
+ */
+function childAcross(
+  element: Element,
+  isLast: boolean,
+  root: Element,
+): Element | null {
   if (element.hasAttribute('inert')) return null;
-  if (element.localName === 'slot') {
-    const shown = (element as HTMLSlotElement).assignedElements();
-    if (shown.length > 0) return shown.at(isLast ? -1 : 0)!;
+  const isSlot = element.localName === 'slot';
+  if (
+    element !== root &&
+    (isSlot || element.shadowRoot) &&
+    element.getAttribute('tabindex') === '-1'
+  ) {
+    return null;
+  }
+  if (isSlot) {
+    const shown = (element as HTMLSlotElement)
+      .assignedElements()
+      .at(isLast ? -1 : 0);
+    // A slot of a closed root isn't told to what it shows: from there the
+    // walk would find no way back, so it doesn't go in.
+    if (shown) return shown.assignedSlot && shown;
   }
   const box = element.shadowRoot ?? element;
   return isLast ? box.lastElementChild : box.firstElementChild;
@@ -70,7 +91,10 @@ const beside = (element: Element, isBackward: boolean) =>
 function siblingAcross(element: Element, isBackward: boolean): Element | null {
   const slot = element.assignedSlot;
   // A slot shows its elements in their own order, unless a script assigned
-  // them. Asking for the whole list at each step would cost its square.
+  // them: then Tab follows the order on screen, on purpose, where Chromium
+  // itself follows the markup. Asking for the whole list at each step would
+  // cost its square. Many named slots still do, as each step looks past the
+  // elements of the others (1,000 of them: 25 ms).
   if (slot && (slot.getRootNode() as ShadowRoot).slotAssignment === 'manual') {
     const shown = slot.assignedElements();
     return shown[shown.indexOf(element) + (isBackward ? -1 : 1)] ?? null;
@@ -94,12 +118,15 @@ export function stepAcross(
 ): Element | null {
   const deepest = (element: Element | null) => {
     let last = element;
-    for (let next = last; next; next = childAcross(next, true)) last = next;
+    for (let next = last; next; next = childAcross(next, true, root)) {
+      last = next;
+    }
     return last;
   };
-  if (isBackward && from === root) return deepest(childAcross(root, true));
+  if (isBackward && from === root)
+    return deepest(childAcross(root, true, root));
   if (!isBackward) {
-    const child = childAcross(from, false);
+    const child = childAcross(from, false, root);
     if (child) return child;
   }
   let current: Element | null = from;
@@ -107,8 +134,10 @@ export function stepAcross(
     const sibling = siblingAcross(current, isBackward);
     if (sibling) return isBackward ? deepest(sibling) : sibling;
     const parent: Node | null = parentAcross(current);
-    current = ((parent as Partial<ShadowRoot> | null)?.host ??
-      parent) as Element | null;
+    // Links have a `host` too, and so has a form with a field of that name.
+    current = (
+      parent?.nodeType === 11 ? (parent as ShadowRoot).host : parent
+    ) as Element | null;
     if (isBackward) return current === root ? null : current;
   }
   return null;

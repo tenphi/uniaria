@@ -266,7 +266,9 @@ Aria's `useToolbar` does with its own), the cancelable restore event (§5.22-23)
 waiting for CSS transitions before restoring in virtual modality (§5.25).
 Shadow DOM (§5.49, #602, #610): a scope sees focus across open shadow
 roots and slots, and Tab visits what they hold (`dom/shadow.ts`,
-`nextTabStop()`). The top-layer exception (§5.11) is persistent
+`nextTabStop()`). It stops where the browser's own Tab does, which
+`packages/elements/src/tab-order.browser.test.ts` compares; the exceptions
+are listed there and in `siblingAcross()`. The top-layer exception (§5.11) is persistent
 layers (below). Focus-within doesn't
 watch for a focused control becoming disabled in Firefox (§4.7).
 

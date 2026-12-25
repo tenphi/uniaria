@@ -355,7 +355,7 @@ function activate(element: HTMLElement, options: FocusScopeOptions) {
     }
     const next = nextTabStop(body, origin, {
       isBackward,
-      accept: (element) => !isOwn(element),
+      accept: (element) => !isOwn(element) && !containsDeep(origin, element),
     });
     event.preventDefault();
     if (next) focus(next, true);
@@ -454,7 +454,8 @@ export function tabFrom(
   return nextTabStop(container ?? element.ownerDocument.body, element, {
     isBackward,
     isWrapping: container !== null,
-    accept: (candidate) => !containsDeep(popup, candidate),
+    accept: (candidate) =>
+      !containsDeep(popup, candidate) && !containsDeep(element, candidate),
   });
 }
 

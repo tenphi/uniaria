@@ -29,13 +29,14 @@ import { deepActiveElement, stepAcross } from './shadow';
 import type { InteractionContext } from './types';
 
 const FOCUSABLE = [
-  'input:not([disabled]):not([type=hidden])',
-  'select:not([disabled])',
-  'textarea:not([disabled])',
-  'button:not([disabled])',
+  'input:not([type=hidden])',
+  'select',
+  'textarea',
+  'button',
   'a[href]',
   'area[href]',
-  'summary',
+  // Only as the label of its `<details>`: any other one is plain text.
+  'details > summary:first-of-type',
   'iframe',
   'object',
   'embed',
@@ -44,17 +45,16 @@ const FOCUSABLE = [
   '[contenteditable]:not([contenteditable^="false"])',
 ];
 
-const FOCUSABLE_SELECTOR = [
-  ...FOCUSABLE.map((selector) => `${selector}:not([hidden])`),
-  '[tabindex]:not([disabled]):not([hidden])',
-].join(',');
-
-const TABBABLE_SELECTOR = [
-  ...FOCUSABLE,
-  '[tabindex]:not([tabindex="-1"]):not([disabled])',
-]
-  .map((selector) => `${selector}:not([hidden]):not([tabindex="-1"])`)
+// `:disabled` is also a control in a disabled `<fieldset>`; the attribute, a
+// custom element that is no form control.
+const FOCUSABLE_SELECTOR = [...FOCUSABLE, '[tabindex]:not([disabled])']
+  .map((selector) => `${selector}:not(:disabled):not([hidden])`)
   .join(',');
+
+const TABBABLE_SELECTOR = FOCUSABLE_SELECTOR.replaceAll(
+  ':not([hidden])',
+  ':not([hidden]):not([tabindex="-1"])',
+);
 
 export interface FocusableOptions {
   /** Only elements Tab reaches. */
@@ -130,7 +130,9 @@ function radiosInGroup(radio: HTMLInputElement): HTMLInputElement[] {
   if (!form) {
     const selector = `input[type="radio"][name="${CSS.escape(radio.name)}"]`;
     return [
-      ...radio.ownerDocument.querySelectorAll<HTMLInputElement>(selector),
+      ...(
+        radio.getRootNode() as Document | ShadowRoot
+      ).querySelectorAll<HTMLInputElement>(selector),
     ].filter((other) => !other.form);
   }
   // One radio comes back as the element itself, several as a RadioNodeList.
@@ -239,13 +241,15 @@ export function nextTabStop(
   const matches = options.isTabbable === false ? isFocusable : isTabbable;
   const isStop = (element: Element) => {
     if (accept && !accept(element)) return false;
-    if (isRadio(element)) {
-      const isOn = radiosInGroup(element).some((radio) => radio.checked)
-        ? element.checked
-        : !(isRadio(from) && from.name === element.name);
-      if (!isOn) return false;
-    }
-    return true;
+    // It hands focus to what is in it, which the walk visits itself.
+    if (element.shadowRoot?.delegatesFocus) return false;
+    if (matches === isFocusable || !isRadio(element)) return true;
+    // The group, not the name: another form or root can have one of that name.
+    const group = radiosInGroup(element);
+    // A checked radio that Tab can't reach leaves the group to the others.
+    return group.some((radio) => radio.checked && matches(radio))
+      ? element.checked
+      : !group.includes(from as HTMLInputElement);
   };
   const search = (start: Element): Element | null => {
     let current = stepAcross(root, start, isBackward);
