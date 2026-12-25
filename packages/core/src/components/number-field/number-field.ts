@@ -120,17 +120,26 @@ export const numberField = defineBehavior({
   },
   setup(ctx) {
     const { props } = ctx;
-    // The field's own, or its form's, once Field is composed below. The
-    // input takes them as getters, since these read Field's.
-    const formed: {
-      field?: {
-        isDisabled(): boolean;
-        isReadOnly(): boolean;
-        isRendered(part: 'label'): boolean;
-      };
-    } = {};
-    const isDisabled = () => formed.field?.isDisabled() ?? props.isDisabled();
-    const isReadOnly = () => formed.field?.isReadOnly() ?? props.isReadOnly();
+    // Field comes before the number, so its form has it by the time a number
+    // from before the start is committed (#623).
+
+    // Hover, focus and typing on the input (Tooltip spec, Resolved
+    // questions 2): a key closes the tooltip.
+    // An input scrolls its text, so an overflow tooltip never opens (items
+    // spec, The trigger's text).
+    const tooltip = linkTooltip(ctx, {
+      hover: 'input',
+      focus: 'input',
+      textFallback: null,
+    });
+    const labelling = labelControl(ctx, {
+      control: 'input',
+      controlId: props.inputId,
+      labelledBy: () => [tooltip.labelledBy()],
+      describedBy: () => [tooltip.describedBy()],
+    });
+    // The field's own, or its form's.
+    const { isDisabled, isReadOnly } = labelling.api;
 
     /**
      * Writes a value about to be reported to the hidden input, since the
@@ -179,7 +188,7 @@ export const numberField = defineBehavior({
           },
           get labelledBy() {
             return references(
-              formed.field?.isRendered('label') ? ctx.ids.label : undefined,
+              labelling.api.isRendered('label') ? ctx.ids.label : undefined,
               props.labelledBy(),
             );
           },
@@ -190,22 +199,6 @@ export const numberField = defineBehavior({
       { parts: { root: 'wrapper' } },
     );
 
-    // Hover, focus and typing on the input (Tooltip spec, Resolved
-    // questions 2): a key closes the tooltip.
-    // An input scrolls its text, so an overflow tooltip never opens (items
-    // spec, The trigger's text).
-    const tooltip = linkTooltip(ctx, {
-      hover: 'input',
-      focus: 'input',
-      textFallback: null,
-    });
-    const labelling = labelControl(ctx, {
-      control: 'input',
-      controlId: props.inputId,
-      labelledBy: () => [tooltip.labelledBy()],
-      describedBy: () => [tooltip.describedBy()],
-    });
-    formed.field = labelling.api;
     input.api.ownedBy(() => labelling.api.hasOwner());
     // In a form, the form holds the value (Form spec, Field binds), and
     // checks the range and step as the field steps.

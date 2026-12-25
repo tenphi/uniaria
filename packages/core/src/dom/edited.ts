@@ -30,6 +30,29 @@ export function isEdited(
   return value !== untouched.value && value !== cleanedDefaultOf(control);
 }
 
+/** Whether a person picked this radio in the page the server rendered. */
+export const isPickedEarly = (radio: HTMLInputElement): boolean =>
+  radio.checked && !radio.defaultChecked;
+
+/**
+ * The radio of `input`'s native group that a person picked there. Read before
+ * `input` is written as checked, which makes the browser uncheck it.
+ */
+export function pickedBeside(
+  input: HTMLInputElement,
+  around: ParentNode = input.getRootNode() as Document | ShadowRoot,
+): HTMLInputElement | undefined {
+  if (input.name === '') return undefined;
+  return Array.from(
+    around.querySelectorAll<HTMLInputElement>('input[type="radio"]'),
+  ).find(
+    (radio) =>
+      isPickedEarly(radio) &&
+      radio.name === input.name &&
+      radio.form === input.form,
+  );
+}
+
 /** What the control holds after a reset: its default, as the browser cleans it. */
 export function cleanedDefaultOf(
   control: HTMLInputElement | HTMLTextAreaElement,

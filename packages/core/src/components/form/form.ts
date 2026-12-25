@@ -1077,7 +1077,7 @@ export const form = defineBehavior({
       });
     };
 
-    const blurred = (key: string) => {
+    const blurred = (key: string, cause: CheckCause = 'blur') => {
       const record = records.get(key);
       const registration = record && ownerOf(record);
       if (!record || !registration) return;
@@ -1088,7 +1088,7 @@ export const form = defineBehavior({
         }
         if (triggerOf(registration) !== 'blur' && !record.isShort) return;
         if (isSubmitPressed) heldBlurs.add(key);
-        else void check(record, 'blur');
+        else void check(record, cause);
       });
     };
 

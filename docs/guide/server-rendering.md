@@ -81,8 +81,7 @@ page looks right from the first paint after hydration.
 A page from the server can be used before its scripts load. In React and Vue,
 UniAria keeps what a person did in a native control by then, and calls your
 change callback once, as if they had done it after hydration. In a
-[Form](../components/form.mdx), the form takes the value, and some fields don't call
-their own callback for it. This covers:
+[Form](../components/form.mdx), the form takes the value too. This covers:
 
 - text typed into a text field, a number field, a combo box, a tag field or a
   command list;
@@ -91,7 +90,8 @@ their own callback for it. This covers:
 - what a person picked or typed in a native control in a [Field](../components/field.mdx).
 
 If focus has already left a number field, a combo box or a tag field, its text
-is committed right away, as on blur. A controlled value asks your component as
+is committed right away, as on blur. A Form checks a field that focus has left, too,
+if it checks on blur. A controlled value asks your component as
 usual, so you can still refuse the change. A checkbox group gets all ticks in one
 change.
 

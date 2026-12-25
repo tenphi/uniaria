@@ -647,7 +647,10 @@ record's already.
 A value the field's control already holds when it binds, different from the
 control's own default (text typed before the element upgraded, a value the
 browser restored going back in history), counts as the user's change: the
-form takes it, and the name is dirty. So does a value the user gave the
+form takes it, and the name is dirty. In the server's HTML the field takes
+such a value itself as it starts, and the form gets it with that: the field
+reports it once, as outside a form (#623). A field that focus has left by then
+is checked as on a blur, in silence. So does a value the user gave the
 field before it found its form, different from the field's default; the
 default the field itself wrote into its control doesn't count. Only the
 field's first bind takes what the control holds: after that the value lives
