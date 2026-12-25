@@ -138,7 +138,12 @@ export const rating = defineBehavior({
     const { isReadOnly, isDisabled } = field;
     /** Whether a person can't change it: its radios are disabled too. */
     const isFixed = () => isDisabled() || isReadOnly();
-    const focusWithin = createFocusWithin(ctx, { part: 'root', isDisabled });
+    // Read-only, its radios are disabled too, and hold no focus: Firefox tells
+    // nothing of it.
+    const focusWithin = createFocusWithin(ctx, {
+      part: 'root',
+      isDisabled: isFixed,
+    });
     ctx.watch(focusWithin.isFocusWithin, (isFocusWithin) => {
       // React runs no blur handler for a radio that it disables or removes.
       if (!isFocusWithin) focusedKey.set(null);

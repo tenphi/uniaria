@@ -227,28 +227,44 @@ describe('the tab stop', () => {
     expect(stops()).toEqual(['1', '2', '3', '4', '5']);
   });
 
-  it('is every star again once the one in focus is none, told or not', async () => {
-    // Firefox and WebKit tell nothing of a radio that gets hidden.
+  /** Firefox tells nothing of a radio in focus that gets hidden or disabled. */
+  const untold = async (change: () => void) => {
     const swallow = (event: Event) => event.stopImmediatePropagation();
+    for (const type of ['blur', 'focusout']) {
+      window.addEventListener(type, swallow, true);
+    }
+    change();
+    await wait(50);
+    for (const type of ['blur', 'focusout']) {
+      window.removeEventListener(type, swallow, true);
+    }
+  };
+
+  it('is every star again once the one in focus is none', async () => {
     document.body.innerHTML = markup();
     await wait();
     radios()[4]!.focus();
     await wait();
     expect(stops()).toEqual(['5']);
-    for (const type of ['blur', 'focusout']) {
-      window.addEventListener(type, swallow, true);
-    }
-    try {
-      hostOf().maxValue = 3;
-      await wait(50);
-      expect(stops().slice(0, 3)).toEqual(['1', '2', '3']);
-      expect(document.querySelector('[data-focused]')).toBeNull();
-    } finally {
-      for (const type of ['blur', 'focusout']) {
-        window.removeEventListener(type, swallow, true);
-      }
-    }
+    await untold(() => (hostOf().maxValue = 3));
+    expect(stops().slice(0, 3)).toEqual(['1', '2', '3']);
+    expect(document.querySelector('[data-focused]')).toBeNull();
   });
+
+  it.each(['isReadOnly', 'isDisabled'] as const)(
+    'no star has the focus once %s is set',
+    async (name) => {
+      document.body.innerHTML = markup();
+      await wait();
+      radios()[1]!.focus();
+      await wait();
+      await untold(() => (hostOf()[name] = true));
+      for (const mark of ['data-focused', 'data-focus-within']) {
+        expect(document.querySelector(`[${mark}]`)).toBeNull();
+      }
+      expect(hostOf().instance.getState().isFocusWithin).toBe(false);
+    },
+  );
 });
 
 describe('an agent', () => {

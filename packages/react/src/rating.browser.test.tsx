@@ -3,15 +3,18 @@
  * the stars are lit and each radio lies over its star.
  */
 
+import { pointer, releaseInput } from '@uniaria/testing/browser';
 import { act, startTransition, useState } from 'react';
 import { createRoot, hydrateRoot } from 'react-dom/client';
 import { renderToString } from 'react-dom/server';
-import { expect, it, vi } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 
 import { mergeProps } from './merge-props';
 import { useRating } from './rating';
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+
+afterEach(releaseInput);
 
 function Stars({ zIndex }: { zIndex?: number }) {
   const rating = useRating({ defaultValue: 2.5, step: 0.5 });
@@ -63,6 +66,8 @@ it('has the stars lit and the radios over them in the server HTML', async () => 
     expect(inputs[3]!.style.opacity).toBe('0');
   };
   isLaid();
+  // An earlier test's mouse may rest on a star, and would preview it (#505).
+  await pointer.moveOutside(host);
   let root: ReturnType<typeof hydrateRoot>;
   await act(async () => {
     root = hydrateRoot(host, <Stars />);

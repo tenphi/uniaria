@@ -3,7 +3,8 @@
  * the stars are lit and each radio lies over its star.
  */
 
-import { expect, it, vi } from 'vitest';
+import { pointer, releaseInput } from '@uniaria/testing/browser';
+import { afterEach, expect, it, vi } from 'vitest';
 import {
   createApp,
   createSSRApp,
@@ -15,6 +16,8 @@ import {
 import { renderToString } from 'vue/server-renderer';
 
 import { useRating, useRatingState } from './rating';
+
+afterEach(releaseInput);
 
 const Stars = defineComponent(() => {
   const rating = useRating({ defaultValue: 2.5, step: 0.5 });
@@ -62,6 +65,8 @@ it('has the stars lit and the radios over them in the server HTML', async () => 
     expect(inputs[3]!.style.opacity).toBe('0');
   };
   isLaid();
+  // An earlier test's mouse may rest on a star, and would preview it (#505).
+  await pointer.moveOutside(host);
   const app = createSSRApp(Stars);
   app.mount(host);
   isLaid();
