@@ -295,7 +295,9 @@ export function followRestored<Held>(
   elementEffect(ctx, element, (control) => {
     const view = control.ownerDocument.defaultView;
     const followers = view && followersOf(view);
-    if (!followers) return;
+    // Out of the page while the others were read, and back with what it held.
+    const wasAway = !followers && seen !== undefined && noted === control;
+    if (!view || (!followers && !wasAway)) return;
     const shared = sharedOf(view);
     if (noted !== control) written = seen = undefined;
     noted = control;
@@ -314,6 +316,7 @@ export function followRestored<Held>(
         following = undefined;
         if (!seen) return;
         const now = seen.held;
+        seen = undefined;
         if (JSON.stringify(value()) !== before || touched.some(owns)) {
           ctx.batch(write);
           return;
@@ -328,6 +331,7 @@ export function followRestored<Held>(
         });
       },
     };
+    if (!followers) return attempt(() => follower.read([]));
     // Once the binder has written the value.
     ctx.afterFlush(() => attempt(follower.note));
     // And once its form, which starts later in React, holds the value too.
