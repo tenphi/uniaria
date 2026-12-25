@@ -31,6 +31,9 @@ type MountedField = Mounted<TextFieldProps, TextFieldState>;
 
 const PHASE = { phase: 3 } as const;
 
+/** A consumer that answers later hears every text that was shown (#604). */
+const LATE = { phase: 69 } as const;
+
 /** The catch-up with UI SDK (owner, 2026-12-08, #362). */
 const CATCH_UP = { phase: 24 } as const;
 
@@ -410,6 +413,93 @@ export const textFieldConformance = defineConformance<
         expect(mounted.state().value).toBe('ab');
       },
       PHASE,
+    );
+
+    for (const isLeftFirst of [false, true]) {
+      scenario(
+        `controlled: a character typed again before the consumer answered is reported, and stays, ${
+          isLeftFirst ? 'left before the answers' : 'left after them'
+        }`,
+        async ({ mount, keyboard }) => {
+          const mounted = await mount({
+            template: email(),
+            props: { value: 'ab' },
+            events: EVENTS,
+          });
+          const input = inputOf(mounted);
+          input.focus();
+          await keyboard.press('End');
+          mounted.clearEvents();
+          await keyboard.press('Backspace');
+          await typeText(keyboard, 'b');
+          expect(input.value).toBe('ab');
+          expect(changes(mounted)).toEqual(['a', 'ab']);
+
+          if (isLeftFirst) await keyboard.press('Tab');
+          await mounted.setProps({ value: 'a' });
+          if (!isLeftFirst) expect(input.value).toBe('ab');
+          await mounted.setProps({ value: 'ab' });
+          if (!isLeftFirst) await keyboard.press('Tab');
+          await expect.poll(() => input.value).toBe('ab');
+          expect(mounted.state().value).toBe('ab');
+          expect(changes(mounted)).toEqual(['a', 'ab']);
+        },
+        LATE,
+      );
+    }
+
+    scenario(
+      'controlled: a consumer that refuses a text hears the one it holds once that is typed back',
+      async ({ mount, keyboard }) => {
+        const mounted = await mount({
+          template: email(),
+          props: { value: 'ab' },
+          events: EVENTS,
+        });
+        const input = inputOf(mounted);
+        input.focus();
+        await keyboard.press('End');
+        mounted.clearEvents();
+        await typeText(keyboard, 'c');
+        await keyboard.press('Backspace');
+        expect(changes(mounted)).toEqual(['abc', 'ab']);
+        await keyboard.press('Tab');
+        await expect.poll(() => input.value).toBe('ab');
+        expect(mounted.state().value).toBe('ab');
+        expect(changes(mounted)).toEqual(['abc', 'ab']);
+      },
+      LATE,
+    );
+
+    scenario(
+      'controlled: a consumer that answers at once hears each text once',
+      async ({ mount, keyboard }) => {
+        const holder: { mounted?: MountedField } = {};
+        const mounted = await mount({
+          template: email(),
+          props: {
+            value: 'ab',
+            onValueChange: (value) => {
+              void holder.mounted?.setProps({ value });
+            },
+          },
+          events: EVENTS,
+        });
+        holder.mounted = mounted;
+        const input = inputOf(mounted);
+        input.focus();
+        await keyboard.press('End');
+        mounted.clearEvents();
+        for (const key of ['Backspace', 'b', 'c', 'Backspace']) {
+          await keyboard.press(key);
+          await expect
+            .poll(() => mounted.state().value)
+            .toBe(changes(mounted).at(-1));
+        }
+        expect(changes(mounted)).toEqual(['a', 'ab', 'abc', 'ab']);
+        expect(input.value).toBe('ab');
+      },
+      LATE,
     );
 
     scenario(
