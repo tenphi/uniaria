@@ -396,6 +396,52 @@ export const ratingConformance = defineConformance<RatingProps, RatingState>(
       );
 
       scenario(
+        'a mouse released over a star it was not pressed on does nothing',
+        async ({ mount, pointer }) => {
+          const mounted = await mount({
+            template: page(h('input', { id: 'before' }), stars()),
+            props: { defaultValue: 1 },
+            events: EVENTS,
+          });
+          // Text selected in the field, and let go over the stars.
+          await pointer.down(mounted.container.querySelector('#before')!);
+          await pointer.move(radio(mounted, 3));
+          await pointer.up();
+          expect(focused()).toBe('before');
+          // From one star to another.
+          await pointer.down(radio(mounted, 2));
+          await pointer.move(radio(mounted, 4));
+          await pointer.up();
+          expect(focused()).not.toBe('4');
+          expect(changes(mounted)).toEqual([]);
+          expect(checked(mounted)).toEqual(['1']);
+        },
+        PHASE,
+      );
+
+      scenario(
+        "something of the page's over the stars takes the press",
+        async ({ mount, pointer }) => {
+          const mounted = await mount({
+            template: page(
+              h(
+                'style',
+                null,
+                `.header { position: sticky; top: 0; z-index: 1; height: 60px }
+                 .under { margin-top: -60px }`,
+              ),
+              h('div', { class: 'header' }),
+              h('div', { class: 'under' }, stars()),
+            ),
+            events: EVENTS,
+          });
+          await pointer.click(radio(mounted, 3));
+          expect(changes(mounted)).toEqual([]);
+        },
+        PHASE,
+      );
+
+      scenario(
         'a tap picks a star, and previews nothing',
         async ({ mount, touch }) => {
           const mounted = await mount({
@@ -621,11 +667,63 @@ export const ratingConformance = defineConformance<RatingProps, RatingState>(
           await keyboard.press('Backspace');
           expect(changes(mounted)).toEqual([null]);
           expect(checked(mounted)).toEqual(['3']);
-          await new Promise((resolve) => setTimeout(resolve, 100));
-          // The app empties it for a reason of its own.
+          // Another rating from the app: the request is over, and the app
+          // empties it later for a reason of its own.
+          await mounted.setProps({ value: 2 });
           await mounted.setProps({ value: null });
           await new Promise((resolve) => setTimeout(resolve, 300));
           expect(await heard()).toEqual([]);
+        },
+        PHASE,
+      );
+
+      scenario(
+        'a consumer that takes the change later: it is announced then',
+        async ({ mount, keyboard, listen }) => {
+          const mounted = await mount({
+            template: page(stars()),
+            props: { value: 3 },
+            events: EVENTS,
+          });
+          const heard = await listen();
+          radio(mounted, 3).focus();
+          await keyboard.press('Backspace');
+          expect(changes(mounted)).toEqual([null]);
+          // It saves first.
+          await new Promise((resolve) => setTimeout(resolve, 100));
+          expect(await heard()).toEqual([]);
+          await mounted.setProps({ value: null });
+          await expect.poll(heard).toEqual(['polite: No rating']);
+        },
+        PHASE,
+      );
+
+      scenario(
+        'Tab leaves the stars after the rating is gone too',
+        async ({ mount, keyboard }) => {
+          const mounted = await mount({
+            template: page(
+              h('input', { id: 'before' }),
+              stars(),
+              h('input', { id: 'after' }),
+            ),
+            events: EVENTS,
+          });
+          for (const [isBackward, next] of [
+            [false, 'after'],
+            [true, 'before'],
+          ] as const) {
+            mounted.container.querySelector<HTMLElement>('#before')!.focus();
+            await keyboard.press('Tab');
+            expect(focused()).toBe('1');
+            await keyboard.press('ArrowRight');
+            await keyboard.press('ArrowRight');
+            await keyboard.press('Backspace');
+            expect(focused()).toBe('3');
+            expect(checked(mounted)).toEqual([]);
+            await keyboard.tab({ isBackward });
+            expect(focused()).toBe(next);
+          }
         },
         PHASE,
       );
@@ -684,6 +782,26 @@ export const ratingConformance = defineConformance<RatingProps, RatingState>(
           mounted.container.querySelector<HTMLElement>('#before')!.focus();
           await keyboard.press('Tab');
           expect(focused()).toBe('after');
+        },
+        PHASE,
+      );
+
+      scenario(
+        'read-only once it is rated: no star keeps the look of the focus',
+        async ({ mount }) => {
+          const mounted = await mount({
+            template: page(stars(), h('input', { id: 'after' })),
+            props: { value: 3 },
+          });
+          radio(mounted, 3).focus();
+          expect(starsWith(mounted, 'data-focused')).toEqual([3]);
+          await mounted.setProps({ isReadOnly: true });
+          mounted.container.querySelector<HTMLElement>('#after')!.focus();
+          await expect
+            .poll(() => starsWith(mounted, 'data-focused'))
+            .toEqual([]);
+          await mounted.setProps({ isReadOnly: false });
+          expect(starsWith(mounted, 'data-focused')).toEqual([]);
         },
         PHASE,
       );
