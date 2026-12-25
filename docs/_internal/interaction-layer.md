@@ -33,7 +33,7 @@ the items marked for a real device or screen reader stay open.
 | 6. Interact outside     | Built                                                  | `dom/interact-outside.ts`, layer tests                                                                  |
 | 7. Dismissable layers   | Built, with blocked presses and persistent layers      | `dom/layers.ts`, `dom/persistent-layer.ts`; Dialog and Popover conformance                              |
 | 8. Scroll lock          | Built; iOS unverified on a device                      | `dom/scroll-lock.ts`, its tests                                                                         |
-| 9. aria-hidden outside  | Built, except shadow DOM                               | `dom/hide-outside.ts`, `hide-outside.browser.test.ts`                                                   |
+| 9. aria-hidden outside  | Built                                                  | `dom/hide-outside.ts`, `hide-outside.browser.test.ts`                                                   |
 | 10. Live announcer      | Built                                                  | `dom/announcer.ts`, `announcer.browser.test.ts`                                                         |
 | 11. Typeahead           | Built, wired by Listbox and Select                     | `collections/typeahead.ts`; Listbox and Select conformance                                              |
 | 12. Focus recovery      | Built, wired by roving focus                           | `dom/focus-recovery.ts`; `roving-focus.browser.test.ts`                                                 |
@@ -102,8 +102,8 @@ release. `createItemPress` cancels a press whose item becomes disabled, as
 `pointerup` and `keyup` by composed path, focus within and `createFocus`
 read focus from the part's own root, and the modality tracker finds a text
 field in a shadow root, since the document sees all of them as the host.
-A pressable in a closed shadow root still can't tell a release on it from
-one elsewhere in that root.
+In a closed shadow root a press listens at its own root first, which sees
+the whole path, and a layer asks its root what is under the pointer (#620).
 
 Fixed on 2026-12-22: a press can start before UniAria does, as on a
 Cookbook site, where the press loads it. The part never saw the
@@ -1236,9 +1236,9 @@ and on, which measures over it (a stop and start keeps it); turning the
 prop off removes only what it wrote. The fallback is tested by forcing it
 (`Symbol.for('@uniaria/fallbacks/v1')`, `{ fieldSizing: false }`).
 
-Hide outside (`hideOutside`, `keepVisible`), still to build: shadow DOM
-(§9.20). Containment and the observer stop at shadow boundaries, so a target
-inside a shadow root gets its host hidden. It keeps the live announcer
+Hide outside (`hideOutside`, `keepVisible`) works across shadow roots
+(§9.20, #620): it hides what is beside a target in each root around it, and
+watches those roots. It keeps the live announcer
 (`[data-uni-live-announcer]`) and persistent layers exposed (§9.9-10; see
 Where UniAria differs). §9.16 and §9.21 still need a real screen
 reader.
