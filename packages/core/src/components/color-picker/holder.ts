@@ -24,7 +24,6 @@ import type {
   ColorSpace,
 } from '../../collections/colors/types';
 import { isDevelopmentMode, warn } from '../../dom';
-import { createPendingCommit } from '../../dom/pending-commit';
 import type { ChangeOptions, EventSpec, SetupContext } from '../../runtime';
 import { bindable, event, prop } from '../../runtime';
 import { snapToStep } from '../number-input/number';
@@ -156,6 +155,11 @@ export function createColorHolder(
   // What is kept isn't state, so this tells that it changed.
   const version = ctx.state(0);
   const changed = () => version.set(version.get() + 1);
+  /** Texts that write the same color commit alike. */
+  const keyOf = (text: string | null) =>
+    text === null ? null : formatColor(text, format()) || text;
+  /** A change that is done, and whose owner hasn't answered. */
+  let commit: { readonly text: string | null; report(): void } | null = null;
   /** The value the kept color has taken in. */
   let taken: string | null | undefined;
   const take = () => {
@@ -163,6 +167,15 @@ export function createColorHolder(
     taken = value.get();
     kept.arrive(taken);
     changed();
+    if (!commit) return;
+    const { text, report } = commit;
+    if (keyOf(taken) === keyOf(text)) {
+      commit = null;
+      report();
+    } else if (!kept.isWaiting(text)) {
+      // The owner has a color of its own.
+      commit = null;
+    }
   };
   ctx.effect(take);
   ctx.watch(value.get, take);
@@ -194,15 +207,6 @@ export function createColorHolder(
       ] as const,
     (...all) => all,
   );
-
-  /** Texts that write the same color commit alike. */
-  const keyOf = (text: string | null) =>
-    text === null ? null : formatColor(text, format()) || text;
-  const pending = createPendingCommit(ctx, {
-    read: value.get,
-    isSame: (one: string | null, other: string | null) =>
-      keyOf(one) === keyOf(other),
-  });
 
   if (isDevelopmentMode) {
     let hasWarned = false;
@@ -245,7 +249,7 @@ export function createColorHolder(
     act(change, () => kept.move(space, next));
   };
   const begin = () => {
-    pending.clear();
+    commit = null;
     return kept.start();
   };
   const end: ColorHolder['end'] = (from, change, isTakenBack = false) => {
@@ -255,13 +259,9 @@ export function createColorHolder(
     }
     if (!act(change, () => kept.end(from))) return;
     const { text } = kept.last();
-    pending.after(
-      text,
-      value.get() === text,
-      value.isControlled(),
-      () => ctx.emit('valueCommit', value.get(), change),
-      { shouldWaitThroughSame: true },
-    );
+    const report = () => ctx.emit('valueCommit', value.get(), change);
+    if (value.get() === text) report();
+    else if (value.isControlled()) commit = { text, report };
   };
   return {
     isDisabled,

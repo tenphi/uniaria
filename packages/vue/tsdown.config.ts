@@ -19,6 +19,7 @@ export default defineConfig({
     switch: 'src/switch.ts',
     radio: 'src/radio.ts',
     'radio-group': 'src/radio-group.ts',
+    'color-area': 'src/color-area.ts',
     'color-picker': 'src/color-picker.ts',
     'color-slider': 'src/color-slider.ts',
     rating: 'src/rating.ts',

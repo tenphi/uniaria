@@ -55,6 +55,7 @@ export default defineConfig({
     'popover/index': 'src/components/popover/index.ts',
     'tooltip/index': 'src/components/tooltip/index.ts',
     'radio-group/index': 'src/components/radio-group/index.ts',
+    'color-area/index': 'src/components/color-area/index.ts',
     'color-picker/index': 'src/components/color-picker/index.ts',
     'color-slider/index': 'src/components/color-slider/index.ts',
     'rating/index': 'src/components/rating/index.ts',

@@ -8,11 +8,24 @@ import type { ColorChannel } from '../../collections/colors/types';
 /** The defaults of the props with a text. */
 export const TEXTS = {
   emptyLabel: 'No color',
+  areaLabel: 'Color',
+  areaRoleDescription: '2D slider',
 } as const;
 
 /** A channel's number and what it looks like: "264°, purple". */
 export const sliderText = (formatted: string, name: string): string =>
   name === '' ? formatted : `${formatted}, ${name}`;
+
+/** One axis of the area: "Saturation 60%". */
+export const axisText = (label: string, formatted: string): string =>
+  `${label} ${formatted}`;
+
+/**
+ * The area's text: both axes as it is reached, one after a key, and then what
+ * the color looks like: "Saturation 61%, dark vibrant purple".
+ */
+export const areaText = (axes: string, name: string): string =>
+  name === '' ? axes : `${axes}, ${name}`;
 
 /** A channel's name: "Hue". */
 export const channelLabel = (
