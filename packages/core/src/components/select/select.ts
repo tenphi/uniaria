@@ -716,6 +716,50 @@ export const select = defineBehavior({
       () => [collection(), value.get(), props.selectionMode()] as const,
       (options, keys, mode) => ({ options, keys, mode }),
     );
+    // Put back by the browser after the start (#583). Before the watcher
+    // below, which writes over it.
+    const writeHidden = () => {
+      const element = hiddenSelect();
+      if (element) syncHiddenSelect(element);
+    };
+    const heldKeys = () =>
+      Array.from(
+        hiddenSelect()?.selectedOptions ?? [],
+        (option) => option.value,
+      ).filter(Boolean);
+    followRestored(ctx, hiddenSelect, {
+      held: heldKeys,
+      value: () => value.get(),
+      hasOwner: () => labelling.api.hasOwner(),
+      take: (keys) => {
+        if (labelling.api.isDisabled() || labelling.api.isReadOnly()) {
+          return writeHidden();
+        }
+        // A value whose option hasn't loaded yet can't be in the `<select>`.
+        const current = value.get();
+        const options = collection();
+        const stay = current.filter(
+          (key) => keys.includes(key) || !options.get(key),
+        );
+        // Nor can a person pick one that the page has disabled since.
+        const added = keys.filter(
+          (key) => !current.includes(key) && !options.get(key)?.isDisabled,
+        );
+        const picked = added.length > 0 ? added.slice(0, 1) : current;
+        const next = isMultiple()
+          ? [...stay, ...added]
+          : keys.length === 0
+            ? stay
+            : picked;
+        if (hasSameKeys(next, current)) return writeHidden();
+        setValue(
+          next,
+          changeOf('input', undefined, hiddenSelect() ?? undefined),
+        );
+      },
+      write: writeHidden,
+    });
+
     ctx.watch(hiddenSnapshot, () => {
       const element = hiddenSelect();
       if (element) syncHiddenSelect(element);
@@ -807,54 +851,6 @@ export const select = defineBehavior({
           style.removeProperty(name);
         }
       };
-    });
-
-    // Put back by the browser after the start (#583).
-    const writeHidden = () => {
-      const element = hiddenSelect();
-      if (element) syncHiddenSelect(element);
-    };
-    const heldKeys = () =>
-      Array.from(
-        hiddenSelect()?.selectedOptions ?? [],
-        (option) => option.value,
-      ).filter(Boolean);
-    followRestored(ctx, hiddenSelect, {
-      held: heldKeys,
-      value: () => value.get(),
-      isControlled: value.isControlled,
-      take: (keys) => {
-        if (labelling.api.isDisabled() || labelling.api.isReadOnly()) {
-          writeHidden();
-          return false;
-        }
-        // A value whose option hasn't loaded yet can't be in the `<select>`.
-        const current = value.get();
-        const options = collection();
-        const stay = current.filter(
-          (key) => keys.includes(key) || !options.get(key),
-        );
-        // Nor can a person pick one that the page has disabled since.
-        const added = keys.filter(
-          (key) => !current.includes(key) && !options.get(key)?.isDisabled,
-        );
-        const picked = added.length > 0 ? added.slice(0, 1) : current;
-        const next = isMultiple()
-          ? [...stay, ...added]
-          : keys.length === 0
-            ? stay
-            : picked;
-        if (hasSameKeys(next, current)) {
-          writeHidden();
-          return false;
-        }
-        setValue(
-          next,
-          changeOf('input', undefined, hiddenSelect() ?? undefined),
-        );
-        return true;
-      },
-      write: writeHidden,
     });
 
     if (isDevelopmentMode) {

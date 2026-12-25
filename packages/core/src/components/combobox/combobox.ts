@@ -336,6 +336,9 @@ export const combobox = defineBehavior({
     // value is the same, so reading them changes nothing.
     let fromForm: unknown;
     let asKeys: readonly string[] = [];
+    search.api.ownedBy(
+      () => props.inputValue.isControlled() || search.api.field.api.hasOwner(),
+    );
     search.api.field.api.bindValue({
       value,
       link: (select) => ctx.link(formLink, select),

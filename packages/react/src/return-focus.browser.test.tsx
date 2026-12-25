@@ -290,9 +290,10 @@ describe('focus an action moves to a field stays there (#524)', () => {
 
   /** Focus is in the field, and every menu closed as after any action. */
   async function expectInField(...reasons: string[]): Promise<void> {
+    // A popover closes frames after its action, late on a busy machine.
+    await expect.poll(() => document.querySelector(':popover-open')).toBe(null);
     await settle();
     expect(document.activeElement?.id).toBe('name');
-    expect(document.querySelector(':popover-open')).toBe(null);
     expect(closedBy).toEqual(reasons);
   }
 

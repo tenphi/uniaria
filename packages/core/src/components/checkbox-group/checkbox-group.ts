@@ -156,6 +156,8 @@ export const checkboxGroup = defineBehavior({
     // element's markup `checked`, or a click before upgrade.
     const adopted = ctx.state<readonly string[]>([]);
     let isPristine = true;
+    /** What a person did in the page before its scripts ran, by value. */
+    const early = new Map<string, boolean>();
     const value = (): readonly string[] => {
       const current = keysOf(props.value.get());
       return isPristine && !props.value.isControlled() && current.length === 0
@@ -197,16 +199,20 @@ export const checkboxGroup = defineBehavior({
     ctx.effect(() => {
       initial ??= value();
     });
+    /**
+     * Whether a tick is a change, and not the group's start. In a form, the
+     * ticks are the start as long as no other default gave the form a value.
+     */
+    const hasOwnValue = () =>
+      labelling.api.isBound()
+        ? adopted.get().length === 0 && value().length > 0
+        : props.value.isControlled() || props.value.get().length > 0;
     const adopt = (item: string) => {
-      if (!isPristine || adopted.get().includes(item)) return;
-      // In a form, the form decides whether they make the default: its
-      // own defaults come first (Field's `markupDefault`).
-      if (
-        !labelling.api.isBound() &&
-        (props.value.isControlled() || props.value.get().length > 0)
-      ) {
+      // One ticked early asks for a change instead.
+      if (!isPristine || early.has(item) || adopted.get().includes(item)) {
         return;
       }
+      if (hasOwnValue()) return;
       adopted.set([...adopted.get(), item]);
       initial = adopted.get();
     };
@@ -265,44 +271,87 @@ export const checkboxGroup = defineBehavior({
           ),
         ),
     );
+    const firstInput = () => children()[0]?.input() ?? null;
     // Put back by the browser after the start (#583): one change for them
     // all, since a controlled group answers each one on a render, so the
     // second would undo the first. Each checkbox writes its own state again.
-    followRestored(ctx, () => children()[0]?.input() ?? null, {
+    const askInTurn = followRestored(ctx, firstInput, {
       held: () =>
         children().map(
           (member) =>
             [member.value()!, member.input()?.checked ?? false] as const,
         ),
       value,
-      isControlled: props.value.isControlled,
+      hasOwner: () => labelling.api.hasOwner(),
       take: (ticks) => {
         const locked = children()
           .filter((member) => member.isLocked())
           .map((member) => member.value());
-        const ticked = new Map(
-          ticks.filter(([item]) => !locked.includes(item)),
-        );
-        const current = value();
-        const kept = current.filter((item) => ticked.get(item) !== false);
-        const added = [...ticked].flatMap(([item, isTicked]) =>
-          isTicked && !kept.includes(item) ? [item] : [],
-        );
-        const next = [...kept, ...added];
-        const canAsk =
-          !isSame(next, current) &&
-          !labelling.api.isDisabled() &&
-          !labelling.api.isReadOnly();
-        if (canAsk) {
-          const input = children()[0]?.input() ?? undefined;
-          setValue(next, changeOf('press', undefined, input));
-        }
-        return canAsk;
+        return takeTicks(ticks.filter(([item]) => !locked.includes(item)));
       },
       write: () => undefined,
       // A parent counts, and no other field that the group holds.
       owns: (changed) =>
         members.get().some((member) => member.input() === changed),
+    });
+    /** Asks for one change for all of them, after a parent's for `all`. */
+    const takeTicks = (
+      ticks: Iterable<readonly [string, boolean]>,
+      input = firstInput(),
+      all?: boolean,
+    ) => {
+      const ticked = new Map(ticks);
+      const current = all === undefined ? value() : withAll(all);
+      const kept = current.filter((item) => ticked.get(item) !== false);
+      const added = [...ticked].flatMap(([item, isTicked]) =>
+        isTicked && !kept.includes(item) ? [item] : [],
+      );
+      const next = [...kept, ...added];
+      if (
+        !isSame(next, value()) &&
+        !labelling.api.isDisabled() &&
+        !labelling.api.isReadOnly()
+      ) {
+        setValue(next, changeOf('press', undefined, input ?? undefined));
+      }
+    };
+    // Ticked before the page's scripts ran (#518): the checkboxes start
+    // before their group does, each before its state is written over it.
+    let earlyInput: HTMLInputElement | null = null;
+    let earlyAll: boolean | undefined;
+    let hasStarted = false;
+    const askEarly = () => {
+      const input = earlyInput;
+      if (!input) return;
+      const ticks = [...early];
+      const all = earlyAll;
+      early.clear();
+      earlyInput = null;
+      earlyAll = undefined;
+      askInTurn(input, () => takeTicks(ticks, input, all));
+    };
+    /** Takes an early tick; without an `item`, a parent's. */
+    const tickedEarly = (
+      item: string | null,
+      isSelected: boolean,
+      input: HTMLInputElement,
+    ) => {
+      if (item === null) earlyAll = isSelected;
+      else early.set(item, isSelected);
+      // Elements start one by one in a group that runs already.
+      if (hasStarted && !earlyInput) {
+        queueMicrotask(() => {
+          if (hasStarted) askEarly();
+        });
+      }
+      earlyInput = input;
+    };
+    ctx.effect(() => {
+      hasStarted = true;
+      askEarly();
+      return () => {
+        hasStarted = false;
+      };
     });
     /** The values a parent counts: `allValues`, else its checkboxes'. */
     const childValues = (): readonly string[] => {
@@ -340,13 +389,15 @@ export const checkboxGroup = defineBehavior({
      * leaving the rest of the value where it is.
      */
     const setAll = (isSelected: boolean, change?: ChangeOptions) => {
+      const next = withAll(isSelected);
+      if (!isSame(next, value())) setValue(next, change);
+    };
+    const withAll = (isSelected: boolean): readonly string[] => {
       const items = changeable();
       const current = value();
-      const next = isSelected
+      return isSelected
         ? [...current, ...items.filter((item) => !current.includes(item))]
         : current.filter((item) => !items.includes(item));
-      if (isSame(next, current)) return;
-      setValue(next, change);
     };
     /** The children's input ids, for a parent's `aria-controls`. */
     const childIds = () =>
@@ -364,6 +415,8 @@ export const checkboxGroup = defineBehavior({
       value,
       isSelected: (item: string) => value().includes(item),
       setSelected,
+      tickedEarly,
+      hasOwnValue,
       setValue,
       adopt,
       register,

@@ -587,8 +587,11 @@ even `null` or `undefined`; else the first explicit default a field
 registered with (its `default<Name>`, not its schema's default); else the
 default the markup gives, as a native form resets to it: the radios and
 checkboxes checked in a group when they link, or the own default of Field
-alone's native control (its `defaultValue`, `defaultChecked`, or a select's
-option HTML selects). A group's radios and checkboxes often link after the
+alone's native control: its `defaultValue` as the browser cleans it (a range
+without one is `50`, a color in capitals comes in small letters), its
+`defaultChecked`, or what a `<select>` shows before anybody picks, nothing for
+a list (decided by the coordinating session, delegated by @tenphi on
+2026-12-24). A group's radios and checkboxes often link after the
 group binds, so the form takes that default whenever it arrives
 (`adoptDefault()`), and an explicit default replaces it. Two fields with
 different explicit defaults keep the first, with a development warning (UI

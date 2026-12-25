@@ -34,12 +34,13 @@ const AHEAD: Readonly<Record<string, number>> = {
   drawer: 56,
   form: 67,
   meter: 57,
-  'one-time-code-field': 66,
+  'one-time-code-field': 69,
   progress: 57,
   rating: 60,
   select: 68,
   splitter: 65,
   'tag-field': 59,
+  'text-field': 69,
 };
 
 /**
