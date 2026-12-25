@@ -181,6 +181,26 @@ it.each(['joins', 'leaves'])(
   },
 );
 
+// What the spec and RadioGroup's page say of Safari. Once this fails, WebKit has
+// changed: then the test above can press Tab there too.
+it.runIf(server.browser === 'webkit')(
+  'WebKit’s Tab passes plain radios by while the checked one is disabled',
+  async () => {
+    show(
+      `<input />${['a', 'b', 'c']
+        .map(
+          (value) =>
+            `<input type="radio" name="plain" value="${value}" ${value === 'b' ? 'checked disabled' : ''} />`,
+        )
+        .join('')}<input />`,
+    );
+    const [before, , , , after] = inputs();
+    before!.focus();
+    await keyboard.press('Tab');
+    expect(document.activeElement).toBe(after);
+  },
+);
+
 it('Tab reaches the radios once the selected one is gone, and only it when it is back', async () => {
   const group = show(
     `<uni-radio-group>${radio('a')}${radio('b')}${radio('c')}</uni-radio-group>`,
