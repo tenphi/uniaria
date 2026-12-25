@@ -335,9 +335,9 @@ function values(element: HTMLElement): (string | null)[] {
   );
 }
 
-/** The panel's inline `flex-grow`, the size the binder wrote. */
+/** The panel's size: its `flex-grow` as the browser applies it. */
 function grow(element: HTMLElement): number {
-  return parseFloat(element.style.flexGrow);
+  return parseFloat(getComputedStyle(element).flexGrow);
 }
 
 /** Presses `key` with Shift held. */
@@ -561,10 +561,11 @@ export const splitterConformance = defineConformance<
         ] as const) {
           const element = panel(mounted, key);
           expect(grow(element), key).toBeCloseTo(size, 3);
-          expect(element.style.flexShrink, key).toBe('1');
-          expect(element.style.flexBasis, key).toBe('0px');
-          expect(element.style.minWidth, key).toBe('0px');
-          expect(element.style.minHeight, key).toBe('0px');
+          const style = getComputedStyle(element);
+          expect(style.flexShrink, key).toBe('1');
+          expect(style.flexBasis, key).toBe('0px');
+          expect(style.minWidth, key).toBe('0px');
+          expect(style.minHeight, key).toBe('0px');
         }
         expect(handle(mounted, 'files').style.touchAction).toBe('none');
         expect(
@@ -715,7 +716,7 @@ export const splitterConformance = defineConformance<
           expect(files.style.flex).toBe('0 0 120px');
           expect(files.getBoundingClientRect().width).toBe(120);
           expect(files.style.minWidth).toBe('0px');
-          expect(panel(mounted, 'editor').style.flexGrow).toBe('50');
+          expect(grow(panel(mounted, 'editor'))).toBe(50);
           expect(mounted.part().style.display).toBe('inline-flex');
           expect(mounted.part().style.flexDirection).toBe('row');
           expect(handle(mounted, 'files').style.touchAction).toBe('pan-y');
