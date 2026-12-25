@@ -147,6 +147,7 @@ export type {
   TextDescriptions,
   TextDescriptionsOptions,
 } from './description';
+export { refreshStyles } from './rendered-styles';
 export { createRepeatPress } from './repeat-press';
 export type { RepeatPress, RepeatPressOptions } from './repeat-press';
 export { createAutoResize } from './auto-resize';

@@ -6,7 +6,7 @@
  */
 
 import type { AnyDefinition, PartProps } from '@uniaria/core';
-import { isDevelopmentMode } from '@uniaria/core/dom';
+import { isDevelopmentMode, refreshStyles } from '@uniaria/core/dom';
 import type { SyntheticEvent } from 'react';
 
 import { reactEventName } from './props';
@@ -72,7 +72,8 @@ function flushAttaching(internal: Internal<AnyDefinition>): void {
   attaching.clear();
   internal.instance.batch(() => {
     for (const { part, key, element, rendered } of list) {
-      internal.binder.attachItem(part, key, element, rendered);
+      refreshStyles(internal.instance, part, key, element, rendered);
+      internal.binder.attachItem(part, key, element);
     }
   });
   if (isDevelopmentMode && internal.isStarted) reportOverridden(internal);

@@ -6,6 +6,7 @@
  */
 
 import type { AnyDefinition, PartProps } from '@uniaria/core';
+import { refreshStyles } from '@uniaria/core/dom';
 
 import { liveDefaults, toVueAttrs, vueEventName } from './props';
 import type {
@@ -75,6 +76,7 @@ function createGetItemProps(
           key,
           element,
           rendered: own.rendered?.props,
+          refresh: refreshStyles,
         });
         // An item that unmounts takes its cache with it; a remount gets a
         // new ref, and the old one's detach leaves the new one's alone. Its

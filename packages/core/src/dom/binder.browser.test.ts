@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { createInstance, defineBehavior, itemId, prop } from '../runtime';
 import { createBinder } from './binder';
+import { refreshStyles } from './rendered-styles';
 import { createHostBinder } from './host-binder';
 
 const toy = defineBehavior({
@@ -1091,7 +1092,8 @@ describe('createBinder with item parts', () => {
     instance.setProps({ size: '2px' });
     instance.sync();
     row('a').style.cssText = 'width: 1px; height: 7px';
-    binder.attachItem('row', 'a', row('a'), rendered);
+    refreshStyles(instance, 'row', 'a', row('a'), rendered);
+    binder.attachItem('row', 'a', row('a'));
     expect(instance.getState().seen).toEqual(['width: 2px; height: 7px;']);
     binder.stop();
     instance.stop();
