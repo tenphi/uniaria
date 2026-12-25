@@ -1,31 +1,26 @@
 /**
- * Registers a CSS variable of UniAria's with a page, once per document:
- * its type, so CSS can animate it, and that it isn't inherited, so a write
+ * A CSS variable of UniAria's, registered with each page that uses it: its
+ * type, so CSS can animate it, and that it isn't inherited, so a write
  * restyles one element and not all that is inside it.
  */
 
 type Definition = Omit<PropertyDefinition, 'inherits'>;
 
-/** By document: an iframe that loads another page keeps its window. */
-const registered = new WeakMap<Document, Set<string>>();
-
-export function registerOwnProperty(
-  element: Element,
+/** Returns what registers it, from an element of the page. */
+export function createOwnProperty(
   definition: Definition,
-): void {
-  const { ownerDocument } = element;
-  const view = ownerDocument.defaultView;
-  if (!view) return;
-  let names = registered.get(ownerDocument);
-  if (!names) registered.set(ownerDocument, (names = new Set()));
-  if (names.has(definition.name)) return;
-  names.add(definition.name);
-  try {
-    (view as Window & typeof globalThis).CSS?.registerProperty?.({
-      ...definition,
-      inherits: false,
-    });
-  } catch {
-    // Registered already, by another copy of UniAria or by the page.
-  }
+): (element: Element) => void {
+  // By document: an iframe that loads another page keeps its window.
+  const pages = new WeakSet<Document>();
+  return ({ ownerDocument }) => {
+    if (pages.has(ownerDocument)) return;
+    pages.add(ownerDocument);
+    const view = ownerDocument.defaultView as
+      (Window & typeof globalThis) | null;
+    try {
+      view?.CSS?.registerProperty?.({ ...definition, inherits: false });
+    } catch {
+      // Registered already, by another copy of UniAria or by the page.
+    }
+  };
 }

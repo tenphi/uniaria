@@ -1,6 +1,6 @@
 import { afterEach, expect, it } from 'vitest';
 
-import { registerOwnProperty } from './own-property';
+import { createOwnProperty } from './own-property';
 
 afterEach(() => document.body.replaceChildren());
 
@@ -12,6 +12,7 @@ it('registers in each page an iframe loads, whose window stays the same', async 
       frame.srcdoc = html;
       if (!frame.isConnected) document.body.append(frame);
     });
+  const register = createOwnProperty({ name: '--own-test', syntax: '*' });
   const views = new Set<unknown>();
   for (const page of ['one', 'two']) {
     await load(`<title>${page}</title><p><b></b></p>`);
@@ -20,7 +21,7 @@ it('registers in each page an iframe loads, whose window stays the same', async 
     views.add(doc.defaultView);
     const outer = doc.querySelector('p')!;
     for (let time = 0; time < 2; time++) {
-      registerOwnProperty(outer, { name: '--own-test', syntax: '*' });
+      register(outer);
     }
     outer.style.setProperty('--own-test', '1');
     const read = (element: Element) =>

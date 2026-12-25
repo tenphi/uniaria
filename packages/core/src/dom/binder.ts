@@ -277,8 +277,13 @@ export function createBinder<D extends AnyDefinition>(
   let itemsByKey: Map<string, Set<BoundItem>> | undefined;
   /** Items, and a host's parts: nobody asks for another component's part. */
   let targets: Map<Element, Target> | undefined;
-  /** What has a base style: nothing in most components. */
-  let based: Set<Bound> | undefined;
+  /** Whether a part has a base style: in most components, none has. */
+  let hasBase = false;
+  /** Calls `use` for every part and item. */
+  const forEach = (use: (entry: Bound) => void): void => {
+    bound.forEach(use);
+    items?.forEach(use);
+  };
   const host = createHostEvents?.((element) => targets?.get(element));
   let unsubscribe: (() => void) | undefined;
   let unsubscribeItems: (() => void) | undefined;
@@ -358,12 +363,9 @@ export function createBinder<D extends AnyDefinition>(
         );
       }
       // None any more, as for an input past a slider's last value.
-      if (props.baseStyle) (based ??= new Set()).add(entry);
-      else {
-        entry.base!.lift(element);
-        based!.delete(entry);
-      }
+      if (!props.baseStyle) entry.base!.lift(element);
       entry.base = props.baseStyle;
+      hasBase = true;
     }
     entry.base?.lay(element);
     if (style) {
@@ -428,7 +430,6 @@ export function createBinder<D extends AnyDefinition>(
     const siblings = itemsByKey?.get(entry.key);
     siblings?.delete(entry);
     if (siblings?.size === 0) itemsByKey?.delete(entry.key);
-    based?.delete(entry);
     release(entry);
   };
 
@@ -447,7 +448,6 @@ export function createBinder<D extends AnyDefinition>(
             targets.delete(current.element);
           }
           bound.delete(part);
-          based?.delete(current);
           release(current);
         }
         if (entry) {
@@ -517,7 +517,7 @@ export function createBinder<D extends AnyDefinition>(
       writeItem(entry);
     },
     layBases() {
-      for (const { base, element } of based ?? []) base!.lay(element);
+      if (hasBase) forEach(({ base, element }) => base?.lay(element));
     },
     itemOf(element) {
       const target = targets?.get(element);
@@ -533,11 +533,8 @@ export function createBinder<D extends AnyDefinition>(
         else for (const key of keys) pending.add(key);
       });
       unsubscribe = instance.subscribe(apply);
-      for (const entry of bound.values()) {
-        register(entry);
-        observeId(entry.element);
-      }
-      for (const entry of items?.values() ?? []) register(entry);
+      forEach(register);
+      for (const { element } of bound.values()) observeId(element);
       apply();
       // On the page once it has an element (agent bridge spec, Runtime
       // changes 2); a custom element's parts can attach later.
@@ -545,8 +542,7 @@ export function createBinder<D extends AnyDefinition>(
     },
     stop() {
       pageInstances().delete(onPage);
-      for (const entry of bound.values()) unregister(entry);
-      for (const entry of items?.values() ?? []) unregister(entry);
+      forEach(unregister);
       unsubscribe?.();
       unsubscribe = undefined;
       unsubscribeItems?.();

@@ -34,7 +34,7 @@ import {
 } from '../../dom';
 import { prefersReducedMotion } from '../../dom/motion';
 import { isOnText } from '../../dom/on-text';
-import { registerOwnProperty } from '../../dom/own-property';
+import { createOwnProperty } from '../../dom/own-property';
 import type { DomPartProps, InteractionContext } from '../../dom';
 import {
   createVelocityTracker,
@@ -62,6 +62,12 @@ const ANSWER = 600;
 
 const PROGRESS = '--drawer-progress';
 const HIDDEN = '--drawer-hidden-size';
+
+const registerProgress = createOwnProperty({
+  name: PROGRESS,
+  syntax: '<number>',
+  initialValue: '0',
+});
 
 /** Why a sheet asks for another snap point. */
 export type SnapReason = 'drag' | 'press' | 'step' | 'focus';
@@ -832,11 +838,7 @@ export function createSheet(
     ctx,
     part,
     (element) => {
-      registerOwnProperty(element, {
-        name: PROGRESS,
-        syntax: '<number>',
-        initialValue: '0',
-      });
+      registerProgress(element);
       const { style } = element;
       const hasOwnOverscroll = style.overscrollBehavior !== '';
       if (!hasOwnOverscroll) style.overscrollBehavior = 'contain';

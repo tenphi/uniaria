@@ -73,7 +73,7 @@ import type { DomHandlers, DomPartProps, DragDetail } from '../../dom';
 import { focusedElementIn } from '../../dom/focusable';
 import { createBaseStyle } from '../../dom/base-style';
 import { watchDirection } from '../../dom/locale';
-import { registerOwnProperty } from '../../dom/own-property';
+import { createOwnProperty } from '../../dom/own-property';
 import { createPendingCommit } from '../../dom/pending-commit';
 import { bindResizeHandle } from '../../dom/resize-handle';
 import type { ResizeHandleRegistration } from '../../dom/resize-handle';
@@ -171,6 +171,10 @@ const isStorageKey = (key: unknown): key is string =>
 const DIRECTION = '--splitter-direction';
 const FLEX = '--splitter-panel-flex';
 
+const REGISTER = [DIRECTION, FLEX].map((name) =>
+  createOwnProperty({ name, syntax: '*' }),
+);
+
 /**
  * The layout, inline and under the consumer's own styles: the same for every
  * panel of every splitter, so what differs is the consumer's. What changes is
@@ -248,9 +252,7 @@ export const splitter = defineBehavior({
     // The language a size is read in, once attached; `en-US` on the server.
     const language = ctx.state('en-US');
     partEffect(ctx, 'root', (root) => {
-      for (const name of [DIRECTION, FLEX]) {
-        registerOwnProperty(root, { name, syntax: '*' });
-      }
+      for (const register of REGISTER) register(root);
       const read = () => language.set(localeOf(root) ?? 'en-US');
       read();
       return watchLanguage(root.ownerDocument, () => ctx.batch(read));

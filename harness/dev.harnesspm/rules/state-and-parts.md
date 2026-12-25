@@ -106,7 +106,7 @@ handler with its event.
   binder lays what an element lacks of it, in front of what it holds, on each
   write and after a framework's render (`layBases()`): a page or React may take
   a part of it away at any time. Register a variable that changes often with
-  `registerOwnProperty()`, or each write restyles all that is inside the part.
+  `createOwnProperty()`, or each write restyles all that is inside the part.
   Decided by the coordinating session, delegated by @tenphi on 2026-12-24.
 - Every part carries its part markers (below) and its state attributes
   (`data-state`, `data-disabled`, …).
