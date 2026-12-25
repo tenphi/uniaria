@@ -381,7 +381,9 @@ Element attributes: `name`, `disabled`, `readonly`, `required`, `invalid`,
 `defaultValue`, `allValues`. Events: `valuechange`, `focuschange`. The
 group's default is the `value` of each checkbox whose input is checked when
 they link, so markup `checked` and clicks before upgrade survive, as
-Checkbox's do. `<uni-checkbox>` gains `value`, `group` and `parent`
+Checkbox's do. An input that comes after its element (a template, a server)
+gives its `checked` attribute the same way, while the group has no value and
+nobody has chosen (#638). `<uni-checkbox>` gains `value`, `group` and `parent`
 (`<uni-checkbox parent>` is the group's parent checkbox).
 
 ## Mapping from Cube UI Kit

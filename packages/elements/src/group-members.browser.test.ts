@@ -373,3 +373,110 @@ describe('a radio that learns something late', () => {
     expect(stops()).toEqual([-1, 0]);
   });
 });
+
+describe('an input that comes after its element', () => {
+  /** Members without inputs, in a group that runs. */
+  const empty = (kind: 'radio' | 'checkbox', attributes = '') =>
+    show(
+      `<uni-${kind}-group name="plan" ${attributes}><div data-uni="${kind}-group">${[
+        'a',
+        'b',
+        'c',
+      ]
+        .map((value) => `<uni-${kind} value="${value}"></uni-${kind}>`)
+        .join('')}</div></uni-${kind}-group>`,
+    );
+  const fill = (group: Host, value: string, attributes = '') => {
+    const host = group.querySelector(`[value="${value}"]`)!;
+    const type = host.localName === 'uni-radio' ? 'radio' : 'checkbox';
+    host.innerHTML = `<input data-element="Input" type="${type}" ${attributes} />`;
+  };
+
+  it('gives a radio group its default', async () => {
+    const group = empty('radio');
+    const changes: unknown[] = [];
+    group.addEventListener('valuechange', (event) => changes.push(event));
+    await news();
+    fill(group, 'a');
+    fill(group, 'b', 'checked');
+    await news();
+    expect(group.value).toBe('b');
+    expect(sent()).toEqual(['b']);
+    // A second one doesn't take it over, as at the start.
+    fill(group, 'c', 'checked');
+    await news();
+    expect(group.value).toBe('b');
+    expect(checked()).toEqual([false, true, false]);
+    expect(changes).toEqual([]);
+    // It is the default: a reset goes back to it.
+    await pointer.click(inputs()[0]!);
+    expect(sent()).toEqual(['a']);
+    page.reset();
+    await news();
+    expect(sent()).toEqual(['b']);
+  });
+
+  it('gives a checkbox group each of them', async () => {
+    const group = empty('checkbox');
+    await news();
+    fill(group, 'a', 'checked');
+    await news();
+    fill(group, 'b');
+    fill(group, 'c', 'checked');
+    await news();
+    expect(group.value).toEqual(['a', 'c']);
+    expect(checked()).toEqual([true, false, true]);
+    expect(sent()).toEqual(['a', 'c']);
+  });
+
+  it.each(['radio', 'checkbox'] as const)(
+    'changes no %s group that has a value',
+    async (kind) => {
+      const group = empty(kind);
+      group.defaultValue = kind === 'radio' ? 'a' : ['a'];
+      await news();
+      fill(group, 'a');
+      fill(group, 'b', 'checked');
+      await news();
+      expect(checked()).toEqual([true, false]);
+      expect(sent()).toEqual(['a']);
+    },
+  );
+
+  it.each(['radio', 'checkbox'] as const)(
+    'changes no %s group in which somebody has chosen',
+    async (kind) => {
+      const group = empty(kind);
+      await news();
+      fill(group, 'a');
+      await news();
+      await pointer.click(inputs()[0]!);
+      fill(group, 'b', 'checked');
+      await news();
+      expect(checked()).toEqual([true, false]);
+      expect(sent()).toEqual(['a']);
+    },
+  );
+
+  it('a checkbox group that somebody has emptied stays empty', async () => {
+    const group = empty('checkbox');
+    await news();
+    fill(group, 'a');
+    await news();
+    await pointer.click(inputs()[0]!);
+    await pointer.click(inputs()[0]!);
+    fill(group, 'b', 'checked');
+    await news();
+    expect(sent()).toEqual([]);
+  });
+});
+
+it('a checkbox alone takes the checked of an input that comes later', async () => {
+  show('<uni-checkbox></uni-checkbox>');
+  await news();
+  page.firstElementChild!.innerHTML =
+    '<input data-element="Input" type="checkbox" name="plan" value="yes" checked />';
+  await news();
+  expect(checked()).toEqual([true]);
+  expect(sent()).toEqual(['yes']);
+});
