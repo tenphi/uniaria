@@ -708,6 +708,7 @@ export const select = defineBehavior({
       kind: 'select',
       defaultTrigger: 'change',
       isFocusWithin: () => focusWithin.isFocusWithin(),
+      holdsFocus: () => focusWithin.holdsFocus(),
       focusTarget: triggerElement,
       submitControls: () => {
         const element = hiddenSelect();

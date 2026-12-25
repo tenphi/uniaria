@@ -25,6 +25,8 @@
  *   checked radio is tabbable, or the first one when none is checked.
  */
 
+import type { InteractionContext } from './types';
+
 const FOCUSABLE = [
   'input:not([disabled]):not([type=hidden])',
   'select:not([disabled])',
@@ -227,4 +229,99 @@ export function lastFocusable(
 export function focusedElementIn(node: Node): Element | null {
   const root = node.getRootNode() as Partial<DocumentOrShadowRoot>;
   return root.activeElement ?? null;
+}
+
+/**
+ * Whether `element` or something in it is still the focused element. While a
+ * `focusout` runs it tells what the event doesn't: focus that moves on has
+ * left the element by then, and a window or tab that loses focus keeps it,
+ * and gives it back.
+ */
+export function holdsFocus(element: Element | null | undefined): boolean {
+  return !!element && element.contains(focusedElementIn(element));
+}
+
+/**
+ * Runs a field's `leave` once focus has left it. Call the returned function
+ * as a `focusout` runs, or as focus within ends:
+ *
+ * - `isHeld()` false: focus moved on, and `leave` runs at once.
+ * - `isHeld()` true: only the window or tab lost focus. Most often the person
+ *   comes back to the field and goes on. But a script may move focus
+ *   meanwhile, and the browser fires no event for the field then. So it asks
+ *   again as the window gets focus back, before any event of the element
+ *   that has it now, and runs `leave` if the field no longer holds focus.
+ *
+ * It listens only while it waits. An element that left the page meanwhile is
+ * forgotten, and so is one whose component stopped.
+ */
+export function createLeave(
+  ctx: Pick<InteractionContext, 'effect' | 'batch'>,
+): (
+  element: Element | null | undefined,
+  isHeld: () => boolean,
+  leave: () => void,
+) => void {
+  let stopWaiting: (() => void) | undefined;
+  ctx.effect(() => () => stopWaiting?.());
+  return (element, isHeld, leave) => {
+    stopWaiting?.();
+    if (!isHeld()) return leave();
+    const view = element?.ownerDocument.defaultView;
+    if (!view) return;
+    const onReturn = () => {
+      stopWaiting?.();
+      if (element.isConnected && !isHeld()) ctx.batch(leave);
+    };
+    view.addEventListener('focus', onReturn);
+    stopWaiting = () => {
+      view.removeEventListener('focus', onReturn);
+      stopWaiting = undefined;
+    };
+  };
+}
+
+/** The opening that runs now, per document: one object for each. */
+const settling = new WeakMap<Document, object>();
+
+/**
+ * Runs `move`, which gives focus its first place in a layer that opens:
+ * `showModal()` focuses the first control, and the dialog moves it on. What
+ * focus passes meanwhile was never entered by the person.
+ * It lasts only while `move` runs, also when it throws: a control that takes
+ * focus a moment later was given it on purpose.
+ */
+export function settleFocus(document: Document, move: () => void): void {
+  // A layer that opens while another one's focus settles is part of it.
+  if (settling.has(document)) return move();
+  settling.set(document, {});
+  try {
+    move();
+  } finally {
+    settling.delete(document);
+  }
+}
+
+/**
+ * Tells focus that only passed a field from focus that left it: call
+ * `arrive()` as focus comes in, and ask `isPassing()` as it goes. It passed
+ * when both happened in the same opening of a layer (`settleFocus()`). A
+ * field the person was in before is left as always, and so is one a layer
+ * gave its first focus, also when another layer opens over it.
+ */
+export function passingFocus(document: () => Document | undefined): {
+  arrive(): void;
+  isPassing(): boolean;
+} {
+  const current = () => {
+    const from = document();
+    return from && settling.get(from);
+  };
+  let arrivedIn: object | undefined;
+  return {
+    arrive() {
+      arrivedIn = current();
+    },
+    isPassing: () => arrivedIn !== undefined && arrivedIn === current(),
+  };
 }

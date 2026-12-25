@@ -27,6 +27,7 @@ import {
   warn,
 } from '../../dom';
 import type { DomPartProps } from '../../dom';
+import { createLeave, holdsFocus, passingFocus } from '../../dom/focusable';
 import type { Bindable, Linked } from '../../runtime';
 import { bindable, defineBehavior, prop } from '../../runtime';
 import type { ControlKind } from '../form/constraints';
@@ -486,10 +487,24 @@ export const field = defineBehavior({
     ctx.watch(key, register);
     ctx.watch(markupDefault, adoptMarkupDefault);
 
-    // Focus leaving a bound field is a blur for its form.
+    // Focus leaving a bound field is a blur for its form. Not when only the
+    // window lost focus, nor when focus passed on its way into a dialog that
+    // opens: the person left nothing (#588).
+    const passing = passingFocus(
+      () =>
+        (partElement(ctx, 'control') ?? partElement(ctx, 'root'))
+          ?.ownerDocument,
+    );
+    const leave = createLeave(ctx);
     ctx.watch(isFocusWithin, (isIn) => {
-      if (isIn || !registered) return;
-      bound()?.api.blurred(registered.key);
+      if (isIn) return passing.arrive();
+      if (!registered || passing.isPassing()) return;
+      const control = partElement(ctx, 'control');
+      leave(
+        control ?? partElement(ctx, 'root'),
+        () => handed?.holdsFocus?.() ?? holdsFocus(control),
+        () => registered && bound()?.api.blurred(registered.key),
+      );
     });
 
     // A new error is announced as Cube UI Kit's `role="alert"` would read
