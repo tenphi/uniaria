@@ -13,9 +13,11 @@ import './menu';
 import './popover';
 import './select';
 
+// Far longer than a test, which ends it itself where it must end: a busy
+// machine never misses it (#644).
 const EXIT = `
   @keyframes leave { to { opacity: 0; } }
-  [data-exiting] { animation: leave 400ms; }`;
+  #popup[data-exiting] { animation: leave 600s; }`;
 
 beforeEach(() => {
   const style = document.createElement('style');
@@ -105,6 +107,18 @@ const PAGES = {
 const find = <T extends HTMLElement>(id: string) =>
   document.querySelector<T>(`#${id}`)!;
 const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+/** The exit animations that run on an overlay now. */
+const exits = (popup: HTMLElement) =>
+  popup
+    .getAnimations()
+    .filter(
+      (animation) => (animation as CSSAnimation).animationName === 'leave',
+    );
+/** Ends the exit of the overlay that closes, once it runs. */
+const endExit = async () => {
+  await expect.poll(() => exits(find('popup')).length).toBe(1);
+  exits(find('popup'))[0]!.finish();
+};
 
 for (const [name, html] of Object.entries(PAGES)) {
   it(`a ${name} opened again while it closes takes focus`, async () => {
@@ -118,14 +132,19 @@ for (const [name, html] of Object.entries(PAGES)) {
     await keyboard.press('Escape');
     await expect.poll(() => host.isOpen).toBe(false);
     expect(popup.hasAttribute('data-exiting')).toBe(true);
+    const cutShort = exits(popup);
+    expect(cutShort).toHaveLength(1);
     host.open();
     await expect.poll(isInside).toBe(true);
-    // Also once the exit it cut short would have ended.
-    await pause(500);
+    // Also once the exit it cut short has ended.
+    cutShort[0]!.finish();
+    await cutShort[0]!.finished;
+    await pause(50);
     expect(host.isOpen).toBe(true);
     expect(isInside()).toBe(true);
     // Closed for good, focus goes back.
     await keyboard.press('Escape');
+    await endExit();
     await expect.poll(() => document.activeElement?.id).toBe('trigger');
   });
 }
@@ -177,13 +196,16 @@ it('a popover two buttons share goes back to the one that opened it again', asyn
   if (document.activeElement !== find('a')) skip();
   await setUp();
   await keyboard.press('Escape');
+  await endExit();
   await expect.poll(() => document.activeElement?.id).toBe('b');
   await setUp();
   find('in').focus();
   await keyboard.tab();
+  await endExit();
   await expect.poll(() => document.activeElement?.id).toBe('c');
   await setUp();
   find('in').focus();
   await keyboard.tab({ isBackward: true });
+  await endExit();
   await expect.poll(() => document.activeElement?.id).toBe('b');
 });
