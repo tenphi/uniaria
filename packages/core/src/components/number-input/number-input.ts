@@ -958,12 +958,12 @@ export const numberInput = defineBehavior({
       isDisabled,
       increment,
       decrement,
+      ownedBy: editing.api.ownedBy,
       /**
        * Sets the number as a commit does, snapped and rounded as the field
        * shows it: the agent bridge's path (agent bridge spec, Runtime
        * changes 3). Refused while disabled or read-only.
        */
-      ownedBy: editing.api.ownedBy,
       setNumber: (value: number | null, change: ChangeOptions): boolean => {
         if (isDisabled() || isReadOnly()) return false;
         const next =

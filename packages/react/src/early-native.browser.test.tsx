@@ -106,6 +106,20 @@ describe('nobody touched it', () => {
     },
   );
 
+  it('an option that nobody can pick is no change', async () => {
+    // WebKit starts with the first group's, a copy of the list does not.
+    const onValueChange = vi.fn();
+    await hydrate(
+      <Native
+        tag="select"
+        field={{ onValueChange }}
+        own={{ children: GROUPS }}
+      />,
+      (page) => (page.querySelector('select')!.value = 'a'),
+    );
+    expect(onValueChange).not.toHaveBeenCalled();
+  });
+
   it('no radio looks for one that was picked', async () => {
     const groups = [1, 2, 3].map((key) => <Plans key={key} defaultValue="a" />);
     const app = <>{groups}</>;

@@ -154,7 +154,16 @@ function ownDefaultOf(element: HTMLElement, kind: NativeKind): unknown {
  */
 function untouchedOf(element: HTMLElement, kind: NativeKind): unknown {
   if (element.localName === 'select') {
-    return readNative(element.cloneNode(true) as HTMLElement, kind);
+    // Nobody picks a disabled option. WebKit starts with one of a disabled
+    // group, which its copy doesn't.
+    const [option] = (element as HTMLSelectElement).selectedOptions;
+    const isPickable = !option?.closest('option:disabled, optgroup:disabled');
+    return readNative(
+      isPickable || kind === 'multiple'
+        ? (element.cloneNode(true) as HTMLElement)
+        : element,
+      kind,
+    );
   }
   if (kind !== 'value') return ownDefaultOf(element, kind);
   const control = element as HTMLInputElement;
