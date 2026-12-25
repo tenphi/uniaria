@@ -7,6 +7,7 @@
  */
 
 import { defineBehavior, prop } from '@uniaria/core';
+import { keyboard, releaseInput } from '@uniaria/testing/browser';
 import {
   createApp,
   defineComponent,
@@ -30,7 +31,8 @@ beforeEach(() => {
   document.body.append(container);
 });
 
-afterEach(() => {
+afterEach(async () => {
+  await releaseInput();
   app?.unmount();
   container.remove();
 });
@@ -224,4 +226,47 @@ it('stays when UniAria yields every property, and returns no style', async () =>
       ]);
     }
   }
+});
+
+it("the consumer's flex goes with its element: a new one without it follows the layout", async () => {
+  const state = reactive({ turn: 0, isPinned: true });
+  app = createApp(
+    defineComponent(() => {
+      const split = useSplitter({ panels: [{ key: 'a' }, { key: 'b' }] });
+      return () =>
+        h('div', { ...split.parts.root, title: String(state.turn) }, [
+          h(
+            'div',
+            mergeProps(split.getItemProps('panel', 'a') as never, {
+              key: String(state.isPinned),
+              style: state.isPinned ? 'flex: 0 0 120px' : '',
+            }),
+          ),
+          h('div', { ...split.getItemProps('handle', 'a'), 'aria-label': 'A' }),
+          h('div', split.getItemProps('panel', 'b')),
+        ]);
+    }),
+  );
+  app.mount(container);
+  const panel = (key: string) => find(`[id$="-panel-${key}"]`);
+  const seen = () => {
+    const { style, offsetWidth } = panel('a');
+    return [style.flex, offsetWidth];
+  };
+  state.turn = 1;
+  await nextTick();
+  expect(seen(), 'before').toEqual(['0 0 120px', 120]);
+  state.isPinned = false;
+  await nextTick();
+  expect(seen(), 'at the switch').toEqual(['50 1 0px', 300]);
+  state.turn = 2;
+  await nextTick();
+  expect(seen(), 'a render later').toEqual(['50 1 0px', 300]);
+  find('[aria-label="A"]').focus();
+  await keyboard.press('ArrowRight');
+  await keyboard.press('ArrowRight');
+  expect(seen(), 'after the keys').toEqual(['52 1 0px', 312]);
+  state.turn = 3;
+  await nextTick();
+  expect(seen(), 'a render after the keys').toEqual(['52 1 0px', 312]);
 });

@@ -97,7 +97,7 @@ handler with its event.
   DOM names, events as `on` and the capitalized name (`onKeydown`,
   `onFocusin`).
 - `yieldedStyle` holds each property a definition left to the consumer's
-  inline style, with the value `style` last gave it (Splitter's
+  inline style, with the value its element was rendered with (Splitter's
   `inline-styles.ts`). React and Vue render `{ ...yieldedStyle, ...style }`,
   under the consumer's: one that left the rendered style would be cleared,
   and what overlaps it too, as `flex-grow` does the consumer's `flex`. The

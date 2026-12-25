@@ -7,7 +7,9 @@
  */
 
 import { bindable, defineBehavior, prop } from '@uniaria/core';
+import { keyboard, releaseInput } from '@uniaria/testing/browser';
 import {
+  Activity,
   Fragment,
   StrictMode,
   Suspense,
@@ -35,7 +37,8 @@ beforeEach(() => {
   root = createRoot(container);
 });
 
-afterEach(() => {
+afterEach(async () => {
+  await releaseInput();
   root?.unmount();
   container.remove();
 });
@@ -172,6 +175,63 @@ function Split({
       })}
     </div>
   );
+}
+
+/**
+ * A splitter whose hook stays while its parts come and go. `pins` names the
+ * panels with a `flex` of their own.
+ */
+function Parts({
+  keys = ['a', 'b'],
+  pins = [],
+  keyOf = (key) => key,
+  size,
+  show = (parts) => parts,
+}: {
+  readonly keys?: readonly string[];
+  readonly pins?: readonly string[];
+  /** The React key: another one is another element. */
+  readonly keyOf?: (key: string, index: number) => string | number;
+  /** The first panel's `defaultSize`. */
+  readonly size?: '200px';
+  /** What the parts sit in, below the hook. */
+  readonly show?: (parts: ReactNode) => ReactNode;
+  readonly turn?: number;
+}) {
+  const split = useSplitter({
+    panels: keys.map((key) =>
+      key === 'a' && size ? { key, defaultSize: size } : { key },
+    ),
+  });
+  return show(
+    <div {...split.parts.root}>
+      {keys.map((key, index) => {
+        const panel = split.getItemProps('panel', key);
+        return (
+          <Fragment key={keyOf(key, index)}>
+            <div
+              {...panel}
+              style={{
+                ...(panel.style as CSSProperties),
+                ...(pins.includes(key) ? { flex: '0 0 120px' } : {}),
+              }}
+            />
+            {index < keys.length - 1 && (
+              <div {...split.getItemProps('handle', key)} aria-label={key} />
+            )}
+          </Fragment>
+        );
+      })}
+    </div>,
+  );
+}
+
+/** The pinned panel holds its size, and the other one takes the rest. */
+function expectPinned(name: string) {
+  const { style, offsetWidth } = findPanel('a');
+  expect([style.flex, offsetWidth], name).toEqual(['0 0 120px', 120]);
+  expect(findPanel('b').offsetWidth, name).toBe(480);
+  expect(find('[data-uni="splitter"]').style.display, name).toBe('flex');
 }
 
 const MODES = [
@@ -368,6 +428,134 @@ describe.each(MODES)("the consumer's inline style%s", (_mode, wrap) => {
         const { flex, padding } = find(selector).style;
         expect([flex, padding], `turn ${turn}`).toEqual(['0 0 120px', '10px']);
       }
+    }
+    expect(errors).not.toHaveBeenCalled();
+  });
+
+  const show = (props: Parameters<typeof Parts>[0]) =>
+    render(wrap(<Parts {...props} />));
+
+  it('goes with its element: a new one without it follows the layout', async () => {
+    const expectLayout = (name: string, grow: number) => {
+      const { style, offsetWidth } = findPanel('a');
+      expect([style.flex, offsetWidth], name).toEqual([
+        `${grow} 1 0px`,
+        grow * 6,
+      ]);
+    };
+    const pinned = { pins: ['a'], keyOf: (key: string) => `${key}-pinned` };
+    await show(pinned);
+    await show({ ...pinned, turn: 1 });
+    expectPinned('before');
+    await show({});
+    expectLayout('at the switch', 50);
+    await show({ turn: 1 });
+    expectLayout('a render later', 50);
+    find('[aria-label="a"]').focus();
+    await keyboard.press('ArrowRight');
+    await keyboard.press('ArrowRight');
+    expectLayout('after the keys', 52);
+    await show({ turn: 2 });
+    expectLayout('a render after the keys', 52);
+    expect(errors).not.toHaveBeenCalled();
+  });
+
+  it('comes with the parts, hidden before without it', async () => {
+    await show({});
+    await show({ show: () => <p>Hidden</p> });
+    for (let turn = 0; turn < 3; turn++) {
+      await show({ pins: ['a'], turn });
+      expectPinned(`turn ${turn}`);
+    }
+    expect(errors).not.toHaveBeenCalled();
+  });
+
+  it('stays as its panel takes another element: index keys, another order', async () => {
+    const pinned = {
+      pins: ['a'],
+      keyOf: (_key: string, index: number) => index,
+    };
+    await show(pinned);
+    await show({ ...pinned, turn: 1 });
+    for (let turn = 2; turn < 5; turn++) {
+      await show({ ...pinned, keys: ['b', 'a'], turn });
+      expectPinned(`turn ${turn}`);
+    }
+  });
+
+  it('leaves the layout to the handle, with parts that come after the hook', async () => {
+    const loading = {
+      size: '200px',
+      show: () => <p>Loading</p>,
+    } as const;
+    await show(loading);
+    await show({ ...loading, turn: 1 });
+    await show({ size: '200px' });
+    expect(findPanel('a').offsetWidth).toBe(200);
+    expect(find('[data-uni="splitter"]').style.display).toBe('flex');
+    find('[aria-label="a"]').focus();
+    await keyboard.press('ArrowRight');
+    await show({ size: '200px', turn: 1 });
+    expect(findPanel('a').offsetWidth).toBeGreaterThan(200);
+    expect(errors).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [
+      'an Activity',
+      (isShown: boolean) => (parts: ReactNode) => (
+        <Activity mode={isShown ? 'visible' : 'hidden'}>{parts}</Activity>
+      ),
+    ],
+    [
+      'a Suspense',
+      (isShown: boolean) => (parts: ReactNode) => (
+        <Suspense fallback="Loading">
+          {parts}
+          {!isShown && <Waiting />}
+        </Suspense>
+      ),
+    ],
+  ] as const)('stays through %s below the hook', async (_name, within) => {
+    const pins = ['a'];
+    await show({ pins, show: within(true) });
+    for (let turn = 0; turn < 2; turn++) {
+      await show({ pins, show: within(false) });
+      await show({ pins, show: within(false), turn });
+      await show({ pins, show: within(true) });
+      expectPinned(`shown again ${turn}`);
+      await show({ pins, show: within(true), turn });
+      expectPinned(`a render later ${turn}`);
+    }
+  });
+
+  it("stays on the root: a shorthand over the layout's direction", async () => {
+    function Root({ turn, own }: { turn: number; own?: CSSProperties }) {
+      const { parts } = useSplitter({ panels: [{ key: 'a' }] });
+      return (
+        <div
+          key={String(own !== undefined)}
+          {...parts.root}
+          title={String(turn)}
+          style={{ ...(parts.root.style as CSSProperties), ...own }}
+        />
+      );
+    }
+    for (let turn = 0; turn < 3; turn++) {
+      await render(
+        wrap(<Root turn={turn} own={{ flexFlow: 'column wrap' }} />),
+      );
+      const { flexFlow, display } = find('[data-uni="splitter"]').style;
+      expect([flexFlow, display], `turn ${turn}`).toEqual([
+        'column wrap',
+        'flex',
+      ]);
+    }
+    // Another element without it has the layout's.
+    for (let turn = 0; turn < 3; turn++) {
+      await render(wrap(<Root turn={turn} />));
+      const { flexDirection, display } = find('[data-uni="splitter"]').style;
+      expect([flexDirection, display], `turn ${turn}`).toEqual(['row', 'flex']);
     }
     expect(errors).not.toHaveBeenCalled();
   });

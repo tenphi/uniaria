@@ -463,9 +463,10 @@ UniAria writes the layout inline, since nothing else lays the panels out:
 each panel (a panel's share of the space left after the handles), and
 `min-width: 0` and `min-height: 0`, so content doesn't hold a panel open.
 Each yields to an inline value the consumer set, read once, as the part gets
-its element. A consumer who takes their value away later gets the one the
-part had before it yielded, which no longer follows the layout; after a
-shorthand (`flex`), it gets none. Scrolling inside a panel
+its element. A consumer who takes their value away later doesn't get
+the layout back: React and Vue render the value the part had before it
+yielded (React none after a shorthand, `flex`), and on a custom element the
+property stays empty. Scrolling inside a panel
 is the consumer's (`overflow: auto`). The binder writes the styles straight
 to the elements, so a drag renders nothing in React or Vue. Before the
 layout is known, a panel's `flex` comes from its share of the `layout` or

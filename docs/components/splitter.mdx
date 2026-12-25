@@ -384,6 +384,11 @@ Vue, merge your inline styles with the part's
 (`style={{ ...part.style, ...yours }}`, or
 [`mergeProps`](../api/react.md#mergeprops)).
 
+- **To take your `flex` away later, set another.** Without one, the panel
+  doesn't get the layout back: in React it has no `flex` and is 0 px wide.
+- **Write the whole value in `flex`:** `flex: 0 0 200px`, not `flex` and then
+  `flex-basis`.
+
 ## Props
 
 | Prop                       | Attribute                     | Type                               | Default                | Description                                                                                      |
