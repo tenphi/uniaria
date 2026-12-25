@@ -93,8 +93,8 @@ const showFocus = press('F2');
 const toastQueues = Array.from({ length: COUNT }, () => createToastQueue());
 const toastQueue = toastQueues[COUNT / 2]!;
 
-/** A rating's second star, after its label. */
-const STAR = '[data-element="Star"]:nth-of-type(3)';
+/** A rating's first star, beside its label. */
+const STAR = '[data-element="Star"]:nth-of-type(2)';
 
 /** December 10, 2026. */
 const DAY = '[aria-label="Thursday, December 10, 2026"]';
@@ -319,6 +319,12 @@ const CASES: Record<string, Case> = {
       ['hover a star', (root) => pointer.move(find(root, STAR)), 1],
       // Its focus, then its value.
       ['click it', click(STAR), 2],
+      // A key would end the preview too.
+      [
+        'leave the stars',
+        (root) => pointer.move(find(root, '[data-element="Label"]')),
+        1,
+      ],
       ['show focus', showFocus, 1],
       ['ArrowRight', press('ArrowRight'), 1],
       ['Backspace', press('Backspace'), 1],

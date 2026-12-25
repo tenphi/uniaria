@@ -57,8 +57,8 @@ const options = (item: Item, part = 'option') =>
   );
 const click = (selector: string) => (root: HTMLElement) =>
   pointer.click(root.querySelector(selector)!);
-/** A rating's second star, after its label. */
-const STAR = '[data-element="Star"]:nth-of-type(3)';
+/** A rating's first star, beside its label. */
+const STAR = '[data-element="Star"]:nth-of-type(2)';
 
 const press = (key: string) => () => keyboard.press(key);
 /**
@@ -121,6 +121,12 @@ const CASES: Record<string, Case> = {
       ['hover a star', (root) => pointer.move(root.querySelector(STAR)!), 1],
       // Its focus, then its value.
       ['click it', click(STAR), 2],
+      // A key would end the preview too.
+      [
+        'leave the stars',
+        (root) => pointer.move(root.querySelector('[data-element="Label"]')!),
+        1,
+      ],
       ['show focus', showFocus, 1],
       ['ArrowRight', press('ArrowRight'), 1],
       ['Backspace', press('Backspace'), 1],
