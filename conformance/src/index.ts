@@ -83,6 +83,7 @@ import { popoverInlineConformance } from './popover/inline.conformance';
 import { popoverNativeConformance } from './popover/native.conformance';
 import { popoverItemsConformance } from './popover/items.conformance';
 import { radioGroupConformance } from './radio-group/radio-group.conformance';
+import { ratingConformance } from './rating/rating.conformance';
 import { selectConformance } from './select/select.conformance';
 import { selectItemsConformance } from './select/items.conformance';
 import { sliderConformance } from './slider/slider.conformance';
@@ -446,4 +447,6 @@ export const suites = [
   // The OneTimeCodeField spec (phase 58).
   oneTimeCodeFieldConformance,
   oneTimeCodeFieldFormConformance,
+  // The Rating spec (phase 60).
+  ratingConformance,
 ];
