@@ -134,11 +134,14 @@ it('Tab reaches the radios while the selected one is disabled, and only it once 
   const selected = group.children[1] as Host;
   selected.isDisabled = true;
   await news();
-  const before = document.createElement('button');
+  // A text field: WebKit's Tab skips buttons, and starts from none.
+  const [first] = inputs();
+  const before = document.createElement('input');
   page.prepend(before);
   before.focus();
   await keyboard.press('Tab');
-  expect(document.activeElement).toBe(inputs()[0]);
+  expect(document.activeElement).toBe(first);
+  before.remove();
   selected.isDisabled = false;
   await news();
   expect(stops()).toEqual([-1, 0, -1]);
