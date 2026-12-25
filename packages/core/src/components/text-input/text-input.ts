@@ -200,9 +200,28 @@ export const textInput = defineBehavior({
       const element = partElement(ctx, 'root') as HTMLInputElement | null;
       if (!element || isDisabled() || props.isReadOnly()) return;
       if (element.value === (text() ?? '') || !isEdited(element)) return;
-      apply(element.value, changeOf('input', undefined, element), true);
-      isLeft = element.ownerDocument.activeElement !== element;
+      const typed = element.value;
+      // It stays on screen, with its caret, until its turn.
+      draft.set(typed);
+      let isLater = false;
+      askInTurn(element, () => {
+        // A composer compares with the text from before the change.
+        draft.set(undefined);
+        apply(typed, changeOf('input', undefined, element), true);
+        isLeft = element.ownerDocument.activeElement !== element;
+        // The composer's own effect has run already.
+        if (isLater && isLeft) {
+          isLeft = false;
+          settleLeft?.();
+        }
+      });
+      isLater = true;
     });
+    let hasOwner: () => boolean = props.value.isControlled;
+    /** A composer tells whether its own value has one, or a form holds it. */
+    const ownedBy = (read: () => boolean) => {
+      hasOwner = read;
+    };
     let settleLeft: (() => void) | undefined;
     /**
      * Runs `settle` once for such text that focus had left already, so no
@@ -220,11 +239,11 @@ export const textInput = defineBehavior({
     // Put back by the browser after the start (#583).
     const inputElement = () =>
       partElement(ctx, 'root') as HTMLInputElement | null;
-    followRestored(ctx, inputElement, {
+    const askInTurn = followRestored(ctx, inputElement, {
       held: () => inputElement()?.value ?? '',
       // Not the draft, which is no answer of the owner's.
       value: () => props.value.get(),
-      isControlled: props.value.isControlled,
+      hasOwner: () => hasOwner(),
       take: (restored) => {
         const element = inputElement();
         // One on screen already was asked for, or is the owner's.
@@ -234,14 +253,12 @@ export const textInput = defineBehavior({
           props.isReadOnly() ||
           restored === text()
         ) {
-          writeAgain();
-          return false;
+          return writeAgain();
         }
         const isFocused = element.ownerDocument.activeElement === element;
         const change = changeOf('input', undefined, element);
         const outcome = apply(restored, change, isFocused);
         if (outcome === 'taken' && !isFocused) settleLeft?.();
-        return true;
       },
       write: writeAgain,
     });
@@ -361,6 +378,7 @@ export const textInput = defineBehavior({
       setText,
       changeText,
       onLeft,
+      ownedBy,
       /**
        * Sets the text as typing does: it shows at once, while an owner that
        * holds the value answers late (CommandPalette starting over).

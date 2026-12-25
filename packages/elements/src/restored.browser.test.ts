@@ -6,7 +6,7 @@
  * does. The last test really goes back.
  */
 
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { server } from 'vitest/browser';
 
 import { comeBack, goBackTo } from '../../core/src/dom/restored.fixture';
@@ -273,9 +273,9 @@ it('a tag field drops the values its hidden select lost', async () => {
   expect(page.submitted()).toEqual(['ana']);
 });
 
-it('a tag field that a person types into while it waits sends what it shows', async () => {
+it('a tag field that a person types into just then sends what it shows', async () => {
   const page = await loadingPage(
-    `<form>${text().replace('"field"', '"first"')}<uni-tag-field><div data-uni="tag-field">
+    `<uni-tag-field><div data-uni="tag-field">
       <label data-element="Label">To</label>
       <div data-element="Wrapper"><input data-element="Input" /></div>
       <div data-element="TagList">${['ana', 'bo']
@@ -284,29 +284,19 @@ it('a tag field that a person types into while it waits sends what it shows', as
             <div data-element="TagCell" data-key="${key}">${key}</div></div>`,
         )
         .join('')}</div>
-      <select data-element="HiddenSelect" name="field"></select></div></uni-tag-field></form>`,
+      <select data-element="HiddenSelect" name="field"></select></div></uni-tag-field>`,
   );
-  // Its owner refuses, so the tag field waits.
-  const first = page.control<Host>('uni-text-field');
-  first.value = 'fixed';
-  await settle();
   const hidden = page.control<HTMLSelectElement>('select');
-  const typed = page.control('uni-tag-field input');
+  const typed = page.control('input');
   await page.restore(
+    () => (hidden.options[1]!.selected = false),
     () => {
-      first.querySelector('input')!.value = 'old';
-      hidden.options[1]!.selected = false;
+      typed.value = 'c';
+      typed.dispatchEvent(new InputEvent('input', { bubbles: true }));
     },
-    () =>
-      setTimeout(() => {
-        typed.value = 'c';
-        typed.dispatchEvent(new InputEvent('input', { bubbles: true }));
-      }, 20),
   );
-  await new Promise((resolve) => setTimeout(resolve, 150));
-  const { value } = page.control<Host>('uni-tag-field');
-  expect(value).toEqual(['ana', 'bo']);
-  expect(page.submitted()).toEqual(value);
+  expect(page.host.value).toEqual(['ana', 'bo']);
+  expect(page.submitted()).toEqual(['ana', 'bo']);
 });
 
 it('a field around a native control holds what it holds', async () => {
@@ -755,4 +745,208 @@ it('after a real Back, fields hold and send what their controls show, before the
   check();
   await finishLoading();
   check();
+});
+
+/**
+ * What a component does between the browser's restore and UniAria's look at
+ * it: each makes the binder write the old value over what came back.
+ */
+const MEANWHILE = {
+  'a hover': (page: HTMLElement) => {
+    for (const each of page.querySelectorAll('label, input, button, select')) {
+      for (const type of ['pointerover', 'pointerenter']) {
+        each.dispatchEvent(
+          new PointerEvent(type, {
+            bubbles: type === 'pointerover',
+            pointerType: 'mouse',
+          }),
+        );
+      }
+    }
+  },
+  focus: (page: HTMLElement) => {
+    for (const each of page.querySelectorAll<HTMLElement>('input, select')) {
+      each.focus();
+    }
+    (document.activeElement as HTMLElement | null)?.blur();
+  },
+  'new props': (page: HTMLElement) => {
+    for (const each of page.querySelectorAll<Host>('*')) {
+      // Any prop: what is written again is the same.
+      if (each.localName.startsWith('uni-')) each.isRequired = true;
+    }
+  },
+} as const;
+
+describe.each(Object.keys(MEANWHILE) as (keyof typeof MEANWHILE)[])(
+  '%s before the look at what came back',
+  (name) => {
+    const tick = (index: number) => (page: HTMLElement) => {
+      page.querySelectorAll('input')[index]!.checked = true;
+    };
+    it.each([
+      ['a checkbox', checkbox(), tick(0), 'isSelected', true],
+      ['a radio after the default', radios('free'), tick(1), 'value', 'pro'],
+      ['a radio before the default', radios('pro'), tick(0), 'value', 'free'],
+      [
+        'a group of checkboxes',
+        group(),
+        (page: HTMLElement) => {
+          tick(0)(page);
+          tick(2)(page);
+        },
+        'value',
+        ['mail', 'push'],
+      ],
+      [
+        'a select',
+        select(),
+        (page: HTMLElement) => {
+          page.querySelector('select')!.value = 'banana';
+        },
+        'value',
+        ['banana'],
+      ],
+      [
+        'a slider',
+        slider('40'),
+        (page: HTMLElement) => {
+          page.querySelector('input')!.value = '45';
+        },
+        'value',
+        45,
+      ],
+      [
+        'a text',
+        text(),
+        (page: HTMLElement) => {
+          page.querySelector('input')!.value = 'hello';
+        },
+        'value',
+        'hello',
+      ],
+      [
+        'a native select in a form',
+        `<uni-form><form data-uni="form" novalidate>${nativeSelect()}</form></uni-form>`,
+        (page: HTMLElement) => {
+          page.querySelector('select')!.value = 'fr';
+        },
+        'value',
+        'fr',
+      ],
+    ])('%s is taken once', async (_field, html, restore, prop, expected) => {
+      const page = await loadingPage(html);
+      const field = html.includes('<uni-form')
+        ? page.control<Host>('uni-field')
+        : page.host;
+      const reports: unknown[] = [];
+      for (const type of ['valuechange', 'selectedchange']) {
+        field.addEventListener(type, (event) => {
+          if (event.target === field) {
+            reports.push((event as CustomEvent).detail);
+          }
+        });
+      }
+      await page.restore(
+        () => restore(page.host),
+        () => MEANWHILE[name](page.host.parentElement!),
+      );
+      expect(field[prop]).toEqual(expected);
+      expect(reports).toEqual([expected]);
+    });
+  },
+);
+
+it('a select whose options change just then takes what came back', async () => {
+  const page = await loadingPage(select());
+  Object.assign(page.host, {
+    items: optionsOf('apple', 'banana'),
+    getKey: (item: { key: string }) => item.key,
+    getTextValue: (item: { name: string }) => item.name,
+  });
+  await settle();
+  const hidden = page.control<HTMLSelectElement>('select');
+  await page.restore(
+    () => (hidden.value = 'banana'),
+    () => (page.host.items = optionsOf('apple', 'banana', 'cherry')),
+  );
+  expect(page.host.value).toEqual(['banana']);
+  expect(page.changes).toEqual([[['banana'], 'input']]);
+});
+
+it('a field that waits for its turn keeps what came back through a hover', async () => {
+  const page = await loadingPage(
+    `<form>${text()}${group().replace('name="field"', 'name="group"')}</form>`,
+  );
+  const first = page.control<Host>('uni-text-field');
+  // Its owner refuses, so the group waits.
+  first.value = 'fixed';
+  await settle();
+  const boxes = page.control<Host>('uni-checkbox-group');
+  await page.restore(
+    () => {
+      first.querySelector('input')!.value = 'old';
+      for (const box of boxes.querySelectorAll('input')) box.checked = true;
+    },
+    () => setTimeout(() => MEANWHILE['a hover'](boxes), 30),
+  );
+  await new Promise((resolve) => setTimeout(resolve, 150));
+  expect(boxes.value).toEqual(['mail', 'sms', 'push']);
+});
+
+it('a hover before the values are back hides none that comes after it', async () => {
+  const page = await loadingPage(checkbox());
+  const input = page.control('input');
+  const hover = () => MEANWHILE['a hover'](page.host.parentElement!);
+  await page.restore(() => {
+    hover();
+    // In a later run of code, as the browser's.
+    void Promise.resolve()
+      .then(() => undefined)
+      .then(() => {
+        input.checked = true;
+        hover();
+      });
+  });
+  expect(page.host.isSelected).toBe(true);
+});
+
+it('listens to nothing any more once it is done', async () => {
+  const open = new Map<string, number>();
+  const count = (step: number) => (type: string) => {
+    open.set(type, (open.get(type) ?? 0) + step);
+  };
+  const add = vi.spyOn(window, 'addEventListener');
+  const remove = vi.spyOn(window, 'removeEventListener');
+  const page = await loadingPage(text());
+  page.host.value = 'fixed';
+  await settle();
+  const input = page.control('input');
+  await page.restore(() => (input.value = 'old'));
+  // The time an owner that refuses has.
+  await new Promise((resolve) => setTimeout(resolve, 120));
+  for (const [type] of add.mock.calls) count(1)(type);
+  for (const [type] of remove.mock.calls) count(-1)(type);
+  for (const type of ['input', 'change', 'pageshow']) {
+    expect([type, open.get(type)]).toEqual([type, 0]);
+  }
+});
+
+it('text typed after a hover wins over what came back', async () => {
+  const page = await loadingPage(text());
+  page.host.value = 'fixed';
+  await settle();
+  const input = page.control('input');
+  await page.restore(
+    () => (input.value = 'old'),
+    () => {
+      MEANWHILE['a hover'](page.host.parentElement!);
+      input.focus();
+      input.value = 'new';
+      input.dispatchEvent(new InputEvent('input', { bubbles: true }));
+    },
+  );
+  await settle();
+  expect(input.value).toBe('new');
+  expect(page.changes).toEqual([['new', 'input']]);
 });

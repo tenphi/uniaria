@@ -99,6 +99,8 @@ export const checkbox = defineBehavior({
             isSelected: () => owner.api.parentState() === 'checked',
             setSelected: (isSelected: boolean, change: ChangeOptions) =>
               owner.api.setAll(isSelected, change),
+            tickedEarly: (isSelected: boolean, input: HTMLInputElement) =>
+              owner.api.tickedEarly(null, isSelected, input),
           };
         }
         return owner && value !== undefined
@@ -106,6 +108,9 @@ export const checkbox = defineBehavior({
               isSelected: () => owner.api.isSelected(value),
               setSelected: (isSelected: boolean, change: ChangeOptions) =>
                 owner.api.setSelected(value, isSelected, change),
+              tickedEarly: (isSelected: boolean, input: HTMLInputElement) =>
+                owner.api.tickedEarly(value, isSelected, input),
+              hasOwnValue: owner.api.hasOwnValue,
             }
           : undefined;
       },
@@ -190,7 +195,21 @@ export const checkbox = defineBehavior({
     // Read as it attaches, before the binder writes the group's state to it.
     ctx.effect(joinChecked);
     ctx.watch(() => partElement(ctx, 'input'), joinChecked);
-    ctx.watch(() => group()?.instance, joinChecked);
+    ctx.watch(
+      () => group()?.instance,
+      () => {
+        // Elements can start before their group does.
+        const isOn = toggle.changedEarly();
+        const input = partElement(ctx, 'input') as HTMLInputElement | null;
+        const owner = group();
+        const value = props.value();
+        if (isOn !== undefined && input && owner?.api.hasOwnValue()) {
+          if (value !== undefined && owner.api.isSelected(value) !== isOn) {
+            owner.api.tickedEarly(value, isOn, input);
+          }
+        } else joinChecked();
+      },
+    );
 
     // Registered while started and linked, so a parent counts it, or the
     // group knows its parent; a change to what a parent reads is reported.

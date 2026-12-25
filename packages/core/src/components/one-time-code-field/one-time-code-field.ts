@@ -293,6 +293,7 @@ export const oneTimeCodeField = defineBehavior({
     ctx.effect(() => isLive.set(true));
     // In a form, the form holds the value (Form spec, Field binds), and a
     // code that isn't full is too short.
+    text.api.ownedBy(() => labelling.api.hasOwner());
     labelling.api.bindValue({
       value: props.value,
       link: (select) => ctx.link(formLink, select),

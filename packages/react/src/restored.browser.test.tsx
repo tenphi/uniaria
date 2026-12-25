@@ -4,8 +4,9 @@
  * event. `packages/elements/src/restored.browser.test.ts` covers the fields.
  */
 
-import { StrictMode, useState } from 'react';
+import { StrictMode, useLayoutEffect, useState } from 'react';
 import type { ReactElement } from 'react';
+import { flushSync } from 'react-dom';
 import { hydrateRoot } from 'react-dom/client';
 import type { Root } from 'react-dom/client';
 import { renderToString } from 'react-dom/server';
@@ -15,8 +16,12 @@ import { server } from 'vitest/browser';
 import { comeBack, goBackTo } from '../../core/src/dom/restored.fixture';
 import { useCheckbox } from './checkbox';
 import { useCheckboxGroup } from './checkbox-group';
+import type { FormHandle } from './form';
+import { useForm } from './form';
 import { countStarts, hydrated } from './hydration.fixture';
 import { OwnerProvider } from './owner';
+import { useRadio } from './radio';
+import { useRadioGroup } from './radio-group';
 import { useTextField } from './text-field';
 
 let root: Root | undefined;
@@ -58,12 +63,15 @@ function Channel({ value }: { readonly value: string }) {
 
 function Channels({
   onChange,
+  isRequired = false,
 }: {
   readonly onChange: (value: readonly string[]) => void;
+  readonly isRequired?: boolean;
 }) {
   const [value, setValue] = useState<readonly string[]>([]);
   const group = useCheckboxGroup({
     value,
+    isRequired,
     onValueChange: (next) => {
       onChange(next);
       setValue(next);
@@ -107,6 +115,44 @@ it('a controlled group gets every checkbox in one change', async () => {
   expect(page.inputs.map((input) => input.checked)).toEqual([true, true]);
   expect(onChange.mock.calls).toEqual([[['mail', 'sms']]]);
 });
+
+it.each(['a hover', 'focus', 'a render'])(
+  '%s just after the values came back loses no tick',
+  async (what) => {
+    const onChange = vi.fn();
+    let renderAgain!: () => void;
+    function Page() {
+      const [count, setCount] = useState(0);
+      renderAgain = () => setCount(count + 1);
+      return <Channels key="same" onChange={onChange} isRequired={count > 0} />;
+    }
+    const page = await hydrateEarly(
+      <StrictMode>
+        <Page />
+      </StrictMode>,
+    );
+    const [first] = page.inputs;
+    await page.restore(
+      () => {
+        for (const input of page.inputs) input.checked = true;
+      },
+      () => {
+        if (what === 'focus') first!.focus();
+        else if (what === 'a render') flushSync(renderAgain);
+        else {
+          first!.closest('label')!.dispatchEvent(
+            new PointerEvent('pointerover', {
+              bubbles: true,
+              pointerType: 'mouse',
+            }),
+          );
+        }
+      },
+    );
+    expect(page.inputs.map((input) => input.checked)).toEqual([true, true]);
+    expect(onChange.mock.calls).toEqual([[['mail', 'sms']]]);
+  },
+);
 
 it('ticks that the owner of a group refuses go back', async () => {
   function Fixed() {
@@ -228,53 +274,40 @@ it('fields of one state object all come back, reported once each', async () => {
   expect(reports).toEqual(FIELDS.map((name) => `${name}=my ${name}`));
 });
 
-it('a slow owner is waited for, one that refuses not for long, and what a person types meanwhile stays', async () => {
-  const changes = { slow: '', last: '' };
+it('an owner that refuses holds nobody up: all ask in one task', async () => {
+  const order: string[] = [];
   function Page() {
-    const [slow, setSlow] = useState('');
-    const [typed, setTyped] = useState('');
-    const [last, setLast] = useState('');
+    const [value, setValue] = useState('');
     return (
       <>
-        <Name value="fixed" />
+        <Name value="fixed" onValueChange={() => order.push('refused')} />
         <Name
-          value={slow}
-          onValueChange={(value) => {
-            setTimeout(() => setSlow((changes.slow = value)), 40);
-          }}
-        />
-        <Name value={typed} onValueChange={setTyped} />
-        <Name
-          value={last}
-          onValueChange={(value) => {
-            // The slow one has answered by now.
-            changes.last = `${value} after ${changes.slow}`;
-            setLast(value);
+          value={value}
+          onValueChange={(next) => {
+            order.push('asked');
+            setValue(next);
           }}
         />
       </>
     );
   }
   const page = await hydrateEarly(<Page />);
-  const typed = page.inputs[2]!;
   await page.restore(
     () => {
       for (const input of page.inputs) input.value = 'old';
     },
-    () =>
-      setTimeout(() => {
-        typed.value = 'new';
-        typed.dispatchEvent(new InputEvent('input', { bubbles: true }));
-      }, 30),
+    // One task after another, from now on.
+    () => {
+      const tick = () => {
+        order.push('task');
+        if (order.length < 40) setTimeout(tick);
+      };
+      setTimeout(tick);
+    },
   );
-  await new Promise((resolve) => setTimeout(resolve, 250));
-  expect(page.inputs.map((input) => input.value)).toEqual([
-    'fixed',
-    'old',
-    'new',
-    'old',
-  ]);
-  expect(changes.last).toBe('old after old');
+  expect(page.inputs.map((input) => input.value)).toEqual(['fixed', 'old']);
+  const at = order.indexOf('refused');
+  expect(order.slice(at, at + 2)).toEqual(['refused', 'asked']);
 });
 
 it.each([false, true])(
@@ -310,24 +343,6 @@ it.each([false, true])(
     expect(onError).toHaveBeenCalledTimes(isThrowing ? 3 : 0);
   },
 );
-
-it('an owner that refuses stops nobody while the clock stands still', async () => {
-  const now = vi.spyOn(Date, 'now').mockReturnValue(1);
-  const onLast = vi.fn();
-  const page = await hydrateEarly(
-    <>
-      <Name value="fixed" />
-      <Name onValueChange={onLast} />
-    </>,
-  );
-  await page.restore(() => {
-    for (const input of page.inputs) input.value = 'old';
-  });
-  await new Promise((resolve) => setTimeout(resolve, 200));
-  now.mockRestore();
-  expect(page.inputs.map((input) => input.value)).toEqual(['fixed', 'old']);
-  expect(onLast).toHaveBeenCalledOnce();
-});
 
 it('a field with focus is waited for too, since its text is only a draft', async () => {
   const held: { form?: Values } = {};
@@ -546,3 +561,78 @@ it('after a real Back, fields report and send what their controls show, before t
   await finishLoading();
   check();
 });
+
+it.each([
+  ['', false],
+  [', in StrictMode', true],
+])(
+  'a radio comes back in a form whose group has a default%s',
+  async (_name, isStrict) => {
+    function Plan({ value }: { readonly value: string }) {
+      const { parts } = useRadio({ value });
+      return (
+        <label {...parts.root}>
+          <input {...parts.input} />
+          <span {...parts.label}>{value}</span>
+        </label>
+      );
+    }
+    function Plans() {
+      const group = useRadioGroup({ name: 'plan', defaultValue: 'free' });
+      return (
+        <OwnerProvider owner={group}>
+          <div {...group.parts.root}>
+            <span {...group.parts.label}>Plan</span>
+            <Plan value="free" />
+            <Plan value="pro" />
+          </div>
+        </OwnerProvider>
+      );
+    }
+    let form!: FormHandle;
+    function App() {
+      form = useForm({});
+      // The browser's own task, before the second of UniAria's two timeouts.
+      useLayoutEffect(() => {
+        setTimeout(() => {
+          const pro = document.querySelectorAll('input')[1]!;
+          pro.checked = true;
+        });
+      }, []);
+      return (
+        <OwnerProvider owner={form}>
+          <form {...form.parts.root}>
+            <Plans />
+          </form>
+        </OwnerProvider>
+      );
+    }
+    // Hydrated after `DOMContentLoaded`, just before the values come back.
+    comeBack();
+    vi.spyOn(document, 'readyState', 'get').mockReturnValue('interactive');
+    vi.spyOn(performance, 'getEntriesByType').mockReturnValue([
+      {
+        type: 'back_forward',
+        domContentLoadedEventStart: 1,
+        loadEventEnd: 0,
+      } as unknown as PerformanceEntry,
+    ]);
+    const app = isStrict ? (
+      <StrictMode>
+        <App />
+      </StrictMode>
+    ) : (
+      <App />
+    );
+    const page = countStarts(app);
+    const container = document.createElement('main');
+    container.innerHTML = renderToString(page);
+    document.body.append(container);
+    root = hydrateRoot(container, page);
+    await hydrated(page);
+    await settle();
+    const inputs = [...container.querySelectorAll('input')];
+    expect(inputs.map((input) => input.checked)).toEqual([false, true]);
+    expect(form.instance.getState().values).toEqual({ plan: 'pro' });
+  },
+);

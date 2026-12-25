@@ -178,3 +178,69 @@ it('shows the value of another item, kept alive, and reports nothing', async () 
   app.unmount();
   container.remove();
 });
+
+it('a star picked before hydration is asked for once, kept alive too', async () => {
+  const ratings = ref<{ a: number | null; b: number | null }>({
+    a: 1,
+    b: null,
+  });
+  const isShown = ref(true);
+  const reports: unknown[] = [];
+  const One = defineComponent({
+    props: { name: { type: String as () => 'a' | 'b', required: true } },
+    setup(props) {
+      const rating = useRating(() => ({
+        step: 0.5 as const,
+        value: ratings.value[props.name],
+        onValueChange: (value: number | null) => {
+          reports.push([props.name, value]);
+          ratings.value = { ...ratings.value, [props.name]: value };
+        },
+      }));
+      return () =>
+        h(
+          'div',
+          rating.parts.root,
+          [1, 2, 3].map((star) =>
+            h(
+              'span',
+              rating.getItemProps('star', String(star)),
+              [star - 0.5, star].map((value) =>
+                h('input', rating.getItemProps('input', String(value))),
+              ),
+            ),
+          ),
+        );
+    },
+  });
+  const Both = defineComponent(
+    () => () => h('div', [h(One, { name: 'a' }), h(One, { name: 'b' })]),
+  );
+  const Root = defineComponent(
+    () => () => h(KeepAlive, () => (isShown.value ? h(Both) : null)),
+  );
+  const container = document.createElement('div');
+  container.innerHTML = await renderToString(createSSRApp(Root));
+  document.body.append(container);
+  const inputs = [...container.querySelectorAll('input')];
+  inputs[4]!.checked = true;
+  inputs[8]!.checked = true;
+  const app = createSSRApp(Root);
+  app.mount(container);
+  const wait = () => new Promise((resolve) => setTimeout(resolve, 50));
+  await wait();
+  for (const shown of [false, true]) {
+    isShown.value = shown;
+    await wait();
+  }
+  expect(reports).toEqual([
+    ['a', 2.5],
+    ['b', 1.5],
+  ]);
+  expect(ratings.value).toEqual({ a: 2.5, b: 1.5 });
+  expect(
+    inputs.filter((input) => input.checked).map((input) => input.value),
+  ).toEqual(['2.5', '1.5']);
+  app.unmount();
+  container.remove();
+});

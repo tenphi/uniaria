@@ -131,6 +131,7 @@ export const textField = defineBehavior({
       { parts: { root: 'input' } },
     );
 
+    text.api.ownedBy(() => labelling.api.hasOwner());
     // In a form, the form holds the value (Form spec, Field binds).
     labelling.api.bindValue({
       value: props.value,

@@ -27,8 +27,20 @@ export function isEdited(
     const set = control.getAttribute(name);
     if (set !== null) untouched.setAttribute(name, set);
   }
-  if (value === untouched.value) return false;
-  untouched.removeAttribute('value');
-  untouched.defaultValue = defaultValue;
-  return value !== untouched.value;
+  return value !== untouched.value && value !== cleanedDefaultOf(control);
+}
+
+/** What the control holds after a reset: its default, as the browser cleans it. */
+export function cleanedDefaultOf(
+  control: HTMLInputElement | HTMLTextAreaElement,
+): string {
+  const { defaultValue, localName, type, ownerDocument } = control;
+  const copy = ownerDocument.createElement(localName) as typeof control;
+  copy.setAttribute('type', type);
+  for (const name of CLEANED_BY) {
+    const set = control.getAttribute(name);
+    if (set !== null) copy.setAttribute(name, set);
+  }
+  copy.defaultValue = defaultValue;
+  return copy.value;
 }
