@@ -107,6 +107,7 @@ import {
   isTabbable,
   lastFocusable,
 } from './focusable';
+import { followFocusedItem } from './item-focus';
 import { isRtl, localeOf } from './locale';
 import { modalityTrackerFor } from './modality';
 import type { LostFocus } from './focus-recovery';
@@ -116,7 +117,7 @@ import type {
   DomPartProps,
   InteractionContext,
 } from './types';
-import { elementEffect, followItems, mergeHandlers } from './types';
+import { elementEffect, mergeHandlers } from './types';
 import { isTextEntry } from './shortcuts';
 
 /** Whether `element` scrolls along the axis, as React Aria's `isScrollable`. */
@@ -912,7 +913,7 @@ export function createRovingFocus(
   };
 
   // An item may show that it has focus.
-  followItems(ctx, focused.get);
+  followFocusedItem(ctx, focused, options.element);
 
   const handlers = mergeHandlers(recovery.handlers, {
     focusin(event, key) {

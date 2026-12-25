@@ -82,6 +82,7 @@ import {
   indicatorStyle,
 } from '../../dom/indicator';
 import type { ActivationDirection } from '../../dom/indicator';
+import { followFocusedItem } from '../../dom/item-focus';
 import { isAnchorLink, openLink, opensElsewhere } from '../../dom/link';
 import { createFindable } from '../../dom/panel';
 import { createPlainItemPress } from '../../dom/press';
@@ -383,7 +384,7 @@ export const tabs = defineBehavior({
     // Each change a tab or panel shows names its keys (see the module notes).
     followItems(ctx, selectedKey);
     followItems(ctx, tabStop);
-    followItems(ctx, focusedKey.get);
+    followFocusedItem(ctx, focusedKey, tabElement);
     ctx.watch(focusWithin.isFocusVisible, () => {
       const key = focusedKey.get();
       if (key !== null) ctx.invalidateItems([key]);

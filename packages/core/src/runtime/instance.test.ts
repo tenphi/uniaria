@@ -2177,6 +2177,22 @@ describe('item parts', () => {
     expect(instance.connectItem('row', 'a').attrs['data-tone']).toBe('loud');
   });
 
+  it('reports every item once it starts again, not at the first start', () => {
+    const instance = createInstance(rows);
+    const reported: (readonly string[] | null)[] = [];
+    instance.subscribeItems((keys) => reported.push(keys));
+    instance.start();
+    expect(reported).toEqual([]);
+
+    // What changed as it stopped, or since, reached no item.
+    instance.stop();
+    instance.start();
+    expect(reported).toEqual([null]);
+    instance.start();
+    expect(reported).toEqual([null]);
+    instance.stop();
+  });
+
   it('reports invalidated keys, and flushes without changing state', () => {
     const instance = createInstance(rows);
     const reported: (readonly string[] | null)[] = [];

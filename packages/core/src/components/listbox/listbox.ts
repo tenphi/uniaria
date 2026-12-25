@@ -61,6 +61,7 @@ import {
 } from '../../dom';
 import type { DomItemPartProps, DomPartProps } from '../../dom';
 import { markRecoverable } from '../../dom/focus-recovery';
+import { followFocusedItem } from '../../dom/item-focus';
 import { createPlainItemPress } from '../../dom/press';
 import type { ChangeOptions, ItemPartProps, PartProps } from '../../runtime';
 import { bindable, defineBehavior, event, itemId, prop } from '../../runtime';
@@ -338,7 +339,7 @@ export const listbox = defineBehavior({
       if (key !== null) ctx.invalidateItems([key]);
     };
     followItems(ctx, tabStop);
-    followItems(ctx, focusedKey.get);
+    followFocusedItem(ctx, focusedKey, optionElement);
     followItems(ctx, highlightedKey.get);
     followItems(ctx, value);
     ctx.watch(isHighlightVisible.get, () => invalidate(highlightedKey.get()));

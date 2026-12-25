@@ -390,6 +390,8 @@ export function createInstance<D extends AnyDefinition>(
   let propsVersion = 0;
   let hasUnsyncedProps = false;
   let isStarted = false;
+  /** For good, so a second start is told from the first. */
+  let hasStarted = false;
   const id = options.id ?? `uni-${++counter}`;
   // Part ids (root AGENTS.md → DOM, lifecycle and SSR): the consumer's id on
   // the element, else the prop that names it, else one made from `id`.
@@ -1066,6 +1068,10 @@ export function createInstance<D extends AnyDefinition>(
       // may have changed while this one didn't follow it (an id it adopted
       // as its elements attached), so their caches go.
       if (following?.size) changes++;
+      // What changed as it stopped (a hovered item) reached no item, since no
+      // watcher ran: each is written again.
+      if (hasStarted) invalidateItems();
+      hasStarted = true;
       store.batch(() => {
         for (const watcher of watchers) watcher.value = watcher.read();
         for (const effect of effects) runEffect(effect);
