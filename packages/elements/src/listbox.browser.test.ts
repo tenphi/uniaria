@@ -68,3 +68,24 @@ it('forgets the hovered option when it is moved away from the mouse', async () =
   container.querySelector('[data-t="far"]')!.append(host);
   await expect.poll(() => option.hasAttribute('data-hovered')).toBe(false);
 });
+
+it('selects with the first click after it was moved in the page', async () => {
+  const container = document.createElement('div');
+  container.innerHTML = `
+    <uni-listbox>
+      <div data-uni="listbox">
+        <div data-element="List" aria-label="Fruit">
+          <div data-element="Option" data-key="apple">Apple</div>
+          <div data-element="Option" data-key="banana">Banana</div>
+        </div>
+      </div>
+    </uni-listbox>
+    <div data-t="far"></div>`;
+  document.body.append(container);
+  const host = container.querySelector<UniListboxElement>('uni-listbox')!;
+  await settle();
+  container.querySelector('[data-t="far"]')!.append(host);
+  await settle();
+  await pointer.click(container.querySelector('[data-key="banana"]')!);
+  await expect.poll(() => host.value).toEqual(['banana']);
+});

@@ -57,6 +57,23 @@ function isChanging(root: Node): boolean {
   return events.size > 0;
 }
 
+/**
+ * Browsers send these only where an element or the document listens for them.
+ * They don't look at a shadow root, so its host listens too, for nothing.
+ */
+const ASKED_FOR = new Set([
+  'pointerenter',
+  'pointerleave',
+  'mouseenter',
+  'mouseleave',
+]);
+
+const ignore = () => undefined;
+
+/** The host that has to listen along with `root`, for events of `type`. */
+const hostFor = (root: Node, type: string): Element | undefined =>
+  ASKED_FOR.has(type) ? (root as Partial<ShadowRoot>).host : undefined;
+
 /** The browser treats these as passive on the document unless told not to. */
 const PASSIVE_BY_DEFAULT = new Set([
   'touchstart',
@@ -121,6 +138,7 @@ function listenFromRoot(
     const passive = PASSIVE_BY_DEFAULT.has(type) ? { passive: false } : {};
     root.addEventListener(type, entry.capture, { ...passive, capture: true });
     root.addEventListener(type, entry.bubble, passive);
+    hostFor(root, type)?.addEventListener(type, ignore, true);
   }
   if (dispatch || !entry.hosts.has(host)) entry.hosts.set(host, dispatch);
 }
@@ -133,6 +151,7 @@ function unlistenFromRoot(root: Node, type: string, host: Node): void {
   if (entry.hosts.size > 0) return;
   root.removeEventListener(type, entry.capture, true);
   root.removeEventListener(type, entry.bubble);
+  hostFor(root, type)?.removeEventListener(type, ignore, true);
   types.delete(type);
 }
 
