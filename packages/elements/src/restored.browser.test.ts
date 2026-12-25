@@ -602,7 +602,9 @@ it('after a real Back, fields hold and send what their controls show, before the
     },
   );
   delete holder.startFields;
-  expect(page.readyState).not.toBe('complete');
+  if (server.browser === 'chromium') {
+    expect(page.readyState).not.toBe('complete');
+  }
   const check = () => {
     const after = read(page);
     if (server.browser === 'chromium') {

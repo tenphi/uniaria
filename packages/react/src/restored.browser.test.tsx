@@ -332,7 +332,9 @@ it('after a real Back, fields report and send what their controls show, before t
     },
   );
   delete holder.hydratePage;
-  expect(page.readyState).not.toBe('complete');
+  if (server.browser === 'chromium') {
+    expect(page.readyState).not.toBe('complete');
+  }
   const { form, name, terms } = controls(page);
   const check = () => {
     if (server.browser !== 'webkit') {

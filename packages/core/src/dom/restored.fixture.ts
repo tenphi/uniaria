@@ -5,6 +5,7 @@
  */
 
 import { vi } from 'vitest';
+import { server } from 'vitest/browser';
 
 const KEY = Symbol.for('@uniaria/restored');
 
@@ -51,63 +52,102 @@ export function comeBack(
   };
 }
 
+/** Fails with what it waited for, not with the test's own time limit. */
+function within<T>(what: string, promise: Promise<T>): Promise<T> {
+  let timer: ReturnType<typeof setTimeout>;
+  const late = new Promise<never>((_resolve, reject) => {
+    timer = setTimeout(
+      () => reject(new Error(`Waited 5 s for ${what}.`)),
+      5000,
+    );
+  });
+  return Promise.race([promise, late]).finally(() => clearTimeout(timer));
+}
+
 /**
- * A real Back in an iframe. Every visit gets `html`, and its `load` waits for
- * a frame that is still being written, as for a slow image. `leave` runs on
- * the first visit once the page is ready; the result is the second one's
- * document, which hasn't loaded yet, and what lets it.
+ * A real Back in an iframe. Every visit gets `html`. `leave` runs on the first
+ * one once the page is ready; the result is the second one's document, and
+ * what lets it load.
+ *
+ * Only in Chromium, `load` waits for a frame that is still being written, as
+ * for a slow image: there the values come back between the two. In the other
+ * engines they are there before the first script, or never, and in Firefox a
+ * wait never ends with such a frame (seen on CI, #585).
  */
 export async function goBackTo(
   html: string,
   leave: (page: Document) => void | Promise<void>,
 ): Promise<{ page: Document; finishLoading: () => Promise<void> }> {
+  const canHold = server.browser === 'chromium';
   const holder = window as { holdLoad?: (page: Document) => void };
   let release: () => void = () => undefined;
-  let ready: (page: Document) => void = () => undefined;
   holder.holdLoad = (page) => {
+    if (!canHold) return;
     const slow = page.createElement('iframe');
     page.body.append(slow);
     const inner = slow.contentDocument!;
     inner.open();
     release = () => inner.close();
-    page.addEventListener('DOMContentLoaded', () => ready(page));
   };
   const address = (text: string) =>
     URL.createObjectURL(new Blob([text], { type: 'text/html' }));
   const frame = document.createElement('iframe');
-  const loaded = () =>
-    new Promise<void>((resolve) =>
-      frame.addEventListener('load', () => resolve(), { once: true }),
+  const loaded = (what: string) =>
+    within(
+      `the load of ${what}`,
+      new Promise<void>((resolve) =>
+        frame.addEventListener('load', () => resolve(), { once: true }),
+      ),
     );
-  const visit = async (go: () => void) => {
-    const parsed = new Promise<Document>((resolve) => (ready = resolve));
+  /** The page once it is ready, and what lets it load. */
+  const visit = async (what: string, go: () => void) => {
+    const load = loaded(what);
+    // A hold that fails is told by the wait for `load` alone.
+    load.catch(() => undefined);
+    const before = frame.contentDocument;
     go();
-    const page = await parsed;
+    if (!canHold) await load;
+    else {
+      await within(
+        `${what} to be parsed`,
+        (async () => {
+          for (;;) {
+            const page = frame.contentDocument;
+            if (page !== before && page?.readyState === 'interactive') return;
+            await wait(5);
+          }
+        })(),
+      );
+    }
     await wait(50);
-    return page;
+    return {
+      page: frame.contentDocument!,
+      async finishLoading() {
+        release();
+        await load;
+        await wait(50);
+      },
+    };
   };
-  const first = await visit(() => {
+  const first = await visit('the first visit', () => {
     frame.src = address(
       `<!doctype html><body><script>parent.holdLoad(document)</script>${html}`,
     );
     document.body.append(frame);
   });
-  let load = loaded();
-  release();
-  await load;
-  await leave(first);
-  load = loaded();
+  await first.finishLoading();
+  await leave(first.page);
+  const next = loaded('the next page');
   frame.contentWindow!.location.href = address('<!doctype html><p>Next</p>');
-  await load;
+  await next;
   await wait(50);
-  const page = await visit(() => frame.contentWindow!.history.back());
+  const back = await visit('the page after Back', () =>
+    frame.contentWindow!.history.back(),
+  );
   return {
-    page,
+    page: back.page,
     async finishLoading() {
-      const end = loaded();
-      release();
-      await end;
-      await wait(50);
+      await back.finishLoading();
       delete holder.holdLoad;
     },
   };
