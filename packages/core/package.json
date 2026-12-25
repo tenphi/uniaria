@@ -283,6 +283,11 @@
       "types": "./dist/async-options/index.d.ts",
       "default": "./dist/async-options/index.js"
     },
+    "./colors": {
+      "uniaria-source": "./src/colors/index.ts",
+      "types": "./dist/colors/index.d.ts",
+      "default": "./dist/colors/index.js"
+    },
     "./dates": {
       "uniaria-source": "./src/dates/index.ts",
       "types": "./dist/dates/index.d.ts",

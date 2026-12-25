@@ -5,6 +5,7 @@
   "@uniaria/core/agent": 16.5,
   "@uniaria/core/history": 5.5,
   "@uniaria/core/preferences": 4,
+  "@uniaria/core/colors": 3.5,
   "@uniaria/core/motion": 3,
   "@uniaria/core/motion: springEasing": 1.5,
   "@uniaria/react/button": 18,
