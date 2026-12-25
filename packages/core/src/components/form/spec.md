@@ -442,6 +442,15 @@ gets `{ name, value, min, max, step }`.
   so an error goes as soon as it is fixed (UI Kit,
   `Form/modern/store.ts:296`). A user change that doesn't check clears the
   field's errors and sets its status back to `unvalidated`.
+- **Too short yet.** While focus is in the field, a user change that leaves
+  the value only too short clears the error and runs no further check, so
+  `validate` isn't asked about half a value (decided by the coordinating session,
+  delegated by @tenphi on 2026-12-24;
+  [#590](https://github.com/tenphi/uniaria/issues/590)). As soon as the value is long
+  enough, the change checks it like any other. Leaving the field, a
+  submit and `validate()` report it, also with the `submit` trigger. A field with
+  the `change` trigger is told to check while typing, and does. Every other check
+  stays as it is.
 - **Program writes** with `validation: 'auto'` check what a user change
   would: a field with the `change` trigger, a field showing errors, and the
   fields that depend on it. `'always'` checks the field; `'never'` checks

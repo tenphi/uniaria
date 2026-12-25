@@ -228,6 +228,72 @@ function edit(
   );
 }
 
+describe('an owner that answers later', () => {
+  const late = (value: string, props: Record<string, unknown> = {}) => {
+    const heard: string[] = [];
+    const field = start({
+      value,
+      onValueChange: (next: string) => heard.push(next),
+      ...props,
+    });
+    field.input.focus();
+    return { ...field, heard };
+  };
+
+  it('hears the text it still holds once that is typed again', () => {
+    const { input, type, setProps, heard } = late('ab');
+    type('a');
+    type('ab');
+    expect(heard).toEqual(['a', 'ab']);
+    setProps({ value: 'a' });
+    expect(input.value).toBe('ab');
+    setProps({ value: 'ab' });
+    input.blur();
+    expect(input.value).toBe('ab');
+  });
+
+  it('may answer only the last of several', () => {
+    const { input, type, setProps, heard } = late('ab');
+    for (const text of ['a', 'ab', 'abc']) type(text);
+    setProps({ value: 'abc' });
+    type('ab');
+    expect(heard).toEqual(['a', 'ab', 'abc', 'ab']);
+    setProps({ value: 'ab' });
+    input.blur();
+    expect(input.value).toBe('ab');
+  });
+
+  it('hears nothing for an event that leaves the text as it was', () => {
+    const { type, heard } = late('ab');
+    type('a');
+    type('a');
+    type('ab');
+    type('ab');
+    expect(heard).toEqual(['a', 'ab']);
+  });
+
+  it('hears a clear back to the empty text it holds', () => {
+    const { instance, input, type, setProps, heard } = late('');
+    type('a');
+    instance.api.setText('', changeOf('clear'));
+    expect(heard).toEqual(['a', '']);
+    setProps({ value: 'a' });
+    setProps({ value: '' });
+    expect(input.value).toBe('');
+  });
+
+  it('may cancel it: the text from before stays', () => {
+    const { input, type } = late('ab', {
+      onValueChange: (next: string, details: ChangeDetails) => {
+        if (next === 'ab') details.cancel();
+      },
+    });
+    type('a');
+    type('ab');
+    expect(input.value).toBe('a');
+  });
+});
+
 describe('filtering keystrokes', () => {
   it('a cancelled edit puts back the text and moves the caret back by what it added', () => {
     const seen: string[] = [];

@@ -244,6 +244,12 @@ onPress?: (event: PressEvent, details: ActionDetails) => unknown;
    from a composed definition, its details; it returns whether the value is
    now the one asked for (`false` when cancelled, controlled or refused).
    Without `change`, the reason is `action` and the source `programmatic`.
+   A value equal to the one now is no change and reports nothing, with one
+   exception (coordinating session, delegated by @tenphi on 2026-12-24,
+   #604): `hasPending` says that reports before this one still wait for
+   their answer, so the value a consumer controls is old. Then it is
+   reported all the same. Only TextInput sets it, for its draft; details
+   passed on keep it, and a consumer doesn't see it.
 2. `Bindable.reset(options)` reports the reason `reset`, with the reset
    event's source when `options.event` is given.
 3. `withChangeSource(source, run)` in the runtime: the bridge's `agent`.
