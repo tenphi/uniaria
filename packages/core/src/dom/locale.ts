@@ -20,6 +20,7 @@
  */
 
 import { canonicalLocale } from '../collections';
+import { hostOf } from './shadow';
 
 /** The language of `element`: its nearest `lang`, else the browser's. */
 export function localeOf(element: Element): string | undefined {
@@ -30,8 +31,7 @@ export function localeOf(element: Element): string | undefined {
       if (locale) return locale;
       break;
     }
-    const root = node.getRootNode() as Partial<ShadowRoot>;
-    node = root.host ?? null;
+    node = hostOf(node);
   }
   return canonicalLocale(element.ownerDocument.defaultView?.navigator.language);
 }
@@ -135,8 +135,7 @@ export function watchDirection(node: Node, callback: () => void): () => void {
         ),
       );
     }
-    const host: Element | null | undefined = (root as Partial<ShadowRoot>).host;
-    root = host ? host.getRootNode() : null;
+    root = hostOf(root)?.getRootNode() ?? null;
   }
   return () => {
     for (const stop of stops) stop();

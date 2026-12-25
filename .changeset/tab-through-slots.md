@@ -12,3 +12,5 @@ In a Dialog, Drawer or modal Popover, Tab also stops where the browser's own Tab
 - Tab from an open Menu or Select goes past the component that is its trigger, not to a button inside it.
 
 A non-modal Popover in a shadow root stays open while focus goes to content it slots.
+
+A Dialog, Drawer or Popover opened from a link that is then removed closes without an error, and returns focus to the next place it can.

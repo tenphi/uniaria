@@ -20,6 +20,16 @@ export function deepestActive(from: Element | null): Element | null {
 }
 
 /**
+ * The host of the shadow root `node` is in, or `null` outside of one. A link
+ * has a `host` too, a string, also once it has left the page and is its own
+ * root.
+ */
+export const hostOf = (node: Node): Element | null => {
+  const root = node.getRootNode();
+  return root.nodeType === 11 ? ((root as ShadowRoot).host ?? null) : null;
+};
+
+/**
  * The parent as the page is drawn: the slot a node is assigned to, else its
  * parent, else a shadow root's host.
  */
@@ -28,8 +38,7 @@ export const parentAcross = (node: Node): Node | null =>
   // Not `node.parentNode`: a form has its fields by name in place of its own
   // properties, and one named so would send a walk up back down for ever.
   (Reflect.get(Node.prototype, 'parentNode', node) as Node | null) ??
-  (node as Partial<ShadowRoot>).host ??
-  null;
+  hostOf(node);
 
 /** Whether `ancestor` is or holds `node`, across shadow roots and slots. */
 export function containsDeep(
@@ -41,10 +50,6 @@ export function containsDeep(
   }
   return false;
 }
-
-/** The host of the shadow root `node` is in, or `null` in the document. */
-const hostOf = (node: Node): Element | null =>
-  (node.getRootNode() as Partial<ShadowRoot>).host ?? null;
 
 /** The roots around `node`: its own, each host's, and the document last. */
 export function rootsAround(node: Node): Node[] {

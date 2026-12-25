@@ -10,7 +10,7 @@
  */
 
 import { layerElements } from './layers';
-import { deepActiveElement } from './shadow';
+import { deepActiveElement, hostOf } from './shadow';
 
 const isModalDialog = (target: EventTarget): target is HTMLDialogElement =>
   (target as Element).localName === 'dialog' &&
@@ -31,11 +31,7 @@ export function dialogsAround(element: Element): Element[] {
   while (current) {
     const dialog: Element | null = current.closest('dialog');
     if (dialog) found.push(dialog);
-    const from: Element = dialog ?? current;
-    current =
-      dialog?.parentElement ??
-      (from.getRootNode() as Partial<ShadowRoot>).host ??
-      null;
+    current = dialog?.parentElement ?? hostOf(dialog ?? current);
   }
   return found;
 }

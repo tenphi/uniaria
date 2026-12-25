@@ -35,6 +35,7 @@
 import type { AnyDefinition, Instance, LinkKey } from '../runtime';
 import { answers } from '../runtime';
 import { isUniHost, whenDefined } from './parts';
+import { hostOf } from './shadow';
 
 const REQUEST = 'uni-owner-request';
 
@@ -43,10 +44,8 @@ const REQUEST = 'uni-owner-request';
  * as the composed request event travels.
  */
 function isAround(owner: Element, node: Node): boolean {
-  let at: Node | undefined = node;
-  while (at) {
+  for (let at: Node | null = node; at; at = hostOf(at)) {
     if (owner.contains(at)) return true;
-    at = (at.getRootNode() as Partial<ShadowRoot>).host;
   }
   return false;
 }
