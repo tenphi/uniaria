@@ -31,6 +31,7 @@ export type {
   ScenarioRun,
   ScreenReaderInput,
   ScreenReaderName,
+  SuiteOptions,
   TouchInput,
 } from './conformance/scenario';
 export {

@@ -195,9 +195,22 @@ export interface ScenarioGroup<Props, State> {
 export interface ConformanceSuite<Props, State> {
   /** Definition name: `button`. */
   readonly component: string;
+  /** The component whose phase counts, when it isn't `component`'s. */
+  readonly phaseOf?: string;
   readonly children: readonly (
     Scenario<Props, State> | ScenarioGroup<Props, State>
   )[];
+}
+
+export interface SuiteOptions {
+  /**
+   * The component that decides when the scenarios run, for a suite that
+   * mounts one component to test another in it: a form with a file field is a
+   * suite of `form` that waits for `file-field`. Counted as Form's own, its
+   * scenarios would run as soon as any other change brings Form to their
+   * phase. Default: the suite's component.
+   */
+  readonly phaseOf?: string;
 }
 
 export interface ConformanceBuilder<Props, State> {
@@ -226,6 +239,7 @@ export interface ConformanceBuilder<Props, State> {
 export function defineConformance<Props, State>(
   component: string,
   define: (builder: ConformanceBuilder<Props, State>) => void,
+  options: SuiteOptions = {},
 ): ConformanceSuite<Props, State> {
   type Child = Scenario<Props, State> | ScenarioGroup<Props, State>;
   const root: Child[] = [];
@@ -254,5 +268,5 @@ export function defineConformance<Props, State>(
     },
   });
 
-  return { component, children: root };
+  return { component, ...options, children: root };
 }
