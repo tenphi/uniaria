@@ -955,6 +955,62 @@ describe('createBinder with item parts', () => {
     binder.stop();
   });
 
+  it('tells the instance the old element is gone before it writes another', () => {
+    const seen: string[] = [];
+    // Answers for the element it knows, as Splitter does with its styles.
+    const owned = defineBehavior({
+      name: 'owned',
+      parts: ['root'],
+      itemParts: ['row'],
+      props: {},
+      setup(ctx) {
+        ctx.itemEffect('row', (_key, element) => {
+          seen.push(`${(element as Element).id} attached`);
+          return () => seen.push(`${(element as Element).id} gone`);
+        });
+        return {
+          known: (key: string) =>
+            (ctx.itemElement('row', key) as Element | null)?.id ?? 'none',
+        };
+      },
+      expose: () => ({}),
+      connect: () => ({ root: { attrs: {} } }),
+      connectItem({ api }, _part, key) {
+        seen.push(`props for ${api.known(key)}`);
+        return { attrs: {} };
+      },
+    });
+    const { row } = setupRows(['a', 'b']);
+    row('a').id = 'first';
+    row('b').id = 'second';
+    const instance = createInstance(owned);
+    const binder = createBinder(instance);
+    instance.start();
+    binder.start();
+    let flushes = 0;
+    const attach = (element: Element) =>
+      instance.batch(() => binder.attachItem('row', 'a', element));
+    attach(row('a'));
+    instance.subscribe(() => flushes++);
+    seen.length = 0;
+    attach(row('b'));
+    expect(seen).toEqual([
+      'first gone',
+      'props for none',
+      'second attached',
+      'props for second',
+    ]);
+    expect(flushes).toBe(1);
+
+    // The same element again tells nobody.
+    seen.length = 0;
+    attach(row('b'));
+    expect(seen).toEqual([]);
+    expect(flushes).toBe(1);
+    binder.stop();
+    instance.stop();
+  });
+
   it('dispatches to both rows after they swap keys in place', () => {
     const { host, row } = setupRows(['a', 'b']);
     const first = row('a');

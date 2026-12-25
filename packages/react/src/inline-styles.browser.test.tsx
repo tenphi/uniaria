@@ -184,12 +184,15 @@ function Split({
 function Parts({
   keys = ['a', 'b'],
   pins = [],
+  pinAt,
   keyOf = (key) => key,
   size,
   show = (parts) => parts,
 }: {
   readonly keys?: readonly string[];
   readonly pins?: readonly string[];
+  /** A place whose panel has one, whichever panel it is. */
+  readonly pinAt?: number;
   /** The React key: another one is another element. */
   readonly keyOf?: (key: string, index: number) => string | number;
   /** The first panel's `defaultSize`. */
@@ -213,7 +216,9 @@ function Parts({
               {...panel}
               style={{
                 ...(panel.style as CSSProperties),
-                ...(pins.includes(key) ? { flex: '0 0 120px' } : {}),
+                ...(pins.includes(key) || index === pinAt
+                  ? { flex: '0 0 120px' }
+                  : {}),
               }}
             />
             {index < keys.length - 1 && (
@@ -458,6 +463,54 @@ describe.each(MODES)("the consumer's inline style%s", (_mode, wrap) => {
     await show({ turn: 2 });
     expectLayout('a render after the keys', 52);
     expect(errors).not.toHaveBeenCalled();
+  });
+
+  it('comes with a new element, and stays as the layout changes (#601)', async () => {
+    const pinned = { pins: ['a'], keyOf: (key: string) => `${key}-pinned` };
+    await show({});
+    await show({ turn: 1 });
+    // Two ways and back, so each element has one before it.
+    for (let round = 0; round < 2; round++) {
+      await show(pinned);
+      expectPinned(`${round}: at the switch`);
+      await show({ ...pinned, turn: 1 });
+      expectPinned(`${round}: a render later`);
+      find('[aria-label="a"]').focus();
+      await keyboard.press('ArrowRight');
+      expectPinned(`${round}: after a key`);
+      expect(findPanel('b').style.flexGrow).toBe(String(49 - round));
+      await show({ ...pinned, turn: 2 });
+      expectPinned(`${round}: a render after the key`);
+      await show({});
+      expect(findPanel('a').style.flex).toBe(`${51 + round} 1 0px`);
+    }
+    expect(errors).not.toHaveBeenCalled();
+  });
+
+  it('stays at its place under index keys, as the panels change order', async () => {
+    const placed = {
+      pinAt: 0,
+      keyOf: (_key: string, index: number) => index,
+    };
+    await show(placed);
+    await show({ ...placed, turn: 1 });
+    for (const [index, keys] of [
+      ['b', 'a'],
+      ['a', 'b'],
+    ].entries()) {
+      for (let turn = 0; turn < 3; turn++) {
+        const name = `order ${index}, turn ${turn}`;
+        await show({ ...placed, keys, turn });
+        const [first, second] = keys.map(findPanel) as [
+          HTMLElement,
+          HTMLElement,
+        ];
+        expect(first.style.flex, name).toBe('0 0 120px');
+        expect([first.offsetWidth, second.offsetWidth], name).toEqual([
+          120, 480,
+        ]);
+      }
+    }
   });
 
   it('comes with the parts, hidden before without it', async () => {

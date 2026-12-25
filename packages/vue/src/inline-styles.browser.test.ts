@@ -270,3 +270,83 @@ it("the consumer's flex goes with its element: a new one without it follows the 
   await nextTick();
   expect(seen(), 'a render after the keys').toEqual(['52 1 0px', 312]);
 });
+
+it("the consumer's flex comes with a new element, and stays as the layout changes (#601)", async () => {
+  const state = reactive({ turn: 0, isPinned: false });
+  app = createApp(
+    defineComponent(() => {
+      const split = useSplitter({ panels: [{ key: 'a' }, { key: 'b' }] });
+      return () =>
+        h('div', { ...split.parts.root, title: String(state.turn) }, [
+          h(
+            'div',
+            mergeProps(split.getItemProps('panel', 'a') as never, {
+              key: String(state.isPinned),
+              style: state.isPinned ? 'flex: 0 0 120px' : '',
+            }),
+          ),
+          h('div', { ...split.getItemProps('handle', 'a'), 'aria-label': 'A' }),
+          h('div', split.getItemProps('panel', 'b')),
+        ]);
+    }),
+  );
+  app.mount(container);
+  const seen = () => {
+    const { style, offsetWidth } = find('[id$="-panel-a"]');
+    return [style.flex, offsetWidth];
+  };
+  for (let round = 0; round < 2; round++) {
+    state.isPinned = true;
+    await nextTick();
+    expect(seen(), `${round}: at the switch`).toEqual(['0 0 120px', 120]);
+    state.turn++;
+    await nextTick();
+    expect(seen(), `${round}: a render later`).toEqual(['0 0 120px', 120]);
+    find('[aria-label="A"]').focus();
+    await keyboard.press('ArrowRight');
+    expect(seen(), `${round}: after a key`).toEqual(['0 0 120px', 120]);
+    state.isPinned = false;
+    await nextTick();
+    expect(seen()[0], `${round}: back`).toBe(`${51 + round} 1 0px`);
+  }
+});
+
+it("the consumer's flex stays at its place, as unkeyed panels change order", async () => {
+  const state = reactive({ turn: 0, keys: ['a', 'b'] });
+  app = createApp(
+    defineComponent(() => {
+      const split = useSplitter(() => ({
+        panels: state.keys.map((key) => ({ key })),
+      }));
+      return () =>
+        h('div', { ...split.parts.root, title: String(state.turn) }, [
+          h(
+            'div',
+            mergeProps(split.getItemProps('panel', state.keys[0]!) as never, {
+              style: 'flex: 0 0 120px',
+            }),
+          ),
+          h('div', {
+            ...split.getItemProps('handle', state.keys[0]!),
+            'aria-label': 'A',
+          }),
+          h('div', split.getItemProps('panel', state.keys[1]!)),
+        ]);
+    }),
+  );
+  app.mount(container);
+  for (const keys of [
+    ['b', 'a'],
+    ['a', 'b'],
+  ]) {
+    state.keys = keys;
+    for (let turn = 0; turn < 3; turn++) {
+      state.turn++;
+      await nextTick();
+      const widths = keys.map(
+        (key) => find(`[id$="-panel-${key}"]`).offsetWidth,
+      );
+      expect(widths, `${keys.join()}, turn ${turn}`).toEqual([120, 480]);
+    }
+  }
+});

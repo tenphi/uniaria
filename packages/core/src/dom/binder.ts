@@ -75,7 +75,10 @@ export type CreateHostEvents = (
 export interface Binder {
   /** Registers (or with `null`, removes) a part's element; the ref target. */
   attach(part: string, element: Element | null): void;
-  /** Registers (or with `null`, removes) the element of an item part. */
+  /**
+   * Registers (or with `null`, removes) the element of an item part. Call it
+   * in the instance's `batch()`.
+   */
   attachItem(part: string, key: string, element: Element | null): void;
   /** The item part and key an element is attached for. */
   itemOf(element: Element): ItemTarget | undefined;
@@ -437,6 +440,11 @@ export function createBinder<D extends AnyDefinition>(
       const current = items?.get(itemEntryId(part, key));
       if (current?.element === element) return;
       if (current) detachItem(current);
+      // Another element for the item: the instance hears that the old one is
+      // gone before the write below, or it would answer for that one, and
+      // Splitter's own style would replace the consumer's (#601). The caller
+      // batches, so nobody sees the item without an element.
+      if (current && element) instance.attachItem(part as never, key, null);
       if (element) {
         const entry: BoundItem = {
           element,

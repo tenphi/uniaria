@@ -101,6 +101,28 @@ describe('<uni-splitter>', () => {
     ]);
   });
 
+  it("keeps the consumer's flex on a panel's new element (#601)", async () => {
+    const host = render(MARKUP);
+    const swap = async (style: string) => {
+      const files = panel(host, 'files');
+      const next = files.cloneNode(true) as HTMLElement;
+      next.style.cssText = style;
+      files.replaceWith(next);
+      await settle();
+      return next;
+    };
+    const pinned = await swap('flex: 0 0 120px');
+    expect([pinned.style.flex, pinned.offsetWidth]).toEqual(['0 0 120px', 120]);
+    handle(host, 'files').focus();
+    await keyboard.press('ArrowRight');
+    expect([pinned.style.flex, pinned.offsetWidth]).toEqual(['0 0 120px', 120]);
+    // And back: one without it follows the layout.
+    const free = await swap('');
+    expect(free.style.flexGrow).toBe(
+      String(host.instance.getState().layout['files']),
+    );
+  });
+
   it('reads them again when the markup changes', async () => {
     const host = render(MARKUP);
     panel(host, 'editor').setAttribute('data-min-size', '50');
