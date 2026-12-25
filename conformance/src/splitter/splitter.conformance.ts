@@ -335,9 +335,9 @@ function values(element: HTMLElement): (string | null)[] {
   );
 }
 
-/** The panel's inline `flex-grow`, the size the binder wrote. */
+/** The panel's size: its `flex-grow` as the browser applies it. */
 function grow(element: HTMLElement): number {
-  return parseFloat(element.style.flexGrow);
+  return parseFloat(getComputedStyle(element).flexGrow);
 }
 
 /** Presses `key` with Shift held. */
@@ -554,17 +554,18 @@ export const splitterConformance = defineConformance<
         });
         const root = mounted.part();
         expect(root.style.display).toBe('flex');
-        expect(root.style.flexDirection).toBe('row');
+        expect(getComputedStyle(root).flexDirection).toBe('row');
         for (const [key, size] of [
           ['files', 25],
           ['editor', 75],
         ] as const) {
           const element = panel(mounted, key);
           expect(grow(element), key).toBeCloseTo(size, 3);
-          expect(element.style.flexShrink, key).toBe('1');
-          expect(element.style.flexBasis, key).toBe('0px');
-          expect(element.style.minWidth, key).toBe('0px');
-          expect(element.style.minHeight, key).toBe('0px');
+          const style = getComputedStyle(element);
+          expect(style.flexShrink, key).toBe('1');
+          expect(style.flexBasis, key).toBe('0px');
+          expect(style.minWidth, key).toBe('0px');
+          expect(style.minHeight, key).toBe('0px');
         }
         expect(handle(mounted, 'files').style.touchAction).toBe('none');
         expect(
@@ -611,7 +612,7 @@ export const splitterConformance = defineConformance<
         expect(resizer.getAttribute('role')).toBe('slider');
         // For VoiceOver's "more" (#530).
         expect(resizer.hasAttribute('aria-orientation')).toBe(false);
-        expect(mounted.part().style.flexDirection).toBe('column');
+        expect(getComputedStyle(mounted.part()).flexDirection).toBe('column');
         for (const element of [
           mounted.part(),
           ...mounted.parts('panel'),
@@ -668,7 +669,7 @@ export const splitterConformance = defineConformance<
         const editor = panel(mounted, 'editor');
         const resizer = handle(mounted, 'files');
         expect(root.style.display).toBe('inline-flex');
-        expect(root.style.flexDirection).toBe('row');
+        expect(getComputedStyle(root).flexDirection).toBe('row');
         expect(files.style.minWidth).toBe('40px');
         expect(files.style.minHeight).toBe('0px');
         expect(grow(files)).toBe(50);
@@ -715,9 +716,9 @@ export const splitterConformance = defineConformance<
           expect(files.style.flex).toBe('0 0 120px');
           expect(files.getBoundingClientRect().width).toBe(120);
           expect(files.style.minWidth).toBe('0px');
-          expect(panel(mounted, 'editor').style.flexGrow).toBe('50');
+          expect(grow(panel(mounted, 'editor'))).toBe(50);
           expect(mounted.part().style.display).toBe('inline-flex');
-          expect(mounted.part().style.flexDirection).toBe('row');
+          expect(getComputedStyle(mounted.part()).flexDirection).toBe('row');
           expect(handle(mounted, 'files').style.touchAction).toBe('pan-y');
         }
       },
