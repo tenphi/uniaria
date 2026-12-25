@@ -51,7 +51,7 @@ import {
 import { modalityTrackerFor } from './modality';
 import { isInPersistentLayerApart } from './persistent-layer';
 import { restoreFocus } from './restore-focus';
-import { containsDeep, deepActiveElement, rootsAround } from './shadow';
+import { containsDeep, deepestActive, hostOf, rootsAround } from './shadow';
 import type { InteractionContext } from './types';
 import { partEffect } from './types';
 
@@ -210,8 +210,18 @@ function activate(element: HTMLElement, options: FocusScopeOptions) {
   }
   parent ??= registry.active;
 
-  /** What has focus, in shadow roots too. */
-  const focusedNow = () => deepActiveElement(document) as HTMLElement | null;
+  const roots = rootsAround(element);
+  /**
+   * What has focus, in shadow roots too. The scope's own roots are asked
+   * first: from outside, a closed one shows only its host.
+   */
+  const focusedNow = () => {
+    for (const root of roots) {
+      const { activeElement } = root as Document | ShadowRoot;
+      if (activeElement) return deepestActive(activeElement) as HTMLElement;
+    }
+    return null;
+  };
   const previous = focusedNow();
   const scope: Scope = {
     element,
@@ -334,6 +344,9 @@ function activate(element: HTMLElement, options: FocusScopeOptions) {
       return;
     }
     if (!shouldContain(registry, scope)) return;
+    // The walker below sees one tree, so in a shadow root it would pass over
+    // web components: the browser takes Tab from there (#610).
+    if (element.getRootNode() !== document) return;
     const focused = focusedNow();
     if (!isInChildScope(registry, focused, scope)) return;
     if (!shouldRestore(registry, scope)) return;
@@ -382,7 +395,6 @@ function activate(element: HTMLElement, options: FocusScopeOptions) {
 
   // Focus that moves inside a shadow root is heard nowhere above it, so every
   // root from the scope's own up to the document listens.
-  const roots = rootsAround(element);
   for (const root of roots) {
     root.addEventListener('focusin', onFocusIn as EventListener);
   }
@@ -455,6 +467,38 @@ function activate(element: HTMLElement, options: FocusScopeOptions) {
       }
     });
   };
+}
+
+/**
+ * Where Tab goes from `element`, past the `popup` opened from it: around the
+ * end of the dialog or modal popover it is in, else on through the page.
+ */
+export function tabFrom(
+  element: HTMLElement,
+  popup: Element,
+  isBackward: boolean,
+): HTMLElement | null {
+  const container = containingScopeOf(element);
+  const options = {
+    isTabbable: true,
+    accept: (candidate: Element) => !popup.contains(candidate),
+  };
+  const walker = focusableWalker(
+    container ?? element.ownerDocument.body,
+    options,
+  );
+  let from: Element | null = element;
+  while (from) {
+    walker.currentNode = from;
+    const next = isBackward ? walker.previousNode() : walker.nextNode();
+    if (next) return next as HTMLElement;
+    // A shadow root ends here: on from its host, up to the container's tree.
+    from = container?.contains(from) ? null : hostOf(from);
+  }
+  if (!container) return null;
+  return isBackward
+    ? lastFocusable(container, options)
+    : firstFocusable(container, options);
 }
 
 /** Runs a focus scope on a part while `isActive()` holds. */

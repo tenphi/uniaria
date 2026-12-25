@@ -298,6 +298,10 @@ export const popover = defineBehavior({
     // Where Tab out of a non-modal one goes on from, when a composer opens
     // it with focus elsewhere than on its trigger (`tabOutFrom()`).
     let tabOrigin: (() => HTMLElement | null) | undefined;
+    // Where focus was as it opened, or as it opened again while it closed: a
+    // popover several buttons share goes back to the one that opened it.
+    let cameFrom: HTMLElement | null = null;
+    let isReopened = false;
     const isModal = () => !props.isNonModal() && !isNested();
 
     const trigger = ctx.use(
@@ -468,7 +472,7 @@ export const popover = defineBehavior({
       shouldContain: () =>
         isModal() && isOpenNow() && !mayFocusLeave && !layer.isClosingPress(),
       shouldRestoreFocus: () => !isModal() && !isNested() && isOpenNow(),
-      tabOrigin: () => tabOrigin?.() ?? null,
+      tabOrigin: () => tabOrigin?.() ?? (isReopened ? cameFrom : null),
     });
     // Off the stack while exiting: Escape and presses go to what's below.
     const layer = createLayer(ctx, {
@@ -649,7 +653,8 @@ export const popover = defineBehavior({
         const document = root.ownerDocument;
         const view = document.defaultView;
         if (!view || !root.isConnected) return;
-        const before = focusOrigin(document);
+        cameFrom = focusOrigin(document);
+        isReopened = false;
         const isNative = supportsPopover(view);
         if (isNative) {
           toggleItself(() => {
@@ -701,7 +706,8 @@ export const popover = defineBehavior({
           }
           // The invoker that opened it, else the trigger, else where focus
           // was (spec, Focus; native markup spec, Focus).
-          const targets = [invoker, trigger, before];
+          const targets = [invoker, trigger, cameFrom];
+          cameFrom = null;
           const shouldRestore = props.shouldRestoreFocus() && !props.isInline();
           // For what an action in it opened (Focus).
           if (shouldRestore) noteReturn(root, targets);
@@ -734,8 +740,14 @@ export const popover = defineBehavior({
       const root = partElement(ctx, 'root');
       if (!isOpening || !root?.hasAttribute('data-exiting')) return;
       ctx.afterFlush(() => {
-        if (!isOpenNow() || !props.shouldFocusOnOpen()) return;
-        if (!holdsFocus(root)) focusInside(root);
+        if (!isOpenNow() || holdsFocus(root)) return;
+        // Safari focuses no button on a click: the first place stays then.
+        const from = focusOrigin(root.ownerDocument);
+        if (from && from !== root.ownerDocument.body) {
+          cameFrom = from;
+          isReopened = true;
+        }
+        if (props.shouldFocusOnOpen()) focusInside(root);
       });
     });
 

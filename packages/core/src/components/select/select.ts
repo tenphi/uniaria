@@ -24,11 +24,8 @@ import { createTypeahead, findByText, searchCollator } from '../../collections';
 import {
   changeOf,
   createFocusWithin,
-  firstFocusable,
-  focusableWalker,
   isComposing,
   isDevelopmentMode,
-  lastFocusable,
   localeOf,
   mergeHandlers,
   modalityTrackerFor,
@@ -45,7 +42,7 @@ import type {
 } from '../../dom';
 import { focusedElementIn, holdsFocus } from '../../dom/focusable';
 import { onFormReset } from '../../dom/form-reset';
-import { containingScopeOf } from '../../dom/focus-scope';
+import { tabFrom } from '../../dom/focus-scope';
 import { followRestored } from '../../dom/restored';
 import type {
   ChangeDetails,
@@ -569,25 +566,7 @@ export const select = defineBehavior({
       close(changeOf('blur', keyEvent));
       // Inside an open dialog or a modal popover, Tab wraps within it, as
       // it would from the closed trigger.
-      const container = containingScopeOf(element);
-      const options = {
-        isTabbable: true,
-        accept: (candidate: Element) => !popup.contains(candidate),
-      };
-      const walker = focusableWalker(
-        container ?? element.ownerDocument.body,
-        options,
-      );
-      walker.currentNode = element;
-      let next = (
-        keyEvent.shiftKey ? walker.previousNode() : walker.nextNode()
-      ) as HTMLElement | null;
-      if (!next && container) {
-        next = keyEvent.shiftKey
-          ? lastFocusable(container, options)
-          : firstFocusable(container, options);
-      }
-      (next ?? element).focus();
+      (tabFrom(element, popup, keyEvent.shiftKey) ?? element).focus();
     };
 
     /** A press on the label focuses the trigger as the keyboard would. */

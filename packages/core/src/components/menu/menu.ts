@@ -63,12 +63,9 @@ import {
   createDescription,
   createFieldsetDisabled,
   createSafeArea,
-  firstFocusable,
-  focusableWalker,
   getSettings,
   isComposing,
   isRtl,
-  lastFocusable,
   mergeHandlers,
   partEffect,
   partElement,
@@ -86,7 +83,7 @@ import type {
 } from '../../dom';
 import { focusedElementIn } from '../../dom/focusable';
 import { addLongPress } from '../../dom/press';
-import { containingScopeOf } from '../../dom/focus-scope';
+import { tabFrom } from '../../dom/focus-scope';
 import { pinToPoint } from '../../dom/position';
 import { awaitReturn, noteReturn } from '../../dom/return-focus';
 import { containsDeep, deepActiveElement } from '../../dom/shadow';
@@ -1156,25 +1153,7 @@ export const menu = defineBehavior({
       close(changeOf('blur', keyEvent));
       // Inside an open dialog or a modal popover, Tab wraps within it, as
       // it would from the closed trigger.
-      const container = containingScopeOf(element);
-      const options = {
-        isTabbable: true,
-        accept: (candidate: Element) => !popup.contains(candidate),
-      };
-      const walker = focusableWalker(
-        container ?? element.ownerDocument.body,
-        options,
-      );
-      walker.currentNode = element;
-      let next = (
-        keyEvent.shiftKey ? walker.previousNode() : walker.nextNode()
-      ) as HTMLElement | null;
-      if (!next && container) {
-        next = keyEvent.shiftKey
-          ? lastFocusable(container, options)
-          : firstFocusable(container, options);
-      }
-      (next ?? element).focus();
+      (tabFrom(element, popup, keyEvent.shiftKey) ?? element).focus();
     };
 
     return {

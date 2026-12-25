@@ -7,7 +7,12 @@
 
 /** The element focus is on, inside shadow roots too. */
 export function deepActiveElement(doc: Document): Element | null {
-  let active = doc.activeElement;
+  return deepestActive(doc.activeElement);
+}
+
+/** From a focused element, or the host of one, down to the one inside. */
+export function deepestActive(from: Element | null): Element | null {
+  let active = from;
   while (active?.shadowRoot?.activeElement) {
     active = active.shadowRoot.activeElement;
   }
@@ -29,14 +34,15 @@ export function containsDeep(
   return false;
 }
 
+/** The host of the shadow root `node` is in, or `null` in the document. */
+export const hostOf = (node: Node): Element | null =>
+  (node.getRootNode() as Partial<ShadowRoot>).host ?? null;
+
 /** The roots around `node`: its own, each host's, and the document last. */
 export function rootsAround(node: Node): Node[] {
   const roots: Node[] = [];
-  let current: Node | undefined = node;
-  while (current) {
-    const root: Node = current.getRootNode();
-    roots.push(root);
-    current = (root as Partial<ShadowRoot>).host;
+  for (let current: Node | null = node; current; current = hostOf(current)) {
+    roots.push(current.getRootNode());
   }
   return roots;
 }

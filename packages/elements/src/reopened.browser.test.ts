@@ -3,7 +3,7 @@
  * is open, so focus goes inside as on any opening.
  */
 
-import { keyboard, releaseInput } from '@uniaria/testing/browser';
+import { keyboard, pointer, releaseInput } from '@uniaria/testing/browser';
 import { afterEach, beforeEach, expect, it } from 'vitest';
 
 import './command-palette';
@@ -148,3 +148,42 @@ it.each(['select', 'menu'] as const)(
     expect(key()).toBe('b');
   },
 );
+
+it('a popover two buttons share goes back to the one that opened it again', async ({
+  skip,
+}) => {
+  const setUp = async () => {
+    document.body.innerHTML = `
+      <button id="a">A</button><button id="b">B</button><button id="c">C</button>
+      <uni-popover id="host" non-modal>
+        <div data-uni="popover" id="popup" aria-label="More"><button id="in">In</button></div>
+      </uni-popover>`;
+    const host = find<Host>('host');
+    for (const id of ['a', 'b']) {
+      find(id).addEventListener('click', () => host.open());
+    }
+    const isInside = () => find('popup').contains(document.activeElement);
+    await pointer.click(find('a'));
+    await expect.poll(isInside).toBe(true);
+    // The press closes it, and the click opens it again.
+    await pointer.click(find('b'));
+    await expect.poll(() => host.isOpen).toBe(true);
+    await expect.poll(isInside).toBe(true);
+    await pause(100);
+  };
+  // WebKit focuses no button on a click, so there is none to go back to.
+  document.body.innerHTML = '<button id="a">A</button>';
+  await pointer.click(find('a'));
+  if (document.activeElement !== find('a')) skip();
+  await setUp();
+  await keyboard.press('Escape');
+  await expect.poll(() => document.activeElement?.id).toBe('b');
+  await setUp();
+  find('in').focus();
+  await keyboard.tab();
+  await expect.poll(() => document.activeElement?.id).toBe('c');
+  await setUp();
+  find('in').focus();
+  await keyboard.tab({ isBackward: true });
+  await expect.poll(() => document.activeElement?.id).toBe('b');
+});
