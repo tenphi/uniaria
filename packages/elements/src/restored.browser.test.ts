@@ -194,6 +194,43 @@ it('a number field settles its text: focus has left it', async () => {
   expect(page.submitted()).toEqual(['7']);
 });
 
+it('a field settles and is checked once, also as the window gets focus after it', async () => {
+  const page = await loadingPage(
+    `<uni-form><form data-uni="form" novalidate>
+      <uni-number-field name="seats" default-value="1"><div data-uni="number-field">
+        <label data-element="Label">Seats</label><input data-element="Input" />
+        <input data-element="HiddenInput" type="hidden" /></div></uni-number-field>
+      ${text()}</form></uni-form>`,
+  );
+  const number = page.control<Host>('uni-number-field');
+  const name = page.control<Host>('uni-text-field');
+  const reports: unknown[] = [];
+  for (const field of [number, name]) {
+    // Checked on every change, so a second one can't hide.
+    field.validationTrigger = 'change';
+    field.validate = (value: unknown) => void reports.push(['check', value]);
+    field.addEventListener('valuechange', (event) => {
+      reports.push(['report', (event as CustomEvent).detail]);
+    });
+  }
+  await page.restore(() => {
+    number.querySelector('input')!.value = '7';
+    name.querySelector('input')!.value = 'Ann';
+  });
+  window.dispatchEvent(new FocusEvent('focus'));
+  await settle();
+  const once = (value: unknown) => [
+    ['report', value],
+    ['check', value],
+  ];
+  const of = (value: unknown) =>
+    reports.filter((each) => (each as unknown[])[1] === value);
+  expect(of(7)).toHaveLength(2);
+  expect(of(7)).toEqual(expect.arrayContaining(once(7)));
+  expect(of('Ann')).toEqual(expect.arrayContaining(once('Ann')));
+  expect(reports).toHaveLength(4);
+});
+
 it('a tag field drops the values its hidden select lost', async () => {
   const page = await loadingPage(
     `<uni-tag-field><div data-uni="tag-field">
