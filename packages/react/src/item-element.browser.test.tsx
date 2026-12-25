@@ -43,16 +43,18 @@ function Options({ round }: ListProps) {
     onFocusChange: tell('focus'),
   });
   return (
-    <div {...ui.parts.root} aria-label="Letters">
-      {KEYS.map((key) => (
-        <div
-          key={reactKey(key, round)}
-          {...ui.getItemProps('option', key)}
-          data-row={key}
-        >
-          {key}
-        </div>
-      ))}
+    <div {...ui.parts.root}>
+      <div {...ui.parts.list} aria-label="Letters">
+        {KEYS.map((key) => (
+          <div
+            key={reactKey(key, round)}
+            {...ui.getItemProps('option', key)}
+            data-row={key}
+          >
+            {key}
+          </div>
+        ))}
+      </div>
     </div>
   );
 }
@@ -151,13 +153,15 @@ describe.each([
   [' in StrictMode', (node: ReactNode) => <StrictMode>{node}</StrictMode>],
 ] as const)('a focused item gets another element%s', (_mode, wrap) => {
   // The browser takes focus off a removed element. A menu, whose focus is a
-  // trap, gives it back; the tag field tells once that it is gone.
+  // trap, gives it back. The others tell once that it left: as the element
+  // goes where that fires a `focusout` (Chromium), else as focus comes to
+  // something outside (Firefox, WebKit).
   it.each([
-    ['an option', Options, false, []],
+    ['an option', Options, false, ['focus false']],
     ['a tab', TabRow, false, []],
     ['a menu item', Menu, true, []],
     ['a tag', Tags, false, ['focus false']],
-  ] as const)('%s', async (_name, List, isFocusedAgain, expected) => {
+  ] as const)('%s', async (_name, List, isFocusedAgain, left) => {
     const container = document.createElement('div');
     document.body.append(container);
     root = createRoot(container);
@@ -175,9 +179,15 @@ describe.each([
     renders = 0;
     await show(1);
     expect(row('b')).not.toBe(old);
-    expect(told).toEqual(expected);
+    expect(left).toEqual(expect.arrayContaining(told));
     expect(renders).toBe(_mode === '' ? 1 : 2);
     expect(KEYS.map((key) => row(key).tabIndex)).toEqual([-1, 0, -1]);
     expect(document.activeElement === row('b')).toBe(isFocusedAgain);
+    if (isFocusedAgain) return;
+    const outside = document.createElement('button');
+    document.body.append(outside);
+    outside.focus();
+    await settle();
+    expect(told).toEqual(left);
   });
 });
