@@ -28,3 +28,15 @@ export function containsDeep(
   }
   return false;
 }
+
+/** The roots around `node`: its own, each host's, and the document last. */
+export function rootsAround(node: Node): Node[] {
+  const roots: Node[] = [];
+  let current: Node | undefined = node;
+  while (current) {
+    const root: Node = current.getRootNode();
+    roots.push(root);
+    current = (root as Partial<ShadowRoot>).host;
+  }
+  return roots;
+}

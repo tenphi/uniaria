@@ -268,3 +268,23 @@ it.each([
     await expect.poll(page.focused).toBe('trigger');
   }
 });
+
+it('a shadow root inside another one: focus that leaves for the outer one comes back', async () => {
+  for (const kind of ['popover', 'drawer'] as const) {
+    const outer = inShadow(
+      '<button id="app">App</button><div id="inner"></div>',
+    );
+    const inner = outer.find('inner').attachShadow({ mode: 'open' });
+    inner.innerHTML = overlay(kind, TWO);
+    const element = inner.querySelector<Overlay>('#overlay')!;
+    element.open();
+    await expect.poll(() => element.isOpen).toBe(true);
+    await pause(100);
+    inner.querySelector<HTMLElement>('#last')!.focus();
+    // Inert under a modal dialog, but not under a popover. At once, as in the
+    // light DOM.
+    outer.find('app').focus();
+    expect(inner.activeElement?.id).toBe('last');
+    expect(await moves()).toBe(0);
+  }
+});

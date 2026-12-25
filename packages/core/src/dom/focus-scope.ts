@@ -51,7 +51,7 @@ import {
 import { modalityTrackerFor } from './modality';
 import { isInPersistentLayerApart } from './persistent-layer';
 import { restoreFocus } from './restore-focus';
-import { containsDeep, deepActiveElement } from './shadow';
+import { containsDeep, deepActiveElement, rootsAround } from './shadow';
 import type { InteractionContext } from './types';
 import { partEffect } from './types';
 
@@ -380,10 +380,12 @@ function activate(element: HTMLElement, options: FocusScopeOptions) {
     else focus(origin, true);
   };
 
-  // Focus that moves inside a shadow root is heard nowhere above it.
-  const root = element.getRootNode();
-  root.addEventListener('focusin', onFocusIn as EventListener);
-  document.addEventListener('focusin', onFocusIn);
+  // Focus that moves inside a shadow root is heard nowhere above it, so every
+  // root from the scope's own up to the document listens.
+  const roots = rootsAround(element);
+  for (const root of roots) {
+    root.addEventListener('focusin', onFocusIn as EventListener);
+  }
   element.addEventListener('focusout', onFocusOut);
   document.addEventListener('keydown', onContainKey);
   document.addEventListener('keydown', onRestoreKey, true);
@@ -397,8 +399,9 @@ function activate(element: HTMLElement, options: FocusScopeOptions) {
   }
 
   return () => {
-    root.removeEventListener('focusin', onFocusIn as EventListener);
-    document.removeEventListener('focusin', onFocusIn);
+    for (const root of roots) {
+      root.removeEventListener('focusin', onFocusIn as EventListener);
+    }
     element.removeEventListener('focusout', onFocusOut);
     document.removeEventListener('keydown', onContainKey);
     document.removeEventListener('keydown', onRestoreKey, true);
