@@ -76,7 +76,7 @@ import type {
   DomPartProps,
   PositionArea,
 } from '../../dom';
-import { focusedElementIn } from '../../dom/focusable';
+import { isFocusSettling } from '../../dom/focusable';
 import { onFormReset } from '../../dom/form-reset';
 import { createPendingCommit } from '../../dom/pending-commit';
 import type {
@@ -914,6 +914,7 @@ export const tagField = defineBehavior({
       kind: 'text',
       defaultTrigger: 'change',
       isFocusWithin: focusWithin.isFocusWithin,
+      holdsFocus: focusWithin.holdsFocus,
       focusTarget: inputElement,
       submitControls: () => {
         const element = hiddenSelect();
@@ -1741,20 +1742,16 @@ export const tagField = defineBehavior({
       }
     };
 
-    /**
-     * Whether focus is still inside, on the input or a tag: the window lost
-     * focus, which leaves the focused element where it was.
-     */
-    const holdsFocus = () =>
-      FOCUS_PARTS.some((part) => {
-        const element = partElement(ctx, part);
-        return !!element && element.contains(focusedElementIn(element));
-      });
     // Focus leaving adds the text first, so a form that checks on blur and
     // a button pressed to leave both see it (Focus). The window losing
-    // focus adds nothing.
+    // focus adds nothing: it is still inside, on the input or a tag. Nor does
+    // focus that only passes as a dialog opens.
     const onFocusChange = (isFocusWithin: boolean) => {
-      if (!isFocusWithin && !holdsFocus()) {
+      const isLeft =
+        !isFocusWithin &&
+        !focusWithin.holdsFocus() &&
+        !isFocusSettling(inputElement()?.ownerDocument);
+      if (isLeft) {
         if (text().trim() !== '' && props.shouldCommitOnBlur()) {
           commitText(changeOf('commit', undefined, inputElement()), {
             isLeaving: true,

@@ -228,3 +228,36 @@ export function focusedElementIn(node: Node): Element | null {
   const root = node.getRootNode() as Partial<DocumentOrShadowRoot>;
   return root.activeElement ?? null;
 }
+
+/**
+ * Whether `element` or something in it is still the focused element. While a
+ * `focusout` runs it tells what the event doesn't: focus that moves on has
+ * left the element by then, and a window or tab that loses focus keeps it,
+ * and gives it back.
+ */
+export function holdsFocus(element: Element | null | undefined): boolean {
+  return !!element && element.contains(focusedElementIn(element));
+}
+
+const settling = new WeakSet<Document>();
+
+/**
+ * Runs `move`, which gives focus its first place in a layer that opens:
+ * `showModal()` focuses the first control, and the dialog moves it on. What
+ * focus passes meanwhile was never entered by the person.
+ * It lasts only while `move` runs, also when it throws: a control that takes
+ * focus a moment later was given it on purpose.
+ */
+export function settleFocus(document: Document, move: () => void): void {
+  settling.add(document);
+  try {
+    move();
+  } finally {
+    settling.delete(document);
+  }
+}
+
+/** Whether focus is on its way to its first place (`settleFocus()`). */
+export function isFocusSettling(document: Document | undefined): boolean {
+  return document !== undefined && settling.has(document);
+}

@@ -850,6 +850,7 @@ export const slider = defineBehavior({
       kind: 'text',
       defaultTrigger: 'change',
       isFocusWithin: focusWithin.isFocusWithin,
+      holdsFocus: focusWithin.holdsFocus,
       focusTarget: () => inputElement(0),
       submitControls: () =>
         values().flatMap((_value, index) => {

@@ -3,9 +3,12 @@ import { afterEach, describe, expect, it } from 'vitest';
 import {
   firstFocusable,
   focusableWalker,
+  holdsFocus,
   isFocusable,
+  isFocusSettling,
   isTabbable,
   lastFocusable,
+  settleFocus,
 } from './focusable';
 
 function render(html: string): HTMLElement {
@@ -129,4 +132,52 @@ describe('focusable and tabbable', () => {
     ).toBe('b');
     expect(firstFocusable(render('<p>Nothing</p>'))).toBeNull();
   });
+});
+
+describe('holdsFocus', () => {
+  /** What `holdsFocus(root)` says while each `focusout` runs. */
+  function answers(root: HTMLElement): boolean[] {
+    const seen: boolean[] = [];
+    root.addEventListener('focusout', () => seen.push(holdsFocus(root)));
+    return seen;
+  }
+
+  it('is false as focus moves on, and true as only the window loses it', () => {
+    const root = render('<div id="field"><input id="input" /></div>');
+    const other = document.createElement('button');
+    document.body.append(other);
+    const field = root.querySelector<HTMLElement>('#field')!;
+    const input = root.querySelector<HTMLElement>('#input')!;
+    const seen = answers(field);
+    input.focus();
+    input.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+    other.focus();
+    input.focus();
+    input.blur();
+    expect(seen).toEqual([true, false, false]);
+  });
+
+  it('sees focus in a shadow root, where the document has the host', () => {
+    const host = render('');
+    const shadow = host.attachShadow({ mode: 'open' });
+    shadow.innerHTML = '<div><input /></div><button>Beside</button>';
+    const field = shadow.querySelector('div')!;
+    const input = shadow.querySelector('input')!;
+    const seen = answers(field);
+    input.focus();
+    input.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+    shadow.querySelector('button')!.focus();
+    expect(seen).toEqual([true, false]);
+  });
+});
+
+it('knows that focus is on its way to its first place, also if that throws', () => {
+  expect(isFocusSettling(document)).toBe(false);
+  settleFocus(document, () => expect(isFocusSettling(document)).toBe(true));
+  expect(() =>
+    settleFocus(document, () => {
+      throw new Error('no dialog');
+    }),
+  ).toThrow('no dialog');
+  expect(isFocusSettling(document)).toBe(false);
 });

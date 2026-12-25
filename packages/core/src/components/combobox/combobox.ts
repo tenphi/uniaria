@@ -23,6 +23,7 @@ import {
   warn,
 } from '../../dom';
 import type { DomHandlers, DomPartProps, PositionArea } from '../../dom';
+import { holdsFocus, isFocusSettling } from '../../dom/focusable';
 import { onFormReset } from '../../dom/form-reset';
 import type { ChangeDetails, ChangeOptions, PartProps } from '../../runtime';
 import { bindable, defineBehavior, event, prop } from '../../runtime';
@@ -349,6 +350,7 @@ export const combobox = defineBehavior({
       kind: 'text',
       defaultTrigger: 'blur',
       isFocusWithin: () => search.api.isFocusWithin(),
+      holdsFocus: () => search.api.holdsFocus(),
       focusTarget: inputElement,
       submitControls: () => {
         const hidden = partElement(ctx, 'hiddenInput');
@@ -463,12 +465,13 @@ export const combobox = defineBehavior({
 
     // Focus leaving the combo box settles the text, before the list closes
     // and the press that moved it acts. The window losing focus leaves the
-    // input focused, and settles nothing (Focus).
+    // input focused, and settles nothing (Focus); nor does focus that only
+    // passes as a dialog opens.
     const onFocusChange = (isFocusWithin: boolean) => {
       ctx.emit('focusChange', isFocusWithin);
       if (isFocusWithin) return;
       const input = inputElement();
-      if (input && input.ownerDocument.activeElement === input) return;
+      if (holdsFocus(input) || isFocusSettling(input?.ownerDocument)) return;
       settle(changeOf('blur', undefined, input));
     };
 

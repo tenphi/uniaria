@@ -98,6 +98,11 @@ export interface FieldBinding<T> {
   readonly defaultTrigger: Trigger;
   /** Whether focus is in the field, for checks on blur. */
   readonly isFocusWithin: () => boolean;
+  /**
+   * Whether the field holds the focused element, which it still does when
+   * only the window lost focus; whether its control does by default.
+   */
+  readonly holdsFocus?: () => boolean;
   /** Whether it may bind now: never inside a group, which binds instead. */
   readonly isBindable?: () => boolean;
   /** What a failed submit focuses; the control by default. */

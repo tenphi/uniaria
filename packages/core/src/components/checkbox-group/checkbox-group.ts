@@ -137,6 +137,7 @@ export const checkboxGroup = defineBehavior({
       kind: 'checkbox',
       defaultTrigger: 'change',
       isFocusWithin: focusWithin.isFocusWithin,
+      holdsFocus: focusWithin.holdsFocus,
       focusTarget: () =>
         checkboxes().find((checkbox) => !checkbox.disabled) ?? null,
       submitControls: checkboxes,

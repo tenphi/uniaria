@@ -810,6 +810,8 @@ export function setupSegments(
       ctx.batch(() => onBeforeInput(index, event));
     const leave = (event: FocusEvent) =>
       ctx.batch(() => {
+        // The window lost focus: the digits typed so far go on.
+        if (isFocused(element)) return;
         const next = event.relatedTarget as HTMLInputElement | null;
         const isEnd = !next || !segmentElements().includes(next);
         finish(changeOf('commit', event), isEnd);
@@ -1024,6 +1026,7 @@ export function setupSegments(
     isOnIOS: () => isOnIOS.get(),
     isHovered: hover.isHovered,
     isFocusWithin: focusWithin.isFocusWithin,
+    holdsFocus: focusWithin.holdsFocus,
     isFocusVisible: focusWithin.isFocusVisible,
     focusTarget,
     /** Shows the value again, whatever is typed: a form's reset. */

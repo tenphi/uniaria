@@ -30,6 +30,7 @@ import {
   warn,
 } from '../../dom';
 import type { DomHandlers, DomItemPartProps, DomPartProps } from '../../dom';
+import { holdsFocus } from '../../dom/focusable';
 import type {
   ChangeDetails,
   ChangeOptions,
@@ -709,8 +710,7 @@ export const autocomplete = defineBehavior({
     ctx.watch(focusWithin.isFocusWithin, (isFocusWithin) => {
       ctx.emit('focusChange', isFocusWithin);
       if (isFocusWithin) return;
-      const input = inputElement();
-      if (input && input.ownerDocument.activeElement === input) return;
+      if (holdsFocus(inputElement())) return;
       if (isPopup()) close(changeOf('blur', undefined, inputElement()));
       else highlight(null, false);
     });
@@ -788,6 +788,7 @@ export const autocomplete = defineBehavior({
       isLoadingShown,
       section: (key: string) => filter.collection().section(key),
       isFocusWithin: focusWithin.isFocusWithin,
+      holdsFocus: focusWithin.holdsFocus,
       isFocusVisible: focusWithin.isFocusVisible,
       inputHandlers: {
         input: onInput,

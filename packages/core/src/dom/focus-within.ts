@@ -51,6 +51,11 @@ export interface FocusWithin {
   isFocusWithin(): boolean;
   /** Focus within came by keyboard or assistive technology. */
   isFocusVisible(): boolean;
+  /**
+   * Whether a watched part holds the focused element: still so once focus
+   * within ended because the window lost focus, and focus didn't leave.
+   */
+  holdsFocus(): boolean;
 }
 
 export function createFocusWithin(
@@ -187,5 +192,6 @@ export function createFocusWithin(
   return {
     isFocusWithin: () => isFocusWithin.get(),
     isFocusVisible: () => isFocusVisible.get(),
+    holdsFocus,
   };
 }

@@ -64,7 +64,7 @@ import type {
   DragDetail,
   PressEvent,
 } from '../../dom';
-import { focusFromPress } from '../../dom/focusable';
+import { focusFromPress, holdsFocus } from '../../dom/focusable';
 import { onFormReset } from '../../dom/form-reset';
 import type { ChangeOptions } from '../../runtime';
 import { bindable, defineBehavior, event, prop } from '../../runtime';
@@ -1006,7 +1006,10 @@ export const numberInput = defineBehavior({
       handlers: {
         keydown: onKeyDown,
         paste: onPaste,
-        focusout: commitDraft,
+        // Not when the window lost focus: the typing goes on.
+        focusout: (event) => {
+          if (!holdsFocus(event.target as Element)) commitDraft(event);
+        },
         compositionstart: onCompositionStart,
         compositionend: onCompositionEnd,
       } satisfies DomHandlers,
