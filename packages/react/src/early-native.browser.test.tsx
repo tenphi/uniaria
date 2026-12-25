@@ -695,6 +695,22 @@ describe.each([false, true])(
       },
     );
 
+    it('all of them look for a picked one together', async () => {
+      const look = vi.spyOn(Document.prototype, 'querySelectorAll');
+      const forms = Array.from({ length: 20 }, (_, key) => (
+        <form key={key}>
+          <Own start="c" />
+        </form>
+      ));
+      await open(<>{forms}</>, 'a');
+      expect(container.querySelectorAll('input:checked')).toHaveLength(20);
+      expect(shown()).toBe('a');
+      // React hydrates once, and in Strict Mode nothing is new the second time.
+      expect(
+        look.mock.calls.filter(([selector]) => selector.includes('radio')),
+      ).toHaveLength(1);
+    });
+
     it('nobody picked one: the owner’s is checked', async () => {
       await open(<Own start="b" />);
       expect(shown()).toBe('b');

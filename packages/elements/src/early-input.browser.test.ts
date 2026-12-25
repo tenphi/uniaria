@@ -9,6 +9,8 @@ import { afterEach, expect, it } from 'vitest';
 import './checkbox';
 import './checkbox-group';
 import './form';
+import './number-field';
+import './text-field';
 
 afterEach(() => {
   document.body.replaceChildren();
@@ -139,3 +141,36 @@ it('a tick in a form joins the default of its group, boxes defined last', async 
     channels: ['mail', 'sms'],
   });
 });
+
+it.each([
+  ['a text without a default', 'text-field', '', 'Ann', []],
+  ['a text with one', 'text-field', 'default-value="Bo"', 'Ann', ['Ann']],
+  ['a number without a default', 'number-field', '', '7', []],
+  ['a number with one', 'number-field', 'default-value="3"', '7', [7]],
+])(
+  '%s is reported in a form as outside one (#623)',
+  async (_name, name, attribute, typed, reported) => {
+    for (const isInForm of [true, false]) {
+      const tag = `early-${crypto.randomUUID()}-field`;
+      const page = document.createElement('main');
+      const field = `<${tag} name="field" ${attribute}><div data-uni="${name}">
+        <input data-element="Input" /></div></${tag}>`;
+      page.innerHTML = isInForm
+        ? `<uni-form><form data-uni="form">${field}</form></uni-form>`
+        : field;
+      document.body.append(page);
+      page.querySelector('input')!.value = typed;
+      const changes: unknown[] = [];
+      page.addEventListener(
+        'valuechange',
+        (event) => changes.push((event as CustomEvent).detail),
+        true,
+      );
+      const Field = customElements.get(`uni-${name}`)!;
+      customElements.define(tag, class extends Field {});
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      expect(changes, `in a form: ${isInForm}`).toEqual(reported);
+      expect(page.querySelector('input')!.value).toBe(typed);
+    }
+  },
+);

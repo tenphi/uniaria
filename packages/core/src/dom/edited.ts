@@ -35,23 +35,39 @@ export const isPickedEarly = (radio: HTMLInputElement): boolean =>
   radio.checked && !radio.defaultChecked;
 
 /**
+ * The radios picked in a page or a group, collected once for all that start
+ * together: a search for each would grow with the square of the page's radios.
+ */
+const pickedIn = new Map<ParentNode, readonly HTMLInputElement[]>();
+
+function pickedRadios(around: ParentNode): readonly HTMLInputElement[] {
+  let picked = pickedIn.get(around);
+  if (!picked) {
+    picked = Array.from(
+      around.querySelectorAll<HTMLInputElement>('input[type="radio"]'),
+    ).filter(isPickedEarly);
+    if (pickedIn.size === 0) queueMicrotask(() => pickedIn.clear());
+    pickedIn.set(around, picked);
+  }
+  return picked;
+}
+
+/**
  * The radio of `input`'s native group that a person picked there. Read before
  * `input` is written as checked, which makes the browser uncheck it.
  */
-export function pickedBeside(
+export const pickedBeside = (
   input: HTMLInputElement,
   around: ParentNode = input.getRootNode() as Document | ShadowRoot,
-): HTMLInputElement | undefined {
-  if (input.name === '') return undefined;
-  return Array.from(
-    around.querySelectorAll<HTMLInputElement>('input[type="radio"]'),
-  ).find(
-    (radio) =>
-      isPickedEarly(radio) &&
-      radio.name === input.name &&
-      radio.form === input.form,
-  );
-}
+): HTMLInputElement | undefined =>
+  input.name === ''
+    ? undefined
+    : pickedRadios(around).find(
+        (radio) =>
+          isPickedEarly(radio) &&
+          radio.name === input.name &&
+          radio.form === input.form,
+      );
 
 /** What the control holds after a reset: its default, as the browser cleans it. */
 export function cleanedDefaultOf(
