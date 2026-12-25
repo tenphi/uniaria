@@ -617,6 +617,34 @@ describe('submitting by itself', () => {
     expect(sent).toHaveLength(1);
   });
 
+  it('counts a code as sent in a form that came, or was replaced, after the field', async () => {
+    document.body.innerHTML = field('submit-on-complete', 'form="late"');
+    const input = document.querySelector('input')!;
+    await wait();
+    const sent: unknown[] = [];
+    const render = () => {
+      document.querySelector('form')?.remove();
+      const form = document.createElement('form');
+      form.id = 'late';
+      form.innerHTML = '<button>Send</button>';
+      form.addEventListener('submit', (event) => {
+        event.preventDefault();
+        sent.push(new FormData(form).get('code'));
+      });
+      document.body.append(form);
+    };
+    for (const code of ['111111', '222222']) {
+      render();
+      input.focus();
+      for (const each of [code, '999999', code]) {
+        input.select();
+        edit(input, each);
+        await wait(20);
+      }
+    }
+    expect(sent).toEqual(['111111', '999999', '222222']);
+  });
+
   it('counts no code as sent that the browser refused', async () => {
     const { form, input, sent } = inForm(
       '<input name="other" required /><button>Send</button>',

@@ -328,6 +328,50 @@ export const oneTimeCodeField = defineBehavior({
         ctx.link(formLink)?.instance.getState() as
           { readonly isSubmitting?: boolean } | undefined
       )?.isSubmitting === true;
+
+    // The input's form, whose submits and resets are heard. One named by the
+    // input's `form` attribute may render later, or be replaced, and the
+    // browser tells nobody: it is looked up again where it matters.
+    let initial: string | undefined;
+    let heard: { form: HTMLFormElement; stop: () => void } | undefined;
+    const followForm = () => {
+      const form = inputOf()?.form;
+      if (form === heard?.form) return;
+      heard?.stop();
+      heard = undefined;
+      if (!form) return;
+      const onSubmit = () => {
+        if (shown().length === length() && !isSubmitting()) {
+          sentCodes.add(shown());
+        }
+      };
+      form.addEventListener('submit', onSubmit, true);
+      // Form reset goes back to the default, as TextField's does.
+      const stopReset = onFormReset(form, (resetEvent) => {
+        sent = undefined;
+        sentCodes.clear();
+        props.value.reset({
+          readDefault: clean,
+          fallback: initial,
+          change: changeOf('reset', resetEvent),
+        });
+      });
+      heard = {
+        form,
+        stop: () => {
+          form.removeEventListener('submit', onSubmit, true);
+          stopReset();
+        },
+      };
+    };
+    partEffect(ctx, 'input', () => {
+      initial ??= props.value.get();
+      followForm();
+      return () => {
+        heard?.stop();
+        heard = undefined;
+      };
+    });
     /**
      * Submits as Enter does: a click on the form's first submit button, or
      * nothing at all while that is disabled. A button that prevents its click,
@@ -343,6 +387,7 @@ export const oneTimeCodeField = defineBehavior({
       const view = input?.ownerDocument.defaultView;
       const current = shown();
       if (!form || !view || current.length !== length()) return;
+      followForm();
       if (sentCodes.has(current)) return;
       if (labelling.api.isDisabled() || labelling.api.isReadOnly()) return;
       const button = defaultButton(form);
@@ -396,6 +441,7 @@ export const oneTimeCodeField = defineBehavior({
       isEditing = isWhole = false;
       if (!done) return;
       if (composition) composition.isReported = true;
+      followForm();
       const isHeld = code() === done.value;
       ctx.emit('valueComplete', done.value, done.details);
       // Emptied by the one who heard it, before TextInput showed the value.
@@ -504,8 +550,8 @@ export const oneTimeCodeField = defineBehavior({
     const beforeInput = (inputEvent: Event) => {
       const input = inputEvent.target as HTMLInputElement;
       const { inputType, isComposing } = inputEvent as InputEvent;
-      const heard = replaced;
-      const over = heard ?? selection.get();
+      const told = replaced;
+      const over = told ?? selection.get();
       replaced = undefined;
       isEditing = true;
       if (inputType === 'deleteCompositionText') isSwapping = true;
@@ -518,7 +564,7 @@ export const oneTimeCodeField = defineBehavior({
       // a password manager may do it as an edit that says nothing before.
       const isPutIn =
         !inputType ||
-        ((heard === undefined || inputType === 'insertReplacementText') &&
+        ((told === undefined || inputType === 'insertReplacementText') &&
           input.selectionEnd === input.value.length &&
           holdsCode(input.value, characters(), length()));
       cleanEdit(
@@ -625,33 +671,6 @@ export const oneTimeCodeField = defineBehavior({
       },
     };
 
-    // Form reset goes back to the default, as TextField's does.
-    let initial: string | undefined;
-    partEffect(ctx, 'input', (element) => {
-      initial ??= props.value.get();
-      const { form } = element as HTMLInputElement;
-      if (!form) return;
-      const onSubmit = () => {
-        if (shown().length === length() && !isSubmitting()) {
-          sentCodes.add(shown());
-        }
-      };
-      form.addEventListener('submit', onSubmit, true);
-      const stopReset = onFormReset(form, (resetEvent) => {
-        sent = undefined;
-        sentCodes.clear();
-        props.value.reset({
-          readDefault: clean,
-          fallback: initial,
-          change: changeOf('reset', resetEvent),
-        });
-      });
-      return () => {
-        form.removeEventListener('submit', onSubmit, true);
-        stopReset();
-      };
-    });
-
     const slot = (key: string) => {
       const index = indexOf(key);
       if (index < 0 || index >= length()) return null;
@@ -729,10 +748,10 @@ export const oneTimeCodeField = defineBehavior({
               ? 'text'
               : 'numeric',
         }),
-      inputStyle: () =>
-        ownInput.style(isLive.get() ? { ...LAYOUT, ...COVER } : LAYOUT),
+      inputStyles: () =>
+        ownInput.styles(isLive.get() ? { ...LAYOUT, ...COVER } : LAYOUT),
       // Without it the input would cover the page, and take every press.
-      wrapperStyle: () => ownWrapper.style({ position: 'relative' }),
+      wrapperStyles: () => ownWrapper.styles({ position: 'relative' }),
       // The code goes left to right in every page.
       direction: () => ownWrapper.attrs({ dir: 'ltr' }),
       /** Whether a text is a code, or a part of one, as a paste is read. */
@@ -794,7 +813,7 @@ export const oneTimeCodeField = defineBehavior({
       label: withState(parts.label),
       wrapper: {
         attrs: { ...parts.root.attrs, ...state, ...api.direction() },
-        style: api.wrapperStyle(),
+        ...api.wrapperStyles(),
       },
       // A disabled fieldset disables the input itself (Field spec, A
       // disabled fieldset).
@@ -807,7 +826,7 @@ export const oneTimeCodeField = defineBehavior({
             ...state,
             ...api.hints(),
           },
-          style: api.inputStyle(),
+          ...api.inputStyles(),
           on: api.inputHandlers,
         },
         api.field.api.isNativelyDisabled(),

@@ -14,8 +14,18 @@
  * markup a custom element found, or what React or Vue rendered after the part
  * props. The consumer's are left out of the part props from then on, so the
  * binder never writes or removes them.
+ *
+ * What React and Vue rendered has to stay in their style, or they clear it,
+ * and what overlaps it (#589). So the part's `yieldedStyle` has it:
+ *
+ * - Read: the consumer's properties this element was rendered with, each with
+ *   the value it had. They belong to the element, so another one starts anew.
+ * - Not read yet, once started: the target's last whole style. The element is
+ *   rendered with it under the consumer's, as at the first mount, and
+ *   compared with it as it is read.
  */
 
+import type { PartProps } from '../runtime';
 import type { InteractionContext } from './types';
 import { partEffect, partElement } from './types';
 
@@ -88,6 +98,12 @@ export interface Yielding {
    * element yet.
    */
   values(target: string, computed: Values): Values | undefined;
+  /**
+   * The part's `yieldedStyle`: what the element was rendered with and is the
+   * consumer's now, or all the last values until the element is read. Call it
+   * after `values()`.
+   */
+  yielded(target: string): Values | undefined;
   /** Reads an element's own values as it becomes the target's. */
   attach(target: string, element: HTMLElement): void;
   /** Forgets an element that stopped being the target's. */
@@ -102,22 +118,32 @@ function createYielding(
   /** Each target's element, and the consumer's names on it. */
   const read = new Map<
     string,
-    { readonly element: HTMLElement; readonly names: ReadonlySet<string> }
+    {
+      readonly element: HTMLElement;
+      readonly names: ReadonlySet<string>;
+      readonly yielded: Values | undefined;
+    }
   >();
-  /** What `values()` last returned, by target, to tell the consumer's apart. */
+  /**
+   * What each target was last rendered with, yielded or not, to tell the
+   * consumer's apart. It stays as it is while no element is read: what is
+   * rendered then is this, not what the values have become.
+   */
   const returned = new Map<string, Values>();
-  let isStarted = false;
+  // For good: a stopped instance (StrictMode, a hidden tree) that renders
+  // still has elements it rendered before.
+  let hasStarted = false;
   ctx.effect(() => {
-    isStarted = true;
-    return () => {
-      isStarted = false;
-    };
+    hasStarted = true;
   });
 
   return {
     values(target, computed) {
       const held = read.get(target);
-      if (!held && isStarted) return undefined;
+      if (!held && hasStarted) {
+        if (!returned.has(target)) returned.set(target, computed);
+        return undefined;
+      }
       const result: Record<string, string> = {};
       for (const [name, value] of Object.entries(computed)) {
         if (held && reader.isOwn(held.element, held.names, name, value)) {
@@ -125,13 +151,25 @@ function createYielding(
         }
         result[name] = value;
       }
-      returned.set(target, result);
+      returned.set(target, { ...held?.yielded, ...result });
       return result;
+    },
+    yielded(target) {
+      const held = read.get(target);
+      if (held) return held.yielded;
+      return hasStarted ? returned.get(target) : undefined;
     },
     attach(target, element) {
       if (read.get(target)?.element === element) return;
-      const names = reader.own(element, returned.get(target) ?? {});
-      read.set(target, { element, names });
+      const last = returned.get(target) ?? {};
+      const names = reader.own(element, last);
+      let yielded: Values | undefined;
+      for (const [name, value] of Object.entries(last)) {
+        if (reader.isOwn(element, names, name, value)) {
+          yielded = { ...yielded, [name]: value };
+        }
+      }
+      read.set(target, { element, names, yielded });
       onChange(target);
     },
     detach(target, element) {
@@ -152,8 +190,11 @@ export const createInlineStyles = (
 export interface YieldingPart {
   /** `computed` minus the attributes the consumer wrote. */
   attrs(computed: Values): Values;
-  /** `computed` minus the properties the consumer set inline. */
-  style(computed: Values): Values | undefined;
+  /**
+   * The part's `style`, `computed` minus the properties the consumer set
+   * inline, and its `yieldedStyle`.
+   */
+  styles(computed: Values): Pick<PartProps, 'style' | 'yieldedStyle'>;
 }
 
 /**
@@ -190,6 +231,10 @@ export function createYieldingPart(
   return {
     attrs: (computed) =>
       (version.get(), readers[0].values(part, computed)) ?? {},
-    style: (computed) => (version.get(), readers[1].values(part, computed)),
+    styles: (computed) => {
+      version.get();
+      const style = readers[1].values(part, computed);
+      return { style, yieldedStyle: readers[1].yielded(part) };
+    },
   };
 }

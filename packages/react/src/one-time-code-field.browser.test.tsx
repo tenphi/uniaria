@@ -19,7 +19,15 @@ const SLOTS = ['0', '1', '2', '3', '4', '5'];
 
 const completed: string[] = [];
 
-function Code({ style, hint }: { style?: CSSProperties; hint?: string }) {
+function Code({
+  style,
+  hint,
+  inputKey,
+}: {
+  style?: CSSProperties;
+  hint?: string;
+  inputKey?: string;
+}) {
   const code = useOneTimeCodeField({
     defaultValue: '482',
     onValueComplete: (value) => completed.push(value),
@@ -36,6 +44,7 @@ function Code({ style, hint }: { style?: CSSProperties; hint?: string }) {
           <span key={key} {...code.getItemProps('slot', key)} />
         ))}
         <input
+          key={inputKey}
           {...code.parts.input}
           {...(hint === undefined ? {} : { autoComplete: hint })}
           {...(style ? { style: { ...input.style, ...style } } : {})}
@@ -97,6 +106,26 @@ describe('server HTML', () => {
     expect(slot.textContent).toBe('4');
     expect(error).not.toHaveBeenCalled();
     expect(warn).not.toHaveBeenCalled();
+  });
+
+  it('keeps a padding of the page on another input too', async () => {
+    const error = vi.spyOn(console, 'error');
+    const node = (key: string) => (
+      <Code inputKey={key} style={{ paddingLeft: 8 }} />
+    );
+    let input = serve(node('a'));
+    await act(async () => {
+      root = hydrateRoot(container, node('a'));
+    });
+    for (const key of ['a', 'b', 'b', 'b']) {
+      await act(async () => root!.render(node(key)));
+      input = container.querySelector('input')!;
+      const { paddingLeft, paddingRight, maskImage } = getComputedStyle(input);
+      expect([paddingLeft, paddingRight]).toEqual(['8px', '0px']);
+      expect(maskImage).toContain('linear-gradient');
+      expect(input.style.position).toBe('absolute');
+    }
+    expect(error).not.toHaveBeenCalled();
   });
 
   it('reports no code with the next key that was full before', async () => {
