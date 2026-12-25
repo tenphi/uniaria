@@ -1432,6 +1432,41 @@ export const formConformance = defineConformance<FormProps, FormState>(
       );
 
       scenario(
+        'a dialog opened from a field leaves that field: it commits and is checked',
+        async ({ mount, keyboard }) => {
+          const mounted = await mount({
+            template: signUp([
+              textField('email', 'Email', { isRequired: true }),
+              numberField('quantity', 'Quantity'),
+              dialog(textField('code', 'Code', { isRequired: true })),
+            ]),
+          });
+          // Opened with no press before it, as a shortcut or a timer does.
+          const open = () => {
+            byId(mounted, 'open').click();
+            const root = controlOf(mounted, 'code').closest('dialog')!;
+            return expect.poll(() => document.activeElement).toBe(root);
+          };
+          await focusEnd(keyboard, controlOf(mounted, 'quantity'));
+          await typeText(keyboard, '12');
+          await open();
+          expect(mounted.state().values.quantity).toBe(12);
+          expect(fieldState(mounted, 'quantity')?.isTouched).toBe(true);
+          await keyboard.press('Escape');
+          await expect
+            .poll(() => controlOf(mounted, 'code').closest('dialog')!.open)
+            .toBe(false);
+
+          await focusEnd(keyboard, controlOf(mounted, 'email'));
+          await open();
+          await expect.poll(() => statusOf(mounted, 'email')).toBe('invalid');
+          // The dialog's own field, which focus only passed.
+          expect(fieldState(mounted, 'code')?.isTouched).toBe(false);
+        },
+        PHASE_52,
+      );
+
+      scenario(
         'validate may return a list of errors, throw, or pass with true',
         async ({ mount }) => {
           const mounted = await mount({
