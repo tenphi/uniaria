@@ -84,7 +84,7 @@ import {
   persistentLayersIn,
 } from './persistent-layer';
 import { restoreFocus } from './restore-focus';
-import { containsDeep, deepActiveElement } from './shadow';
+import { containsDeep, deepActiveElement, retarget } from './shadow';
 import { supportsPopover } from './support';
 import type { InteractionContext } from './types';
 import { partEffect } from './types';
@@ -216,12 +216,16 @@ export function settleEscape(event: KeyboardEvent): void {
   if (view) onEscape(stackFor(view), event);
 }
 
-/** Whether a press outside on `target` may close the layer. */
+/**
+ * Whether a press outside on `target` may close the layer, which is told of
+ * it as its own tree sees it.
+ */
 function mayClose(entry: Entry, target: Element): boolean {
   const { options } = entry;
   return (
     (options.isDismissable?.() ?? false) &&
-    options.shouldCloseOnInteractOutside?.(target) !== false
+    options.shouldCloseOnInteractOutside?.(retarget(target, entry.element)) !==
+      false
   );
 }
 
@@ -241,7 +245,7 @@ function anchorsOf(entries: readonly Entry[], entry: Entry): Element[] {
     const from: Element = source ?? element;
     current = entries.findLast(
       (other): boolean =>
-        other.element !== element && other.element.contains(from),
+        other.element !== element && containsDeep(other.element, from),
     );
   }
   return anchors;
@@ -338,12 +342,11 @@ function listen(view: Window, stack: Stack): () => void {
     const pressed = stack.pressed;
     stack.pressed = null;
     if (!pressed) return;
-    const target = event.target as Element;
+    const target = pressTargetOf(event) as Element;
     for (const entry of pressed) {
       if (!stack.entries.includes(entry)) continue;
       if (!isPressOutside(entry.element, event)) continue;
-      const start = pressTargetOf(event);
-      if (isInPersistentLayerBeside(stack.entries, entry, start)) continue;
+      if (isInPersistentLayerBeside(stack.entries, entry, target)) continue;
       if (mayClose(entry, target)) entry.dismiss('outside');
     }
   };
@@ -361,12 +364,13 @@ function listen(view: Window, stack: Stack): () => void {
   const onPointerDown = (event: PointerEvent) => {
     if (blocked !== null) unblock();
     view.clearTimeout(timeout);
-    const target = event.target as Element;
+    const target = pressTargetOf(event) as Element;
     const closing = layersOutside(stack.entries, event).filter((entry) =>
       mayClose(entry, target),
     );
     const isBlocked = closing.some(
-      (entry) => entry.options.shouldBlockOutsidePress?.(target) === true,
+      ({ options, element }) =>
+        options.shouldBlockOutsidePress?.(retarget(target, element)) === true,
     );
     stack.pressed = isBlocked || event.button === 0 ? closing : null;
     if (!isBlocked) return;
@@ -497,9 +501,25 @@ export function createLayer(
 
     const onFocusOut = (event: FocusEvent) => {
       const next = event.relatedTarget as Element | null;
-      if (!next || containsDeep(element, next)) return;
+      if (!next) return;
+      // A host stands for what takes focus in its root, and only the `focusin`
+      // that comes next tells what that is.
+      if (next.shadowRoot && !containsDeep(element, next)) {
+        view.addEventListener('focusin', onFocusIn, {
+          capture: true,
+          once: true,
+        });
+      } else leave(next);
+    };
+    const onFocusIn = (event: FocusEvent) => {
+      if (stack.entries.includes(entry)) {
+        leave(event.composedPath()[0] as Element);
+      }
+    };
+    const leave = (next: Element) => {
+      if (containsDeep(element, next)) return;
       if (isInPersistentLayerBeside(stack.entries, entry, next)) return;
-      if (!options.shouldCloseOnBlur?.(next)) return;
+      if (!options.shouldCloseOnBlur?.(retarget(next, element))) return;
       const above = stack.entries.slice(stack.entries.indexOf(entry) + 1);
       if (above.some((layer) => containsDeep(layer.element, next))) return;
       entry.dismiss('blur');
@@ -524,8 +544,8 @@ export function createLayer(
         if (!stack.entries.includes(layer)) continue;
         const source = layer.options.source?.() ?? null;
         if (
-          element.contains(layer.element) ||
-          (source !== null && element.contains(source))
+          containsDeep(element, layer.element) ||
+          (source !== null && containsDeep(element, source))
         ) {
           layer.dismiss('parent');
         }
@@ -600,8 +620,8 @@ function isLayerPopover(stack: Stack, opened: Element): boolean {
   const entry = stack.entries.findLast(
     (candidate) =>
       candidate.element === opened ||
-      candidate.element.contains(opened) ||
-      opened.contains(candidate.element),
+      containsDeep(candidate.element, opened) ||
+      containsDeep(opened, candidate.element),
   );
   return (
     !!entry &&

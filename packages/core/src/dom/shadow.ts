@@ -51,6 +51,30 @@ export function containsDeep(
   return false;
 }
 
+/** The element around `element` as the page is drawn, or `null`. */
+export function parentElementAcross(element: Element): Element | null {
+  const parent = parentAcross(element);
+  // Links have a `host` too, and so has a form with a field of that name.
+  if (parent?.nodeType === 11) return (parent as ShadowRoot).host ?? null;
+  return parent?.nodeType === 1 ? (parent as Element) : null;
+}
+
+/**
+ * `target` as `element` would see it, as the browser retargets events: in a
+ * root that isn't around `element`, the host. So `contains()` answers right
+ * for what is in `element`'s own tree, in a component and in an app.
+ */
+export function retarget(target: Element, element: Element): Element {
+  let seen = target;
+  let roots: Node[] | undefined;
+  for (let host = hostOf(seen); host; host = hostOf(seen)) {
+    roots ??= rootsAround(element);
+    if (roots.includes(seen.getRootNode())) break;
+    seen = host;
+  }
+  return seen;
+}
+
 /** The roots around `node`: its own, each host's, and the document last. */
 export function rootsAround(node: Node): Node[] {
   const roots: Node[] = [];
@@ -138,11 +162,7 @@ export function stepAcross(
   while (current && current !== root) {
     const sibling = siblingAcross(current, isBackward);
     if (sibling) return isBackward ? deepest(sibling) : sibling;
-    const parent: Node | null = parentAcross(current);
-    // Links have a `host` too, and so has a form with a field of that name.
-    current = (
-      parent?.nodeType === 11 ? (parent as ShadowRoot).host : parent
-    ) as Element | null;
+    current = parentElementAcross(current);
     if (isBackward) return current === root ? null : current;
   }
   return null;

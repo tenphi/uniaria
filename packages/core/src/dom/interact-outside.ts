@@ -46,7 +46,9 @@ export interface InteractOutsideHandlers {
 }
 
 function isOnBackdrop(element: Element, event: Event): boolean {
-  if (event.target !== element || element.localName !== 'dialog') return false;
+  if (pressTargetOf(event) !== element || element.localName !== 'dialog') {
+    return false;
+  }
   const { clientX, clientY } = event as MouseEvent;
   const box = element.getBoundingClientRect();
   return (
@@ -59,8 +61,7 @@ function isOnBackdrop(element: Element, event: Event): boolean {
 
 /** Whether a press event lands outside `element` (a removed target never does). */
 export function isPressOutside(element: Element, event: Event): boolean {
-  const target = event.target as Node | null;
-  if (!target?.isConnected) return false;
+  if (!pressTargetOf(event)?.isConnected) return false;
   return (
     !event.composedPath().includes(element) || isOnBackdrop(element, event)
   );
