@@ -37,6 +37,7 @@
  */
 
 import { isInPersistentLayerApart } from './persistent-layer';
+import { containsDeep, hiddenRootOf } from './shadow';
 
 export interface InteractOutsideHandlers {
   /** The press started outside, on `pointerdown`. */
@@ -46,9 +47,8 @@ export interface InteractOutsideHandlers {
 }
 
 function isOnBackdrop(element: Element, event: Event): boolean {
-  if (pressTargetOf(event) !== element || element.localName !== 'dialog') {
-    return false;
-  }
+  if (element.localName !== 'dialog') return false;
+  if (pressTargetOf(event, element) !== element) return false;
   const { clientX, clientY } = event as MouseEvent;
   const box = element.getBoundingClientRect();
   return (
@@ -61,15 +61,26 @@ function isOnBackdrop(element: Element, event: Event): boolean {
 
 /** Whether a press event lands outside `element` (a removed target never does). */
 export function isPressOutside(element: Element, event: Event): boolean {
-  if (!pressTargetOf(event)?.isConnected) return false;
-  return (
-    !event.composedPath().includes(element) || isOnBackdrop(element, event)
-  );
+  const target = pressTargetOf(event, element);
+  if (!target?.isConnected) return false;
+  const isInside =
+    event.composedPath().includes(element) || containsDeep(element, target);
+  return !isInside || isOnBackdrop(element, event);
 }
 
-/** The node a press event started at, inside any shadow root. */
-export function pressTargetOf(event: Event): Node | null {
-  return (event.composedPath()[0] ?? event.target) as Node | null;
+/**
+ * The node a press event started at, inside open shadow roots. For an
+ * `element` in a closed one, which the event doesn't tell of, what its root
+ * has under the pointer.
+ */
+export function pressTargetOf(event: Event, element?: Element): Node | null {
+  const target = (event.composedPath()[0] ?? event.target) as Node | null;
+  const root = element && hiddenRootOf(element);
+  if (!root || !containsDeep(target, element) || target === element) {
+    return target;
+  }
+  const { clientX, clientY } = event as MouseEvent;
+  return root.elementFromPoint(clientX, clientY) ?? target;
 }
 
 /**

@@ -10,8 +10,10 @@ import type { Toast } from '@uniaria/core/toast-region';
 import { keyboard, pointer, releaseInput } from '@uniaria/testing/browser';
 import { afterEach, describe, expect, it } from 'vitest';
 
+import './button';
 import './dialog';
 import './drawer';
+import './listbox';
 import './popover';
 import './toast-region';
 import type { UniToastRegionElement } from './toast-region';
@@ -19,6 +21,7 @@ import type { UniToastRegionElement } from './toast-region';
 afterEach(async () => {
   await releaseInput();
   document.body.replaceChildren();
+  roots.clear();
 });
 
 type Overlay = HTMLElement & {
@@ -26,8 +29,10 @@ type Overlay = HTMLElement & {
   open(): void;
   close(): void;
 };
-type Place = 'the page' | 'an open root';
-const PLACES: readonly Place[] = ['the page', 'an open root'];
+type Place = 'the page' | 'an open root' | 'a closed root';
+const PLACES: readonly Place[] = ['the page', 'an open root', 'a closed root'];
+/** The roots a test made, by their hosts: a closed one is told by no other. */
+const roots = new Map<Element, ShadowRoot>();
 
 const pause = (ms = 100) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -35,19 +40,23 @@ const pause = (ms = 100) => new Promise((resolve) => setTimeout(resolve, ms));
 function put(place: Place, html: string, parent: ParentNode = document.body) {
   const host = document.createElement('div');
   parent.append(host);
-  const tree =
-    place === 'the page' ? host : host.attachShadow({ mode: 'open' });
+  let tree: HTMLElement | ShadowRoot = host;
+  if (place !== 'the page') {
+    const mode = place === 'an open root' ? 'open' : 'closed';
+    tree = host.attachShadow({ mode });
+    roots.set(host, tree);
+  }
   tree.innerHTML = html;
   const find = <T extends HTMLElement = HTMLElement>(id: string) =>
     tree.querySelector<T>(`#${id}`)!;
   return { host, tree, find };
 }
 
-/** The focused element's id, inside open roots too. */
+/** The focused element's id, inside roots too. */
 function focused(): string | null {
   let active = document.activeElement;
-  while (active?.shadowRoot?.activeElement) {
-    active = active.shadowRoot.activeElement;
+  for (let root; (root = active && roots.get(active)?.activeElement);) {
+    active = root;
   }
   return active?.id ?? null;
 }
@@ -65,13 +74,16 @@ async function open(overlay: Overlay): Promise<void> {
   await pause();
 }
 
-/** A box to press, at the page's corner, that takes no press itself. */
-function corner(): Element {
-  const spot = document.createElement('div');
-  spot.style.cssText =
-    'position: fixed; inset: 0 auto auto 0; width: 4px; height: 4px; pointer-events: none';
-  document.body.append(spot);
-  return spot;
+/**
+ * A spot to press, in the middle of `element` or at the page's corner, that
+ * takes no press itself. The input commands reach nothing in a closed root.
+ */
+function spot(element?: Element): Element {
+  const box = element?.getBoundingClientRect() ?? new DOMRect(0, 0, 4, 4);
+  const mark = document.createElement('div');
+  mark.style.cssText = `position: fixed; pointer-events: none; width: 2px; height: 2px; left: ${box.x + box.width / 2 - 1}px; top: ${box.y + box.height / 2 - 1}px`;
+  document.body.append(mark);
+  return mark;
 }
 
 /** A toast region with one toast; gives that toast's close button. */
@@ -117,6 +129,9 @@ function isHidden(element: Element): boolean {
 }
 
 describe.each(PLACES)('in %s', (place) => {
+  /** What stays unsupported in a closed root (Shadow DOM, in the docs). */
+  const itSeesInside = it.skipIf(place === 'a closed root');
+
   it('a modal popover is shown to a screen reader, and nothing else', async () => {
     document.body.innerHTML = '<p id="page">Page</p>';
     const { tree, find } = put(
@@ -143,20 +158,23 @@ describe.each(PLACES)('in %s', (place) => {
     );
   });
 
-  it('a modal popover shows what it slots to a screen reader', async () => {
-    const { host, find } = put(
-      place,
-      popover('over', '<slot></slot><p id="content">In</p>', ''),
-    );
-    host.insertAdjacentHTML('beforeend', '<p>Slotted</p>');
-    const slotted = host.lastElementChild!;
-    await open(find<Overlay>('over'));
-    expect([find('content'), slotted].map(isHidden)).toEqual([
-      false,
-      // In the page there is no slot for it.
-      place === 'the page',
-    ]);
-  });
+  itSeesInside(
+    'a modal popover shows what it slots to a screen reader',
+    async () => {
+      const { host, find } = put(
+        place,
+        popover('over', '<slot></slot><p id="content">In</p>', ''),
+      );
+      host.insertAdjacentHTML('beforeend', '<p>Slotted</p>');
+      const slotted = host.lastElementChild!;
+      await open(find<Overlay>('over'));
+      expect([find('content'), slotted].map(isHidden)).toEqual([
+        false,
+        // In the page there is no slot for it.
+        place === 'the page',
+      ]);
+    },
+  );
 
   it.each(['dialog', 'drawer'])(
     'a press on the backdrop closes a %s',
@@ -167,21 +185,104 @@ describe.each(PLACES)('in %s', (place) => {
       // A drawer slides in: a press before its end could miss it.
       const top = () => find('over-root').getBoundingClientRect().top;
       for (let before = NaN; before !== top(); await pause()) before = top();
-      await pointer.click(find('over-root'));
+      await pointer.click(spot(find('over-root')));
       expect(find<Overlay>('over').isOpen).toBe(true);
-      await pointer.click(corner());
+      await pointer.click(spot());
       await expect.poll(() => find<Overlay>('over').isOpen).toBe(false);
     },
   );
+
+  it.each(['modal', 'non-modal'])(
+    'a %s popover: a press inside leaves it, one outside and Escape close it',
+    async (kind) => {
+      const { find } = put(
+        place,
+        popover('over', '<p id="text">In</p>', kind === 'modal' ? '' : kind),
+      );
+      const over = find<Overlay>('over');
+      await open(over);
+      await pointer.click(spot(find('text')));
+      await pause();
+      expect(over.isOpen).toBe(true);
+      await keyboard.press('Escape');
+      await expect.poll(() => over.isOpen).toBe(false);
+      await open(over);
+      await pointer.click(spot());
+      await expect.poll(() => over.isOpen).toBe(false);
+    },
+  );
+
+  it.each(['dialog', 'popover'])(
+    'Enter, Space and the mouse press the trigger of a %s',
+    async (kind) => {
+      const { find } = put(
+        place,
+        kind === 'dialog' ? dialog('over', 'In') : popover('over', 'In'),
+      );
+      const over = find<Overlay>('over');
+      for (const press of [
+        () => keyboard.press('Enter'),
+        () => keyboard.press('Space'),
+        () => pointer.click(spot(find('over-trigger'))),
+      ]) {
+        find('over-trigger').focus();
+        await press();
+        await expect.poll(() => over.isOpen).toBe(true);
+        await pause();
+        await keyboard.press('Escape');
+        await expect.poll(() => over.isOpen).toBe(false);
+        await pause();
+      }
+    },
+  );
+
+  it('a button is pressed by a release over it, and by no other', async () => {
+    const { find } = put(
+      place,
+      '<uni-button><button data-uni="button" id="press"><b id="label">Go</b></button></uni-button><p id="away" style="margin: 100px">Away</p>',
+    );
+    const seen: string[] = [];
+    for (const type of ['pressstart', 'pressend', 'press']) {
+      find('press').parentElement!.addEventListener(type, () =>
+        seen.push(type),
+      );
+    }
+    await pointer.click(spot(find('label')));
+    expect(seen.splice(0)).toEqual(['pressstart', 'pressend', 'press']);
+    await pointer.down(spot(find('press')));
+    await pointer.move(spot(find('away')));
+    await pointer.up();
+    await pause();
+    expect(seen.splice(0)).toEqual(['pressstart', 'pressend']);
+    find('press').focus();
+    await keyboard.press('Enter');
+    expect(seen.splice(0)).toEqual(['pressstart', 'pressend', 'press']);
+    // Focus that leaves with the key held: the key comes up elsewhere.
+    await keyboard.down('Space');
+    find('press').blur();
+    await keyboard.up('Space');
+    expect(seen).toEqual(['pressstart', 'pressend']);
+  });
+
+  it('a listbox option is selected by the mouse', async () => {
+    const { tree } = put(
+      place,
+      '<uni-listbox><div data-uni="listbox"><div data-element="List" aria-label="Fruit"><div data-element="Option" data-key="a" class="a">A</div></div></div></uni-listbox>',
+    );
+    await pause();
+    const option = tree.querySelector('.a')!;
+    await pointer.click(spot(option));
+    await expect.poll(() => option.getAttribute('aria-selected')).toBe('true');
+  });
 
   it('a non-modal popover closes as its trigger is pressed again', async () => {
     const { find } = put(place, popover('over', '<button>In</button>'));
     find('over-root').style.cssText =
       'margin: 200px 0 0 0; inset: 0 auto auto 0';
-    await pointer.click(find('over-trigger'));
+    await pointer.click(spot(find('over-trigger')));
     await expect.poll(() => find<Overlay>('over').isOpen).toBe(true);
     await pause();
-    await pointer.click(find('over-trigger'));
+    await pointer.click(spot(find('over-trigger')));
     await pause();
     expect(find<Overlay>('over').isOpen).toBe(false);
   });
@@ -232,22 +333,25 @@ describe.each(PLACES)('in %s', (place) => {
       find('tools'),
     );
     await open(over);
-    await pointer.click(tool.find('tool'));
+    await pointer.click(spot(tool.find('tool')));
     await pause();
     expect(over.isOpen).toBe(true);
-    await pointer.click(find('else'));
+    await pointer.click(spot(find('else')));
     await expect.poll(() => over.isOpen).toBe(false);
   });
 
-  it('a non-modal popover stays open as one beside it opens', async () => {
-    const first = put(place, popover('first', '<button id="in">In</button>'));
-    const second = put(place, popover('second', '<button>In</button>'));
-    await open(first.find<Overlay>('first'));
-    first.find('in').focus();
-    await open(second.find<Overlay>('second'));
-    expect(first.find<Overlay>('first').isOpen).toBe(true);
-    expect(second.find<Overlay>('second').isOpen).toBe(true);
-  });
+  itSeesInside(
+    'a non-modal popover stays open as one beside it opens',
+    async () => {
+      const first = put(place, popover('first', '<button id="in">In</button>'));
+      const second = put(place, popover('second', '<button>In</button>'));
+      await open(first.find<Overlay>('first'));
+      first.find('in').focus();
+      await open(second.find<Overlay>('second'));
+      expect(first.find<Overlay>('first').isOpen).toBe(true);
+      expect(second.find<Overlay>('second').isOpen).toBe(true);
+    },
+  );
 
   it('a non-modal popover closes as focus goes elsewhere', async () => {
     const first = put(place, popover('first', '<button id="in">In</button>'));
@@ -259,28 +363,37 @@ describe.each(PLACES)('in %s', (place) => {
     expect(focused()).toBe('other');
   });
 
-  it('a non-modal popover of the page stays open as a toast takes focus', async () => {
-    const { find } = put(
-      'the page',
-      popover('over', '<button id="in">In</button>'),
-    );
-    const toast = await toasts(place);
-    await open(find<Overlay>('over'));
-    find('in').focus();
-    toast().focus();
-    await pause();
-    expect(find<Overlay>('over').isOpen).toBe(true);
-  });
+  itSeesInside(
+    'a non-modal popover of the page stays open as a toast takes focus',
+    async () => {
+      const { find } = put(
+        'the page',
+        popover('over', '<button id="in">In</button>'),
+      );
+      const toast = await toasts(place);
+      await open(find<Overlay>('over'));
+      find('in').focus();
+      toast().focus();
+      await pause();
+      expect(find<Overlay>('over').isOpen).toBe(true);
+    },
+  );
 
-  it('Escape in a toast gives focus back into the popover', async () => {
-    const { find } = put(place, popover('over', '<button id="in">In</button>'));
-    const toast = await toasts('the page');
-    await open(find<Overlay>('over'));
-    find('in').focus();
-    toast().focus();
-    expect(focused()).not.toBe('in');
-    await keyboard.press('Escape');
-    await expect.poll(focused).toBe('in');
-    expect(find<Overlay>('over').isOpen).toBe(true);
-  });
+  itSeesInside(
+    'Escape in a toast gives focus back into the popover',
+    async () => {
+      const { find } = put(
+        place,
+        popover('over', '<button id="in">In</button>'),
+      );
+      const toast = await toasts('the page');
+      await open(find<Overlay>('over'));
+      find('in').focus();
+      toast().focus();
+      expect(focused()).not.toBe('in');
+      await keyboard.press('Escape');
+      await expect.poll(focused).toBe('in');
+      expect(find<Overlay>('over').isOpen).toBe(true);
+    },
+  );
 });

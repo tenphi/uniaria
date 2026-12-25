@@ -114,6 +114,18 @@ function childAcross(
   return isLast ? box.lastElementChild : box.firstElementChild;
 }
 
+/**
+ * The root of `element` when a closed one hides it: a listener outside gets
+ * an event from inside with neither the element nor its target in the path.
+ */
+export function hiddenRootOf(element: Element): ShadowRoot | null {
+  const root = element.getRootNode();
+  return root.nodeType === 11 &&
+    rootsAround(element).some((each) => (each as ShadowRoot).mode === 'closed')
+    ? (root as ShadowRoot)
+    : null;
+}
+
 const beside = (element: Element, isBackward: boolean) =>
   isBackward ? element.previousElementSibling : element.nextElementSibling;
 

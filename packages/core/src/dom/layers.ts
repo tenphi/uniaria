@@ -84,7 +84,13 @@ import {
   persistentLayersIn,
 } from './persistent-layer';
 import { restoreFocus } from './restore-focus';
-import { containsDeep, deepActiveElement, retarget } from './shadow';
+import {
+  containsDeep,
+  deepActiveElement,
+  hiddenRootOf,
+  retarget,
+} from './shadow';
+import { holdsFocus } from './focusable';
 import { supportsPopover } from './support';
 import type { InteractionContext } from './types';
 import { partEffect } from './types';
@@ -172,6 +178,14 @@ function isEscape(event: KeyboardEvent): boolean {
   );
 }
 
+/** Whether a key was pressed in `element`, in a closed shadow root too. */
+export function isKeyIn(event: KeyboardEvent, element: Element): boolean {
+  return (
+    event.composedPath().includes(element) ||
+    (hiddenRootOf(element) !== null && holdsFocus(element))
+  );
+}
+
 /** Closes the top layer for an Escape inside it, once per event. */
 function onEscape(stack: Stack, event: KeyboardEvent): void {
   const escapes = (stack.escapes ??= new WeakSet());
@@ -179,7 +193,7 @@ function onEscape(stack: Stack, event: KeyboardEvent): void {
   escapes.add(event);
   if (!isEscape(event) || event.defaultPrevented) return;
   const top = stack.entries[stack.entries.length - 1];
-  if (!top || !event.composedPath().includes(top.element)) return;
+  if (!top || !isKeyIn(event, top.element)) return;
   if (top.options.isKeyboardDismissDisabled?.()) return;
   if (hasNativeOverlayIn(stack, top.element)) return;
   event.preventDefault();
@@ -216,16 +230,18 @@ export function settleEscape(event: KeyboardEvent): void {
   if (view) onEscape(stackFor(view), event);
 }
 
+const targetFor = (element: Element, event: Event) =>
+  retarget(pressTargetOf(event, element) as Element, element);
+
 /**
- * Whether a press outside on `target` may close the layer, which is told of
- * it as its own tree sees it.
+ * Whether a press outside may close the layer, which is told of its target as
+ * its own tree sees it.
  */
-function mayClose(entry: Entry, target: Element): boolean {
-  const { options } = entry;
+function mayClose(entry: Entry, event: Event): boolean {
+  const { options, element } = entry;
   return (
     (options.isDismissable?.() ?? false) &&
-    options.shouldCloseOnInteractOutside?.(retarget(target, entry.element)) !==
-      false
+    options.shouldCloseOnInteractOutside?.(targetFor(element, event)) !== false
   );
 }
 
@@ -342,12 +358,12 @@ function listen(view: Window, stack: Stack): () => void {
     const pressed = stack.pressed;
     stack.pressed = null;
     if (!pressed) return;
-    const target = pressTargetOf(event) as Element;
+    const target = pressTargetOf(event);
     for (const entry of pressed) {
       if (!stack.entries.includes(entry)) continue;
       if (!isPressOutside(entry.element, event)) continue;
       if (isInPersistentLayerBeside(stack.entries, entry, target)) continue;
-      if (mayClose(entry, target)) entry.dismiss('outside');
+      if (mayClose(entry, event)) entry.dismiss('outside');
     }
   };
 
@@ -364,13 +380,12 @@ function listen(view: Window, stack: Stack): () => void {
   const onPointerDown = (event: PointerEvent) => {
     if (blocked !== null) unblock();
     view.clearTimeout(timeout);
-    const target = pressTargetOf(event) as Element;
     const closing = layersOutside(stack.entries, event).filter((entry) =>
-      mayClose(entry, target),
+      mayClose(entry, event),
     );
     const isBlocked = closing.some(
       ({ options, element }) =>
-        options.shouldBlockOutsidePress?.(retarget(target, element)) === true,
+        options.shouldBlockOutsidePress?.(targetFor(element, event)) === true,
     );
     stack.pressed = isBlocked || event.button === 0 ? closing : null;
     if (!isBlocked) return;
