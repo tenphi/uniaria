@@ -3,7 +3,7 @@
  * with focus in it. WebKit and Firefox report no `focusout` for an element
  * that leaves the page, so nothing told it that focus is gone; the tests hold
  * it back in every engine. An element moved with `moveBefore()` keeps focus,
- * and its marks.
+ * and its marks. A toast region doesn't: it closes its popover as it goes.
  */
 import { createToastQueue } from '@uniaria/core/toast-region';
 import { keyboard, releaseInput } from '@uniaria/testing/browser';
@@ -135,6 +135,8 @@ it("shows a toast's button as focused only while it is", async () => {
   const host = container.querySelector('uni-toast-region')!;
   const queue = createToastQueue();
   host.addEventListener('toastschange', () => {
+    // The page keeps the button it has.
+    if (host.querySelector('button')) return;
     host.firstElementChild!.innerHTML = queue
       .toasts()
       .map(
@@ -148,13 +150,20 @@ it("shows a toast's button as focused only while it is", async () => {
   });
   host.queue = queue;
   queue.add({ title: 'Saved', duration: null });
-  const button = () => host.querySelector<HTMLElement>('button')!;
   await expect.poll(() => host.querySelector('button')).not.toBe(null);
-  const element = button();
+  const element = host.querySelector('button')!;
+  element.focus();
+  await expect.poll(() => element.hasAttribute('data-focused')).toBe(true);
+  // The browser takes focus only once the region is hidden.
+  host.instance.stop();
+  host.instance.start();
+  await settle();
+  expect(document.activeElement).toBe(document.body);
+  expect(element.hasAttribute('data-focused')).toBe(false);
   element.focus();
   await expect.poll(() => element.hasAttribute('data-focused')).toBe(true);
   await takeOutAndBack(host);
-  expect(button().hasAttribute('data-focused')).toBe(false);
+  expect(element.hasAttribute('data-focused')).toBe(false);
 });
 
 const items = (tag: string, part: string, parts = '') => `

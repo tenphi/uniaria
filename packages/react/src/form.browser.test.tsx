@@ -6,14 +6,18 @@
  */
 
 import { keyboard, pointer, releaseInput } from '@uniaria/testing/browser';
+import { StrictMode, useLayoutEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { Root } from 'react-dom/client';
+import { flushSync } from 'react-dom';
 import { afterEach, expect, it, vi } from 'vitest';
 
 import { useCommandPalette } from './command-palette';
 import { useDialog } from './dialog';
+import { useField } from './field';
 import { useForm, useFormState } from './form';
+import { mergeProps } from './merge-props';
 import { OwnerProvider } from './owner';
 import { useTagField } from './tag-field';
 import { useTextField } from './text-field';
@@ -90,6 +94,8 @@ const find = async <T extends HTMLElement>(
   await expect.poll(() => container.querySelector(selector)).not.toBeNull();
   return container.querySelector<T>(selector)!;
 };
+
+const settle = () => new Promise((resolve) => setTimeout(resolve, 60));
 
 it('submits on each press while the component renders for isSubmitting', async () => {
   const handleSubmit = vi.fn();
@@ -277,6 +283,78 @@ it('checks no field focus passes, and one it stops at only once it is left', asy
   await keyboard.press('Tab');
   await expect.poll(() => kept.opened().field('email')?.status).toBe('invalid');
 });
+
+it.each([
+  ['with autofocus', true, false],
+  ['with autofocus in StrictMode', true, true],
+  ['focused by an effect', false, false],
+  ['focused by an effect in StrictMode', false, true],
+])(
+  'checks no control that another one takes the place and focus of, %s',
+  async (_, hasAutofocus, isStrict) => {
+    const asked: unknown[] = [];
+    const validate = (value: unknown) => {
+      asked.push(value);
+      return 'Unknown';
+    };
+    let show!: (kind: 'text' | 'email') => void;
+    function Contact() {
+      const [kind, setKind] = useState<'text' | 'email'>('text');
+      show = (next) => flushSync(() => setKind(next));
+      const field = useField({ name: 'contact', validate });
+      const ref = useRef<HTMLInputElement>(null);
+      useLayoutEffect(() => {
+        if (!hasAutofocus) ref.current?.focus();
+      }, [kind]);
+      return (
+        <>
+          <label {...field.parts.label}>Contact</label>
+          <input
+            key={kind}
+            {...mergeProps(field.parts.control, { ref })}
+            type={kind}
+            autoFocus={hasAutofocus}
+          />
+        </>
+      );
+    }
+    function Page() {
+      const team = useForm({ validationTrigger: 'blur' });
+      return (
+        <OwnerProvider owner={team}>
+          <form {...team.parts.root}>
+            <Contact />
+            <button type="submit">Send</button>
+          </form>
+        </OwnerProvider>
+      );
+    }
+    const container = mount(
+      isStrict ? (
+        <StrictMode>
+          <Page />
+        </StrictMode>
+      ) : (
+        <Page />
+      ),
+    );
+    const text = await find<HTMLInputElement>(container, 'input');
+    await expect.poll(() => document.activeElement).toBe(text);
+    show('email');
+    const email = await find<HTMLInputElement>(container, 'input');
+    expect(email).not.toBe(text);
+    expect(document.activeElement).toBe(email);
+    await settle();
+    expect(asked).toEqual([]);
+    expect(email.getAttribute('aria-invalid')).not.toBe('true');
+
+    // Left once, and checked once.
+    await keyboard.press('Tab');
+    await expect.poll(() => email.getAttribute('aria-invalid')).toBe('true');
+    await settle();
+    expect(asked).toHaveLength(1);
+  },
+);
 
 it('leaves the field a dialog gave its first focus when a second one opens over it', async () => {
   let opened!: Opened;
