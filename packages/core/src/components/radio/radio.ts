@@ -17,11 +17,12 @@ import {
   warn,
 } from '../../dom';
 import type { DomPartProps } from '../../dom';
-import { followRestored } from '../../dom/restored';
+import { followRestored, seeRestored } from '../../dom/restored';
 import type { PartProps } from '../../runtime';
 import { defineBehavior, event, prop } from '../../runtime';
 import { labelControl, labellingProps } from '../field/labelling';
 import { radioGroup } from '../radio-group/radio-group';
+import type { RadioMember } from '../radio-group/radio-group';
 import { linkTooltip, tooltipLink } from '../tooltip/link';
 
 const flag = (isOn: boolean): string | undefined => (isOn ? '' : undefined);
@@ -129,12 +130,23 @@ export const radio = defineBehavior({
       () => [group(), props.value()] as const,
       (owner, value) => ({ owner, value }),
     );
+    const member: RadioMember = {
+      input: () => partElement(ctx, 'input') as HTMLInputElement | null,
+      canTakeFocus: () => !isDisabled() || isInert(),
+    };
+    // The others are tab stops while the selected one can't take focus.
+    ctx.watch(member.canTakeFocus, () => {
+      const value = props.value();
+      if (value !== undefined) group()?.api.refresh(value);
+    });
     let unregister: (() => void) | undefined;
     const register = () => {
       unregister?.();
       unregister = undefined;
       const { owner, value } = link();
-      if (owner && value !== undefined) unregister = owner.api.register(value);
+      if (owner && value !== undefined) {
+        unregister = owner.api.register(value, member);
+      }
     };
     ctx.watch(link, register);
     ctx.effect(() => {
@@ -166,9 +178,11 @@ export const radio = defineBehavior({
     const joinChecked = () => {
       const input = partElement(ctx, 'input') as HTMLInputElement | null;
       const value = props.value();
-      if (input?.checked && value !== undefined && !isSelected()) {
-        group()?.api.adopt(value);
-      }
+      if (!input?.checked || isSelected()) return;
+      // Its name, written next, unchecks what the browser may have put back in
+      // another radio.
+      seeRestored(input);
+      if (value !== undefined) group()?.api.adopt(value);
     };
     // Picked before the instance started, in a page the server rendered, or
     // restored by the browser, while the group has a value or an owner, so
@@ -225,10 +239,12 @@ export const radio = defineBehavior({
 
     // A radio that joins its native group while checked (its markup's)
     // unchecks the radio the binder checked there before, so once the
-    // binder has written its name, the group writes every radio again.
-    // At start too, once the binder's first write is done.
-    const rejoin = () => ctx.afterFlush(() => group()?.api.writeAgain());
+    // binder has written its name, the group looks whether its own is still
+    // checked. At start too, once the binder's first write is done.
+    const rejoin = () => ctx.afterFlush(() => group()?.api.keepChecked());
     partEffect(ctx, 'input', rejoin);
+    // With another value it may be the group's radio now, or no more.
+    ctx.watch(link, rejoin);
     // `name` and `form` set the native group.
     ctx.watch(() => JSON.stringify(group()?.api.submitAttrs() ?? null), rejoin);
 

@@ -198,6 +198,16 @@ function seeAll(shared: Shared): void {
 }
 
 /**
+ * Notes what came back, for a component about to write something that changes
+ * another's control: a radio that joins a group checked unchecks the others.
+ */
+export function seeRestored(control: Element): void {
+  const view = control.ownerDocument.defaultView;
+  const shared = (view as Holder | null)?.[KEY];
+  if (shared) seeAll(shared);
+}
+
+/**
  * Whether what the browser put back is being taken now: a form announces no
  * error it finds then, since several fields can have one.
  */
