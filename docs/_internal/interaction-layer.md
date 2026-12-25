@@ -423,16 +423,27 @@ component reads its control once more, two nested timeouts after
 included, and one timeout or one frame was often too early (measured, #585).
 What the component and its control hold is noted again at `DOMContentLoaded`,
 so a default that a script set before isn't a person's change. All controls
-are read before the first one takes anything: one field's change makes its
-form write the others again. They settle in the order they started, and a
-controlled one whose owner hasn't answered holds the next ones back, for 100 ms
-at most, or the fields of one state object would each write over the last one's
-change: React rendered later than two nested timeouts in 1 of 600 Backs at a
-sixth of the speed. A field that a person changes meanwhile, told by its
-`input` or `change`, is left alone. A Select's option, a tag, a slider, a clear
-button and Reset fire neither, so one used in that tenth of a second is
-overwritten. A value that changed between
-`DOMContentLoaded` and the read wins too. A form checks what came back
+are noted before the first one takes anything, and before any component writes:
+one field's change makes its form write the others again, one radio's write
+unchecks another, and a hover or a focus in those milliseconds makes a
+component write its old value over what came back. A field that a person
+changes meanwhile, told by its `input` or `change`, is left alone, and so is
+one whose value changed.
+
+A component that stops in those milliseconds and starts again on the same
+control, as in React's StrictMode, keeps what was noted.
+
+What came back, and what a component finds in its control as it starts (#518),
+ask in one line (`askInTurn()`, #595), in the order the components started. A
+field whose value no code of the page holds asks at once. The others ask one
+after another within one task, or the fields of one state object would each
+write over the last one's change, and a person who acts meanwhile would meet a
+field that still shows its old value. React renders in a microtask only what
+was set during a person's event, so each asks in a `change` event sent to an
+element of no document, and the next one waits 10 microtasks: with that, 12 of
+12 fields of one React state object kept their values, without it 2 (measured,
+#595). An owner that refuses holds nobody up. One that answers in a later task
+is not waited for. A form checks what came back
 without announcing the errors. The browser saves no
 control with `autocomplete="off"` and no hidden input (measured, #586). With a
 real Back in an iframe (measured on CI), Firefox puts the values back before

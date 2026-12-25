@@ -7,6 +7,7 @@
 
 import { changeOf, createFocusWithin } from '../../dom';
 import type { DomPartProps } from '../../dom';
+import type { AskInTurn } from '../../dom/restored';
 import type { PartProps } from '../../runtime';
 import { bindable, defineBehavior, event, prop } from '../../runtime';
 import { memberItems } from '../agent';
@@ -59,6 +60,70 @@ export const radioGroup = defineBehavior({
     });
     const group = createRadioValue(ctx, props.value, labelling.api.isBound);
     const { get: value, set: setValue } = group;
+
+    /** The radio a person picked before the page's scripts ran (#518). */
+    let early:
+      | {
+          readonly input: HTMLInputElement;
+          readonly item?: string;
+          readonly askInTurn?: AskInTurn;
+        }
+      | undefined;
+    let hasStarted = false;
+    // Another choice since then is newer.
+    ctx.watch(value, () => {
+      early = undefined;
+    });
+    /**
+     * Told by each radio as it starts, before its state is written. One that
+     * was picked sees it in itself. The radio of the group's value looks for
+     * another where it isn't checked any more: once it is written, the
+     * browser unchecks the picked one.
+     */
+    const startedEarly = (
+      item: string,
+      input: HTMLInputElement,
+      options: { readonly canAsk: boolean; readonly askInTurn: AskInTurn },
+    ) => {
+      const isPicked = (radio: HTMLInputElement) =>
+        radio.checked && !radio.defaultChecked;
+      if (isPicked(input)) early = { input };
+      else if (!early && !input.checked && value() === item) {
+        const around =
+          input.closest('[data-uni="radio-group"]') ??
+          (input.getRootNode() as Document | ShadowRoot);
+        const picked = Array.from(
+          around.querySelectorAll<HTMLInputElement>('input[type="radio"]'),
+        ).find(
+          (radio) =>
+            isPicked(radio) &&
+            input.name !== '' &&
+            radio.name === input.name &&
+            radio.form === input.form,
+        );
+        if (picked) early = { input: picked };
+      }
+      if (early?.input !== input) return;
+      early =
+        options.canAsk && value() !== item
+          ? { input, item, askInTurn: options.askInTurn }
+          : undefined;
+      if (hasStarted) askEarly();
+    };
+    const askEarly = () => {
+      const { input, item, askInTurn } = early ?? {};
+      if (!input || item === undefined) return;
+      early = undefined;
+      askInTurn!(input, () => select(item, input));
+    };
+    // After Field's effect: in a form, it is a change to a field the form has.
+    ctx.effect(() => {
+      hasStarted = true;
+      askEarly();
+      return () => {
+        hasStarted = false;
+      };
+    });
 
     /**
      * A radio's `input`: the browser checked it. A controlled change the
@@ -117,6 +182,7 @@ export const radioGroup = defineBehavior({
       name: radios.name,
       submitAttrs: radios.submitAttrs,
       isSelected: (item: string) => value() === item,
+      startedEarly,
       select,
       setValue,
       adopt: group.adopt,

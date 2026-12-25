@@ -74,6 +74,10 @@ type ToggleContext = SetupContext<
 export interface ExternalSelection {
   isSelected(): boolean;
   setSelected(isSelected: boolean, change: ChangeOptions): void;
+  /** Takes what a person did before the start, with the others' in one change. */
+  tickedEarly?(isSelected: boolean, input: HTMLInputElement): void;
+  /** Whether a tick is a change to it, and not its start. */
+  hasOwnValue?(): boolean;
 }
 
 /** Where the state comes from when it isn't only the props. */
@@ -231,36 +235,45 @@ export function createToggle(ctx: ToggleContext, options: ToggleOptions = {}) {
   // over it (#518). A custom element took it as its default, and its group
   // adopts that.
   let isNew = true;
+  let early: boolean | undefined;
   ctx.effect(() => {
     if (!isNew) return;
     isNew = false;
     const input = partElement(ctx, 'input') as HTMLInputElement | null;
     if (!input || input.checked === input.defaultChecked) return;
+    if (!external()) early = input.checked;
     if (input.checked === isSelected()) return;
-    if (input.checked === (props.isSelected.get() === true)) return;
-    select(input.checked, changeOf('press', undefined, input));
+    // In a group, only a tick is an own default: being off says nothing.
+    const isOwnDefault = input.checked === (props.isSelected.get() === true);
+    const isStart = input.checked && !external()?.hasOwnValue?.();
+    if (isOwnDefault && (isStart || !external())) return;
+    const isOn = input.checked;
+    if (isDisabled() || isReadOnly()) return;
+    const selection = external();
+    if (selection?.tickedEarly) return selection.tickedEarly(isOn, input);
+    askInTurn(input, () => {
+      select(isOn, changeOf('press', undefined, input));
+    });
   });
 
   // Put back by the browser after the start (#583).
   const inputElement = () =>
     partElement(ctx, 'input') as HTMLInputElement | null;
-  followRestored(ctx, inputElement, {
+  const askInTurn = followRestored(ctx, inputElement, {
     held: () => inputElement()?.checked ?? false,
     value: isSelected,
-    isControlled: () => !external() && props.isSelected.isControlled(),
+    hasOwner: () => !external() && labelling.api.hasOwner(),
     take: (isChecked) => {
       const input = inputElement();
       // A group takes its checkboxes' in one change, and a parent's state
       // follows the others.
-      const canAsk = !external() && !isDisabled() && !isReadOnly();
       if (
         !input ||
-        !canAsk ||
+        external() ||
         !select(isChecked, changeOf('press', undefined, input))
       ) {
         writeAgain();
       }
-      return canAsk;
     },
     write: writeAgain,
   });
@@ -326,6 +339,12 @@ export function createToggle(ctx: ToggleContext, options: ToggleOptions = {}) {
     field: labelling,
     isSelected,
     select,
+    /** What a person did before the start, for a group found later. Once. */
+    changedEarly: () => {
+      const isOn = early;
+      early = undefined;
+      return isOn;
+    },
     isDisabled,
     isInert,
     isReadOnly,

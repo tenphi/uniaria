@@ -285,25 +285,25 @@ export const rating = defineBehavior({
       }
     };
     // Picked by the browser after the start, as somebody came back (#583).
-    followRestored(ctx, () => radios.groupRadios()[0] ?? null, {
-      held: () =>
-        radios.groupRadios().find((radio) => radio.checked)?.value ?? null,
-      value,
-      isControlled: props.value.isControlled,
-      take: (key) => {
-        const input = radios
-          .groupRadios()
-          .find((radio) => radio.checked && radio.value === key);
-        if (!input || isFixed()) {
-          radios.writeAgain();
-          return false;
-        }
-        select(input, input.value);
-        return true;
+    const askInTurn = followRestored(
+      ctx,
+      () => radios.groupRadios()[0] ?? null,
+      {
+        held: () =>
+          radios.groupRadios().find((radio) => radio.checked)?.value ?? null,
+        value,
+        hasOwner: field.hasOwner,
+        take: (key) => {
+          const input = radios
+            .groupRadios()
+            .find((radio) => radio.checked && radio.value === key);
+          if (!input || isFixed()) return radios.writeAgain();
+          select(input, input.value);
+        },
+        write: radios.writeAgain,
+        owns: isRadio,
       },
-      write: radios.writeAgain,
-      owns: isRadio,
-    });
+    );
     // A press that began on a star, until its button is up.
     let press: MouseEvent | null = null;
     const itemHandlers: DomItemHandlers = {
@@ -386,8 +386,9 @@ export const rating = defineBehavior({
       seen.add(input);
       if (input.defaultChecked || isPicked) adoptMarkup();
       // Picked before the instance started, in a page the server rendered,
-      // or restored by the browser: asked for once, as a press (#518).
-      if (isPicked && !isFixed()) select(input, key);
+      // or restored by the browser: asked for once, as a press (#518), in
+      // its turn (#595). All radios are read before any is written.
+      if (isPicked && !isFixed()) askInTurn(input, () => select(input, key));
       join();
       styles.attach(target, input);
       return () => {

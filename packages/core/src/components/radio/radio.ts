@@ -179,10 +179,11 @@ export const radio = defineBehavior({
       isNew = false;
       const input = partElement(ctx, 'input') as HTMLInputElement | null;
       const value = props.value();
-      if (!input?.checked || input.defaultChecked || value === undefined)
-        return;
-      if (isDisabled() || isReadOnly() || isSelected()) return;
-      group()?.api.select(value, input);
+      if (!input || value === undefined) return;
+      group()?.api.startedEarly(value, input, {
+        canAsk: !isDisabled() && !isReadOnly(),
+        askInTurn,
+      });
     };
     // Read as it attaches, before the binder writes the group's state to it.
     ctx.effect(() => {
@@ -194,21 +195,17 @@ export const radio = defineBehavior({
     const radioInput = () =>
       partElement(ctx, 'input') as HTMLInputElement | null;
     const writeAgain = () => group()?.api.writeAgain();
-    followRestored(ctx, radioInput, {
+    const askInTurn = followRestored(ctx, radioInput, {
       held: () => radioInput()?.checked ?? false,
       value: () => group()?.api.value() ?? null,
-      isControlled: () => group()?.api.isControlled() ?? false,
+      hasOwner: () => group()?.api.field.api.hasOwner() ?? false,
       take: (isChecked) => {
         const input = radioInput();
         const value = props.value();
         // The one it unchecked says nothing: the checked one asks.
-        if (!input || !isChecked || value === undefined) return false;
-        if (isDisabled() || isReadOnly()) {
-          writeAgain();
-          return false;
-        }
+        if (!input || !isChecked || value === undefined) return;
+        if (isDisabled() || isReadOnly()) return writeAgain();
         group()?.api.select(value, input);
-        return true;
       },
       write: writeAgain,
       // Another radio of the group: the browser unchecked this one then.

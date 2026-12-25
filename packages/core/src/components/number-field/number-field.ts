@@ -206,6 +206,7 @@ export const numberField = defineBehavior({
       describedBy: () => [tooltip.describedBy()],
     });
     formed.field = labelling.api;
+    input.api.ownedBy(() => labelling.api.hasOwner());
     // In a form, the form holds the value (Form spec, Field binds), and
     // checks the range and step as the field steps.
     labelling.api.bindValue({
