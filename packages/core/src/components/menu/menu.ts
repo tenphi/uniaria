@@ -84,7 +84,7 @@ import type {
   PositionArea,
   PressEvent,
 } from '../../dom';
-import { focusedElementIn, holdsFocus } from '../../dom/focusable';
+import { focusedElementIn } from '../../dom/focusable';
 import { addLongPress } from '../../dom/press';
 import { containingScopeOf } from '../../dom/focus-scope';
 import { pinToPoint } from '../../dom/position';
@@ -529,19 +529,6 @@ export const menu = defineBehavior({
           isPlaced = false;
           list.api.setTabStop(edgeKey(openEdge));
           openEdge = 'first';
-          // Popover moves focus in as its popup shows. One reopened while
-          // still exiting, as a submenu right after the arrow back closed
-          // it and focus went back to its item, stays shown, so focus moves
-          // in here (Focus).
-          if (shouldFocusOnOpen) {
-            ctx.afterFlush(() => {
-              const popup = popupElement();
-              if (!isOpen.get() || !popup || holdsFocus(popup)) {
-                return;
-              }
-              partElement(ctx, 'list')?.focus();
-            });
-          }
         } else {
           isPlaced = false;
           isOpeningPlaced = false;

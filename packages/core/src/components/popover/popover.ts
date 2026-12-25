@@ -62,7 +62,7 @@ import type {
   PositionArea,
   PressEvent,
 } from '../../dom';
-import { focusedElementIn } from '../../dom/focusable';
+import { focusedElementIn, holdsFocus } from '../../dom/focusable';
 import { focusOrigin, noteReturn, returnFocus } from '../../dom/return-focus';
 import { containsDeep, deepActiveElement } from '../../dom/shadow';
 import type { ChangeOptions, PartProps } from '../../runtime';
@@ -726,6 +726,17 @@ export const popover = defineBehavior({
       return () => {
         isStopping = true;
       };
+    });
+    // Opened again while it still exits, it stays shown, so nothing above
+    // runs. Focus may be back outside already: Select and Menu give it back
+    // as the closing starts.
+    ctx.watch(isOpenNow, (isOpening) => {
+      const root = partElement(ctx, 'root');
+      if (!isOpening || !root?.hasAttribute('data-exiting')) return;
+      ctx.afterFlush(() => {
+        if (!isOpenNow() || !props.shouldFocusOnOpen()) return;
+        if (!holdsFocus(root)) focusInside(root);
+      });
     });
 
     // A modal popover hides the page from assistive technology while open
