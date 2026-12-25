@@ -1076,7 +1076,7 @@ export function setupSegments(
       }
     },
     /** Takes what is typed, as leaving does: before a form reads it. */
-    settle: (event: Event) => finish(changeOf('commit', event), true),
+    settle: (event?: Event) => finish(changeOf('commit', event), true),
     /** Joins it to the others of its field: a composer's `setup()` calls it. */
     join: (options: JoinOptions) => void (joined = options),
     /** Focuses its first segment, or its last one that is shown. */
