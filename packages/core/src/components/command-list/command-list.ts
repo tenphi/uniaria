@@ -527,7 +527,10 @@ export const commandList = defineBehavior({
       goTo(above, change);
       return true;
     };
-    ctx.watch(pages.open, (now, before) => {
+    /** The page the text and the highlight belong to. */
+    let followed: string | null | undefined;
+    const follow = (now: string | null, before: string | null) => {
+      followed = now;
       const path = pages.path(now);
       if (path.includes(before)) texts.set(before, text());
       // A page below this one, unless its command left with it.
@@ -550,8 +553,15 @@ export const commandList = defineBehavior({
         reveal(opener);
       }
       descendant.hold(PLACE_DELAY);
-    });
+    };
+    ctx.watch(pages.open, follow);
     ctx.watchItems(pages.open);
+    // Another page may have opened while the list was out of the page.
+    ctx.effect(() => {
+      const now = pages.open();
+      if (followed !== undefined && followed !== now) follow(now, followed);
+      followed = now;
+    });
 
     /**
      * Runs a command (Running a command) and keeps the highlight on it. A

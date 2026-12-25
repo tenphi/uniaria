@@ -3,4 +3,4 @@
 '@uniaria/elements': patch
 ---
 
-🖱️ UniAria's custom elements inside a shadow root show hover again: Chromium never told them that the mouse came.
+🖱️ UniAria's custom elements inside an open shadow root show hover: Chromium never told them that the mouse came.

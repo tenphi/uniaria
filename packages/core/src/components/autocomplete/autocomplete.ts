@@ -709,7 +709,9 @@ export const autocomplete = defineBehavior({
     // window losing focus leaves the input focused, and changes nothing
     // (Focus).
     const leave = createLeave(ctx);
+    let hadFocus = false;
     ctx.watch(focusWithin.isFocusWithin, (isFocusWithin) => {
+      hadFocus = isFocusWithin;
       ctx.emit('focusChange', isFocusWithin);
       if (isFocusWithin) return;
       const input = inputElement();
@@ -724,10 +726,17 @@ export const autocomplete = defineBehavior({
     });
 
     // One that starts again may have lost focus without hearing of it: Vue's
-    // `<KeepAlive>` takes the whole list out of the page.
+    // `<KeepAlive>` takes the whole list out of the page. A popup that opened
+    // without focus stays open.
     ctx.effect(() => {
-      if (isPopup() || list.api.focusedKey() === null) return;
-      if (!holdsFocus(inputElement())) highlight(null, false);
+      const input = inputElement();
+      if (holdsFocus(input)) return;
+      if (!isPopup()) {
+        if (list.api.focusedKey() !== null) highlight(null, false);
+      } else if (hadFocus) {
+        close(changeOf('blur', undefined, input));
+      }
+      hadFocus = false;
     });
 
     // Form reset: the text goes back to its default, or controlled without

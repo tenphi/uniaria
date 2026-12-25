@@ -10,6 +10,7 @@ import { keyboard, releaseInput } from '@uniaria/testing/browser';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import './autocomplete';
+import './combobox';
 import './date-field';
 import './field';
 import './form';
@@ -126,6 +127,56 @@ describe.each([
       expect(marked(host)).toEqual(before);
     },
   );
+});
+
+describe('a combobox', () => {
+  async function render() {
+    const container = document.body.appendChild(document.createElement('div'));
+    container.innerHTML = `
+      <uni-combobox>
+        <div data-uni="combobox">
+          <label data-element="Label">Fruit</label>
+          <div data-element="Wrapper"><input data-element="Input" /></div>
+          <div data-element="Popover">
+            <div data-element="List">
+              <div data-element="Option" data-key="apple">Apple</div>
+              <div data-element="Option" data-key="banana">Banana</div>
+            </div>
+          </div>
+        </div>
+      </uni-combobox>`;
+    const host = container.querySelector('uni-combobox')!;
+    await settle();
+    const input = host.querySelector('input')!;
+    return {
+      host,
+      input,
+      isOpen: () => input.getAttribute('aria-expanded') === 'true',
+    };
+  }
+
+  it('is closed once focus is gone', async () => {
+    const { host, input, isOpen } = await render();
+    input.focus();
+    await keyboard.press('ArrowDown');
+    await expect.poll(() => marked(host)).toHaveLength(1);
+    expect(isOpen()).toBe(true);
+    await takeOutAndBack(host);
+    expect(isOpen()).toBe(false);
+    expect(marked(host)).toEqual([]);
+
+    input.focus();
+    await keyboard.press('ArrowDown');
+    await expect.poll(() => marked(host)).toHaveLength(1);
+  });
+
+  it('stays open where it never had focus', async () => {
+    const { host, isOpen } = await render();
+    host.instance.actions.open();
+    await expect.poll(isOpen).toBe(true);
+    await takeOutAndBack(host);
+    expect(isOpen()).toBe(true);
+  });
 });
 
 it("shows a toast's button as focused only while it is", async () => {
