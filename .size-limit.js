@@ -37,6 +37,7 @@ const COMPONENTS = {
   fieldset: 'fieldset',
   'text-field': 'textField',
   'number-field': 'numberField',
+  'one-time-code-field': 'oneTimeCodeField',
   checkbox: 'checkbox',
   'checkbox-group': 'checkboxGroup',
   switch: 'toggleSwitch',

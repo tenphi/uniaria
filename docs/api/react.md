@@ -73,49 +73,50 @@ const fruit = useSelect({
 });
 ```
 
-| Entry                            | Hooks                                         | Definition       |
-| -------------------------------- | --------------------------------------------- | ---------------- |
-| `@uniaria/react/button`          | `useButton`, `useButtonState`                 | `button`         |
-| `@uniaria/react/toggle-button`   | `useToggleButton`, `useToggleButtonState`     | `toggleButton`   |
-| `@uniaria/react/field`           | `useField`, `useFieldState`                   | `field`          |
-| `@uniaria/react/text-input`      | `useTextInput`, `useTextInputState`           | `textInput`      |
-| `@uniaria/react/text-field`      | `useTextField`, `useTextFieldState`           | `textField`      |
-| `@uniaria/react/number-input`    | `useNumberInput`, `useNumberInputState`       | `numberInput`    |
-| `@uniaria/react/number-field`    | `useNumberField`, `useNumberFieldState`       | `numberField`    |
-| `@uniaria/react/checkbox`        | `useCheckbox`, `useCheckboxState`             | `checkbox`       |
-| `@uniaria/react/checkbox-group`  | `useCheckboxGroup`, `useCheckboxGroupState`   | `checkboxGroup`  |
-| `@uniaria/react/switch`          | `useSwitch`, `useSwitchState`                 | `toggleSwitch`   |
-| `@uniaria/react/radio`           | `useRadio`, `useRadioState`                   | `radio`          |
-| `@uniaria/react/radio-group`     | `useRadioGroup`, `useRadioGroupState`         | `radioGroup`     |
-| `@uniaria/react/dialog`          | `useDialog`, `useDialogState`                 | `dialog`         |
-| `@uniaria/react/drawer`          | `useDrawer`, `useDrawerState`                 | `drawer`         |
-| `@uniaria/react/popover`         | `usePopover`, `usePopoverState`               | `popover`        |
-| `@uniaria/react/tooltip`         | `useTooltip`, `useTooltipState`               | `tooltip`        |
-| `@uniaria/react/toast-region`    | `useToastRegion`, `useToastRegionState`       | `toastRegion`    |
-| `@uniaria/react/listbox`         | `useListbox`, `useListboxState`               | `listbox`        |
-| `@uniaria/react/select`          | `useSelect`, `useSelectState`                 | `select`         |
-| `@uniaria/react/autocomplete`    | `useAutocomplete`, `useAutocompleteState`     | `autocomplete`   |
-| `@uniaria/react/combobox`        | `useCombobox`, `useComboboxState`             | `combobox`       |
-| `@uniaria/react/form`            | `useForm`, `useFormState`                     | `form`           |
-| `@uniaria/react/tabs`            | `useTabs`, `useTabsState`                     | `tabs`           |
-| `@uniaria/react/slider`          | `useSlider`, `useSliderState`                 | `slider`         |
-| `@uniaria/react/progress`        | `useProgress`, `useProgressState`             | `progress`       |
-| `@uniaria/react/meter`           | `useMeter`, `useMeterState`                   | `meter`          |
-| `@uniaria/react/calendar`        | `useCalendar`, `useCalendarState`             | `calendar`       |
-| `@uniaria/react/date-input`      | `useDateInput`, `useDateInputState`           | `dateInput`      |
-| `@uniaria/react/time-input`      | `useTimeInput`, `useTimeInputState`           | `timeInput`      |
-| `@uniaria/react/date-field`      | `useDateField`, `useDateFieldState`           | `dateField`      |
-| `@uniaria/react/time-field`      | `useTimeField`, `useTimeFieldState`           | `timeField`      |
-| `@uniaria/react/date-picker`     | `useDatePicker`, `useDatePickerState`         | `datePicker`     |
-| `@uniaria/react/splitter`        | `useSplitter`, `useSplitterState`             | `splitter`       |
-| `@uniaria/react/toolbar`         | `useToolbar`, `useToolbarState`               | `toolbar`        |
-| `@uniaria/react/menu-list`       | `useMenuList`, `useMenuListState`             | `menuList`       |
-| `@uniaria/react/menu`            | `useMenu`, `useMenuState`                     | `menu`           |
-| `@uniaria/react/command-list`    | `useCommandList`, `useCommandListState`       | `commandList`    |
-| `@uniaria/react/command-palette` | `useCommandPalette`, `useCommandPaletteState` | `commandPalette` |
-| `@uniaria/react/tag-group`       | `useTagGroup`, `useTagGroupState`             | `tagGroup`       |
-| `@uniaria/react/tag-field`       | `useTagField`, `useTagFieldState`             | `tagField`       |
-| `@uniaria/react/tree`            | `useTree`, `useTreeState`                     | `tree`           |
+| Entry                                | Hooks                                             | Definition         |
+| ------------------------------------ | ------------------------------------------------- | ------------------ |
+| `@uniaria/react/button`              | `useButton`, `useButtonState`                     | `button`           |
+| `@uniaria/react/toggle-button`       | `useToggleButton`, `useToggleButtonState`         | `toggleButton`     |
+| `@uniaria/react/field`               | `useField`, `useFieldState`                       | `field`            |
+| `@uniaria/react/text-input`          | `useTextInput`, `useTextInputState`               | `textInput`        |
+| `@uniaria/react/text-field`          | `useTextField`, `useTextFieldState`               | `textField`        |
+| `@uniaria/react/number-input`        | `useNumberInput`, `useNumberInputState`           | `numberInput`      |
+| `@uniaria/react/number-field`        | `useNumberField`, `useNumberFieldState`           | `numberField`      |
+| `@uniaria/react/one-time-code-field` | `useOneTimeCodeField`, `useOneTimeCodeFieldState` | `oneTimeCodeField` |
+| `@uniaria/react/checkbox`            | `useCheckbox`, `useCheckboxState`                 | `checkbox`         |
+| `@uniaria/react/checkbox-group`      | `useCheckboxGroup`, `useCheckboxGroupState`       | `checkboxGroup`    |
+| `@uniaria/react/switch`              | `useSwitch`, `useSwitchState`                     | `toggleSwitch`     |
+| `@uniaria/react/radio`               | `useRadio`, `useRadioState`                       | `radio`            |
+| `@uniaria/react/radio-group`         | `useRadioGroup`, `useRadioGroupState`             | `radioGroup`       |
+| `@uniaria/react/dialog`              | `useDialog`, `useDialogState`                     | `dialog`           |
+| `@uniaria/react/drawer`              | `useDrawer`, `useDrawerState`                     | `drawer`           |
+| `@uniaria/react/popover`             | `usePopover`, `usePopoverState`                   | `popover`          |
+| `@uniaria/react/tooltip`             | `useTooltip`, `useTooltipState`                   | `tooltip`          |
+| `@uniaria/react/toast-region`        | `useToastRegion`, `useToastRegionState`           | `toastRegion`      |
+| `@uniaria/react/listbox`             | `useListbox`, `useListboxState`                   | `listbox`          |
+| `@uniaria/react/select`              | `useSelect`, `useSelectState`                     | `select`           |
+| `@uniaria/react/autocomplete`        | `useAutocomplete`, `useAutocompleteState`         | `autocomplete`     |
+| `@uniaria/react/combobox`            | `useCombobox`, `useComboboxState`                 | `combobox`         |
+| `@uniaria/react/form`                | `useForm`, `useFormState`                         | `form`             |
+| `@uniaria/react/tabs`                | `useTabs`, `useTabsState`                         | `tabs`             |
+| `@uniaria/react/slider`              | `useSlider`, `useSliderState`                     | `slider`           |
+| `@uniaria/react/progress`            | `useProgress`, `useProgressState`                 | `progress`         |
+| `@uniaria/react/meter`               | `useMeter`, `useMeterState`                       | `meter`            |
+| `@uniaria/react/calendar`            | `useCalendar`, `useCalendarState`                 | `calendar`         |
+| `@uniaria/react/date-input`          | `useDateInput`, `useDateInputState`               | `dateInput`        |
+| `@uniaria/react/time-input`          | `useTimeInput`, `useTimeInputState`               | `timeInput`        |
+| `@uniaria/react/date-field`          | `useDateField`, `useDateFieldState`               | `dateField`        |
+| `@uniaria/react/time-field`          | `useTimeField`, `useTimeFieldState`               | `timeField`        |
+| `@uniaria/react/date-picker`         | `useDatePicker`, `useDatePickerState`             | `datePicker`       |
+| `@uniaria/react/splitter`            | `useSplitter`, `useSplitterState`                 | `splitter`         |
+| `@uniaria/react/toolbar`             | `useToolbar`, `useToolbarState`                   | `toolbar`          |
+| `@uniaria/react/menu-list`           | `useMenuList`, `useMenuListState`                 | `menuList`         |
+| `@uniaria/react/menu`                | `useMenu`, `useMenuState`                         | `menu`             |
+| `@uniaria/react/command-list`        | `useCommandList`, `useCommandListState`           | `commandList`      |
+| `@uniaria/react/command-palette`     | `useCommandPalette`, `useCommandPaletteState`     | `commandPalette`   |
+| `@uniaria/react/tag-group`           | `useTagGroup`, `useTagGroupState`                 | `tagGroup`         |
+| `@uniaria/react/tag-field`           | `useTagField`, `useTagFieldState`                 | `tagField`         |
+| `@uniaria/react/tree`                | `useTree`, `useTreeState`                         | `tree`             |
 
 Each entry also exports the handle's type, `<Name>Handle` (`SwitchHandle`).
 For a definition of your own, use `useBehavior` (see
@@ -430,8 +431,8 @@ UniAria's.
 In development, the first time each part element mounts, UniAria compares its
 attributes with the part props React just rendered. When you wrote one of its
 attributes yourself (a `type`, a `data-pressed`, an `aria-expanded` after the
-spread), it warns (unless the
-component keeps yours, as a menu's trigger keeps its `aria-haspopup`):
+spread), it warns, unless the component keeps yours, as a menu's trigger keeps
+its `aria-haspopup`:
 
 ```
 [uniaria] button: "type" on the root part is written by UniAria, but the element has "submit". Pass it as a prop, or drop it from the JSX.

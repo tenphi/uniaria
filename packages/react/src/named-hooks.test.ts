@@ -16,6 +16,7 @@ const ENTRIES = {
   'text-field': () => import('./text-field'),
   'number-input': () => import('./number-input'),
   'number-field': () => import('./number-field'),
+  'one-time-code-field': () => import('./one-time-code-field'),
   checkbox: () => import('./checkbox'),
   'checkbox-group': () => import('./checkbox-group'),
   switch: () => import('./switch'),

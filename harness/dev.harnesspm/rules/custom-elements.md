@@ -34,11 +34,14 @@ paths: ['/packages/elements/**']
   (the text it shows), Field's `errorText` (the first error a form
   found), Slider's `output` (the value text), Calendar's `heading`,
   `gridHeading`, `weekday` and `dayNumber` (the names and numbers of a month),
-  its `monthSelect` and `yearSelect` (their `<option>`s), and DateField's
-  and TimeField's `separator` (what the language puts between the segments) are the twelve
+  its `monthSelect` and `yearSelect` (their `<option>`s), DateField's
+  and TimeField's `separator` (what the language puts between the segments),
+  Progress's and Meter's `valueText`, and OneTimeCodeField's `slot` (its
+  character) are the ones there are
   (Select spec, Resolved questions 10 and 11; the items spec, Resolved
   questions 5; the Form spec, Resolved questions 5; the Slider spec, Anatomy;
-  the Dates spec, Fixed places).
+  the Dates spec, Fixed places; the Progress and Meter and the OneTimeCodeField
+  specs, Anatomy).
 - Parts are found by a query that stops at nested UniAria elements of any
   kind (a nested element can still be a part itself), plus a
   `MutationObserver` for parts added later. Listeners are delegated from the

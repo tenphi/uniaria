@@ -20,6 +20,7 @@ export default defineConfig({
     popover: 'src/popover.ts',
     tooltip: 'src/tooltip.ts',
     'number-field': 'src/number-field.ts',
+    'one-time-code-field': 'src/one-time-code-field.ts',
     listbox: 'src/listbox.ts',
     select: 'src/select.ts',
     autocomplete: 'src/autocomplete.ts',
