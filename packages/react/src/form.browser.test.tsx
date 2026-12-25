@@ -11,8 +11,11 @@ import { createRoot } from 'react-dom/client';
 import type { Root } from 'react-dom/client';
 import { afterEach, expect, it, vi } from 'vitest';
 
+import { useCommandPalette } from './command-palette';
+import { useDialog } from './dialog';
 import { useForm, useFormState } from './form';
 import { OwnerProvider } from './owner';
+import { useTagField } from './tag-field';
 import { useTextField } from './text-field';
 
 let root: Root | undefined;
@@ -35,12 +38,15 @@ afterEach(async () => {
   vi.restoreAllMocks();
 });
 
-function Email() {
+function Email({ hasAutofocus = false }: { readonly hasAutofocus?: boolean }) {
   const field = useTextField({ name: 'email', isRequired: true });
   return (
     <div {...field.parts.root}>
       <label {...field.parts.label}>Email</label>
-      <input {...field.parts.input} />
+      <input
+        {...field.parts.input}
+        {...(hasAutofocus ? { 'data-autofocus': '' } : {})}
+      />
       <p {...field.parts.error}>
         <span {...field.parts.errorText} />
       </p>
@@ -149,4 +155,113 @@ it('says in development why an object made on each render drops the submit', asy
     .poll(() => warn.mock.calls.flat().join(' '))
     .toContain('defaultValues changed while a submit was checking');
   expect(handleSubmit).not.toHaveBeenCalled();
+});
+
+// A dialog that opens passes focus over its fields, and leaves the field the
+// person was in (#588).
+interface Opened {
+  open(): void;
+  values(): unknown;
+  field(name: string): { isTouched: boolean; status: string } | undefined;
+}
+
+function Team({
+  onReady,
+  hasAutofocus = false,
+}: {
+  readonly onReady: (opened: Opened) => void;
+  readonly hasAutofocus?: boolean;
+}) {
+  const team = useForm({});
+  const dialog = useDialog({});
+  const palette = useCommandPalette({
+    items: [{ key: 'new', textValue: 'New file' }],
+    shortcut: 'ctrl+k',
+  });
+  onReady({
+    open: () => dialog.actions.open(),
+    values: () => team.instance.getState().values,
+    field: (name) => team.instance.getState().fields[name],
+  });
+  return (
+    <OwnerProvider owner={team}>
+      <form {...team.parts.root}>
+        <People />
+        <dialog {...dialog.parts.root} aria-label="Invite">
+          <Email hasAutofocus={hasAutofocus} />
+          <button type="button">Done</button>
+        </dialog>
+      </form>
+      <dialog {...palette.parts.root} aria-label="Commands">
+        <input {...palette.parts.input} aria-label="Search" />
+        <div {...palette.parts.list} aria-label="Commands">
+          <div {...palette.getItemProps('item', 'new')}>New file</div>
+        </div>
+      </dialog>
+    </OwnerProvider>
+  );
+}
+
+function People() {
+  const field = useTagField({
+    name: 'people',
+    allowsCustomValue: true,
+    shouldCommitOnBlur: true,
+  });
+  return (
+    <div {...field.parts.root}>
+      <label {...field.parts.label}>People</label>
+      <input {...field.parts.input} id="people" />
+    </div>
+  );
+}
+
+async function team(hasAutofocus = false) {
+  let opened!: Opened;
+  const container = mount(
+    <Team hasAutofocus={hasAutofocus} onReady={(next) => (opened = next)} />,
+  );
+  const people = await find<HTMLInputElement>(container, '#people');
+  const email = await find<HTMLInputElement>(
+    container,
+    'dialog [data-element="Input"]',
+  );
+  return { opened: () => opened, people, email };
+}
+
+it.each([
+  ['a dialog the page opens', false],
+  ['a palette its shortcut opens', true],
+])(
+  'commits and checks the field the person was in, for %s',
+  async (_, isPalette) => {
+    const { opened, people } = await team();
+    await pointer.click(people);
+    for (const key of 'ada') await keyboard.press(key);
+    if (isPalette) {
+      await keyboard.down('Control');
+      await keyboard.press('k');
+      await keyboard.up('Control');
+    } else opened().open();
+    await expect.poll(() => document.activeElement).not.toBe(people);
+    expect(opened().values()).toMatchObject({ people: ['ada'] });
+    expect(opened().field('people')?.isTouched).toBe(true);
+    expect(people.value).toBe('');
+  },
+);
+
+it('checks no field focus passes, and one it stops at only once it is left', async () => {
+  const passed = await team();
+  passed.opened().open();
+  await expect.poll(() => document.activeElement?.localName).toBe('dialog');
+  expect(passed.opened().field('email')?.isTouched).toBe(false);
+  root!.unmount();
+  document.body.replaceChildren();
+
+  const kept = await team(true);
+  kept.opened().open();
+  await expect.poll(() => document.activeElement).toBe(kept.email);
+  expect(kept.opened().field('email')?.isTouched).toBe(false);
+  await keyboard.press('Tab');
+  await expect.poll(() => kept.opened().field('email')?.status).toBe('invalid');
 });

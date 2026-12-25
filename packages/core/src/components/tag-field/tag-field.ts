@@ -76,7 +76,7 @@ import type {
   DomPartProps,
   PositionArea,
 } from '../../dom';
-import { isFocusSettling } from '../../dom/focusable';
+import { passingFocus } from '../../dom/focusable';
 import { onFormReset } from '../../dom/form-reset';
 import { createPendingCommit } from '../../dom/pending-commit';
 import type {
@@ -1746,11 +1746,11 @@ export const tagField = defineBehavior({
     // a button pressed to leave both see it (Focus). The window losing
     // focus adds nothing: it is still inside, on the input or a tag. Nor does
     // focus that only passes as a dialog opens.
+    const passing = passingFocus(() => inputElement()?.ownerDocument);
     const onFocusChange = (isFocusWithin: boolean) => {
+      if (isFocusWithin) passing.arrive();
       const isLeft =
-        !isFocusWithin &&
-        !focusWithin.holdsFocus() &&
-        !isFocusSettling(inputElement()?.ownerDocument);
+        !isFocusWithin && !focusWithin.holdsFocus() && !passing.isPassing();
       if (isLeft) {
         if (text().trim() !== '' && props.shouldCommitOnBlur()) {
           commitText(changeOf('commit', undefined, inputElement()), {

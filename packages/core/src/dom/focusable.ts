@@ -249,15 +249,36 @@ const settling = new WeakSet<Document>();
  * focus a moment later was given it on purpose.
  */
 export function settleFocus(document: Document, move: () => void): void {
+  // A layer may open while another one's focus settles.
+  const isInner = settling.has(document);
   settling.add(document);
   try {
     move();
   } finally {
-    settling.delete(document);
+    if (!isInner) settling.delete(document);
   }
 }
 
 /** Whether focus is on its way to its first place (`settleFocus()`). */
 export function isFocusSettling(document: Document | undefined): boolean {
   return document !== undefined && settling.has(document);
+}
+
+/**
+ * Tells focus that only passed a field from focus that left it: call
+ * `arrive()` as focus comes in, and ask `isPassing()` as it goes. It passed
+ * when both happened while a layer opened. A field the person was in before
+ * is left as always, and so is one the layer gave its first focus, later.
+ */
+export function passingFocus(document: () => Document | undefined): {
+  arrive(): void;
+  isPassing(): boolean;
+} {
+  let hasArrivedSettling = false;
+  return {
+    arrive() {
+      hasArrivedSettling = isFocusSettling(document());
+    },
+    isPassing: () => hasArrivedSettling && isFocusSettling(document()),
+  };
 }

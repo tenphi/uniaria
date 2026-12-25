@@ -27,7 +27,7 @@ import {
   warn,
 } from '../../dom';
 import type { DomPartProps } from '../../dom';
-import { holdsFocus, isFocusSettling } from '../../dom/focusable';
+import { holdsFocus, passingFocus } from '../../dom/focusable';
 import type { Bindable, Linked } from '../../runtime';
 import { bindable, defineBehavior, prop } from '../../runtime';
 import type { ControlKind } from '../form/constraints';
@@ -490,12 +490,16 @@ export const field = defineBehavior({
     // Focus leaving a bound field is a blur for its form. Not when only the
     // window lost focus, nor when focus passed on its way into a dialog that
     // opens: the person left nothing (#588).
+    const passing = passingFocus(
+      () =>
+        (partElement(ctx, 'control') ?? partElement(ctx, 'root'))
+          ?.ownerDocument,
+    );
     ctx.watch(isFocusWithin, (isIn) => {
-      if (isIn || !registered) return;
+      if (isIn) return passing.arrive();
+      if (!registered || passing.isPassing()) return;
       const control = partElement(ctx, 'control');
       if (handed?.holdsFocus?.() ?? holdsFocus(control)) return;
-      const element = control ?? partElement(ctx, 'root');
-      if (isFocusSettling(element?.ownerDocument)) return;
       bound()?.api.blurred(registered.key);
     });
 

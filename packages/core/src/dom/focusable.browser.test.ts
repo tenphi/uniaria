@@ -8,6 +8,7 @@ import {
   isFocusSettling,
   isTabbable,
   lastFocusable,
+  passingFocus,
   settleFocus,
 } from './focusable';
 
@@ -180,4 +181,26 @@ it('knows that focus is on its way to its first place, also if that throws', () 
     }),
   ).toThrow('no dialog');
   expect(isFocusSettling(document)).toBe(false);
+});
+
+it('goes on settling after a layer that opened inside another', () => {
+  settleFocus(document, () => {
+    settleFocus(document, () => undefined);
+    expect(isFocusSettling(document)).toBe(true);
+  });
+  expect(isFocusSettling(document)).toBe(false);
+});
+
+it('takes focus as passing only when it came and went while it settles', () => {
+  const focus = passingFocus(() => document);
+  // The person was here before the layer opened.
+  focus.arrive();
+  settleFocus(document, () => expect(focus.isPassing()).toBe(false));
+  // The layer passes it.
+  settleFocus(document, () => {
+    focus.arrive();
+    expect(focus.isPassing()).toBe(true);
+  });
+  // The layer gave it focus, and the person leaves it later.
+  expect(focus.isPassing()).toBe(false);
 });
