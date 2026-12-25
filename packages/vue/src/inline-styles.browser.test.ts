@@ -15,6 +15,7 @@ import {
   mergeProps,
   nextTick,
   reactive,
+  ref,
 } from 'vue';
 import type { App } from 'vue';
 import { afterEach, beforeEach, expect, it } from 'vitest';
@@ -349,4 +350,37 @@ it("the consumer's flex stays at its place, as unkeyed panels change order", asy
       expect(widths, `${keys.join()}, turn ${turn}`).toEqual([120, 480]);
     }
   }
+});
+
+it('a panel whose own component replaces its element after a resize keeps its size', async () => {
+  const tag = ref('div');
+  const Panel = defineComponent({
+    props: { part: { type: Object, required: true } },
+    setup: (props) => () => h(tag.value, props.part),
+  });
+  app = createApp(
+    defineComponent(() => {
+      const split = useSplitter({ panels: [{ key: 'a' }, { key: 'b' }] });
+      return () =>
+        h('div', split.parts.root, [
+          h(Panel, { part: split.getItemProps('panel', 'a') }),
+          h('div', { ...split.getItemProps('handle', 'a'), 'aria-label': 'A' }),
+          h('div', split.getItemProps('panel', 'b')),
+        ]);
+    }),
+  );
+  app.mount(container);
+  const press = async (times: number) => {
+    for (let time = 0; time < times; time++) await keyboard.press('ArrowRight');
+  };
+  const panel = () => find('[id$="-panel-a"]');
+  find('[aria-label="A"]').focus();
+  await press(10);
+  expect(panel().style.flexGrow).toBe('60');
+  tag.value = 'section';
+  await nextTick();
+  expect(panel().tagName).toBe('SECTION');
+  expect(panel().style.flexGrow).toBe('60');
+  await press(10);
+  expect(panel().style.flexGrow).toBe('70');
 });

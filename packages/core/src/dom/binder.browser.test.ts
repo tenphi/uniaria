@@ -1011,6 +1011,92 @@ describe('createBinder with item parts', () => {
     instance.stop();
   });
 
+  it('lets an item go of an element another takes, after the write', () => {
+    const seen: string[] = [];
+    const held = defineBehavior({
+      name: 'held',
+      parts: ['root'],
+      itemParts: ['row'],
+      props: {},
+      setup(ctx) {
+        ctx.itemEffect('row', (key, element) => {
+          const row = element as HTMLElement;
+          seen.push(`${key} on ${row.id}, tabindex ${row.tabIndex}`);
+          return () =>
+            seen.push(`${key} off ${row.id}, tabindex ${row.tabIndex}`);
+        });
+      },
+      expose: () => ({}),
+      connect: () => ({ root: { attrs: {} } }),
+      connectItem: () => ({ attrs: { tabindex: '0' } }),
+    });
+    const { row } = setupRows(['a', 'b']);
+    const [first, second] = [row('a'), row('b')];
+    first.id = 'first';
+    second.id = 'second';
+    const instance = createInstance(held);
+    const binder = createBinder(instance);
+    instance.start();
+    binder.start();
+    instance.batch(() => {
+      binder.attachItem('row', 'a', first);
+      binder.attachItem('row', 'b', second);
+    });
+    seen.length = 0;
+    instance.batch(() => {
+      binder.attachItem('row', 'b', first);
+      binder.attachItem('row', 'a', second);
+    });
+    // `first` never loses its tabindex, which would blur it.
+    expect(seen).toEqual([
+      'b off second, tabindex -1',
+      'a off first, tabindex 0',
+      'b on first, tabindex 0',
+      'a on second, tabindex 0',
+    ]);
+    expect(instance.itemElement('row', 'a')).toBe(second);
+    expect(instance.itemElement('row', 'b')).toBe(first);
+    binder.stop();
+    instance.stop();
+  });
+
+  it('brings old styles up to date, and leaves the consumer theirs', () => {
+    const sized = defineBehavior({
+      name: 'sized',
+      parts: ['root'],
+      itemParts: ['row'],
+      props: { size: prop('1px') },
+      setup: (ctx) => {
+        const seen: string[] = [];
+        ctx.itemEffect('row', (_key, element) => {
+          seen.push((element as HTMLElement).style.cssText);
+        });
+        ctx.watch(ctx.props.size, () => ctx.invalidateItems());
+        return { seen };
+      },
+      expose: ({ api }) => ({ seen: api.seen }),
+      connect: () => ({ root: { attrs: {} } }),
+      // No style, as Splitter answers for an element it hasn't read.
+      connectItem: ({ props }) => ({
+        attrs: {},
+        yieldedStyle: { width: props.size(), height: props.size() },
+      }),
+    });
+    const { row } = setupRows(['a']);
+    const instance = createInstance(sized);
+    const binder = createBinder(instance);
+    instance.start();
+    binder.start();
+    const rendered = instance.connectItem('row', 'a');
+    instance.setProps({ size: '2px' });
+    instance.sync();
+    row('a').style.cssText = 'width: 1px; height: 7px';
+    binder.attachItem('row', 'a', row('a'), rendered);
+    expect(instance.getState().seen).toEqual(['width: 2px; height: 7px;']);
+    binder.stop();
+    instance.stop();
+  });
+
   it('dispatches to both rows after they swap keys in place', () => {
     const { host, row } = setupRows(['a', 'b']);
     const first = row('a');

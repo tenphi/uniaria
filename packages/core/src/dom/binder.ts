@@ -79,7 +79,13 @@ export interface Binder {
    * Registers (or with `null`, removes) the element of an item part. Call it
    * in the instance's `batch()`.
    */
-  attachItem(part: string, key: string, element: Element | null): void;
+  attachItem(
+    part: string,
+    key: string,
+    element: Element | null,
+    /** The props the adapter rendered the element with, maybe old ones. */
+    rendered?: PartProps,
+  ): void;
   /** The item part and key an element is attached for. */
   itemOf(element: Element): ItemTarget | undefined;
   /** Subscribes to the store and writes the current part props. */
@@ -193,6 +199,33 @@ function release(entry: Bound): void {
   }
   entry.written = undefined;
   entry.writtenStyle = undefined;
+}
+
+/**
+ * Brings the styles an element was rendered with up to date, where it still
+ * has them. A child that replaces its own root renders the props its owner
+ * gave it, from before the last changes (#601), and the definition would
+ * take an old value for the consumer's. One that differs is theirs.
+ */
+function freshenStyles(
+  element: Element,
+  rendered: PartProps,
+  now: PartProps,
+): void {
+  const { style } = element as HTMLElement;
+  if (!style) return;
+  let probe: CSSStyleDeclaration | undefined;
+  const current = { ...now.yieldedStyle, ...now.style };
+  const old = { ...rendered.yieldedStyle, ...rendered.style };
+  for (const [name, value] of Object.entries(old)) {
+    const next = current[name];
+    if (value === undefined || next === undefined || next === value) continue;
+    probe ??= element.ownerDocument.createElement('div').style;
+    probe.setProperty(name, value);
+    if (probe.getPropertyValue(name) === style.getPropertyValue(name)) {
+      style.setProperty(name, next);
+    }
+  }
 }
 
 interface BoundItem extends Bound {
@@ -436,9 +469,20 @@ export function createBinder<D extends AnyDefinition>(
         pageInstances().add(onPage);
       }
     },
-    attachItem(part, key, element) {
+    attachItem(part, key, element, rendered) {
       const current = items?.get(itemEntryId(part, key));
       if (current?.element === element) return;
+      if (element && rendered) {
+        const now = instance.connectItem(part as never, key);
+        if (now !== rendered) freshenStyles(element, rendered, now);
+      }
+      // The item that has the element until now: under index keys, rows that
+      // change order pass theirs on.
+      const holder = element ? targets?.get(element) : undefined;
+      const other =
+        typeof holder === 'object' && holder.part === part
+          ? items?.get(itemEntryId(part, holder.key))
+          : undefined;
       if (current) detachItem(current);
       // Another element for the item: the instance hears that the old one is
       // gone before the write below, or it would answer for that one, and
@@ -466,6 +510,13 @@ export function createBinder<D extends AnyDefinition>(
       // its tabindex).
       const entry = items?.get(itemEntryId(part, key));
       if (unsubscribe && entry) writeItem(entry);
+      // It lets go before the instance reads the element, or its styles there
+      // would count as the consumer's. After the write, which leaves alone
+      // what both have: a focused row without its tabindex loses focus.
+      if (other?.element === element) {
+        detachItem(other!);
+        instance.attachItem(part as never, other!.key, null);
+      }
       // Invalidates the key, so its other parts are written on the flush.
       instance.attachItem(part as never, key, element);
     },

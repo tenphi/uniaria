@@ -254,7 +254,7 @@ function flushAttaching<D extends AnyDefinition>(internal: Internal<D>): void {
       }
       internal.attached.set(id, element);
       if (key === undefined) internal.binder.attach(part, element);
-      else internal.binder.attachItem(part, key, element);
+      else internal.binder.attachItem(part, key, element, entry.rendered);
     }
   });
   if (isDevelopmentMode && internal.isStarted) reportOverridden(internal);

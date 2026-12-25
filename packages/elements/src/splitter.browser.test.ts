@@ -123,6 +123,57 @@ describe('<uni-splitter>', () => {
     );
   });
 
+  it('keeps the sizes of panels whose keys move to other elements', async () => {
+    const markup = (panels: readonly (readonly [string, string])[]) =>
+      `<uni-splitter><div data-uni="splitter" style="width: 600px">${panels
+        .map(
+          ([key, size], index) =>
+            `<div data-element="Panel" data-key="${key}" data-default-size="${size}"></div>${
+              index < panels.length - 1
+                ? `<div data-element="Handle" data-key="${key}" aria-label="${key}"></div>`
+                : ''
+            }`,
+        )
+        .join('')}</div></uni-splitter>`;
+    const host = render(
+      markup([
+        ['a', '30'],
+        ['b', '70'],
+      ]),
+    );
+    await settle();
+    expect(panel(host, 'a').offsetWidth).toBe(180);
+    const [first, second] = [panel(host, 'a'), panel(host, 'b')];
+    first.dataset['key'] = 'b';
+    first.dataset['defaultSize'] = '70';
+    second.dataset['key'] = 'a';
+    second.dataset['defaultSize'] = '30';
+    handle(host, 'a').dataset['key'] = 'b';
+    await settle();
+    expect([first.offsetWidth, second.offsetWidth]).toEqual([420, 180]);
+
+    // One more at the start, each key one element further.
+    const root = host.querySelector('[data-uni="splitter"]')!;
+    const elements = [...root.querySelectorAll<HTMLElement>('[data-key]')];
+    const added = document.createElement('div');
+    added.dataset['element'] = 'Panel';
+    const bar = document.createElement('div');
+    bar.dataset['element'] = 'Handle';
+    bar.setAttribute('aria-label', 'last');
+    root.append(bar, added);
+    for (const [index, key] of ['new', 'new', 'b', 'b', 'a'].entries()) {
+      ([...elements, bar, added][index] as HTMLElement).dataset['key'] = key;
+    }
+    await settle();
+    const { layout } = host.instance.getState();
+    for (const key of ['new', 'b', 'a']) {
+      expect(Number(panel(host, key).style.flexGrow), key).toBeCloseTo(
+        layout[key]!,
+        3,
+      );
+    }
+  });
+
   it('reads them again when the markup changes', async () => {
     const host = render(MARKUP);
     panel(host, 'editor').setAttribute('data-min-size', '50');
