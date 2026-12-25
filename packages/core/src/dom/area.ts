@@ -94,6 +94,17 @@ export interface AreaOptions {
   onChange(value: AreaValue, change: ChangeDetails): void;
   /** The value a press, a drag, held keys or a swipe ended on, when it changed. */
   onCommit?(value: AreaValue, change: ChangeOptions): void;
+  /**
+   * A press or held keys begin, before their first change. With `onEnd`, for
+   * a value that is more than two numbers, such as a color: `onChange` then
+   * comes for every request, also one that leaves both numbers as they are.
+   */
+  onStart?(change: ChangeOptions): void;
+  /**
+   * They ended. Taken back, by Escape or a window that lost focus, the value
+   * is yours to put back: `onChange` doesn't come for it.
+   */
+  onEnd?(change: ChangeOptions, isTakenBack: boolean): void;
   /** The x axis, left to right in a left-to-right page. */
   x?(): AreaAxis;
   /** The y axis, bottom to top: a higher value sits higher. */
@@ -214,7 +225,13 @@ export function createArea(
   const waiting = createAsked(ctx, options.value, isSame);
   /** Asks for `next` as it is; whether it was a change, and not cancelled. */
   const change = (next: AreaValue, details: ChangeOptions) => {
-    if (isSame(next, options.value()) && !waiting.isOther(next)) return false;
+    if (
+      !options.onEnd &&
+      isSame(next, options.value()) &&
+      !waiting.isOther(next)
+    ) {
+      return false;
+    }
     return waiting.ask(next, (hasPending) =>
       requestChange({ ...details, hasPending }, (each) =>
         options.onChange(next, each),
@@ -222,8 +239,10 @@ export function createArea(
     );
   };
   /** Commits a gesture: what it reached, then its last value. */
-  const commit = (details: ChangeOptions) =>
+  const commit = (details: ChangeOptions) => {
+    options.onEnd?.(details, false);
     waiting.end(() => options.onCommit?.(options.value(), details));
+  };
 
   /** What a screen reader hears for one axis. */
   const textOf = (value: AreaValue, axis: AreaAxisName) => {
@@ -285,12 +304,14 @@ export function createArea(
     current.stop();
     isDragging.set(false);
     if (isCanceled) {
-      // As it was, even off the step grid, like a color's saturation.
       const details = changeOf('drag', event);
-      waiting.back(
-        (start) => change(start, details),
-        () => options.onCommit?.(options.value(), details),
-      );
+      const report = () => options.onCommit?.(options.value(), details);
+      if (options.onEnd) {
+        options.onEnd(details, true);
+        waiting.end(report);
+      }
+      // As it was, even off the step grid, like a color's saturation.
+      else waiting.back((start) => change(start, details), report);
       return;
     }
     commit(changeOf(current.reason, event));
@@ -303,6 +324,7 @@ export function createArea(
     endKeys();
     const pressed = valueAt(event.clientX, event.clientY);
     if (!pressed) return false;
+    options.onStart?.(changeOf('press', event));
     change(snap(pressed), changeOf('press', event));
     // A release or the window losing focus before any move never reaches
     // the drag's end.
@@ -422,6 +444,7 @@ export function createArea(
     // The native range would step too.
     event.preventDefault();
     if (isReadOnly() || gesture) return;
+    if (!hasKeys) options.onStart?.(changeOf('step', event));
     hasKeys = true;
     isDragging.set(true);
     hasKeyChange.set(true);
