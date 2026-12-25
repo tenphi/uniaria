@@ -51,6 +51,8 @@ const PHASE = { phase: 7 } as const;
 const PHASE_39 = { phase: 39 } as const;
 /** The same defaults, written anew, are no change (#587). */
 const PHASE_51 = { phase: 51 } as const;
+/** Focus the person didn't move leaves no field (#588). */
+const PHASE_52 = { phase: 52 } as const;
 
 const EVENTS = ['submitted', 'submitFailed', 'valuesChange'];
 
@@ -100,6 +102,21 @@ function textField(
       h('label', { part: 'label' }, label),
       h('input', { part: 'input', ...input }),
       fieldError(),
+    ),
+  );
+}
+
+/** A dialog, its button in front of it, that shows `content`. */
+function dialog(...content: TemplateNode[]): TemplateComponent {
+  return nested(
+    'dialog',
+    {},
+    h('button', { part: 'trigger', id: 'open' }, 'Enter code'),
+    h(
+      'dialog',
+      { part: 'root' },
+      h('h2', { part: 'title' }, 'Two-factor code'),
+      ...content,
     ),
   );
 }
@@ -1335,6 +1352,83 @@ export const formConformance = defineConformance<FormProps, FormState>(
           expect(context['signal']).toBeInstanceOf(AbortSignal);
         },
         PHASE,
+      );
+
+      scenario(
+        'the window losing focus leaves no field: nothing is checked or committed until focus moves on',
+        async ({ mount, keyboard }) => {
+          const mounted = await mount({
+            template: signUp([
+              textField('email', 'Email', { isRequired: true }),
+              numberField('quantity', 'Quantity'),
+            ]),
+          });
+          // What a browser sends as the person switches windows and comes
+          // back: the field stays the active element all the while.
+          const switchWindow = (control: HTMLElement) => {
+            control.dispatchEvent(new FocusEvent('blur'));
+            control.dispatchEvent(
+              new FocusEvent('focusout', { bubbles: true }),
+            );
+            expect(document.activeElement).toBe(control);
+          };
+          const comeBack = (control: HTMLElement) => {
+            control.dispatchEvent(new FocusEvent('focus'));
+            control.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+          };
+          const email = controlOf(mounted, 'email');
+          await focusEnd(keyboard, email);
+          switchWindow(email);
+          await pause(200);
+          expectError(mounted, 'email', null);
+          expect(fieldState(mounted, 'email')?.isTouched).toBe(false);
+          comeBack(email);
+          await keyboard.press('Tab');
+          await expect
+            .poll(() => fieldState(mounted, 'email')?.status)
+            .toBe('invalid');
+          expect(fieldState(mounted, 'email')?.isTouched).toBe(true);
+
+          const quantity = controlOf(mounted, 'quantity');
+          await focusEnd(keyboard, quantity);
+          await typeText(keyboard, '12');
+          switchWindow(quantity);
+          await pause(100);
+          expect(mounted.state().values.quantity ?? null).toBe(null);
+          comeBack(quantity);
+          await typeText(keyboard, '3');
+          await keyboard.press('Tab');
+          await expect.poll(() => mounted.state().values.quantity).toBe(123);
+        },
+        PHASE_52,
+      );
+
+      scenario(
+        'a dialog that opens checks no field focus only passed; leaving one does',
+        async ({ mount, keyboard, pointer }) => {
+          const mounted = await mount({
+            template: signUp([
+              dialog(
+                textField('code', 'Code', { isRequired: true }),
+                h('button', { type: 'button', id: 'done' }, 'Done'),
+              ),
+            ]),
+          });
+          await pointer.click(byId(mounted, 'open'));
+          const code = controlOf(mounted, 'code');
+          const root = code.closest('dialog')!;
+          await expect.poll(() => document.activeElement).toBe(root);
+          await pause(200);
+          expectError(mounted, 'code', null);
+          expect(fieldState(mounted, 'code')?.isTouched).toBe(false);
+          await keyboard.press('Tab');
+          expect(document.activeElement).toBe(code);
+          await keyboard.press('Tab');
+          await expect
+            .poll(() => fieldState(mounted, 'code')?.status)
+            .toBe('invalid');
+        },
+        PHASE_52,
       );
 
       scenario(

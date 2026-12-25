@@ -6,6 +6,7 @@ import '../checkbox-group';
 import '../date-field';
 import '../time-field';
 import '../date-picker';
+import '../dialog';
 import '../field';
 import '../form';
 import '../number-field';
