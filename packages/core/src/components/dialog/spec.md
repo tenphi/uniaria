@@ -213,6 +213,12 @@ ignored; probed), as React Aria and UI Kit also leave it off.
   2. the dialog itself (`tabindex="-1"`), so a screen reader reads its name
      and description first and no action is focused by surprise.
 
+  Content rendered only while it is open comes after that, from the same state
+  change (#645). A marked element that comes with it, within two frames, still
+  takes focus from the root, once. Not after a key, a press or focus that
+  moved on, and not for what loads later (decided by the coordinating session,
+  delegated by @tenphi on 2026-12-24).
+
   Natively Chromium and WebKit focus the first focusable element and differ
   on `autofocus` on the `<dialog>` (Chromium ignores it; probed), so UniAria
   sets the focus itself right after `showModal()`. Focus is visible when

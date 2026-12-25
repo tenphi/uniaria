@@ -63,6 +63,7 @@ import type {
   PressEvent,
 } from '../../dom';
 import { focusedElementIn, holdsFocus } from '../../dom/focusable';
+import { focusInitial } from '../../dom/initial-focus';
 import { watchMoved } from '../../dom/moved';
 import { focusOrigin, noteReturn, returnFocus } from '../../dom/return-focus';
 import { containsDeep, deepActiveElement } from '../../dom/shadow';
@@ -121,15 +122,6 @@ const flag = (isOn: boolean): string | undefined => (isOn ? '' : undefined);
 /** Ids joined for an `aria-*` reference; `undefined` when there are none. */
 const references = (...ids: (string | undefined)[]): string | undefined =>
   ids.filter(Boolean).join(' ') || undefined;
-
-/** The marked element to focus on open, else the popover (as Dialog). */
-function initialFocus(root: HTMLElement): HTMLElement {
-  const marked = root.querySelectorAll<HTMLElement>(
-    '[autofocus], [data-autofocus]',
-  );
-  for (const element of marked) if (isFocusable(element)) return element;
-  return root;
-}
 
 function isEscape(event: KeyboardEvent): boolean {
   return (
@@ -533,18 +525,9 @@ export const popover = defineBehavior({
       if (!isArriving || next !== cameFrom) return false;
       queueMicrotask(() => {
         const root = partElement(ctx, 'root');
-        if (root && isOpenNow() && !holdsFocus(root)) focusInside(root);
+        if (root && isOpenNow() && !holdsFocus(root)) focusInitial(root);
       });
       return true;
-    }
-
-    /** Focus on open: the marked element, else the root (spec, Focus). */
-    function focusInside(root: HTMLElement): void {
-      const target = initialFocus(root);
-      if (target === root && !root.hasAttribute('tabindex')) {
-        root.tabIndex = -1;
-      }
-      target.focus();
     }
 
     /**
@@ -639,7 +622,7 @@ export const popover = defineBehavior({
       toggleItself(() =>
         root.showPopover({ source: openedBy ?? triggerElement() ?? undefined }),
       );
-      if (props.shouldFocusOnOpen()) focusInside(root);
+      if (props.shouldFocusOnOpen()) focusInitial(root);
     }
 
     // Turning the inline state on while open closes it at once and keeps
@@ -700,7 +683,8 @@ export const popover = defineBehavior({
         const stopWatching = watchMoved(root, () => {
           if (!isOpenNow()) return;
           showRoot();
-          if (props.shouldFocusOnOpen() && !holdsFocus(root)) focusInside(root);
+          if (props.shouldFocusOnOpen() && !holdsFocus(root))
+            focusInitial(root);
         });
         // Shown before UniAria started: focus goes back where it was
         // inside. Otherwise the element adapter attaches a part before the
@@ -716,7 +700,7 @@ export const popover = defineBehavior({
           queueMicrotask(() => {
             isArriving = false;
           });
-          focusInside(root);
+          focusInitial(root);
         }
         // A custom element may get its title after its root: check later.
         const checks = isDevelopmentMode
@@ -787,7 +771,7 @@ export const popover = defineBehavior({
           cameFrom = from;
           isReopened = true;
         }
-        if (props.shouldFocusOnOpen()) focusInside(root);
+        if (props.shouldFocusOnOpen()) focusInitial(root);
       });
     });
 

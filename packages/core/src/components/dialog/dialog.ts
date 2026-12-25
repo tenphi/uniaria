@@ -12,6 +12,7 @@
  */
 
 import { settleFocus } from '../../dom/focusable';
+import { focusInitial } from '../../dom/initial-focus';
 import {
   changeOf,
   createFocusScope,
@@ -20,7 +21,6 @@ import {
   createScrollLock,
   hostAnnouncer,
   isDevelopmentMode,
-  isFocusable,
   isTopLayer,
   partEffect,
   partElement,
@@ -82,15 +82,6 @@ const flag = (isOn: boolean): string | undefined => (isOn ? '' : undefined);
 /** Ids joined for an `aria-*` reference; `undefined` when there are none. */
 const references = (...ids: (string | undefined)[]): string | undefined =>
   ids.filter(Boolean).join(' ') || undefined;
-
-/** The marked element to focus on open, else the dialog (Resolved questions 2). */
-function initialFocus(root: HTMLElement): HTMLElement {
-  const marked = root.querySelectorAll<HTMLElement>(
-    '[autofocus], [data-autofocus]',
-  );
-  for (const element of marked) if (isFocusable(element)) return element;
-  return root;
-}
 
 /** The method a submission uses: the submitter's `formmethod` wins. */
 function methodOf(form: HTMLFormElement, submitter: HTMLElement | null) {
@@ -357,7 +348,7 @@ export const dialog = defineBehavior({
           if (element.open && !element.matches(':modal')) element.close();
           settleFocus(document, () => {
             if (!element.open) element.showModal();
-            initialFocus(element).focus();
+            focusInitial(element);
           });
         };
         // Still exiting as it comes back to the page (#622): it isn't shown
