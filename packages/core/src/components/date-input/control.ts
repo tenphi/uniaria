@@ -51,7 +51,7 @@ import type {
   DomItemPartProps,
   DomPartProps,
 } from '../../dom';
-import { createLeave, focusedElementIn } from '../../dom/focusable';
+import { createLeave, focusedElementIn, holdsFocus } from '../../dom/focusable';
 import type {
   ChangeOptions,
   ChangeReason,
@@ -479,15 +479,13 @@ export function setupSegments(
   let letters = '';
   const selectText = (element: HTMLInputElement) => {
     const select = () => {
-      if (isFocused(element)) element.select();
+      if (holdsFocus(element)) element.select();
     };
     // iOS scrolls the page to the top when the text is selected while it
     // handles a key (UI SDK).
     if (isOnIOS.get()) requestAnimationFrame(select);
     else select();
   };
-  const isFocused = (element: HTMLElement) =>
-    (element.getRootNode() as Document | ShadowRoot).activeElement === element;
   /** Once its text is written: a reader reads what it has then. */
   const focusPlace = (index: number): boolean => {
     const element = segmentElement(index);
@@ -503,7 +501,7 @@ export function setupSegments(
     const element = segmentElement(index);
     if (element && !isHeld) {
       ctx.afterFlush(() => {
-        if (isFocused(element)) selectText(element);
+        if (holdsFocus(element)) selectText(element);
       });
     }
   };
@@ -520,7 +518,7 @@ export function setupSegments(
     const element = segmentElement(index);
     const type = typeAt(index);
     const view = element?.ownerDocument.defaultView;
-    if (!element || !type || !view || !isFocused(element)) return;
+    if (!element || !type || !view || !holdsFocus(element)) return;
     const hasName = type === 'month' && typingIn(type) === null;
     if (!hasName && news === undefined && !isApple(view)) return;
     const { ownerDocument: document } = element;
@@ -609,7 +607,7 @@ export function setupSegments(
       advancedTo = index;
     }
     const element = segmentElement(from);
-    if (!element || !isFocused(element)) {
+    if (!element || !holdsFocus(element)) {
       // Text written without focus there, such as before the page's
       // script ran: nothing follows it, and focus isn't ours to move.
       advancedTo = null;
@@ -800,7 +798,7 @@ export function setupSegments(
     if (view) isOnIOS.set(isIOS(view));
     // Focus and digits from before the page's script ran: in the order the
     // server wrote, else in the page's.
-    if (isFocused(element)) focusedPlace.set(index);
+    if (holdsFocus(element)) focusedPlace.set(index);
     if (!element.hasAttribute('data-type')) {
       inherited.set(localeOf(element) ?? 'en-US');
     }
@@ -816,7 +814,7 @@ export function setupSegments(
         // When only the window lost focus, the digits typed so far go on.
         onLeft(
           element,
-          () => isFocused(element),
+          () => holdsFocus(element),
           () => {
             const next = (event.relatedTarget ??
               focusedElementIn(element)) as HTMLInputElement | null;
