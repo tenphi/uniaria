@@ -118,6 +118,9 @@ spec's three steps (dragging, snap points, the phone's keyboard).
 Progress and Meter joined on 2026-12-24 (owner, the Progress and Meter spec),
 controls with their elements `<uni-progress>` and `<uni-meter>`: a bar with a
 value text, which `setValue()` moves without a render.
+OneTimeCodeField joined on 2026-12-24 (owner, its spec), a field with its element
+`<uni-one-time-code-field>`: one native input shown as a slot for each character.
+There is no OneTimeCodeInput, since nothing is built from one.
 
 Button also covers navigation (link mode with `href`); there is no separate
 Link component. Field plus a text control is `<Name>Field` (TextField,

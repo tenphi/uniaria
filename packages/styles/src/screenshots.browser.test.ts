@@ -34,6 +34,7 @@ import '@uniaria/elements/radio';
 import '@uniaria/elements/radio-group';
 import '@uniaria/elements/select';
 import '@uniaria/elements/meter';
+import '@uniaria/elements/one-time-code-field';
 import '@uniaria/elements/progress';
 import '@uniaria/elements/slider';
 import '@uniaria/elements/splitter';
@@ -891,6 +892,23 @@ const slider = (label: string, props: SliderProps) => `
     </div>
   </uni-slider>`;
 
+const codeField = (label: string, value: string, attributes = '') => `
+  <uni-one-time-code-field default-value="${value}"${attributes}>
+    <div data-uni="one-time-code-field">
+      <label data-element="Label">${label}</label>
+      <div data-element="Wrapper">
+        ${[0, 1, 2, 3, 4, 5]
+          .map(
+            (index) => `<span data-element="Slot" data-key="${index}"></span>`,
+          )
+          .join('')}
+        <input data-element="Input" />
+      </div>
+      <p data-element="Description">6 digits from the message.</p>
+      <p data-element="Error">That code is wrong.</p>
+    </div>
+  </uni-one-time-code-field>`;
+
 const gauge = (name: 'progress' | 'meter', label: string, value?: number) => `
   <uni-${name}${value === undefined ? '' : ` default-value="${value}"`}>
     <div data-uni="${name}" style="inline-size: 240px">
@@ -1563,6 +1581,24 @@ const GALLERIES: readonly Gallery[] = [
       },
       { title: 'Message deleted', action: { label: 'Undo' } },
     ],
+  },
+  {
+    name: 'one-time-code-field',
+    html: [
+      codeField('Security code', ''),
+      codeField('Security code', '482915'),
+      codeField('Security code', '482915', ' invalid'),
+      codeField('Security code', '482', ' readonly'),
+      codeField('Security code', '482', ' disabled'),
+    ].join(''),
+    columns: 2,
+    isFocused: true,
+  },
+  {
+    // Tab selects the code, and the rest stays as it is.
+    name: 'one-time-code-field-selected',
+    html: codeField('Security code', '4829'),
+    isFocused: true,
   },
   {
     name: 'progress',

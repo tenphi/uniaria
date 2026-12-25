@@ -56,6 +56,7 @@ export default defineConfig({
     'tooltip/index': 'src/components/tooltip/index.ts',
     'radio-group/index': 'src/components/radio-group/index.ts',
     'number-field/index': 'src/components/number-field/index.ts',
+    'one-time-code-field/index': 'src/components/one-time-code-field/index.ts',
     'listbox/index': 'src/components/listbox/index.ts',
     'select/index': 'src/components/select/index.ts',
     'autocomplete/index': 'src/components/autocomplete/index.ts',

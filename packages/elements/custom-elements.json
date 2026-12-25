@@ -2892,6 +2892,321 @@
     },
     {
       "kind": "javascript-module",
+      "path": "dist/one-time-code-field.js",
+      "declarations": [
+        {
+          "kind": "class",
+          "name": "UniOneTimeCodeField",
+          "description": "A short code from a message or an app, shown as a slot for each character over one native input, so typing, pasting and autofill work.",
+          "customElement": true,
+          "tagName": "uni-one-time-code-field",
+          "superclass": { "name": "HTMLElement" },
+          "attributes": [
+            {
+              "name": "default-value",
+              "description": "What is typed so far, without spaces and dashes.",
+              "type": { "text": "string" },
+              "default": "\"\"",
+              "fieldName": "defaultValue"
+            },
+            {
+              "name": "length",
+              "description": "How many characters the code has.",
+              "type": { "text": "number" },
+              "default": "6",
+              "fieldName": "length"
+            },
+            {
+              "name": "characters",
+              "description": "Which characters it takes.",
+              "type": { "text": "'digits' | 'alphanumeric' | RegExp" },
+              "default": "\"digits\"",
+              "fieldName": "characters"
+            },
+            {
+              "name": "submit-on-complete",
+              "description": "Submits the form once the code is complete.",
+              "type": { "text": "boolean" },
+              "default": "false",
+              "fieldName": "shouldSubmitOnComplete"
+            },
+            {
+              "name": "disabled",
+              "description": "Native `disabled` on the input.",
+              "type": { "text": "boolean" },
+              "default": "false",
+              "fieldName": "isDisabled"
+            },
+            {
+              "name": "readonly",
+              "description": "Native `readonly`: focusable and submitted, but not editable.",
+              "type": { "text": "boolean" },
+              "default": "false",
+              "fieldName": "isReadOnly"
+            },
+            {
+              "name": "required",
+              "description": "`aria-required=\"true\"` on the input.",
+              "type": { "text": "boolean" },
+              "default": "false",
+              "fieldName": "isRequired"
+            },
+            {
+              "name": "invalid",
+              "description": "`aria-invalid=\"true\"` on the input, and the error shown and announced.",
+              "type": { "text": "boolean" },
+              "fieldName": "isInvalid"
+            },
+            {
+              "name": "labelled-by",
+              "description": "More ids that name the input.",
+              "type": { "text": "string" },
+              "fieldName": "labelledBy"
+            },
+            {
+              "name": "described-by",
+              "description": "More ids for `aria-describedby`.",
+              "type": { "text": "string" },
+              "fieldName": "describedBy"
+            },
+            {
+              "name": "name",
+              "description": "Sets `name`.",
+              "type": { "text": "string" },
+              "fieldName": "name"
+            },
+            {
+              "name": "validation-trigger",
+              "description": "Sets `validationTrigger`.",
+              "type": { "text": "string" },
+              "fieldName": "validationTrigger"
+            },
+            {
+              "name": "validation-delay",
+              "description": "Sets `validationDelay`.",
+              "type": { "text": "number" },
+              "fieldName": "validationDelay"
+            },
+            {
+              "name": "depends-on",
+              "description": "Sets `dependsOn`.",
+              "type": { "text": "unknown[]" },
+              "default": "[]",
+              "fieldName": "dependsOn"
+            },
+            {
+              "name": "preserve",
+              "description": "Sets `shouldPreserve`.",
+              "type": { "text": "boolean" },
+              "default": "true",
+              "fieldName": "shouldPreserve"
+            },
+            {
+              "name": "form",
+              "description": "The id of the element its `form` link names; an empty value means none.",
+              "type": { "text": "string" }
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "value",
+              "type": { "text": "string" },
+              "description": "What is typed so far, without spaces and dashes. Reads the current value; setting it controls the value, and `undefined` lets it go."
+            },
+            {
+              "kind": "field",
+              "name": "defaultValue",
+              "type": { "text": "string" },
+              "description": "What is typed so far, without spaces and dashes.",
+              "default": "\"\"",
+              "attribute": "default-value"
+            },
+            {
+              "kind": "field",
+              "name": "length",
+              "type": { "text": "number" },
+              "description": "How many characters the code has.",
+              "default": "6",
+              "attribute": "length"
+            },
+            {
+              "kind": "field",
+              "name": "characters",
+              "type": { "text": "'digits' | 'alphanumeric' | RegExp" },
+              "description": "Which characters it takes.",
+              "default": "\"digits\"",
+              "attribute": "characters"
+            },
+            {
+              "kind": "field",
+              "name": "shouldSubmitOnComplete",
+              "type": { "text": "boolean" },
+              "description": "Submits the form once the code is complete.",
+              "default": "false",
+              "attribute": "submit-on-complete"
+            },
+            {
+              "kind": "field",
+              "name": "isDisabled",
+              "type": { "text": "boolean" },
+              "description": "Native `disabled` on the input.",
+              "default": "false",
+              "attribute": "disabled"
+            },
+            {
+              "kind": "field",
+              "name": "isReadOnly",
+              "type": { "text": "boolean" },
+              "description": "Native `readonly`: focusable and submitted, but not editable.",
+              "default": "false",
+              "attribute": "readonly"
+            },
+            {
+              "kind": "field",
+              "name": "isRequired",
+              "type": { "text": "boolean" },
+              "description": "`aria-required=\"true\"` on the input.",
+              "default": "false",
+              "attribute": "required"
+            },
+            {
+              "kind": "field",
+              "name": "isInvalid",
+              "type": { "text": "boolean" },
+              "description": "`aria-invalid=\"true\"` on the input, and the error shown and announced.",
+              "attribute": "invalid"
+            },
+            {
+              "kind": "field",
+              "name": "inputId",
+              "type": { "text": "string" },
+              "description": "The input's `id` where it has none of its own."
+            },
+            {
+              "kind": "field",
+              "name": "labelElementType",
+              "type": { "text": "string" },
+              "description": "The label's tag.",
+              "default": "\"label\""
+            },
+            {
+              "kind": "field",
+              "name": "labelledBy",
+              "type": { "text": "string" },
+              "description": "More ids that name the input.",
+              "attribute": "labelled-by"
+            },
+            {
+              "kind": "field",
+              "name": "describedBy",
+              "type": { "text": "string" },
+              "description": "More ids for `aria-describedby`.",
+              "attribute": "described-by"
+            },
+            {
+              "kind": "field",
+              "name": "name",
+              "type": { "text": "string" },
+              "description": "The `name` prop.",
+              "attribute": "name"
+            },
+            {
+              "kind": "field",
+              "name": "validate",
+              "type": { "text": "string" },
+              "description": "The `validate` prop."
+            },
+            {
+              "kind": "field",
+              "name": "validationTrigger",
+              "type": { "text": "string" },
+              "description": "The `validationTrigger` prop.",
+              "attribute": "validation-trigger"
+            },
+            {
+              "kind": "field",
+              "name": "validationDelay",
+              "type": { "text": "number" },
+              "description": "The `validationDelay` prop.",
+              "attribute": "validation-delay"
+            },
+            {
+              "kind": "field",
+              "name": "validationMessages",
+              "type": { "text": "string" },
+              "description": "The `validationMessages` prop."
+            },
+            {
+              "kind": "field",
+              "name": "dependsOn",
+              "type": { "text": "unknown[]" },
+              "description": "The `dependsOn` prop.",
+              "default": "[]",
+              "attribute": "depends-on"
+            },
+            {
+              "kind": "field",
+              "name": "isEqual",
+              "type": { "text": "string" },
+              "description": "The `isEqual` prop."
+            },
+            {
+              "kind": "field",
+              "name": "shouldPreserve",
+              "type": { "text": "boolean" },
+              "description": "The `shouldPreserve` prop.",
+              "default": "true",
+              "attribute": "preserve"
+            },
+            {
+              "kind": "field",
+              "name": "instance",
+              "type": { "text": "Instance" },
+              "readonly": true,
+              "description": "The behavior instance the element drives."
+            }
+          ],
+          "events": [
+            {
+              "name": "valuechange",
+              "type": { "text": "CustomEvent<string>" },
+              "description": "The code changed: typed, pasted, filled in, deleted, or a form reset. Never for a value you set. `detail` is the new `value`, and `reason`, `source` and `event` say why. Cancelable: `preventDefault()` keeps the value."
+            },
+            {
+              "name": "valuecomplete",
+              "type": { "text": "CustomEvent" },
+              "description": "A person filled the code, after its `valuechange`."
+            },
+            {
+              "name": "focuschange",
+              "type": { "text": "CustomEvent" },
+              "description": "The input gained or lost focus."
+            }
+          ]
+        }
+      ],
+      "exports": [
+        {
+          "kind": "js",
+          "name": "UniOneTimeCodeField",
+          "declaration": {
+            "name": "UniOneTimeCodeField",
+            "module": "dist/one-time-code-field.js"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "uni-one-time-code-field",
+          "declaration": {
+            "name": "UniOneTimeCodeField",
+            "module": "dist/one-time-code-field.js"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "javascript-module",
       "path": "dist/listbox.js",
       "declarations": [
         {

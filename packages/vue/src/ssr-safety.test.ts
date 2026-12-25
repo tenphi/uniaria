@@ -14,6 +14,7 @@ const entries = {
   '@uniaria/vue/number-input': () => import('./number-input'),
   '@uniaria/vue/text-field': () => import('./text-field'),
   '@uniaria/vue/number-field': () => import('./number-field'),
+  '@uniaria/vue/one-time-code-field': () => import('./one-time-code-field'),
   '@uniaria/vue/checkbox': () => import('./checkbox'),
   '@uniaria/vue/checkbox-group': () => import('./checkbox-group'),
   '@uniaria/vue/switch': () => import('./switch'),

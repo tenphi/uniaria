@@ -29,6 +29,7 @@ import './listbox';
 import './menu';
 import './menu-list';
 import './number-field';
+import './one-time-code-field';
 import './popover';
 import './radio';
 import './radio-group';
@@ -53,7 +54,7 @@ import { phaseOf } from './conformance-run';
 
 for (const suite of suites) {
   runConformance(elementsAdapter, [suite], {
-    phase: phaseOf(suite.component),
+    phase: phaseOf(suite),
     screenReader: true,
     exports: { createToastQueue },
   });

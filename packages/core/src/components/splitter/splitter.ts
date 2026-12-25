@@ -34,7 +34,7 @@
  *   step past a collapsible panel's minimum collapses it. Enter and a
  *   double-click collapse or expand (Resolved questions 3).
  * - **Styles.** The layout is written inline through the part props, minus
- *   each property the consumer set inline (`./inline-styles.ts`), so a drag
+ *   each property the consumer set inline (`../../dom/inline-styles.ts`), so a drag
  *   renders nothing in React or Vue.
  * - **Collapsed to 0** a panel is `inert`, and focus inside it moves to the
  *   handle beside it first.
@@ -70,6 +70,7 @@ import {
   watchLanguage,
 } from '../../dom';
 import type { DomHandlers, DomPartProps, DragDetail } from '../../dom';
+import { createInlineStyles } from '../../dom/inline-styles';
 import { focusedElementIn } from '../../dom/focusable';
 import { watchDirection } from '../../dom/locale';
 import { createPendingCommit } from '../../dom/pending-commit';
@@ -78,7 +79,6 @@ import type { ResizeHandleRegistration } from '../../dom/resize-handle';
 import type { ValueStorage } from '../../preferences';
 import type { AgentItem, ChangeOptions, PartProps } from '../../runtime';
 import { bindable, defineBehavior, event, itemId, prop } from '../../runtime';
-import { createInlineStyles } from './inline-styles';
 import {
   boundsOf,
   carryLayout,
@@ -1226,7 +1226,7 @@ export const splitter = defineBehavior({
       /** The root's inline style, minus the consumer's. */
       rootStyle: () => {
         rootStyleVersion.get();
-        return styles.style('root', {
+        return styles.values('root', {
           display: 'flex',
           'flex-direction':
             props.orientation() === 'vertical' ? 'column' : 'row',
@@ -1237,7 +1237,7 @@ export const splitter = defineBehavior({
         const [grow, shrink, basis] = isKnown()
           ? [String(sizes()[index]!), '1', '0px']
           : unknownFlex(index);
-        return styles.style(`panel:${key}`, {
+        return styles.values(`panel:${key}`, {
           'flex-grow': grow,
           'flex-shrink': shrink,
           'flex-basis': basis,
@@ -1247,7 +1247,7 @@ export const splitter = defineBehavior({
       },
       /** A handle's inline style, minus the consumer's. */
       handleStyle: (key: string) =>
-        styles.style(`handle:${key}`, { 'touch-action': 'none' }),
+        styles.values(`handle:${key}`, { 'touch-action': 'none' }),
       /** What each left to the consumer's: `root`, `panel:files`. */
       yieldedStyle: styles.yielded,
       /** Collapses a panel: the public action, reported with `action`. */

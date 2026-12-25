@@ -18,6 +18,7 @@ export default defineConfig({
     fieldset: 'src/components/fieldset.ts',
     'text-field': 'src/components/text-field.ts',
     'number-field': 'src/components/number-field.ts',
+    'one-time-code-field': 'src/components/one-time-code-field.ts',
     listbox: 'src/components/listbox.ts',
     select: 'src/components/select.ts',
     autocomplete: 'src/components/autocomplete.ts',

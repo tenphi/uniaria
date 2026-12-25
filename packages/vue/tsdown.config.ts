@@ -13,6 +13,7 @@ export default defineConfig({
     'text-field': 'src/text-field.ts',
     'number-input': 'src/number-input.ts',
     'number-field': 'src/number-field.ts',
+    'one-time-code-field': 'src/one-time-code-field.ts',
     checkbox: 'src/checkbox.ts',
     'checkbox-group': 'src/checkbox-group.ts',
     switch: 'src/switch.ts',

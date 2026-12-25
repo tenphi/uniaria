@@ -149,7 +149,26 @@ reached, `runConformance(adapter, suites, { phase: 7 })`, and later scenarios
 are reported as skipped, not failed. Each adapter's `conformance-run.ts`
 holds the phase every component has reached, `REACHED`, and the components
 ahead of it, `AHEAD`. New scenarios take the next free phase; the change that
-implements them adds its component to `AHEAD`.
+implements them adds its component to `AHEAD`, in all three adapters.
+
+**A suite that mounts one component to test another in it** names the one it
+waits for. A form with a file field is a suite of `form`:
+
+```ts
+defineConformance<FormProps, FormState>('form', define, {
+  phaseOf: 'file-field',
+});
+```
+
+Its scenarios run once `file-field` has reached their phase. Without
+`phaseOf`, they would run as soon as another change brings `form` there.
+
+A wrong phase only skips scenarios, so checks look for it:
+
+- **A component named twice in `AHEAD`,** as a merge can leave it, is a type
+  error.
+- **A name without suites, or lists that differ between the adapters,** fail
+  `scripts/components.test.mjs`.
 
 ### The agent bridge
 
