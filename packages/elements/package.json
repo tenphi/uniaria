@@ -23,8 +23,12 @@
     "./src/radio.ts",
     "./dist/radio.js",
     "./src/radio-group.ts",
+    "./src/color-picker.ts",
+    "./src/color-slider.ts",
     "./src/rating.ts",
     "./dist/radio-group.js",
+    "./dist/color-picker.js",
+    "./dist/color-slider.js",
     "./dist/rating.js",
     "./src/dialog.ts",
     "./dist/dialog.js",
@@ -301,6 +305,16 @@
       "uniaria-source": "./src/radio-group.ts",
       "types": "./dist/radio-group.d.ts",
       "default": "./dist/radio-group.js"
+    },
+    "./color-picker": {
+      "uniaria-source": "./src/color-picker.ts",
+      "types": "./dist/color-picker.d.ts",
+      "default": "./dist/color-picker.js"
+    },
+    "./color-slider": {
+      "uniaria-source": "./src/color-slider.ts",
+      "types": "./dist/color-slider.d.ts",
+      "default": "./dist/color-slider.js"
     },
     "./rating": {
       "uniaria-source": "./src/rating.ts",

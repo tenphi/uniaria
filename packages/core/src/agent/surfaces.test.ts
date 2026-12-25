@@ -21,6 +21,8 @@ import { numberInput } from '../components/number-input/number-input';
 import { popover } from '../components/popover/popover';
 import { radio } from '../components/radio/radio';
 import { radioGroup } from '../components/radio-group/radio-group';
+import { colorPicker } from '../components/color-picker/color-picker';
+import { colorSlider } from '../components/color-slider/color-slider';
 import { rating } from '../components/rating/rating';
 import { select } from '../components/select/select';
 import { slider } from '../components/slider/slider';
@@ -116,6 +118,8 @@ describe('each surface declares the protocol the spec lists', () => {
       ['remove', 'clear'],
     ],
     [oneTimeCodeField, 'otp-input', ['value'], ['setValue', 'clear']],
+    [colorPicker, 'color-picker', ['value'], ['setValue', 'clear']],
+    [colorSlider, 'color-slider', ['value'], ['setValue']],
     [rating, 'rating', ['value', 'max'], ['setValue', 'clear']],
     [progress, 'progress', ['value', 'min', 'max', 'text'], []],
     [meter, 'meter', ['value', 'min', 'max', 'text'], []],
@@ -229,6 +233,16 @@ describe('actions run through the definition, as a person changes it', () => {
       expect(seats.reported().value).toBe(5);
     },
   );
+
+  it('sets a color from its text, and refuses what is none', () => {
+    for (const definition of [colorPicker, colorSlider]) {
+      const color = surface(definition, { format: 'rgb' });
+      expect(color.run('setValue', '#7a4dbf')).toBe(true);
+      expect(color.reported().value).toBe('rgb(122 77 191)');
+      expect(color.run('setValue', 'purple')).toBe(false);
+      expect(color.reported().value).toBe('rgb(122 77 191)');
+    }
+  });
 
   it("sets a slider's number, or one number per thumb, onto the step", () => {
     const volume = surface(slider, { defaultValue: 50, step: 5 });
