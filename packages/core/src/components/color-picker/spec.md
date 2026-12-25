@@ -1,8 +1,6 @@
 # ColorPicker spec
 
-Status: draft
-
-Reviewed by the coordinating session, delegated by @tenphi, on 2026-12-25. What it decided is in the text.
+Status: approved by the coordinating session, delegated by @tenphi on 2026-12-24
 
 ## Summary
 
@@ -11,7 +9,7 @@ A person picks a color: on an area, with sliders, as text, or from swatches. The
 The main idea: **small components that share one color.** An area, a slider, a text field and a group of swatches each work alone. Inside a ColorPicker they all edit its color. So an app renders the ones it wants, in its own layout, and bundles no others.
 
 - **WAI-ARIA pattern:** none for a color. The pieces follow the [slider](https://www.w3.org/WAI/ARIA/apg/patterns/slider/), the [radio group](https://www.w3.org/WAI/ARIA/apg/patterns/radio/) and the [dialog](https://www.w3.org/WAI/ARIA/apg/patterns/dialog-modal/).
-- **Builds on:** Field, Popover, Button, Slider, TextInput, NumberField, RadioGroup's radios, and `createArea` (`@uniaria/core/dom`).
+- **Builds on:** Field, Popover, Button, Slider, TextInput, NumberInput, RadioGroup's radios, and `createArea` (`@uniaria/core/dom`).
 - **Links:** `form` and `tooltip` for the picker, and `picker` for its pieces.
 - **Custom elements:** yes, one per component.
 
@@ -44,7 +42,7 @@ The main idea: **small components that share one color.** An area, a slider, a t
 
 ### How the facts are marked
 
-- **Read:** in the published code of React Aria 3.54, Zag 1.49 and Cube UI Kit 0.244, and in `web-features`.
+- **Read:** in the published code of React Aria 3.54, Zag 1.49 and Cube UI Kit 0.244, in UI SDK's repository (c6507be), and in `web-features`.
 - **Measured:** in Chromium or in a prototype of the math, on 2026-12-25. Each measured case becomes a scenario or a test.
 - **Nothing was heard yet.** [Step 1](#build-steps) starts with a screen reader probe.
 
@@ -56,7 +54,7 @@ The main idea: **small components that share one color.** An area, a slider, a t
 | **ColorArea**         | `<uni-color-area>`          | a control | Saturation and brightness at once.                                           | `createArea`                              |
 | **ColorSlider**       | `<uni-color-slider>`        | a control | One channel: hue, alpha, red, …                                              | Slider                                    |
 | **ColorField**        | `<uni-color-field>`         | a field   | The whole color as text.                                                     | Field, TextInput                          |
-| **ColorChannelField** | `<uni-color-channel-field>` | a field   | One channel as a number.                                                     | NumberField                               |
+| **ColorChannelField** | `<uni-color-channel-field>` | a field   | One channel as a number.                                                     | Field and NumberInput, as NumberField     |
 | **ColorSwatchGroup**  | `<uni-color-swatch-group>`  | a field   | Fixed colors to choose from.                                                 | Field, and RadioGroup's radios, as Rating |
 
 - **ColorArea and ColorSlider submit nothing** and take no `name`. For a form, put them in a picker without a trigger.
@@ -73,15 +71,15 @@ Through an inherited link, as a field finds its Form: `colorPickerLink` in `colo
 
 ### What a piece takes from its picker
 
-|                                                                     | In a picker                                                                        | Alone                   |
-| ------------------------------------------------------------------- | ---------------------------------------------------------------------------------- | ----------------------- |
-| `value`, `defaultValue`, `name`                                     | Not used. A warning in development.                                                | Its own.                |
-| `valueChange`, `valueCommit`                                        | The picker reports them.                                                           | Its own.                |
-| `isDisabled`, `isReadOnly`                                          | On if either has it.                                                               | Its own.                |
-| `hasAlpha`, `getColorName`, `locale`, `channelLabels`, `emptyLabel` | The picker's.                                                                      | Its own.                |
-| `format`                                                            | The picker's. A ColorField may have its own, which changes only the text it shows. | Its own.                |
-| `aria-invalid`, `aria-required`, the error                          | Go to the picker's ColorFields, since neither a group nor a button takes them.     | Field's, on the fields. |
-| Agent bridge                                                        | Not listed: the picker is.                                                         | Listed.                 |
+|                                                                     | In a picker                                                                                                                               | Alone                   |
+| ------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- | ----------------------- |
+| `value`, `defaultValue`, `name`                                     | Not used. A warning in development.                                                                                                       | Its own.                |
+| `valueChange`, `valueCommit`                                        | The picker reports them.                                                                                                                  | Its own.                |
+| `isDisabled`, `isReadOnly`                                          | On if either has it.                                                                                                                      | Its own.                |
+| `hasAlpha`, `getColorName`, `locale`, `channelLabels`, `emptyLabel` | The picker's.                                                                                                                             | Its own.                |
+| `format`                                                            | The picker's. A ColorField may have its own for the text it shows, and it reads that one too. The value is still written in the picker's. | Its own.                |
+| `aria-invalid`, `aria-required`, the error                          | Go to the picker's ColorFields, since neither a group nor a button takes them.                                                            | Field's, on the fields. |
+| Agent bridge                                                        | Not listed: the picker is.                                                                                                                | Listed.                 |
 
 Every piece has `hasPicker` in its public state.
 
@@ -91,17 +89,17 @@ Every piece has `hasPicker` in its public state.
 
 ### Anatomy
 
-| Part                          | Element               | Attributes UniAria owns                                                                                | Notes                                                                        |
-| ----------------------------- | --------------------- | ------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------- |
-| root                          | any; usually `div`    | Field's control: `role="group"`, `aria-labelledby`, `aria-describedby`                                 | Named by the label, described by the description and the error, as Rating's. |
-| label                         | `span` by default     | Field's                                                                                                | A press on it goes to the trigger, inline to the first control.              |
-| trigger                       | `button`              | Button's, `aria-haspopup="dialog"`, `aria-expanded`, `aria-controls`, `aria-label`, `aria-describedby` | Optional. [The trigger](#the-trigger)                                        |
-| value                         | any; usually `span`   | **element-owned content:** the color as text, or `emptyLabel`                                          | Optional. Written without a render.                                          |
-| popover, arrow, close         | as Popover's          | Popover's: `role="dialog"`, named by the label                                                         | Optional.                                                                    |
-| eyeDropper                    | `button`              | Button's, `aria-label`, `hidden` where the browser has none                                            | Optional. [The eye dropper](#the-eye-dropper)                                |
-| clear                         | `button`              | Button's, `aria-label`, `hidden` while empty, disabled or read-only                                    | Optional. [Clearing](#clearing)                                              |
-| hiddenInput                   | `input type="hidden"` | `name`, `disabled`, `form`; the `value` property                                                       | As DateField's.                                                              |
-| description, error, errorText | any                   | Field's                                                                                                | Optional.                                                                    |
+| Part                          | Element               | Attributes UniAria owns                                                                                                            | Notes                                                                        |
+| ----------------------------- | --------------------- | ---------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| root                          | any; usually `div`    | Field's control: `role="group"`, `aria-labelledby`, `aria-describedby`                                                             | Named by the label, described by the description and the error, as Rating's. |
+| label                         | `span` by default     | Field's                                                                                                                            | A press on it goes to the trigger, inline to the first control.              |
+| trigger                       | `button`              | Button's, `aria-haspopup="dialog"`, `aria-expanded`, `aria-controls`, `aria-label`, `aria-labelledby` (on iOS), `aria-describedby` | Optional. [The trigger](#the-trigger)                                        |
+| value                         | any; usually `span`   | **element-owned content:** the color as text, or `emptyLabel`                                                                      | Optional. Written without a render.                                          |
+| popover, arrow, close         | as Popover's          | Popover's: `role="dialog"`, named by the label                                                                                     | Optional.                                                                    |
+| eyeDropper                    | `button`              | Button's, `aria-label`, `hidden` where the browser has none                                                                        | Optional. [The eye dropper](#the-eye-dropper)                                |
+| clear                         | `button`              | Button's, `aria-label`, `hidden` while empty, disabled or read-only                                                                | Optional. [Clearing](#clearing)                                              |
+| hiddenInput                   | `input type="hidden"` | `name`, `disabled`, `form`; the `value` property                                                                                   | As DateField's.                                                              |
+| description, error, errorText | any                   | Field's                                                                                                                            | Optional.                                                                    |
 
 **Without `trigger` and `popover`** the picker is inline: the pieces stand in the root.
 
@@ -126,21 +124,21 @@ Every piece has `hasPicker` in its public state.
 
 Field's (`name`, `isRequired`, `isInvalid`, `validate`, …), `isDisabled`, `isReadOnly`, Popover's four as in DatePicker, and:
 
-| Prop                | Type                              | Default                          | Bindable | Change event  | Notes                                                                                                    |
-| ------------------- | --------------------------------- | -------------------------------- | -------- | ------------- | -------------------------------------------------------------------------------------------------------- |
-| value               | `string \| null`                  | `null`                           | yes      | `valueChange` | Any text of [Reading](#reading).                                                                         |
-| isOpen              | `boolean`                         | `false`                          | yes      | `openChange`  |                                                                                                          |
-| format              | `ColorFormat`                     | `'hex'`                          | no       | —             | What the value is written in: [Formats](#formats), or [a space of your own](#a-color-space-of-your-own). |
-| hasAlpha            | `boolean`                         | `false`                          | no       | —             | [Alpha](#alpha)                                                                                          |
-| shouldCloseOnSelect | `boolean`                         | `false`                          | no       | —             | A swatch closes the popover.                                                                             |
-| locale              | `string`                          | the page's                       | no       | —             | For the numbers, and for `getColorName`.                                                                 |
-| buttonLabel         | `string`                          | `'Choose color'`                 | no       | —             | The trigger's name. The color follows it.                                                                |
-| requiredDescription | `string`                          | `'Required'`                     | no       | —             | As FileField's.                                                                                          |
-| emptyLabel          | `string`                          | `'No color'`                     | no       | —             |                                                                                                          |
-| channelLabels       | `Partial<Record<string, string>>` | English                          | no       | —             | `{ hue: 'Farbton' }`. Property only.                                                                     |
-| eyeDropperLabel     | `string`                          | `'Pick a color from the screen'` | no       | —             |                                                                                                          |
-| clearLabel          | `string`                          | `'Clear'`                        | no       | —             |                                                                                                          |
-| getColorName        | `(color, details) => string`      | English                          | no       | —             | [Names](#names-of-colors). Property only.                                                                |
+| Prop                | Type                                | Default                          | Bindable | Change event  | Notes                                                                                                    |
+| ------------------- | ----------------------------------- | -------------------------------- | -------- | ------------- | -------------------------------------------------------------------------------------------------------- |
+| value               | `string \| null`                    | `null`                           | yes      | `valueChange` | Any text of [Reading](#reading).                                                                         |
+| isOpen              | `boolean`                           | `false`                          | yes      | `openChange`  |                                                                                                          |
+| format              | `ColorFormat`                       | `'hex'`                          | no       | —             | What the value is written in: [Formats](#formats), or [a space of your own](#a-color-space-of-your-own). |
+| hasAlpha            | `boolean`                           | `false`                          | no       | —             | [Alpha](#alpha)                                                                                          |
+| shouldCloseOnSelect | `boolean`                           | `false`                          | no       | —             | A swatch closes the popover.                                                                             |
+| locale              | `string`                            | the page's                       | no       | —             | For the numbers, and for `getColorName`.                                                                 |
+| buttonLabel         | `string`                            | `'Choose color'`                 | no       | —             | The trigger's name. The color follows it.                                                                |
+| requiredDescription | `string`                            | `'Required'`                     | no       | —             | As FileField's.                                                                                          |
+| emptyLabel          | `string`                            | `'No color'`                     | no       | —             |                                                                                                          |
+| channelLabels       | `Partial<Record<string, string>>`   | English                          | no       | —             | `{ hue: 'Farbton' }`. Property only.                                                                     |
+| eyeDropperLabel     | `string`                            | `'Pick a color from the screen'` | no       | —             |                                                                                                          |
+| clearLabel          | `string`                            | `'Clear'`                        | no       | —             |                                                                                                          |
+| getColorName        | `(color: Color, details) => string` | English                          | no       | —             | [Names](#names-of-colors). Property only.                                                                |
 
 **Actions:** `open()`, `close()`, `clear()` and `pickFromScreen()`.
 
@@ -152,7 +150,7 @@ The pieces cost time to mount: about 4 ms for each picker in a table of them (me
 
 ### The trigger
 
-- **Its name** is `buttonLabel` and the color: "Choose color, dark vibrant purple". A trigger with a visible text of its own passes that text as `buttonLabel`.
+- **Its name** is `buttonLabel` and the color: "Choose color, dark vibrant purple". Without a color it is `buttonLabel` alone, as DatePicker's. A trigger with a visible text of its own passes that text as `buttonLabel`.
 - **Its description** has the description, the shown error and "Required". A button takes neither `aria-required` nor `aria-invalid`.
 - **On iOS,** which reads no groups, `aria-labelledby` adds the label.
 - **Focus after a failed submit** goes to the trigger, inline to the first control.
@@ -165,17 +163,17 @@ The pieces cost time to mount: about 4 ms for each picker in a table of them (me
 
 ### Closing from a swatch
 
-With `shouldCloseOnSelect`, a press, Space or Enter on a swatch closes the popover, also on the chosen one. Arrow keys select and never close. A browser sends no change for Space on a checked radio, so the group handles both keys itself.
+With `shouldCloseOnSelect`, a press, Space or Enter on a swatch closes the popover, also on the chosen one. `openChange` then has the reason `option`, as DatePicker's. Arrow keys select and never close. A browser sends no change for Space on a checked radio, so the group handles both keys itself.
 
 ## ColorArea
 
 The horizontal axis is saturation, the vertical one brightness (HSB, as in design tools).
 
-| Part           | Element              | Attributes UniAria owns                                 |
-| -------------- | -------------------- | ------------------------------------------------------- |
-| root           | any; usually `div`   | `role="group"`, `aria-label`, state attributes          |
-| thumb          | any; usually `div`   | `createArea`'s                                          |
-| xInput, yInput | `input type="range"` | `createArea`'s, `aria-roledescription`, `aria-readonly` |
+| Part           | Element              | Attributes UniAria owns                                                             |
+| -------------- | -------------------- | ----------------------------------------------------------------------------------- |
+| root           | any; usually `div`   | `role="group"`, `aria-label`, state attributes                                      |
+| thumb          | any; usually `div`   | `createArea`'s                                                                      |
+| xInput, yInput | `input type="range"` | `createArea`'s, `aria-label` (`areaLabel`), `aria-roledescription`, `aria-readonly` |
 
 | Prop                | Type     | Default       |
 | ------------------- | -------- | ------------- |
@@ -199,11 +197,12 @@ Its parts are Slider's, with one thumb: `root`, `label`, `output`, `track`, `fil
 
 - **Public state:** Slider's, with the color as `value`, and `channelValue` and `hasPicker`.
 - **Its name** is the channel's ("Hue") unless you render a label.
+- **`output`** shows the number alone ("264°"), or `emptyLabel`. The color's name is only in `aria-valuetext`, so ColorSlider writes its output itself.
 - **`--color-stops`** on the track is a list of colors along it, for a gradient. A channel that isn't even on the screen, such as an OKLCH one, gets enough of them to look right.
 
 ## ColorField
 
-The whole color as text. Its parts are TextField's, and `hiddenInput` for one that stands alone.
+The whole color as text. Its parts are TextField's without `clear`, whose Escape empties the field, and `hiddenInput` for one that stands alone.
 
 - **Props:** TextField's without its value, and those of a lone piece.
 - **Public state:** Field's, `value`, `text` and `hasPicker`.
@@ -215,11 +214,16 @@ The whole color as text. Its parts are TextField's, and `hiddenInput` for one th
 
 ## ColorChannelField
 
-One channel as a number. Its parts are NumberField's.
+One channel as a number. Its parts are NumberField's, and `hiddenInput` for one that stands alone.
+It is built from Field and NumberInput, as NumberField is, and not from NumberField, which
+binds its number to the form: the form would get 200 and not the color.
 
 - **Props:** `channel` and `space` as ColorSlider's, and NumberField's without its value, range, step and format, which the channel sets.
 - **Public state:** Field's, the color as `value`, `channelValue` and `hasPicker`.
-- **Without a color** it is empty. A number typed there changes the color that [No color](#no-color) starts from.
+- **Without a color** it is empty. A number typed there changes that channel of `#ff0000`.
+  An arrow key or a stepper starts at the channel's lowest or highest number, as in
+  NumberField.
+- **Emptied,** it is no color, `null`, as a ColorField.
 - **It is a component of its own,** and not a prop of ColorField: a definition composes its input once, and the two inputs don't fit on one element. Typing `#7a4dbf` into both left `74` (measured).
 
 ## ColorSwatchGroup
@@ -266,10 +270,10 @@ A field of radios, always horizontal as Rating.
 | `'oklch'` | `lightness` 0 to 100% by 1, `chroma` from 0 by 0.001, `hue` 0 to 360° by 1 |
 | any       | `alpha` 0 to 100% by 1                                                     |
 
-- **Without `space`,** a channel takes the first of these that has it. So `lightness` is HSL's and `chroma` is OKLCH's.
+- **Without `space`,** a channel takes the first of these that has it. So `lightness` is HSL's and `chroma` is OKLCH's. For HSL sliders, write `space="hsl"` on each: without it, `saturation` is HSB's.
 - **A channel that isn't in its space:** a warning in development, and the piece is disabled.
 - **HSB, HSL and RGB are always sRGB's.** A wider color is [mapped](#wide-gamut) first and then read, so the numbers stay in their range.
-- **Chroma ends** where colors stop fitting. It ends at the color's own chroma when that is more, since there is a gap near blue, and at least one step above 0.
+- **Chroma ends** where colors stop fitting, or at the chroma that was set when that is more and still fits, since there is a gap near blue. Here a color fits when red, green and blue are outside by at most half a step of 255. Without that, pure blue read from its own text would end at 0.265 instead of 0.313 (measured). The end is at least one step above 0.
 
 ### Formats
 
@@ -284,6 +288,7 @@ A field of radios, always horizontal as Rating.
 - **The digits bring every hex color back:** 1 decimal for HSL; 2, 5 and 2 for OKLCH; 4 for Display P3. All 16.7 million were tried (measured), and a test does it again. Whole numbers don't: `hsl(264 47% 53%)` is `#7c4fbf`, and 89% of all colors change so.
 - **A gray has the hue 0,** 360 is written as 0, and there is no `-0`. Alpha has up to 3 decimals and is left out at 1.
 - **A value of yours stays as you wrote it** until a person changes the color. Nothing is reported on mount, so a form isn't dirty. Changing `format` reports nothing either. From the first change on, the value is written in `format`.
+- **Set `format` to what you store.** If the owner rounds an `'oklch'` value to hex, a small step gives back the old value, and the thumb never moves.
 - **`oklch()` and `color()`** are Baseline widely available since November 2025.
 
 ### Reading
@@ -296,39 +301,68 @@ Every place that takes a color reads the same, whatever `format` is:
 
 ### The same color
 
-Two colors are the same when red, green, blue and alpha each differ by less than 0.75 of a step of 255. Red, green and blue are sRGB's and not cut off, so wider colors differ too. `isSameColor()`, the swatches and the picker use this one rule. Without `hasAlpha`, alpha doesn't count.
+Two colors are the same when red, green, blue and alpha each differ by less than 0.75 of a step of 255. Red, green and blue are sRGB's and not cut off, so wider colors differ too. `isSameColor()` and the swatches use this rule, and the picker to match a value that arrives and to find the channels a color doesn't have. Without `hasAlpha`, alpha doesn't count.
 
 ### What a string can't hold
 
 Gray has no hue, and black has no saturation either. Dark colors have few steps: at brightness 5%, 79 of 100 saturation steps give the same hex (measured). If the picker kept only the string, thumbs would jump or look dead.
 
-**The picker keeps the channels as they were set,** for each space in use.
+**The picker keeps the channels as they were set,** for each space in use. A piece alone does
+the same with the same code, which therefore imports no component. All that follows holds
+for it too.
 
-- **A step that gives the same text** moves the thumb and reports nothing.
-- **Moving a channel never changes another one of the same space.** The channels of other spaces follow the color. Chroma's thumb does move when its end moves: its number is kept, and comes back when there is room again.
-- **A drag that ends where it began** gives back the value as it was, text and channels, and `null` too when Escape ends it. `valueCommit` doesn't fire.
+**Steps:**
 
-**An owner that holds the value answers later,** or refuses. So the colors asked for wait in order, as in DateInput and TextInput:
+- **A step that gives the text the value has in `format`** moves the thumb and reports
+  nothing. So `#0D0C0D` and `rgb(13 12 13)` count as `#0d0c0d`.
+- **It is reported all the same,** by Escape too, when the last color asked for is another
+  one and has no answer yet. Else that color would win. TextInput does it with `hasPending`.
+- **Moving a channel never changes another one of the same space.** HSB and HSL share one
+  hue. The channels of other spaces follow the color as it is before it's rounded to a text.
+- **Chroma's thumb does move** when its end moves: its number is kept, and comes back when
+  there is room again.
 
-- **A value that arrives** takes the channels of the oldest one with the same text, else of the oldest one with the same color. Those before it are dropped.
-- **The same text twice in a row** is one entry.
-- **The list has an end,** so an owner that refuses everything doesn't make it grow.
+**Drags:**
 
-**Any other color starts anew, except for the channels it doesn't have:** a gray keeps the hue that was there, black the hue and the saturation. The picker finds out by itself: a channel that can move by half its range, 180° for a hue, without changing the color isn't there. So a color space needs no way to say so.
+- **Escape during a drag,** or a window that loses focus, gives back the value as it was:
+  text, channels, and `null` too.
+- **A drag let go on the text it began with** (in `format`) gives back that text as it was
+  written. The thumb stays where it was let go, so on a gray a person can choose the hue
+  first.
+- `valueCommit` fires for neither.
 
-Without this, a refused change on a gray moves the hue to 0, and with a late owner a drag through gray turns purple into red for good (measured).
+**An owner that holds the value answers later,** or refuses. So the colors asked for wait in
+order, as in DateInput and TextInput:
+
+- **A value that arrives** takes the channels of the oldest one with the same text, else of
+  the oldest one with the same color. That one and those before it are dropped.
+- **Else, a value that has the same text in `format` as the one before it** is only written
+  in another way, and changes no channel.
+- **Any other value** empties the list.
+- **The same text twice in a row** is one entry, with the newer channels.
+- **The list holds 100 at most.** The oldest goes first.
+
+**Any other color starts anew, except for the channels it doesn't have:** a gray keeps the
+hue that was there, black the hue and the saturation. The picker finds out by itself: a
+channel that can move by half its range (where there is room), 180° for a hue, without
+changing the color isn't there. So a color space needs no way to say so.
+
+Without this, a refused change on a gray moves the hue to 0, and with a late owner a drag
+through gray turns purple into red for good (measured).
 
 ### Alpha
 
 - **Without `hasAlpha`,** colors are opaque. The alpha of a pasted text is dropped, as UI Kit does. A value with alpha is shown opaque, and stays as written until a person changes it.
-- **With it,** `format` writes the alpha when it is less than 1, and `channel="alpha"` makes sense.
+- **With it,** `format` writes the alpha when it is less than 1.
+- **`channel="alpha"` without `hasAlpha`:** a warning in development, and the piece is
+  disabled, as for a channel that isn't in its space.
 
 ### Wide gamut
 
 A color outside sRGB needs a `format` that can hold one. So the gamut follows `format`: Display P3 for `'oklch'` and `'display-p3'`, sRGB for the others.
 
 - **A color that doesn't fit is mapped as CSS Color 4 does it:** it loses chroma until cutting off the rest can't be seen (0.02 in OKLab), and is then cut off.
-- **Not chroma alone:** `oklch(45.2% 0.313 264.1)` is pure blue but for its last digits, and would become `#002fe7` (measured). With the rule above it is `#0100ff`.
+- **Not chroma alone:** `oklch(45.2% 0.313 264.05)` is pure blue but for its last digits, and would become `#0031e5` (measured). With the rule above it is `#0000ff`.
 - **Not cutting off alone,** which shifts the hue.
 - **UI SDK's `toGamut`** is one to adapt.
 
@@ -397,7 +431,7 @@ const okhst: ColorTextSpace = {
 
 - **Red, green and blue** are what every space meets in. A design system's math has that already, as Glaze's does.
 - **Make the object once,** outside the component, as with `createBaseStyle()`.
-- **In a custom element** both are properties only.
+- **In a custom element** an object goes in as a property. A name works as an attribute too: `format="oklch"`.
 - **Our own `oklch`** is written against the type in a test before the type is published.
 
 ### The module for colors
@@ -441,47 +475,50 @@ A person who can't see the color hears its name with its numbers, as in React Ar
 
 ## Events
 
-`valueChange` comes with each step. Save on `valueCommit`: it comes once, when a change is done, and only if the color differs from the one it started with.
+`valueChange` comes with each step. Save on `valueCommit`: it comes once, when a change is done, and only if the value has another text in `format` than at the start. The rule for [the same color](#the-same-color) isn't used here, since one OKLCH step can be less.
 
-| What a person does                                  | `valueCommit`                  | Reason                |
-| --------------------------------------------------- | ------------------------------ | --------------------- |
-| Drags on an area or a slider                        | on release                     | `drag`                |
-| Presses an area or a track                          | on release                     | `press`               |
-| Holds a key on an area, a slider or a channel field | once, when it is let go        | `step`                |
-| Swipes with a phone's screen reader                 | with the change                | `input`               |
-| Types a color or a number                           | on Enter, or when focus leaves | `commit`              |
-| Presses a swatch; moves to one with the arrows      | with the change                | `press`; `navigation` |
-| Uses the eye dropper                                | with the change                | `option`              |
-| Clears                                              | with the change                | `clear`               |
-| An action, or an agent                              | with the change                | `action`              |
-| Escape during a drag                                | never                          |                       |
-| A reset, or a value from outside                    | never                          |                       |
+| What a person does                                                                | `valueCommit`                  | Reason                                                           |
+| --------------------------------------------------------------------------------- | ------------------------------ | ---------------------------------------------------------------- |
+| Drags on an area, or a slider's thumb                                             | on release                     | `drag`                                                           |
+| Presses an area or a track                                                        | on release                     | `press`, on a track also for the drag that follows, as in Slider |
+| Holds a key on an area, a slider or a channel field, or a channel field's stepper | once, when it is let go        | `step`                                                           |
+| Turns the wheel on a channel field                                                | with each step                 | `step`                                                           |
+| Drags a channel field's scrub area                                                | on release                     | `scrub`                                                          |
+| Swipes with a phone's screen reader                                               | with the change                | `input`                                                          |
+| Types a color or a number                                                         | on Enter, or when focus leaves | `commit`                                                         |
+| Presses a swatch; moves to one with the arrows                                    | with the change                | `press`; `navigation`                                            |
+| Uses the eye dropper                                                              | with the change                | `option`                                                         |
+| Clears, also an agent                                                             | with the change                | `clear`                                                          |
+| An action, also `clear()`, or an agent that sets a color                          | with the change                | `action`                                                         |
+| Escape during a drag                                                              | never                          |                                                                  |
+| A reset, or a value from outside                                                  | never                          |                                                                  |
 
 `change-details.md` gets a row for each component.
 
 ## Keyboard
 
-| Key                              | Where                   | Behavior                                                                            |
-| -------------------------------- | ----------------------- | ----------------------------------------------------------------------------------- |
-| Enter, Space                     | trigger                 | Opens the popover.                                                                  |
-| Escape                           | popover                 | Closes it and keeps the color. During a drag it puts the color back first.          |
-| Arrow Left, Arrow Right          | area                    | Saturation by 1%. With Shift by 10%.                                                |
-| Arrow Up, Arrow Down             | area                    | Brightness, the same.                                                               |
-| Page Up, Page Down               | area                    | Brightness by 10%.                                                                  |
-| Home, End                        | area                    | Saturation to its ends.                                                             |
-| Arrow keys, Page keys, Home, End | a slider                | Slider's.                                                                           |
-| Arrow keys                       | swatches                | The next swatch, and selects it, as in RadioGroup.                                  |
-| Space, Enter                     | a swatch                | Selects it, and closes with `shouldCloseOnSelect`.                                  |
-| Enter                            | a ColorField            | Takes the color. Outside a popover it then submits the picker's form, as DateField. |
-| Escape                           | a text that was changed | Puts the color's text back, and is used up. The next one closes.                    |
+| Key                              | Where                             | Behavior                                                                                                               |
+| -------------------------------- | --------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| Enter, Space                     | trigger                           | Opens the popover.                                                                                                     |
+| Escape                           | popover                           | Closes it and keeps the color. During a drag it puts the color back first.                                             |
+| Arrow Left, Arrow Right          | area                              | Saturation by 1%. With Shift by 10%.                                                                                   |
+| Arrow Up, Arrow Down             | area                              | Brightness, the same.                                                                                                  |
+| Page Up, Page Down               | area                              | Brightness by 10%.                                                                                                     |
+| Home, End                        | area                              | Saturation to its ends.                                                                                                |
+| Arrow keys, Page keys, Home, End | a slider                          | Slider's.                                                                                                              |
+| Arrow keys                       | swatches                          | The next swatch, and selects it, as in RadioGroup.                                                                     |
+| Space, Enter                     | a swatch                          | Selects it, and closes with `shouldCloseOnSelect`.                                                                     |
+| Enter                            | a ColorField, a ColorChannelField | Takes the color. Outside the picker's popover it then submits the form: the picker's, or its own when it stands alone. |
+| Escape                           | a text that was changed           | Puts the color's text back, and is used up. The next one closes.                                                       |
 
+- **In a picker, the picker submits,** since `form=""` keeps the browser from it. It clicks the submit button of its form. Without one it submits only a form that has no other text field, as DateField.
 - **Enter submits nothing** inside the popover, and on any slider, area or swatch. Chromium submits a form from a native range and from a radio.
 - **Escape in a ColorChannelField** does the same as in a ColorField, unlike NumberField's.
 - **Every other way to close** takes the text that was typed.
 
 ## Focus
 
-- **Opening** moves focus to the popover itself, as Popover does. `data-autofocus` moves it elsewhere. On a ColorSwatchGroup that is the chosen swatch, else the first one.
+- **Opening** moves focus to the popover itself, as Popover does. `data-autofocus` moves it elsewhere. A ColorSwatchGroup that has it puts it on its chosen radio, else on the first one, since Popover skips an element that takes no focus.
 - **Closing** gives it back to the trigger.
 
 ## Forms
@@ -490,7 +527,8 @@ A person who can't see the color hears its name with its numbers, as in React Ar
 - **In a picker, every native input of a piece has `form=""` and `autocomplete="off"`.** So no form submits, resets or restores it. The radios of a swatch group keep a generated `name`, which makes them one group.
 - **After Back** the picker has its default.
 - **A submit by code** takes what is typed: through a UniAria Form's `settle`, and on a plain form's `submit`, as DateField (#631).
-- **A piece alone:** ColorField and ColorChannelField submit through a hidden input. A swatch's radio has the color in `format` as its `value`.
+- **A piece alone:** ColorField and ColorChannelField submit their `value` through a hidden input: the color, not the channel's number. A swatch's radio has the color in `format` as its `value`.
+- **A UniAria Form checks** a picker, a ColorField and a ColorChannelField when focus leaves them (`blur`), as DatePicker. The picker's root and popover count as one. It checks a ColorSwatchGroup that stands alone on `change`, as RadioGroup.
 - **A reset and a disabled fieldset** work as in DateField.
 
 ## Styling tokens
@@ -518,14 +556,14 @@ A person who can't see the color hears its name with its numbers, as in React Ar
 
 From React Aria's texts, to be heard before they become scenarios:
 
-| Step              | Text                                                                                        |
-| ----------------- | ------------------------------------------------------------------------------------------- |
-| The trigger       | "Choose color, dark vibrant purple", button, collapsed, opens dialog, "Accent color", group |
-| Tab to the area   | "Saturation 60%, Brightness 75%, dark vibrant purple", 2D slider, "Color", group            |
-| Arrow Right on it | "Saturation 61%, dark vibrant purple"                                                       |
-| The hue slider    | "Hue", slider, "264°, purple"                                                               |
-| A swatch          | "Brand", radio button, not checked, 1 of 6                                                  |
-| `clear`           | "No color"                                                                                  |
+| Step              | Text                                                                                                                                                   |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| The trigger       | "Choose color, dark vibrant purple", button, collapsed, opens dialog, "Accent color", group                                                            |
+| Tab to the area   | "Color", 2D slider, "Saturation 60%, Brightness 75%, dark vibrant purple", "Color", group. If the probe finds "Color" twice annoying, it changes here. |
+| Arrow Right on it | "Saturation 61%, dark vibrant purple"                                                                                                                  |
+| The hue slider    | "Hue", slider, "264°, purple"                                                                                                                          |
+| A swatch          | "Brand", radio button, not checked, 1 of 6                                                                                                             |
+| `clear`           | "No color"                                                                                                                                             |
 
 ## The rest
 
@@ -540,8 +578,8 @@ Each step is a pull request with the scenarios, and one with the components.
 
 0. **What the pieces need,** a pull request of its own:
    - **Slider:** `getValueText`, as Rating and Progress have, for `aria-valuetext` and the output. Escape puts back the exact value (#640).
+   - **Slider and `createArea`:** a change back to the value they hold, by Escape too, is reported while an earlier one waits for its answer (#646).
    - **`createArea`:** `isReadOnly` with `aria-readonly`. Its inputs follow a reset and Back, and a key changes only its own axis (#641). A swipe counts as a key for the text.
-   - If a piece can't tell Escape from a release otherwise, the smallest addition for it.
 1. **The color itself.**
    - **First a probe with VoiceOver and NVDA** on plain HTML: the area with its two ranges, a hue slider with a name in its value, a swatch, the group's name around the open popover, and whether the description is said twice. What an area with two axes says is the largest unknown here, so its texts and roles are settled before any scenario.
    - `@uniaria/core/colors`: writing hex, RGB and HSL, [reading](#reading) everything, the mapping, and `ColorSpace`.
@@ -559,26 +597,26 @@ Each step is a pull request with the scenarios, and one with the components.
 
 ## Compared
 
-| Topic               | UniAria                           | React Aria                 | Zag                   | Cube UI Kit                                          |
-| ------------------- | --------------------------------- | -------------------------- | --------------------- | ---------------------------------------------------- |
-| Pieces              | six components that share a color | seven, that share a picker | one, with all parts   | ColorInput, ColorPicker, ColorSwatchGroup, HueSlider |
-| Value               | a string                          | a `Color` object           | a `Color` object      | a string                                             |
-| No color            | `null`                            | `null` in ColorField only  | no                    | `null`                                               |
-| Area                | yes                               | yes                        | yes                   | no: three sliders                                    |
-| Alpha               | a choice                          | in its `Color` object      | in its `Color` object | dropped                                              |
-| Spaces              | HSB, HSL, RGB, OKLCH, your own    | HSB, HSL, RGB              | HSB, HSL, RGB         | OKHST, OKLCH, RGB                                    |
-| Wide gamut          | step 3                            | no                         | no                    | no                                                   |
-| Names of colors     | yes                               | yes, translated            | no                    | the color as text                                    |
-| Eye dropper         | yes                               | the app's                  | yes                   | no                                                   |
-| Typing takes effect | on Enter and blur                 | on Enter and blur          | not checked           | with each valid text                                 |
+| Topic               | UniAria                           | React Aria                 | Zag                   | Cube UI Kit                                          | UI SDK                                                    |
+| ------------------- | --------------------------------- | -------------------------- | --------------------- | ---------------------------------------------------- | --------------------------------------------------------- |
+| Pieces              | six components that share a color | seven, that share a picker | one, with all parts   | ColorInput, ColorPicker, ColorSwatchGroup, HueSlider | one, with all parts                                       |
+| Value               | a string                          | a `Color` object           | a `Color` object      | a string                                             | a string                                                  |
+| No color            | `null`                            | `null` in ColorField only  | no                    | `null`                                               | no, black at first                                        |
+| Area                | yes                               | yes                        | yes                   | no: three sliders                                    | yes, any two channels, also OKLCH's (painted on a canvas) |
+| Alpha               | a choice                          | in its `Color` object      | in its `Color` object | dropped                                              | a channel you may render                                  |
+| Spaces              | HSB, HSL, RGB, OKLCH, your own    | HSB, HSL, RGB              | HSB, HSL, RGB         | OKHST, OKLCH, RGB                                    | HSB, HSL, RGB, OKLCH                                      |
+| Wide gamut          | step 3                            | no                         | no                    | no                                                   | yes: sRGB, Display P3 or no limit                         |
+| Names of colors     | yes                               | yes, translated            | no                    | the color as text                                    | swatches only, English                                    |
+| Eye dropper         | yes                               | the app's                  | yes                   | no                                                   | yes, disabled where the browser has none                  |
+| Typing takes effect | on Enter and blur                 | on Enter and blur          | not checked           | with each valid text                                 | on Enter and blur                                         |
 
-UI SDK has a color picker too. `createArea` was adapted from its area, and `toGamut` is to be. A column for it is still missing.
+`createArea` was adapted from UI SDK's area, and `toGamut` is to be.
 
 **What UI Kit still needs:** its OKHSL and OKHST, which it adds as [a space of its own](#a-color-space-of-your-own), and `formatMode`, which is for [later](#later).
 
 ## Resolved questions
 
-Decided by the coordinating session, delegated by @tenphi on 2026-12-25, all as recommended (✅):
+Decided by the coordinating session, delegated by @tenphi on 2026-12-24, all as recommended (✅):
 
 1. **One component or several?**
    - ✅ (a) Several that share a color, as React Aria.
