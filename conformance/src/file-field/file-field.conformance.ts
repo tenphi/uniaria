@@ -1029,6 +1029,32 @@ export const fileFieldConformance = defineConformance<
       },
       PHASE,
     );
+
+    scenario(
+      "a form's reset takes them away, also from the default files",
+      async ({ mount }) => {
+        const mounted = await mount({
+          template: h('form', null, field()),
+          props: {
+            allowsMultiple: true,
+            accept: '.pdf',
+            defaultValue: [pdf()],
+          },
+        });
+        const form = mounted.container.querySelector('form')!;
+        // Refused alone, the files stay the default; with another, they don't.
+        for (const chosen of [[png()], [png(), pdf('b.pdf')]]) {
+          pick(mounted, ...chosen);
+          expect(mounted.state().rejections).toHaveLength(1);
+          expect(mounted.part('error').hidden).toBe(false);
+          form.reset();
+          await expect.poll(() => mounted.state().rejections).toEqual([]);
+          await expect.poll(() => mounted.part('error').hidden).toBe(true);
+          expect(namesOf(mounted)).toEqual(['report.pdf']);
+        }
+      },
+      PHASE,
+    );
   });
 
   group('removing', () => {
