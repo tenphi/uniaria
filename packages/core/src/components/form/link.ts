@@ -94,6 +94,8 @@ export interface FieldRegistration {
   focusTarget(): HTMLElement | null;
   /** Whether focus is in the field. */
   hasFocus(): boolean;
+  /** Takes what is still being typed as the value, as leaving the field does. */
+  settle?(): void;
   /**
    * An error the field shows of its own, ahead of the form's (TagField's
    * refusal), or `null`: it fails a submit as an error does.
