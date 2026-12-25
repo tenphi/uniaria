@@ -52,7 +52,7 @@ const PHASE_39 = { phase: 39 } as const;
 /** The same defaults, written anew, are no change (#587). */
 const PHASE_51 = { phase: 51 } as const;
 /** Focus the person didn't move leaves no field (#588). */
-const PHASE_64 = { phase: 64 } as const;
+const PHASE_52 = { phase: 52 } as const;
 
 const EVENTS = ['submitted', 'submitFailed', 'valuesChange'];
 
@@ -1400,7 +1400,7 @@ export const formConformance = defineConformance<FormProps, FormState>(
           await keyboard.press('Tab');
           await expect.poll(() => mounted.state().values.quantity).toBe(123);
         },
-        PHASE_64,
+        PHASE_52,
       );
 
       scenario(
@@ -1428,7 +1428,7 @@ export const formConformance = defineConformance<FormProps, FormState>(
             .poll(() => fieldState(mounted, 'code')?.status)
             .toBe('invalid');
         },
-        PHASE_64,
+        PHASE_52,
       );
 
       scenario(
