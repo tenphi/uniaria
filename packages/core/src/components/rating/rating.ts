@@ -294,9 +294,10 @@ export const rating = defineBehavior({
         value,
         hasOwner: field.hasOwner,
         take: (key) => {
+          // Checked no more where a hover, focus or a render came first.
           const input = radios
             .groupRadios()
-            .find((radio) => radio.checked && radio.value === key);
+            .find((radio) => radio.value === key);
           if (!input || isFixed()) return radios.writeAgain();
           select(input, input.value);
         },
