@@ -331,6 +331,18 @@ describe('<uni-splitter>', () => {
     );
   });
 
+  it('leaves a flex of the page alone, one with a variable too', () => {
+    const host = render(
+      MARKUP.replace(
+        'data-key="files" data-default',
+        'data-key="files" style="--side: 0 0 120px; flex: var(--side)" data-default',
+      ),
+    );
+    const files = panel(host, 'files');
+    expect(files.style.getPropertyValue('flex')).toBe('var(--side)');
+    expect(files.getBoundingClientRect().width).toBeCloseTo(120, 0);
+  });
+
   it('starts from a cookie given as its storage after it connects, until the layout changes', async () => {
     const key = `uniaria-splitter-${Math.random().toString(36).slice(2)}`;
     const saved = (files: number) =>

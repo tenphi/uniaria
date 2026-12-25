@@ -32,6 +32,9 @@ import type { BehaviorHandle } from './use-behavior';
 import { useBehavior } from './use-behavior';
 import { useBehaviorState } from './use-behavior-state';
 
+/** Attributes a definition leaves to the consumer who writes them last. */
+const KEPT = ['aria-haspopup', 'autocomplete', 'inputmode', 'dir'] as const;
+
 /** The registered definitions by component name, as suites name them. */
 const definitions = new Map<string, AnyDefinition>();
 
@@ -98,10 +101,12 @@ function renderNodes(
       // A consumer's id goes after `v-bind`, where it overrides the part's
       // (root AGENTS.md → DOM, lifecycle and SSR).
       if (node.attrs.id !== undefined) props.id = node.attrs.id;
-      // So does an `aria-haspopup`, which a menu's trigger keeps (Menu
-      // spec, Anatomy) when the consumer writes it there.
-      if (node.attrs['aria-haspopup'] !== undefined) {
-        props['aria-haspopup'] = node.attrs['aria-haspopup'];
+      // So do the attributes a definition keeps when the consumer writes
+      // them there: a menu trigger's popup kind (Menu spec, Anatomy), and
+      // the hints of a one-time code field.
+      for (const name of KEPT) {
+        const own = node.attrs[name];
+        if (own !== undefined) props[name] = own;
       }
       // So does a consumer's inline style, which wins over the part's
       // property by property.

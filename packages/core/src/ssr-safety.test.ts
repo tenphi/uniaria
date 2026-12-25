@@ -28,6 +28,8 @@ const entries = {
   '@uniaria/core/popover': () => import('./components/popover/index'),
   '@uniaria/core/tooltip': () => import('./components/tooltip/index'),
   '@uniaria/core/number-field': () => import('./components/number-field/index'),
+  '@uniaria/core/one-time-code-field': () =>
+    import('./components/one-time-code-field/index'),
   '@uniaria/core/listbox': () => import('./components/listbox/index'),
   '@uniaria/core/select': () => import('./components/select/index'),
   '@uniaria/core/autocomplete': () => import('./components/autocomplete/index'),

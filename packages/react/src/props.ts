@@ -12,6 +12,7 @@ const ATTRIBUTES: Readonly<Record<string, string>> = {
   tabindex: 'tabIndex',
   readonly: 'readOnly',
   autofocus: 'autoFocus',
+  autocapitalize: 'autoCapitalize',
   autocomplete: 'autoComplete',
   autocorrect: 'autoCorrect',
   contenteditable: 'contentEditable',

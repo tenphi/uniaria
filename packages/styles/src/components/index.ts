@@ -51,6 +51,7 @@ import {
 } from './command-palette';
 import { menuListStyles } from './menu-list';
 import { numberFieldStyles } from './number-field';
+import { oneTimeCodeFieldStyles } from './one-time-code-field';
 import {
   popoverStyles,
   popoverTriggerDescriptionStyles,
@@ -107,6 +108,7 @@ export const COMPONENTS = {
   fieldset: { styles: fieldsetStyles },
   'text-field': { styles: textFieldStyles },
   'number-field': { styles: numberFieldStyles },
+  'one-time-code-field': { styles: oneTimeCodeFieldStyles },
   listbox: { styles: listboxStyles },
   select: { styles: selectStyles },
   autocomplete: { styles: autocompleteStyles },

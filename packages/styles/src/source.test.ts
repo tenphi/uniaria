@@ -23,6 +23,7 @@ import { field } from '@uniaria/core/field';
 import { fieldset } from '@uniaria/core/fieldset';
 import { listbox } from '@uniaria/core/listbox';
 import { numberField } from '@uniaria/core/number-field';
+import { oneTimeCodeField } from '@uniaria/core/one-time-code-field';
 import { popover } from '@uniaria/core/popover';
 import { radio } from '@uniaria/core/radio';
 import { radioGroup } from '@uniaria/core/radio-group';
@@ -70,6 +71,7 @@ const DEFINITIONS: Record<
   fieldset,
   'text-field': textField,
   'number-field': numberField,
+  'one-time-code-field': oneTimeCodeField,
   listbox,
   select,
   autocomplete,
@@ -121,6 +123,9 @@ const UNIARIA_STATES = new Set([
   'required',
   'indeterminate',
   'complete',
+  // Where a code field's caret is (OneTimeCodeField spec).
+  'caret',
+  'filled',
   'open',
   'entering',
   'exiting',

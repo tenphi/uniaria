@@ -194,10 +194,10 @@ export function toElement(target: unknown): Element | null {
 
 /**
  * Notes where the element's attributes differ from the part props Vue just
- * rendered: the template, or a parent's fallthrough attributes, wrote an attribute the binder owns, which it would silently
- * overwrite. `reportOverridden()` tells, once the definition has seen the
- * element, since it may keep the consumer's, as Menu's trigger keeps its
- * `aria-haspopup`.
+ * rendered: the template, or a parent's fallthrough attributes, wrote an
+ * attribute the binder owns, which it would silently overwrite.
+ * `reportOverridden()` tells, once the definition has seen the element, since
+ * it may keep the consumer's, as Menu's trigger keeps its `aria-haspopup`.
  */
 function checkOwnership<D extends AnyDefinition>(
   internal: Internal<D>,

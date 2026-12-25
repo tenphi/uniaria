@@ -233,9 +233,9 @@ export const useIsomorphicLayoutEffect =
 
 /**
  * Notes where the element's attributes differ from the part props React just
- * rendered: the consumer wrote an attribute the binder owns, which it would silently
- * overwrite. `reportOverridden()` tells, once the definition has seen the
- * element, since it may keep the consumer's, as Menu's trigger keeps its
+ * rendered: the consumer wrote an attribute the binder owns, which it would
+ * silently overwrite. `reportOverridden()` tells, once the definition has seen
+ * the element, since it may keep the consumer's, as Menu's trigger keeps its
  * `aria-haspopup`.
  */
 export function checkOwnership<D extends AnyDefinition>(

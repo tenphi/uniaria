@@ -35,45 +35,46 @@ element when imported, with the `uni-` prefix. They have no element: a
 `<uni-text-field>` that renders only its input is the input on its own, and
 a `<uni-number-field>` without a label part is the number input.
 
-| Entry                               | Element                 | Class export        |
-| ----------------------------------- | ----------------------- | ------------------- |
-| `@uniaria/elements/button`          | `<uni-button>`          | `UniButton`         |
-| `@uniaria/elements/toggle-button`   | `<uni-toggle-button>`   | `UniToggleButton`   |
-| `@uniaria/elements/field`           | `<uni-field>`           | `UniField`          |
-| `@uniaria/elements/text-field`      | `<uni-text-field>`      | `UniTextField`      |
-| `@uniaria/elements/number-field`    | `<uni-number-field>`    | `UniNumberField`    |
-| `@uniaria/elements/checkbox`        | `<uni-checkbox>`        | `UniCheckbox`       |
-| `@uniaria/elements/checkbox-group`  | `<uni-checkbox-group>`  | `UniCheckboxGroup`  |
-| `@uniaria/elements/switch`          | `<uni-switch>`          | `UniSwitch`         |
-| `@uniaria/elements/radio-group`     | `<uni-radio-group>`     | `UniRadioGroup`     |
-| `@uniaria/elements/radio`           | `<uni-radio>`           | `UniRadio`          |
-| `@uniaria/elements/dialog`          | `<uni-dialog>`          | `UniDialog`         |
-| `@uniaria/elements/drawer`          | `<uni-drawer>`          | `UniDrawer`         |
-| `@uniaria/elements/popover`         | `<uni-popover>`         | `UniPopover`        |
-| `@uniaria/elements/tooltip`         | `<uni-tooltip>`         | `UniTooltip`        |
-| `@uniaria/elements/toast-region`    | `<uni-toast-region>`    | `UniToastRegion`    |
-| `@uniaria/elements/listbox`         | `<uni-listbox>`         | `UniListbox`        |
-| `@uniaria/elements/select`          | `<uni-select>`          | `UniSelect`         |
-| `@uniaria/elements/combobox`        | `<uni-combobox>`        | `UniCombobox`       |
-| `@uniaria/elements/autocomplete`    | `<uni-autocomplete>`    | `UniAutocomplete`   |
-| `@uniaria/elements/form`            | `<uni-form>`            | `UniForm`           |
-| `@uniaria/elements/tabs`            | `<uni-tabs>`            | `UniTabs`           |
-| `@uniaria/elements/slider`          | `<uni-slider>`          | `UniSlider`         |
-| `@uniaria/elements/progress`        | `<uni-progress>`        | `UniProgress`       |
-| `@uniaria/elements/meter`           | `<uni-meter>`           | `UniMeter`          |
-| `@uniaria/elements/calendar`        | `<uni-calendar>`        | `UniCalendar`       |
-| `@uniaria/elements/date-field`      | `<uni-date-field>`      | `UniDateField`      |
-| `@uniaria/elements/time-field`      | `<uni-time-field>`      | `UniTimeField`      |
-| `@uniaria/elements/date-picker`     | `<uni-date-picker>`     | `UniDatePicker`     |
-| `@uniaria/elements/splitter`        | `<uni-splitter>`        | `UniSplitter`       |
-| `@uniaria/elements/toolbar`         | `<uni-toolbar>`         | `UniToolbar`        |
-| `@uniaria/elements/menu-list`       | `<uni-menu-list>`       | `UniMenuList`       |
-| `@uniaria/elements/menu`            | `<uni-menu>`            | `UniMenu`           |
-| `@uniaria/elements/command-list`    | `<uni-command-list>`    | `UniCommandList`    |
-| `@uniaria/elements/command-palette` | `<uni-command-palette>` | `UniCommandPalette` |
-| `@uniaria/elements/tag-group`       | `<uni-tag-group>`       | `UniTagGroup`       |
-| `@uniaria/elements/tag-field`       | `<uni-tag-field>`       | `UniTagField`       |
-| `@uniaria/elements/tree`            | `<uni-tree>`            | `UniTree`           |
+| Entry                                   | Element                     | Class export          |
+| --------------------------------------- | --------------------------- | --------------------- |
+| `@uniaria/elements/button`              | `<uni-button>`              | `UniButton`           |
+| `@uniaria/elements/toggle-button`       | `<uni-toggle-button>`       | `UniToggleButton`     |
+| `@uniaria/elements/field`               | `<uni-field>`               | `UniField`            |
+| `@uniaria/elements/text-field`          | `<uni-text-field>`          | `UniTextField`        |
+| `@uniaria/elements/number-field`        | `<uni-number-field>`        | `UniNumberField`      |
+| `@uniaria/elements/one-time-code-field` | `<uni-one-time-code-field>` | `UniOneTimeCodeField` |
+| `@uniaria/elements/checkbox`            | `<uni-checkbox>`            | `UniCheckbox`         |
+| `@uniaria/elements/checkbox-group`      | `<uni-checkbox-group>`      | `UniCheckboxGroup`    |
+| `@uniaria/elements/switch`              | `<uni-switch>`              | `UniSwitch`           |
+| `@uniaria/elements/radio-group`         | `<uni-radio-group>`         | `UniRadioGroup`       |
+| `@uniaria/elements/radio`               | `<uni-radio>`               | `UniRadio`            |
+| `@uniaria/elements/dialog`              | `<uni-dialog>`              | `UniDialog`           |
+| `@uniaria/elements/drawer`              | `<uni-drawer>`              | `UniDrawer`           |
+| `@uniaria/elements/popover`             | `<uni-popover>`             | `UniPopover`          |
+| `@uniaria/elements/tooltip`             | `<uni-tooltip>`             | `UniTooltip`          |
+| `@uniaria/elements/toast-region`        | `<uni-toast-region>`        | `UniToastRegion`      |
+| `@uniaria/elements/listbox`             | `<uni-listbox>`             | `UniListbox`          |
+| `@uniaria/elements/select`              | `<uni-select>`              | `UniSelect`           |
+| `@uniaria/elements/combobox`            | `<uni-combobox>`            | `UniCombobox`         |
+| `@uniaria/elements/autocomplete`        | `<uni-autocomplete>`        | `UniAutocomplete`     |
+| `@uniaria/elements/form`                | `<uni-form>`                | `UniForm`             |
+| `@uniaria/elements/tabs`                | `<uni-tabs>`                | `UniTabs`             |
+| `@uniaria/elements/slider`              | `<uni-slider>`              | `UniSlider`           |
+| `@uniaria/elements/progress`            | `<uni-progress>`            | `UniProgress`         |
+| `@uniaria/elements/meter`               | `<uni-meter>`               | `UniMeter`            |
+| `@uniaria/elements/calendar`            | `<uni-calendar>`            | `UniCalendar`         |
+| `@uniaria/elements/date-field`          | `<uni-date-field>`          | `UniDateField`        |
+| `@uniaria/elements/time-field`          | `<uni-time-field>`          | `UniTimeField`        |
+| `@uniaria/elements/date-picker`         | `<uni-date-picker>`         | `UniDatePicker`       |
+| `@uniaria/elements/splitter`            | `<uni-splitter>`            | `UniSplitter`         |
+| `@uniaria/elements/toolbar`             | `<uni-toolbar>`             | `UniToolbar`          |
+| `@uniaria/elements/menu-list`           | `<uni-menu-list>`           | `UniMenuList`         |
+| `@uniaria/elements/menu`                | `<uni-menu>`                | `UniMenu`             |
+| `@uniaria/elements/command-list`        | `<uni-command-list>`        | `UniCommandList`      |
+| `@uniaria/elements/command-palette`     | `<uni-command-palette>`     | `UniCommandPalette`   |
+| `@uniaria/elements/tag-group`           | `<uni-tag-group>`           | `UniTagGroup`         |
+| `@uniaria/elements/tag-field`           | `<uni-tag-field>`           | `UniTagField`         |
+| `@uniaria/elements/tree`                | `<uni-tree>`                | `UniTree`             |
 
 Import an entry once, anywhere on the page; importing it again does nothing.
 Each also exports the element's class (`undefined` on the server) and its

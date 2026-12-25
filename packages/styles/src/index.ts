@@ -25,6 +25,7 @@ export { fieldStyles } from './components/field';
 export { fieldsetStyles } from './components/fieldset';
 export { textFieldStyles } from './components/text-field';
 export { numberFieldStyles } from './components/number-field';
+export { oneTimeCodeFieldStyles } from './components/one-time-code-field';
 export { listboxStyles } from './components/listbox';
 export { selectStyles } from './components/select';
 export { autocompleteStyles } from './components/autocomplete';
