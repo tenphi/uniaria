@@ -15,8 +15,8 @@ import { useCheckboxGroup } from './checkbox-group';
 import { useField } from './field';
 import type { FormHandle } from './form';
 import { useForm } from './form';
-import { countStarts, hydrated } from './hydration.fixture';
 import { useOneTimeCodeField } from './one-time-code-field';
+import { countStarts, hydrated } from './hydration.fixture';
 import { OwnerProvider } from './owner';
 import { useRadio } from './radio';
 import { useRadioGroup } from './radio-group';
@@ -127,16 +127,15 @@ describe('nobody touched it', () => {
 
   it('no radio looks for one that was picked', async () => {
     const groups = [1, 2, 3].map((key) => <Plans key={key} defaultValue="a" />);
-    const app = <>{groups}</>;
-    const page = countStarts(app);
+    const app = countStarts(<>{groups}</>);
     container = document.createElement('main');
-    container.innerHTML = renderToString(page);
+    container.innerHTML = renderToString(app);
     document.body.append(container);
     const looks = [Document, Element].map((type) =>
       vi.spyOn(type.prototype, 'querySelectorAll'),
     );
-    root = hydrateRoot(container, page);
-    await hydrated(page);
+    root = hydrateRoot(container, app);
+    await hydrated(app);
     await wait();
     const radios = looks
       .flatMap((spy) => spy.mock.calls)
