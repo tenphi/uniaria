@@ -97,6 +97,12 @@ handler with its event.
   `onFocusin`).
 - Every part carries its part markers (below) and its state attributes
   (`data-state`, `data-disabled`, …).
+- A part with a focus, hover or press of its own (an option, a row) puts its
+  own state attributes after the component's. Written the other way round, it
+  shows the field's focus ring.
+- What a render counts or announces reads a part with `partElement()`, not
+  from a state its `partEffect()` sets. That state is one flush late, so a
+  part there from the start is announced as a change.
 - `properties` are live DOM properties no attribute holds once the user acts
   (an input's `value`, a checkbox's `checked` and `indeterminate`). The binder
   sets each only when it differs from the element; `undefined` leaves it

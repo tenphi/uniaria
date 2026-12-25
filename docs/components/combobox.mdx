@@ -258,8 +258,8 @@ const city = useCombobox({
   never closes it for having no match, since the matches aren't known yet.
   Escape, a press outside and choosing still close it.
 - **The count waits.** No option count is announced while loading. Once the
-  load ends, the count is announced while the list is open, even if it
-  didn't change.
+  load ends, the count is announced while the list is open and focus is in
+  the field, even if it didn't change.
 - **The empty part** still shows while no option is there: write
   "Loading…" in it while `isLoading`, rather than "No matches".
 
@@ -725,8 +725,10 @@ composing, stay with the browser.
 - **Nothing is highlighted while typing.** Enter then settles the text, and
   ArrowDown starts highlighting. NVDA stops reading typed characters while an
   active descendant is set.
-- **The option count** is announced politely when the list opens and when
-  typing changes it while open: "3 options available". Matching disabled
+- **The option count** is announced politely while focus is in the field: when
+  the list opens, and when typing or options that arrive change it while
+  open: "3 options available". Without focus in the field nothing is said,
+  such as when options load with the page or you call `open()`. Matching disabled
   options count too. Translate it with `optionCountAnnouncement`. While
   `isLoading` the list is `aria-busy` and the count waits, then it is
   announced once the load ends.
