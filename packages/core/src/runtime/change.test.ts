@@ -156,3 +156,58 @@ describe('change details', () => {
     expect(instance.getState().isOpen).toBe(true);
   });
 });
+
+describe('a report while the ones before it wait for their answer', () => {
+  /** A definition that composes the disclosure and passes its details on. */
+  const outer = defineBehavior({
+    name: 'outer',
+    parts: ['root'],
+    props: { isOpen: bindable(false) },
+    setup(ctx) {
+      const inner = ctx.use(disclosure, () => ({
+        isOpen: ctx.props.isOpen.get(),
+        onOpenChange: (isOpen: boolean, details: ChangeDetails) =>
+          ctx.props.isOpen.set(isOpen, details),
+      }));
+      return { set: inner.api.set };
+    },
+    expose: ({ props }) => ({ isOpen: props.isOpen.get() }),
+    connect: () => ({ root: { attrs: {} } }),
+  });
+  const pending = { reason: 'input', hasPending: true } as const;
+
+  it.each([
+    ['its own', disclosure],
+    ["a composer's", outer],
+  ])(
+    'reaches an owner that still holds the same value, %s',
+    (_name, definition) => {
+      const onOpenChange = vi.fn();
+      const instance = createInstance(definition, {
+        props: { isOpen: true, onOpenChange },
+      });
+      instance.api.set(true, { reason: 'input' });
+      expect(onOpenChange).not.toHaveBeenCalled();
+      instance.api.set(true, pending);
+      expect(onOpenChange).toHaveBeenCalledTimes(1);
+      const [value, details] = onOpenChange.mock.calls[0]!;
+      expect(value).toBe(true);
+      // For definitions only.
+      expect(details).not.toHaveProperty('hasPending');
+      // Not a mark that stays.
+      instance.api.set(true, { reason: 'input' });
+      expect(onOpenChange).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it('is no change where nobody has to answer', () => {
+    const onOpenChange = vi.fn();
+    for (const definition of [disclosure, outer]) {
+      const instance = createInstance(definition, {
+        props: { defaultOpen: true, onOpenChange },
+      });
+      expect(instance.api.set(true, pending)).toBe(true);
+    }
+    expect(onOpenChange).not.toHaveBeenCalled();
+  });
+});

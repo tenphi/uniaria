@@ -178,6 +178,10 @@ and React never controls the input.
   - to anything else (a transform such as uppercasing, or a value set from
     outside), it is written to the input at once, which moves the caret to
     the end, as in React.
+  - While reports wait for their answer, `value` is old. So a text typed
+    back to it is reported too: Backspace and the same character are two
+    changes, and an owner that refuses a text can hear the value it holds
+    (coordinating session, delegated by @tenphi on 2026-12-24, #604).
   - A value the consumer never accepts is put back when the input loses
     focus. This is Cube UI Kit's buffered value (`isBuffered`, its default),
     which keeps keystrokes and the caret when a form store echoes late. React
