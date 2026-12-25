@@ -121,7 +121,8 @@ const CASES: Record<string, Case> = {
       ['hover a star', (root) => pointer.move(root.querySelector(STAR)!), 1],
       // Its focus, then its value.
       ['click it', click(STAR), 2],
-      ['ArrowRight', press('ArrowRight'), 2],
+      ['show focus', showFocus, 1],
+      ['ArrowRight', press('ArrowRight'), 1],
       ['Backspace', press('Backspace'), 1],
     ],
   },
