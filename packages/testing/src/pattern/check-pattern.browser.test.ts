@@ -910,6 +910,22 @@ describe('broken widgets fail with every problem in one error', () => {
     );
   });
 
+  it('a radio group with a button that takes Tab, and none that it skips', async () => {
+    const root = radioGroup([true, false, false]);
+    const group = root.matches('[role="radiogroup"]')
+      ? root
+      : root.querySelector('[role="radiogroup"]')!;
+    group.insertAdjacentHTML(
+      'beforeend',
+      '<button type="button" tabindex="-1">Clear</button>',
+    );
+    await checkPattern(root, 'radio-group');
+    group.querySelector('button')!.tabIndex = 0;
+    expect(await problemsOf(root, 'radio-group')).toContain(
+      '"Clear": is a button inside a radiogroup',
+    );
+  });
+
   it('a radio group with none checked, whose Tab goes to its second radio', async () => {
     const root = radioGroup([false, false, false], 1);
     expect(await problemsOf(root, 'radio-group')).toBe(

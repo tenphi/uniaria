@@ -37,7 +37,7 @@ import {
 } from '../field/labelling';
 import { requiredMessage } from '../form/constraints';
 import { formLink } from '../form/link';
-import { createRadios } from '../radio-group/radios';
+import { createRadios, createRadioValue } from '../radio-group/radios';
 import { createValueFormat } from '../value-format';
 import type { RatingStep } from './stars';
 import {
@@ -101,8 +101,11 @@ const layoutOf = (key: string, step: RatingStep): Record<string, string> => ({
   opacity: '0',
 });
 
-/** Without it, a radio would cover the page, and take every press. */
-const STAR_LAYOUT = { position: 'relative' };
+/**
+ * Without a position, a radio would cover the page, and take every press.
+ * Isolated, its `z-index` counts in the star alone, not over a sticky header.
+ */
+const STAR_LAYOUT = { position: 'relative', isolation: 'isolate' };
 
 export const rating = defineBehavior({
   name: 'rating',
@@ -137,6 +140,8 @@ export const rating = defineBehavior({
     const isFixed = () => isDisabled() || isReadOnly();
     const focusWithin = createFocusWithin(ctx, { part: 'root', isDisabled });
     ctx.watch(focusWithin.isFocusWithin, (isFocusWithin) => {
+      // React runs no blur handler for a radio that it disables or removes.
+      if (!isFocusWithin) focusedKey.set(null);
       ctx.emit('focusChange', isFocusWithin);
     });
 
@@ -147,7 +152,7 @@ export const rating = defineBehavior({
      * read-only, else the value of the radio that is nearest.
      */
     const value = (): number | null => {
-      const rated = ratedOf(props.value.get(), stars());
+      const rated = ratedOf(group.get(), stars());
       return rated === null || isReadOnly() ? rated : nearestOf(rated, step());
     };
 
@@ -167,20 +172,10 @@ export const rating = defineBehavior({
       submitAttrs: () => field.submitAttrs(),
       // Stars stand in a row.
       isHorizontal: () => true,
-      onReset: (resetEvent) => {
-        if (initial === undefined) return;
-        props.value.reset({
-          change: changeOf('reset', resetEvent),
-          fallback: initial,
-        });
-      },
+      onReset: (resetEvent) => group.reset(resetEvent),
     });
-    // Form reset goes back to the default; a controlled rating without one
-    // asks for the value it mounted with.
-    let initial: number | null | undefined;
-    ctx.effect(() => {
-      initial ??= props.value.get();
-    });
+    const group = createRadioValue(ctx, props.value, field.isBound);
+    ctx.effect(group.remember);
 
     field.bindValue({
       value: props.value,
@@ -202,10 +197,18 @@ export const rating = defineBehavior({
           ? null
           : { key: 'valueMissing', message: requiredMessage(doc, 'radio') };
       },
+      // The star checked in markup gives the form its default.
+      markupDefault: group.markupDefault,
     });
 
     // The preview: the star under the mouse, until a key takes over.
-    const hover = createItemHover(ctx, { part: 'input', isDisabled: isFixed });
+    const isRadioKey = (key: string) =>
+      isShownStar(Math.ceil(Number(key))) &&
+      ratingValues(Math.ceil(Number(key)), step()).includes(Number(key));
+    const hover = createItemHover(ctx, {
+      part: 'input',
+      isDisabled: (key) => isFixed() || !isRadioKey(key),
+    });
     const previewValue = (): number | null => {
       const key = hover.hoveredKey();
       return key === null ? null : Number(key);
@@ -214,31 +217,22 @@ export const rating = defineBehavior({
     /** The radio in focus, by its key. */
     const focusedKey = ctx.state<string | null>(null);
 
-    // Says that the rating is gone, once it is: a consumer that controls the
-    // value takes it before the timer, or not at all.
+    // Says that the rating is gone, once it is: an owner may take the change
+    // later. The request lasts until the value changes, as TagGroup's.
     let isClearing = false;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    ctx.effect(() => () => clearTimeout(timer));
-    ctx.watch(
-      () => value() === null,
-      (isEmpty) => {
-        const doc = partElement(ctx, 'root')?.ownerDocument;
-        if (!isEmpty || !isClearing || !doc) return;
-        isClearing = false;
-        // After the star that focus moves to.
-        announce(textOf(null, false), {
-          politeness: 'polite',
-          document: doc,
-        });
-      },
-    );
+    ctx.watch(value, (next) => {
+      const isAsked = isClearing;
+      isClearing = false;
+      const doc = partElement(ctx, 'root')?.ownerDocument;
+      if (next !== null || !isAsked || !doc) return;
+      // After the star that focus moves to.
+      announce(textOf(null, false), { politeness: 'polite', document: doc });
+    });
     const clearRating = (change: ChangeOptions): boolean => {
       if (isFixed()) return false;
       if (value() === null) return true;
       isClearing = true;
-      clearTimeout(timer);
-      timer = setTimeout(() => (isClearing = false));
-      return props.value.set(null, change);
+      return group.set(null, change);
     };
     const clear = ctx.use(
       button,
@@ -269,8 +263,7 @@ export const rating = defineBehavior({
     const select = (input: HTMLInputElement, key: string, event?: Event) => {
       const next = Number(key);
       const isTaken =
-        value() === next ||
-        props.value.set(next, radios.changeOf(input, event));
+        value() === next || group.set(next, radios.changeOf(input, event));
       if (!isTaken || props.value.isControlled()) {
         radios.settleAfterChange(input);
       }
@@ -295,18 +288,39 @@ export const rating = defineBehavior({
       write: radios.writeAgain,
       owns: isRadio,
     });
+    // A press that began on a star, until its button is up.
+    let press: MouseEvent | null = null;
     const itemHandlers: DomItemHandlers = {
       ...hover.handlers,
+      // The star it goes to takes the preview over, so none ends in between.
+      pointerleave: (leaveEvent, key) => {
+        const to = leaveEvent.relatedTarget;
+        if (isRadio(to) && to !== leaveEvent.target && !to.disabled) return;
+        hover.handlers.pointerleave?.(leaveEvent, key);
+      },
       input: (inputEvent, key) => {
         const input = inputEvent.target as HTMLInputElement;
         if (input.checked) select(input, key, inputEvent);
       },
+      mousedown: (downEvent) => {
+        if (downEvent.button !== 0) return;
+        press = downEvent;
+        (downEvent.target as HTMLElement).ownerDocument.addEventListener(
+          'mouseup',
+          () => {
+            press = null;
+          },
+          { once: true },
+        );
+      },
       // Safari gives a pressed radio no focus. Not in its `click`: a focus
       // that changes state there writes the old star back before the browser
-      // reports the new one.
+      // reports the new one. A press that began elsewhere, such as text being
+      // selected, keeps its focus.
       mouseup: (upEvent) => {
         const input = upEvent.target as HTMLInputElement;
         if (upEvent.button !== 0) return;
+        if (press?.target !== input || press.defaultPrevented) return;
         if (input.ownerDocument.activeElement !== input) focusFromPress(input);
       },
       focus: (_event, key) => focusedKey.set(key),
@@ -324,18 +338,50 @@ export const rating = defineBehavior({
       styles.attach(target, element as HTMLElement);
       return () => styles.detach(target, element as HTMLElement);
     });
+    /** The star that the markup checked gives the rating its default. */
+    const adoptMarkup = () => {
+      for (let star = 1; star <= stars(); star++) {
+        for (const own of ratingValues(star, step())) {
+          const input = ctx.itemElement('input', String(own));
+          if (!(input as HTMLInputElement | null)?.defaultChecked) continue;
+          if (value() !== own) group.adopt(own);
+        }
+      }
+    };
+    // A radio that joins its group while checked unchecks the others. Once for
+    // all that attach together.
+    let isJoining = false;
+    const join = () => {
+      if (isJoining) return;
+      isJoining = true;
+      ctx.afterFlush(() => {
+        isJoining = false;
+        radios.writeAgain();
+      });
+    };
     ctx.itemEffect('input', (key, element) => {
       const input = element as HTMLInputElement;
+      const target = `input:${key}`;
+      const isPicked = input.checked && !input.defaultChecked;
+      if (input.defaultChecked || isPicked) adoptMarkup();
       // Picked before the instance started, in a page the server rendered,
       // or restored by the browser: asked for once, as a press (#518).
-      if (input.checked && !input.defaultChecked && !isFixed()) {
-        select(input, key);
-      }
-      // A radio that joins its group while checked unchecks the others.
-      ctx.afterFlush(radios.writeAgain);
-      styles.attach(`input:${key}`, input);
-      return () => styles.detach(`input:${key}`, input);
+      if (isPicked && !isFixed()) select(input, key);
+      join();
+      styles.attach(target, input);
+      return () => styles.detach(target, input);
     });
+
+    // A name of the page's own on the root, which read-only replaces.
+    const ownName = ctx.state<string | null>(null);
+    const readName = () => {
+      if (!isReadOnly()) return;
+      const name = partElement(ctx, 'root')?.getAttribute('aria-label') ?? null;
+      // The server's, or one written for a page without scripts.
+      if (name !== null && name !== valueText()) ownName.set(name);
+    };
+    ctx.effect(readName);
+    ctx.watch(isReadOnly, readName);
 
     /** State attributes on every part, and Field's parts. */
     const shared = () => {
@@ -391,7 +437,12 @@ export const rating = defineBehavior({
             field.isErrorShown() && field.isRendered('error')
               ? ctx.ids.error
               : undefined,
-          tabindex: current === null || isSelected ? '0' : '-1',
+          // Not rated, Tab enters at any star, and leaves from the one it is on.
+          tabindex:
+            isSelected ||
+            (current === null && (focusedKey.get() ?? key) === key)
+              ? '0'
+              : '-1',
           // Not for a disabled fieldset, which disables it itself.
           disabled: flag(field.isNativelyDisabled() || isReadOnly()),
           hidden: flag(isReadOnly()),
@@ -405,12 +456,14 @@ export const rating = defineBehavior({
         on: itemHandlers,
       };
     };
-    /** An item part's props; a key that is no star's is left alone. */
+    /** An item part's props; what is no star now, or no radio, is hidden. */
     const itemProps = (part: string, key: string): DomItemPartProps => {
-      const star = Number(key);
-      if (!isShownStar(Math.ceil(star))) return { attrs: {} };
-      if (part === 'star') return starProps(key);
-      return ratingValues(Math.ceil(star), step()).includes(star)
+      if (part === 'star') {
+        return isShownStar(Number(key))
+          ? starProps(key)
+          : { attrs: { hidden: '' } };
+      }
+      return isRadioKey(key)
         ? inputProps(key)
         : { attrs: { type: 'radio', disabled: '', hidden: '' } };
     };
@@ -451,16 +504,28 @@ export const rating = defineBehavior({
       clearButton: clear,
       clear: clearRating,
       hasClear: () => partElement(ctx, 'clear') !== null,
-      /** An agent's value: one a person could pick. */
-      setValue: (next: unknown): boolean => {
+      /** An agent's value: one a person could pick, also as text. */
+      setValue: (given: unknown): boolean => {
         if (isFixed()) return false;
-        if (next === null) return clearRating(changeOf('clear'));
+        if (given === null) return clearRating(changeOf('clear'));
+        const next =
+          typeof given === 'string' && given.trim() !== ''
+            ? Number(given)
+            : given;
         const rated = ratedOf(next, stars());
-        if (rated !== next || nearestOf(rated as number, step()) !== rated) {
-          return false;
+        if (
+          rated === null ||
+          rated !== next ||
+          nearestOf(rated, step()) !== rated
+        ) {
+          throw new Error(
+            `A rating takes a number from ${step()} to ${stars()} in steps ` +
+              `of ${step()}, or null for none, not ${JSON.stringify(given)}.`,
+          );
         }
-        return value() === rated || props.value.set(rated, changeOf('action'));
+        return value() === rated || group.set(rated, changeOf('action'));
       },
+      ownName: () => ownName.get() ?? undefined,
       handlers: mergeHandlers({ keydown: onKeyDown }, radios.handlers),
     };
   },
@@ -487,6 +552,7 @@ export const rating = defineBehavior({
       attrs: { ...part.attrs, ...state },
     });
     const labelledBy = control.attrs['aria-labelledby'];
+    const ownName = api.ownName();
     const root: DomPartProps = {
       attrs: {
         ...control.attrs,
@@ -505,6 +571,8 @@ export const rating = defineBehavior({
             }
           : {
               role: 'radiogroup',
+              // Only one to put back: `undefined` would remove the page's.
+              ...(ownName === undefined ? {} : { 'aria-label': ownName }),
               'aria-disabled': api.isDisabled() ? 'true' : undefined,
             }),
       },

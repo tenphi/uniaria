@@ -7,7 +7,7 @@
 
 import { changeOf, createFocusWithin } from '../../dom';
 import type { DomPartProps } from '../../dom';
-import type { ChangeOptions, PartProps } from '../../runtime';
+import type { PartProps } from '../../runtime';
 import { bindable, defineBehavior, event, prop } from '../../runtime';
 import { memberItems } from '../agent';
 import { formFieldProps, readFormProps } from '../field/binding';
@@ -17,7 +17,7 @@ import {
   validityProps,
 } from '../field/labelling';
 import { formLink } from '../form/link';
-import { createRadios } from './radios';
+import { createRadios, createRadioValue } from './radios';
 
 const flag = (isOn: boolean): string | undefined => (isOn ? '' : undefined);
 
@@ -55,40 +55,10 @@ export const radioGroup = defineBehavior({
     const radios = createRadios(ctx, {
       submitAttrs: () => labelling.api.submitAttrs(),
       isHorizontal: () => props.orientation() === 'horizontal',
-      onReset: (resetEvent) => {
-        if (initial === undefined) return;
-        // Before the report, so its listeners read the adopted radio.
-        if (!props.value.isControlled()) isPristine = true;
-        props.value.reset({
-          change: changeOf('reset', resetEvent),
-          fallback: initial,
-          readDefault: (raw) =>
-            raw === null && !props.value.isControlled() ? adopted.get() : raw,
-        });
-      },
+      onReset: (resetEvent) => group.reset(resetEvent),
     });
-
-    // Until the first change, an uncontrolled group with no default takes
-    // the value of the radio that was checked when it linked: the element's
-    // markup `checked`, or a click before upgrade.
-    const adopted = ctx.state<string | null>(null);
-    let isPristine = true;
-    const value = (): string | null => {
-      const current = props.value.get();
-      return isPristine && !props.value.isControlled() && current === null
-        ? adopted.get()
-        : current;
-    };
-    // The adopted radio is forgotten only once a change takes: a cancelled
-    // or refused one keeps it. Batched, so the flush reads the outcome.
-    const setValue = (next: string | null, change?: ChangeOptions) =>
-      ctx.batch(() => {
-        const wasPristine = isPristine;
-        isPristine = false;
-        const isTaken = props.value.set(next, change);
-        if (!isTaken) isPristine = wasPristine;
-        return isTaken;
-      });
+    const group = createRadioValue(ctx, props.value, labelling.api.isBound);
+    const { get: value, set: setValue } = group;
 
     /**
      * A radio's `input`: the browser checked it. A controlled change the
@@ -135,31 +105,9 @@ export const radioGroup = defineBehavior({
       submitControls: radios.groupRadios,
       isControlSubmitted: false,
       // The radio checked in markup gives the form its default.
-      markupDefault: () => adopted.get() ?? undefined,
+      markupDefault: group.markupDefault,
     });
-
-    const adopt = (item: string) => {
-      if (!isPristine || adopted.get() !== null) return;
-      // In a form, the form decides whether it makes the default: its own
-      // defaults come first (Field's `markupDefault`).
-      if (
-        !labelling.api.isBound() &&
-        (props.value.isControlled() || props.value.get() !== null)
-      ) {
-        return;
-      }
-      adopted.set(item);
-      initial = item;
-    };
-
-    // Form reset goes back to the default, as TextField's does: an
-    // uncontrolled group follows defaultValue again, even one set after
-    // mount, and without one the radio it adopted; a controlled one asks for
-    // it, or without one for the value it mounted with.
-    let initial: string | null | undefined;
-    ctx.effect(() => {
-      initial ??= value();
-    });
+    ctx.effect(group.remember);
     return {
       field: labelling,
       isFocusWithin: focusWithin.isFocusWithin,
@@ -171,7 +119,7 @@ export const radioGroup = defineBehavior({
       isSelected: (item: string) => value() === item,
       select,
       setValue,
-      adopt,
+      adopt: group.adopt,
       register,
       /** Writes every radio's state again, as the browser may have changed it. */
       writeAgain: radios.writeAgain,

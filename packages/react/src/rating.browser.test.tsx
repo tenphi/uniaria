@@ -3,8 +3,8 @@
  * the stars are lit and each radio lies over its star.
  */
 
-import { act } from 'react';
-import { hydrateRoot } from 'react-dom/client';
+import { act, startTransition, useState } from 'react';
+import { createRoot, hydrateRoot } from 'react-dom/client';
 import { renderToString } from 'react-dom/server';
 import { expect, it, vi } from 'vitest';
 
@@ -91,4 +91,74 @@ it('keeps a style of the page on a radio through later renders', async () => {
   }
   await act(async () => root.unmount());
   container.remove();
+});
+
+/** Renders `node`, and returns its container. */
+async function show(node: React.ReactNode) {
+  const container = document.createElement('div');
+  document.body.append(container);
+  const root = createRoot(container);
+  await act(async () => root.render(node));
+  return {
+    container,
+    end: async () => {
+      await act(async () => root.unmount());
+      container.remove();
+    },
+  };
+}
+
+function Voted({ save }: { save: (take: () => void) => void }) {
+  const [value, setValue] = useState<number | null>(3);
+  const [isDone, setIsDone] = useState(false);
+  const rating = useRating({
+    value,
+    isReadOnly: isDone,
+    onValueChange: (next) => {
+      save(() => setValue(next));
+      if (next === 1) setIsDone(true);
+    },
+  });
+  return (
+    <div {...rating.parts.root} aria-label="Food">
+      {[1, 2, 3].map((star) => (
+        <span key={star} {...rating.getItemProps('star', String(star))}>
+          <input {...rating.getItemProps('input', String(star))} />
+        </span>
+      ))}
+      <button {...rating.parts.clear}>×</button>
+    </div>
+  );
+}
+
+it.each([
+  ['in a transition', (take: () => void) => startTransition(take)],
+  ['once it is saved', (take: () => void) => void setTimeout(take, 120)],
+])('says that the rating is gone, taken %s', async (_name, save) => {
+  const { container, end } = await show(<Voted save={save} />);
+  const input = container.querySelectorAll('input')[2]!;
+  await act(async () => {
+    input.focus();
+    input.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Backspace', bubbles: true }),
+    );
+    await new Promise((resolve) => setTimeout(resolve, 200));
+  });
+  await expect
+    .poll(() => document.body.textContent, { timeout: 2000 })
+    .toContain('No rating');
+  await end();
+});
+
+it('has no focused star once it is read-only', async () => {
+  const { container, end } = await show(<Voted save={(take) => take()} />);
+  const input = container.querySelector('input')!;
+  await act(async () => {
+    input.focus();
+    input.click();
+  });
+  expect(input.disabled).toBe(true);
+  expect(container.querySelectorAll('[data-focused]')).toHaveLength(0);
+  expect(container.querySelector('[role="img"]')).not.toBeNull();
+  await end();
 });

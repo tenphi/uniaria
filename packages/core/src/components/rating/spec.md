@@ -52,14 +52,14 @@ value and would submit 0. Whole and half stars then work the same way.
 
 ## Anatomy
 
-| Part                          | Element              | Attributes UniAria owns                                                                         | Notes                                                                                                               |
-| ----------------------------- | -------------------- | ----------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| root                          | any; usually `div`   | RadioGroup's; `role="img"` and its name when [read-only](#read-only)                            | Around the others.                                                                                                  |
-| label                         | `span` by default    | Field's                                                                                         |                                                                                                                     |
-| star                          | any; usually `span`  | `--rating-fill`, state attributes                                                               | An item part. Its key is its number, from `"1"`. UniAria writes `position: relative` inline, which yields to yours. |
-| input                         | `input type="radio"` | Radio's, `aria-label`; the inline styles that lay it invisibly over its star or its half        | An item part inside its star. Its key is its value: `"3"`, or `"2.5"` and `"3"`.                                    |
-| clear                         | `button`             | Button's; `aria-label` (`clearLabel`), `tabindex="-1"`, `hidden` when there is nothing to clear | Optional, as DatePicker's.                                                                                          |
-| description, error, errorText | any                  | Field's                                                                                         | Optional.                                                                                                           |
+| Part                          | Element              | Attributes UniAria owns                                                                         | Notes                                                                                                                                                                                            |
+| ----------------------------- | -------------------- | ----------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| root                          | any; usually `div`   | RadioGroup's; `role="img"` and its name when [read-only](#read-only)                            | Around the others.                                                                                                                                                                               |
+| label                         | `span` by default    | Field's                                                                                         |                                                                                                                                                                                                  |
+| star                          | any; usually `span`  | `--rating-fill`, state attributes                                                               | An item part. Its key is its number, from `"1"`. UniAria writes `position: relative` and `isolation: isolate` inline, which yield to yours. One above `maxValue` is hidden, and so is its radio. |
+| input                         | `input type="radio"` | Radio's, `aria-label`; the inline styles that lay it invisibly over its star or its half        | An item part inside its star. Its key is its value: `"3"`, or `"2.5"` and `"3"`.                                                                                                                 |
+| clear                         | `button`             | Button's; `aria-label` (`clearLabel`), `tabindex="-1"`, `hidden` when there is nothing to clear | Optional, as DatePicker's.                                                                                                                                                                       |
+| description, error, errorText | any                  | Field's                                                                                         | Optional.                                                                                                                                                                                        |
 
 `ratingValues(star, step)` gives the keys of a star's inputs: `ratingValues(3, 0.5)`
 is `[2.5, 3]`.
@@ -106,6 +106,9 @@ the docs show it.
   [read-only](#read-only) rating shows 4.2.
 - **A Form keeps the value it was given:** its `values` say 4.2 until the person picks a
   star, as with Slider. Round it before you pass it if your submit handler minds.
+- **A star `checked` in the markup** of `<uni-rating>` is the default, as in RadioGroup: for
+  a reset and for a Form too, without a change. `default-value` wins. A star that somebody
+  picked before the page's scripts ran is a change.
 - **Halfway** goes up: 3.5 with whole stars is 4. A value above `maxValue` is
   `maxValue`. A positive one below the first radio is the first, and 0 or less is not
   rated.
@@ -116,7 +119,10 @@ the docs show it.
 - **Backspace and Delete** on a star do the same, when the `clear` part is there.
 - **Pressing the chosen star again** changes nothing.
 - **A screen reader hears "No rating",** announced by the component. By itself NVDA
-  says only "not checked", and VoiceOver repeats the star's name (run 1).
+  says only "not checked", and VoiceOver repeats the star's name (run 1). Also when the
+  owner takes the change later: the request lasts until the value next changes.
+- **Tab then leaves** from the star in focus: while nothing is rated, only that star has
+  the tab stop.
 - A cleared required rating is invalid, as an empty RadioGroup.
 
 ### Read-only
@@ -127,6 +133,8 @@ stars".
 - It takes no focus and has no keys. It submits nothing.
 - The name is the label and the text. The inputs are hidden and disabled if you
   render them. You can leave them out.
+- An `aria-label` of the page on the root is replaced, and comes back when the rating can
+  be changed again. The docs name a rating with its label.
 - With radios, VoiceOver stops seven times on the way through it. With an image, once
   (run 1).
 - **A disabled rating** is different: it keeps its radios, disabled, as RadioGroup.
@@ -139,6 +147,8 @@ The stars fill up to the one under the mouse.
   component as the mouse moves. Reading nothing renders nothing.
 - **`--rating-fill`** and the state attributes follow the preview, so CSS needs no
   state.
+- **From one star to the next** it changes once, with no end in between. A tap elsewhere
+  ends it.
 - **No preview** for a touch, for the keyboard, or while disabled or read-only.
 
 ## Public state
@@ -201,13 +211,15 @@ named with `aria-label` and the label's id.
   `aria-label="Average 4.2 out of 5 stars"` on the root.
 - **Idle cost:** none.
 - **Agent bridge:** kind `rating`. State: `value`, `max`. Actions: `setValue`, and
-  `clear` with the `clear` part. None when read-only.
+  `clear` with the `clear` part. None when read-only. `setValue` takes a number, also as
+  text, or `null`. For a value that no star has it fails, and says which ones there are.
 - **Default styles:** stars drawn in CSS and cut at `--rating-fill`. In forced colors
   a lit star and an empty one differ by their fill and their border.
 
 ## Deviations from the WAI-ARIA pattern
 
-- **Backspace and Delete** empty the group. The pattern has no key for that.
+- **Backspace and Delete** empty the group. The pattern has no key for that. The clear
+  button stands among the radios, and Tab skips it.
 - **A read-only rating is an image,** not a radio group.
 
 ## Changes outside this spec

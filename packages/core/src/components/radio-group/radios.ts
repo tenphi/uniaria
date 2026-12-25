@@ -2,15 +2,15 @@
  * What RadioGroup and Rating share: native radios with one name inside a
  * `role="radiogroup"` root (RadioGroup and Rating specs). The name, the arrow
  * keys, which UniAria handles so every browser wraps, Tab out of the group,
- * a change the consumer refused, and the form's reset. Which radio is
- * selected stays with the component.
+ * a change the consumer refused, the form's reset, and the value, which a
+ * radio checked in the markup may give.
  */
 
 import { arrowDirection } from '../../collections';
 import { changeOf, isRtl, partEffect, partElement } from '../../dom';
 import type { DomHandlers, InteractionContext } from '../../dom';
 import { onFormReset } from '../../dom/form-reset';
-import type { ChangeOptions } from '../../runtime';
+import type { Bindable, ChangeOptions } from '../../runtime';
 
 export interface RadiosOptions {
   /** `name` and `form` as Field gives them. */
@@ -25,6 +25,77 @@ export interface RadiosOptions {
    * attributes. Runs in a batch.
    */
   readonly onReset: (event: Event) => void;
+}
+
+/**
+ * A group's value. Until the first change, an uncontrolled group with no
+ * default takes the value of the radio that its markup checked (`adopt()`),
+ * which is its default then: for the form's reset and for UniAria's Form.
+ */
+export function createRadioValue<Value>(
+  ctx: InteractionContext,
+  source: Bindable<Value | null>,
+  /** Whether a UniAria Form holds the value. */
+  isBound: () => boolean,
+) {
+  const adopted = ctx.state<Value | null>(null);
+  let isPristine = true;
+  let initial: Value | null | undefined;
+  const get = (): Value | null => {
+    const current = source.get();
+    return isPristine && !source.isControlled() && current === null
+      ? adopted.get()
+      : current;
+  };
+  return {
+    get,
+    /**
+     * The adopted radio is forgotten only once a change takes: a cancelled
+     * or refused one keeps it. Batched, so the flush reads the outcome.
+     */
+    set: (next: Value | null, change?: ChangeOptions) =>
+      ctx.batch(() => {
+        const wasPristine = isPristine;
+        isPristine = false;
+        const isTaken = source.set(next, change);
+        if (!isTaken) isPristine = wasPristine;
+        return isTaken;
+      }),
+    /** Takes the value of a radio that its markup checked. */
+    adopt: (item: Value) => {
+      if (!isPristine || adopted.get() !== null) return;
+      // In a form, the form decides whether it makes the default: its own
+      // defaults come first (Field's `markupDefault`).
+      if (!isBound() && (source.isControlled() || source.get() !== null)) {
+        return;
+      }
+      adopted.set(item);
+      initial = item;
+    },
+    /** What the markup gives a form as the default. */
+    markupDefault: () => adopted.get() ?? undefined,
+    /** For an effect: a controlled value without a default resets to this. */
+    remember: () => {
+      initial ??= get();
+    },
+    /**
+     * Form reset goes back to the default, as TextField's does: an
+     * uncontrolled group follows its default again, even one set after mount,
+     * and without one the radio it adopted; a controlled one asks for it, or
+     * without one for the value it mounted with.
+     */
+    reset: (event: Event) => {
+      if (initial === undefined) return;
+      // Before the report, so its listeners read the adopted radio.
+      if (!source.isControlled()) isPristine = true;
+      source.reset({
+        change: changeOf('reset', event),
+        fallback: initial,
+        readDefault: (raw) =>
+          raw === null && !source.isControlled() ? adopted.get() : raw,
+      });
+    },
+  };
 }
 
 /** The radios on a component's `root` part as one native group. */

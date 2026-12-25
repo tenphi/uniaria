@@ -3,7 +3,10 @@
  * picked before the element started, and what one that goes away leaves behind.
  */
 
-import { afterEach, describe, expect, it } from 'vitest';
+import { createAgent } from '@uniaria/core/agent';
+import { createHistory } from '@uniaria/core/history';
+import { rating } from '@uniaria/core/rating';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import './form';
 import type { UniFormElement } from './form';
@@ -106,11 +109,277 @@ describe('in a browser that gives a pressed radio no focus', () => {
     await wait();
     const input = radios()[1]!;
     // As Safari does: nothing moves focus before the button is up.
-    input.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
+    for (const type of ['mousedown', 'mouseup']) {
+      input.dispatchEvent(new MouseEvent(type, { bubbles: true }));
+    }
     input.click();
     expect(document.activeElement).toBe(input);
     expect(checked()).toEqual(['2']);
     expect(hostOf().instance.getState().value).toBe(2);
+  });
+});
+
+describe('a mouse', () => {
+  const fire = (target: Element, type: string, init: MouseEventInit = {}) =>
+    target.dispatchEvent(
+      new MouseEvent(type, { bubbles: true, cancelable: true, ...init }),
+    );
+
+  it('released over a star it was not pressed on moves no focus', async () => {
+    document.body.innerHTML = `<input id="review">${markup('default-value="4"')}`;
+    await wait();
+    const review = document.querySelector<HTMLInputElement>('#review')!;
+    review.focus();
+    const [first, second, third] = radios();
+    // Text being selected, let go over a star.
+    fire(review, 'mousedown');
+    fire(third!, 'mouseup');
+    expect(document.activeElement).toBe(review);
+    // From one star to another.
+    fire(first!, 'mousedown');
+    fire(second!, 'mouseup');
+    expect(document.activeElement).toBe(review);
+    // Let go outside, then text again.
+    fire(first!, 'mousedown');
+    fire(document.body, 'mouseup');
+    fire(review, 'mousedown');
+    fire(first!, 'mouseup');
+    expect(document.activeElement).toBe(review);
+    // The page keeps the press from moving focus.
+    hostOf().addEventListener('mousedown', (event) => event.preventDefault());
+    fire(first!, 'mousedown');
+    fire(first!, 'mouseup');
+    expect(document.activeElement).toBe(review);
+  });
+
+  it('reaches what lies over the stars', async () => {
+    // A sticky header, which comes first in the page.
+    document.body.innerHTML = `<style>[data-element="Star"] {
+        display: inline-block; width: 40px; height: 40px }</style><div id="bar"
+      style="position: fixed; inset: 0; z-index: 1"></div>${markup()}`;
+    await wait();
+    const { left, top, width, height } = radios()[0]!.getBoundingClientRect();
+    expect(document.elementFromPoint(left + width / 2, top + height / 2)).toBe(
+      document.querySelector('#bar'),
+    );
+  });
+
+  const point = (
+    target: Element,
+    type: string,
+    pointerType: string,
+    relatedTarget: Element | null = null,
+  ) =>
+    target.dispatchEvent(
+      new PointerEvent(type, {
+        bubbles: type === 'pointerover',
+        pointerType,
+        relatedTarget,
+      }),
+    );
+  const preview = () => hostOf().instance.getState().previewValue;
+
+  it('that rests on a star previews nothing after a tap elsewhere', async () => {
+    document.body.innerHTML = `${markup()}<button id="other">Other</button>`;
+    await wait();
+    point(radios()[2]!, 'pointerenter', 'mouse');
+    await wait();
+    expect(preview()).toBe(3);
+    point(document.querySelector('#other')!, 'pointerover', 'mouse');
+    expect(preview()).toBe(3);
+    point(document.querySelector('#other')!, 'pointerover', 'touch');
+    expect(preview()).toBeNull();
+  });
+
+  it('that goes to a disabled radio, or out, ends the preview', async () => {
+    document.body.innerHTML = markup();
+    await wait();
+    const [first, second] = radios();
+    point(first!, 'pointerenter', 'mouse');
+    point(first!, 'pointerleave', 'mouse', second);
+    expect(preview()).toBe(1);
+    point(second!, 'pointerenter', 'mouse');
+    expect(preview()).toBe(2);
+    point(second!, 'pointerleave', 'mouse', document.body);
+    expect(preview()).toBeNull();
+  });
+});
+
+describe('the tab stop', () => {
+  const stops = () =>
+    radios()
+      .filter((radio) => radio.tabIndex === 0)
+      .map((radio) => radio.dataset.key);
+
+  it('is only the star in focus while nothing is rated', async () => {
+    document.body.innerHTML = markup('default-value="3"');
+    await wait();
+    expect(stops()).toEqual(['3']);
+    radios()[2]!.focus();
+    radios()[2]!.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Backspace', bubbles: true }),
+    );
+    await wait();
+    expect(checked()).toEqual([]);
+    expect(stops()).toEqual(['3']);
+    radios()[2]!.blur();
+    await wait();
+    expect(stops()).toEqual(['1', '2', '3', '4', '5']);
+  });
+});
+
+describe('an agent', () => {
+  const act = async (value: unknown) => {
+    const result = await createAgent().act({
+      steps: [{ ref: 'Quality', action: 'setValue', args: [value] }],
+    });
+    return JSON.stringify(result);
+  };
+
+  it('sets a number, also as text, and hears what is none', async () => {
+    document.body.innerHTML = markup();
+    await wait();
+    await act('4');
+    expect(checked()).toEqual(['4']);
+    for (const given of [7, 2.5, '', 'four', 0]) {
+      expect(await act(given)).toContain('from 1 to 5 in steps of 1');
+      expect(checked()).toEqual(['4']);
+    }
+  });
+
+  it('can undo a first rating without a clear button', async () => {
+    document.body.innerHTML = markup().replace(/<button.*button>/, '');
+    await wait();
+    const agent = createAgent();
+    const history = createHistory(agent);
+    await agent.act({
+      steps: [{ ref: 'Quality', action: 'setValue', args: [4] }],
+    });
+    expect(checked()).toEqual(['4']);
+    expect(await history.seek(0)).toEqual([]);
+    expect(checked()).toEqual([]);
+    history.destroy();
+  });
+});
+
+describe('a star that is none', () => {
+  it('is hidden, and so is its radio', async () => {
+    document.body.innerHTML = markup('max-value="3"');
+    await wait();
+    const isShown = (element: Element) => !element.hasAttribute('hidden');
+    const shown = () => [
+      [...document.querySelectorAll('[data-element="Star"]')].filter(isShown)
+        .length,
+      radios().filter(isShown).length,
+    ];
+    expect(shown()).toEqual([3, 3]);
+    expect(radios()[4]!.type).toBe('radio');
+    expect(radios()[4]!.disabled).toBe(true);
+    hostOf().maxValue = 5;
+    await wait();
+    expect(shown()).toEqual([5, 5]);
+    expect(radios()[4]!.disabled).toBe(false);
+  });
+});
+
+describe('a star checked in the markup', () => {
+  const marked = (key: number, attributes = '') =>
+    markup(attributes).replace(
+      `data-key="${key}" type="radio"`,
+      `data-key="${key}" type="radio" checked`,
+    );
+
+  it('is the default, for a reset too, and is not reported', async () => {
+    const events: unknown[] = [];
+    document.body.addEventListener('valuechange', (event) => {
+      events.push((event as CustomEvent).detail);
+    });
+    document.body.innerHTML = `<form>${marked(3)}</form>`;
+    await wait();
+    expect(checked()).toEqual(['3']);
+    expect(hostOf().instance.getState().value).toBe(3);
+    expect(events).toEqual([]);
+    radios()[4]!.click();
+    expect(checked()).toEqual(['5']);
+    document.querySelector('form')!.reset();
+    await wait();
+    expect(checked()).toEqual(['3']);
+    expect(events).toEqual([5, 3]);
+  });
+
+  it('gives way to default-value', async () => {
+    document.body.innerHTML = marked(3, 'default-value="2"');
+    await wait();
+    expect(checked()).toEqual(['2']);
+  });
+
+  it('is a default of a Form', async () => {
+    document.body.innerHTML = `<uni-form><form data-uni="form">${marked(3)}</form></uni-form>`;
+    await wait();
+    expect(checked()).toEqual(['3']);
+    const form = document.querySelector<UniFormElement>('uni-form')!;
+    expect(form.instance.getState().values.quality).toBe(3);
+    expect(form.instance.getState().isDirty).toBe(false);
+  });
+
+  it('stays the default where somebody picked another one before', async () => {
+    const template = document.createElement('template');
+    template.innerHTML = `<form>${marked(3)}</form>`;
+    template.content.querySelectorAll('input')[1]!.checked = true;
+    document.body.append(template.content);
+    await wait();
+    expect(checked()).toEqual(['2']);
+    document.querySelector('form')!.reset();
+    await wait();
+    expect(checked()).toEqual(['3']);
+  });
+});
+
+describe('a name of the page', () => {
+  it('is on the root again after read-only', async () => {
+    document.body.innerHTML = markup('default-value="4"').replace(
+      'data-uni="rating"',
+      'data-uni="rating" aria-label="Quality of the food"',
+    );
+    await wait();
+    const root = document.querySelector('[data-uni="rating"]')!;
+    for (let times = 0; times < 2; times++) {
+      hostOf().isReadOnly = true;
+      await wait();
+      expect(root.getAttribute('aria-label')).toBe('4 out of 5 stars');
+      hostOf().isReadOnly = false;
+      await wait();
+      expect(root.getAttribute('aria-label')).toBe('Quality of the food');
+    }
+  });
+
+  it('is not the one an average has for a page without scripts', async () => {
+    document.body.innerHTML = markup('default-value="4" readonly').replace(
+      'data-uni="rating"',
+      'data-uni="rating" aria-label="4 out of 5 stars"',
+    );
+    await wait();
+    hostOf().isReadOnly = false;
+    await wait();
+    expect(
+      document.querySelector('[data-uni="rating"]')!.hasAttribute('aria-label'),
+    ).toBe(false);
+  });
+});
+
+describe('mounting', () => {
+  it('writes each radio a few times, however many there are', async () => {
+    const connect = vi.spyOn(rating, 'connectItem');
+    document.body.innerHTML = markup(
+      'step="0.5"',
+      stars((star) => [star - 0.5, star]),
+    );
+    await wait();
+    const calls = connect.mock.calls.length;
+    connect.mockRestore();
+    // 10 radios and 5 stars.
+    expect(calls).toBeGreaterThan(0);
+    expect(calls).toBeLessThanOrEqual(15 * 5);
   });
 });
 

@@ -345,7 +345,15 @@ export async function radioGroup(context: PatternContext): Promise<void> {
   const group = findWidget(context, ['radiogroup']);
   if (!group) return missing(context, 'radiogroup', 'radio group');
   requireName(context, group, 'radio group');
-  checkOwned(context, group, ['radio'], 'radio group');
+  // A button beside the radios that Tab skips, as a rating's to clear it: the
+  // keyboard has its own way.
+  checkOwned(
+    context,
+    group,
+    ['radio'],
+    'radio group',
+    (el) => roleOf(el) === 'button' && el.getAttribute('tabindex') === '-1',
+  );
   const radios = withRole(group, ['radio']);
   if (!radios.length) {
     context.problem(

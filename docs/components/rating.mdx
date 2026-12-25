@@ -146,6 +146,9 @@ const rating = useRating({
 
 A star's key is its number, from `"1"`. A radio's key is its value.
 
+In a custom element, `checked` on a radio gives the default, as in a
+[RadioGroup](./radio-group.mdx). `default-value` wins over it.
+
 ### Half stars
 
 Set `step` to `0.5` and give each star two radios. `ratingValues(3, 0.5)` gives
@@ -184,6 +187,9 @@ leave its radios out:
 </uni-rating>
 ```
 
+Name a rating with its `label` part or `labelledBy`: read-only replaces an
+`aria-label` on the root, until the rating can be changed again.
+
 To let a person change an average, leave `isReadOnly` out: 4.2 then counts as the
 nearest star, 4, until they pick one. Halfway goes up.
 
@@ -213,16 +219,16 @@ useRating({
 
 ## Anatomy
 
-| Part          | Element              | Notes                                                                                                   |
-| ------------- | -------------------- | ------------------------------------------------------------------------------------------------------- |
-| `root`        | any; usually `div`   | The group, around the others. An image while read-only.                                                 |
-| `label`       | `span` by default    | As [Field](./field.mdx)'s.                                                                              |
-| `star`        | any; usually `span`  | One per star: `getItemProps('star', '3')`, or `data-key="3"` on the element. Gets `position: relative`. |
-| `input`       | `input type="radio"` | Inside its star, one or two: `getItemProps('input', '2.5')`. UniAria lays it invisibly over the star.   |
-| `clear`       | `button`             | Optional. Takes the rating back.                                                                        |
-| `description` | any                  | As Field's.                                                                                             |
-| `error`       | any                  | As Field's error: hidden until `isInvalid`.                                                             |
-| `errorText`   | any, inside `error`  | Optional. In a [Form](./form.mdx), UniAria writes the first error's text here.                          |
+| Part          | Element              | Notes                                                                                                                                                                                    |
+| ------------- | -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `root`        | any; usually `div`   | The group, around the others. An image while read-only.                                                                                                                                  |
+| `label`       | `span` by default    | As [Field](./field.mdx)'s.                                                                                                                                                               |
+| `star`        | any; usually `span`  | One per star: `getItemProps('star', '3')`, or `data-key="3"` on the element. Render as many as `maxValue`: one above it is `hidden`. Gets `position: relative` and `isolation: isolate`. |
+| `input`       | `input type="radio"` | Inside its star, one or two: `getItemProps('input', '2.5')`. UniAria lays it invisibly over the star.                                                                                    |
+| `clear`       | `button`             | Optional. Takes the rating back.                                                                                                                                                         |
+| `description` | any                  | As Field's.                                                                                                                                                                              |
+| `error`       | any                  | As Field's error: hidden until `isInvalid`.                                                                                                                                              |
+| `errorText`   | any, inside `error`  | Optional. In a [Form](./form.mdx), UniAria writes the first error's text here.                                                                                                           |
 
 A part keeps an `id` you give it, and everything that refers to the part
 follows it (see [Ids](../guide/accessibility.md#ids)).
@@ -300,8 +306,12 @@ Cut a lit star at `--rating-fill`, and CSS draws wholes, halves, averages and th
 preview:
 
 ```css
+/* The box around the stars, without the gaps that line breaks make. */
+[data-uni='rating'] > div {
+  display: flex;
+  align-items: center;
+}
 [data-uni='rating'] [data-element='Star'] {
-  display: inline-block;
   inline-size: 32px;
   block-size: 32px;
 }
@@ -315,30 +325,45 @@ preview:
   color: transparent;
   background: linear-gradient(
       to right,
-      goldenrod calc(var(--rating-fill) * 100%),
+      goldenrod calc(var(--rating-fill, 0) * 100%),
       lightgray 0
     )
     text;
 }
+[data-uni='rating'] [data-element='Star']:dir(rtl)::before {
+  background-image: linear-gradient(
+    to left,
+    goldenrod calc(var(--rating-fill, 0) * 100%),
+    lightgray 0
+  );
+}
 ```
 
-Leave no gap between the stars, or the preview drops in it.
+Leave no gap between the stars, or the preview drops in it. In HTML, a line break
+between two of them is a gap, which `display: flex` on the box around them takes out.
 
 That gradient isn't drawn in forced colors: give the stars
 `forced-color-adjust: none` there, and system colors.
 
 UniAria lays each radio over its star, in the server's HTML too, and an inline
 style of yours wins: in React, add it with
-[`mergeProps`](../api/react.md#mergeprops). A custom element has only your markup until it is defined.
-The default styles cover that; with your own CSS, add:
+[`mergeProps`](../api/react.md#mergeprops). In a custom element that goes for
+`inset-inline-start`, `top`, `width` and `height`.
+
+A custom element has only your markup until it is defined, so an average shows unlit
+stars until then, unless you write `--rating-fill` on them yourself. The default
+styles lay the radios over the stars; with your own CSS, add:
 
 ```css
 [data-uni='rating'] [data-element='Star'] {
   position: relative;
+  /* Keeps the radios under what lies over the page, such as a sticky header. */
+  isolation: isolate;
 }
 [data-uni='rating'] [data-element='Input'] {
   position: absolute;
   inset: 0;
+  z-index: 1;
   box-sizing: border-box;
   width: 100%;
   height: 100%;

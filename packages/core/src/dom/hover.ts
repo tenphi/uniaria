@@ -191,13 +191,15 @@ export function createItemHover(
 ): ItemHover {
   const hovered = ctx.state<string | null>(null);
   const isDisabled = (key: string) => options.isDisabled?.(key) ?? false;
+  const elementOf = (key: string) =>
+    options.element
+      ? options.element(key)
+      : (ctx.itemElement(options.part, key) as HTMLElement | null);
   const leave = (key: string) => {
     if (hovered.get() === key) hovered.set(null);
   };
   const canHover = (key: string, event: PointerEvent) => {
-    const element = options.element
-      ? options.element(key)
-      : (ctx.itemElement(options.part, key) as HTMLElement | null);
+    const element = elementOf(key);
     if (!element || isDisabled(key) || !isHoverPointer(event, element)) {
       return false;
     }
@@ -205,6 +207,27 @@ export function createItemHover(
       (press) => (press.activeKey() ?? key) === key,
     );
   };
+
+  // A mouse that rests on an item gets no pointerleave from a tap elsewhere
+  // (a laptop with both). Only a touch: a mouse that goes on tells by itself.
+  let stopTracking: (() => void) | undefined;
+  const track = (key: string | null) => {
+    stopTracking?.();
+    stopTracking = undefined;
+    const element = key === null ? null : elementOf(key);
+    if (!element) return;
+    const document = element.ownerDocument;
+    const onPointerOver = (over: PointerEvent) => {
+      if (over.pointerType !== 'touch') return;
+      if (element.contains(over.target as Node | null)) return;
+      ctx.batch(() => hovered.set(null));
+    };
+    document.addEventListener('pointerover', onPointerOver, true);
+    stopTracking = () =>
+      document.removeEventListener('pointerover', onPointerOver, true);
+  };
+  ctx.watch(hovered.get, track);
+  ctx.effect(() => () => stopTracking?.());
 
   followItems(ctx, hovered.get);
   ctx.watch(

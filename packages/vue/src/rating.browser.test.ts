@@ -4,10 +4,17 @@
  */
 
 import { expect, it, vi } from 'vitest';
-import { createSSRApp, defineComponent, h, mergeProps } from 'vue';
+import {
+  createApp,
+  createSSRApp,
+  defineComponent,
+  h,
+  mergeProps,
+  nextTick,
+} from 'vue';
 import { renderToString } from 'vue/server-renderer';
 
-import { useRating } from './rating';
+import { useRating, useRatingState } from './rating';
 
 const Stars = defineComponent(() => {
   const rating = useRating({ defaultValue: 2.5, step: 0.5 });
@@ -63,4 +70,50 @@ it('has the stars lit and the radios over them in the server HTML', async () => 
   app.unmount();
   container.remove();
   vi.restoreAllMocks();
+});
+
+it('goes from one star to the next with one render of what reads it', async () => {
+  const seen: (number | null)[] = [];
+  const app = createApp(
+    defineComponent(() => {
+      const rating = useRating();
+      const preview = useRatingState(rating, (state) => state.previewValue);
+      const Word = defineComponent(() => () => {
+        seen.push(preview.value);
+        return h('p', String(preview.value));
+      });
+      return () =>
+        h('div', rating.parts.root, [
+          ...[1, 2, 3, 4].map((star) =>
+            h('span', rating.getItemProps('star', String(star)), [
+              h('input', rating.getItemProps('input', String(star))),
+            ]),
+          ),
+          h(Word),
+        ]);
+    }),
+  );
+  const container = document.createElement('div');
+  document.body.append(container);
+  app.mount(container);
+  const [, , third, fourth] = container.querySelectorAll('input');
+  const go = async (
+    target: Element,
+    type: string,
+    relatedTarget: Element | null,
+  ) => {
+    target.dispatchEvent(
+      new PointerEvent(type, { pointerType: 'mouse', relatedTarget }),
+    );
+    await nextTick();
+  };
+  await go(third!, 'pointerenter', null);
+  seen.length = 0;
+  await go(third!, 'pointerleave', fourth!);
+  await go(fourth!, 'pointerenter', third!);
+  expect(seen).toEqual([4]);
+  await go(fourth!, 'pointerleave', container);
+  expect(seen).toEqual([4, null]);
+  app.unmount();
+  container.remove();
 });

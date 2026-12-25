@@ -17,7 +17,7 @@ const starShape = {
 
 /**
  * Rating: stars of 24 pixels, each in a cell as large as a control, so the
- * preview never drops between two. A star is a line, and over it the same star
+ * preview never drops between two, where no space stands between them. A star is a line, and over it the same star
  * filled up to `--rating-fill`: what is lit is told by more than its color.
  * The cells sit in the line of the box around them, since a wrapper of the
  * stars is the consumer's.
@@ -28,6 +28,8 @@ export const ratingStyles = {
 
   Star: {
     position: 'relative',
+    // The radios lie over the star, and under what lies over the page.
+    isolation: 'isolate',
     display: 'inline-grid',
     placeItems: 'center',
     placeContent: 'center',
