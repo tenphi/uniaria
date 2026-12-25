@@ -264,6 +264,10 @@ change.
   flush and calls back with the new and the previous value. The instance
   subscribes its watchers before any adapter subscribes, so they settle
   state, in a batch, before the binder and selectors read it.
+- `ctx.watchItems(read, keys?)` is a watcher that has items written again. A
+  plain watcher forgets what changed while the instance was stopped, since its
+  callback reports changes. This one catches up as the instance starts again:
+  its items still show the old state.
 - `ctx.effect(fn)` runs `fn` on `start()` and its cleanup on `stop()`.
 - `ctx.afterFlush(fn)` runs `fn` once the flush under way has called every
   listener, the binder included (at once when none is). Element effects
@@ -657,7 +661,8 @@ in directly, never through another host.
   them by `data-element` and the consumer's `data-key`.
 - **Only changed rows are rewritten.** After a flush the binder rewrites
   only the keys the instance reports invalidated: those a definition names in
-  `ctx.invalidateItems(keys)`, and a key whose element attaches or detaches.
+  `ctx.watchItems(read, keys)` or `ctx.invalidateItems(keys)`, and a key whose
+  element attaches or detaches.
   A change of props invalidates every item. Moving the highlight through a
   long list rewrites two rows.
 - **Item ids** are made from the component's id, the part and the key

@@ -52,12 +52,10 @@ export function createItemNames(
     part: list,
     texts: () => [...spoken().values()].map(({ label }) => label),
   });
-  ctx.watch(
-    () =>
-      [...spoken().values()]
-        .map(({ label }) => descriptions.id(label) ?? '')
-        .join(' '),
-    () => ctx.invalidateItems(),
+  ctx.watchItems(() =>
+    [...spoken().values()]
+      .map(({ label }) => descriptions.id(label) ?? '')
+      .join(' '),
   );
 
   const isRendered = (part: string, key: string) =>

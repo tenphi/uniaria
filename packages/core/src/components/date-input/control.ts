@@ -790,6 +790,7 @@ export function setupSegments(
   };
 
   const onLeft = createLeave(ctx);
+  const adopted = new WeakSet<Element>();
   ctx.itemEffect('segment', (key, raw) => {
     const element = raw as HTMLInputElement;
     const index = indexOf(key);
@@ -799,10 +800,18 @@ export function setupSegments(
     // Focus and digits from before the page's script ran: in the order the
     // server wrote, else in the page's.
     if (holdsFocus(element)) focusedPlace.set(index);
+    // Or gone without a `focusout`, as its field left the page (WebKit,
+    // Firefox).
+    else if (focusedPlace.get() === index) focusedPlace.set(null);
     if (!element.hasAttribute('data-type')) {
       inherited.set(localeOf(element) ?? 'en-US');
     }
-    if (element.value !== element.defaultValue) adopt(index);
+    // Once: later the text there is the field's own, and may be an old one,
+    // when the date was set while the field was out of the page.
+    if (!adopted.has(element)) {
+      adopted.add(element);
+      if (element.value !== element.defaultValue) adopt(index);
+    }
     // React's own `beforeinput` isn't the browser's. Leaving is heard here
     // too, before the box hears that focus left it: a form then checks the
     // date as it is at the end.
@@ -983,7 +992,7 @@ export function setupSegments(
     focusedPlace.get,
     focusWithin.isFocusVisible,
   ] as (() => unknown)[]) {
-    ctx.watch(read, () => ctx.invalidateItems());
+    ctx.watchItems(read);
   }
 
   if (isDevelopmentMode) {

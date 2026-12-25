@@ -531,8 +531,8 @@ export const calendar = defineBehavior({
       const place =
         asked ?? (roving.focusedKey() === null ? null : roving.tabStop());
       if (place !== null) focusPlace(place);
-      ctx.invalidateItems();
     });
+    ctx.watchItems(layout);
     // A value set from outside takes the tab stop, unless focus is on a day.
     ctx.watch(values, (dates) => {
       // It replaces a range half picked too, unless it is the one asked for
@@ -880,11 +880,12 @@ export const calendar = defineBehavior({
       today,
       isDisabled,
       isReadOnly,
+      field.isInvalid,
       hasHeading.get,
       headed.get,
       named.get,
     ] as (() => unknown)[]) {
-      ctx.watch(read, () => ctx.invalidateItems());
+      ctx.watchItems(read);
     }
     const marks = ctx.memo(
       () => {
@@ -936,13 +937,13 @@ export const calendar = defineBehavior({
       () => [marks(), layout()] as const,
       (...both) => both,
     );
+    ctx.watchItems(marked, ([now], [before]) =>
+      now.flatMap((mark, index) =>
+        // A selected day may be its grid's only one now, or no more.
+        mark === before[index] && !(mark & SELECTED) ? [] : [String(index)],
+      ),
+    );
     ctx.watch(marked, ([now, shown], [before, shownBefore]) => {
-      ctx.invalidateItems(
-        now.flatMap((mark, index) =>
-          // A selected day may be its grid's only one now, or no more.
-          mark === before[index] && !(mark & SELECTED) ? [] : [String(index)],
-        ),
-      );
       // Another month in the same places picks nothing.
       const key = roving.focusedKey();
       const index = key === null ? -1 : indexOf(key);
@@ -965,10 +966,9 @@ export const calendar = defineBehavior({
       const inGrid = marks().slice(start, start + MONTH_PLACES);
       return inGrid.filter((mark) => mark & SELECTED).length === 1;
     };
-    ctx.watch(focusWithin.isFocusVisible, () => {
-      const key = roving.focusedKey();
-      if (key !== null) ctx.invalidateItems([key]);
-    });
+    followItems(ctx, () =>
+      focusWithin.isFocusVisible() ? roving.focusedKey() : null,
+    );
 
     return {
       field: labelling,

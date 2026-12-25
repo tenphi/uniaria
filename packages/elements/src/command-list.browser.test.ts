@@ -209,6 +209,37 @@ it('takes a page added to the markup later, and starts on the page its attribute
     .toMatchObject({ page: 'theme', pageName: 'Theme' });
 });
 
+it('shows the page that opened while it was out of the page', async () => {
+  const { host, input, shown } = await paged(
+    command('theme', 'Theme') + page('theme', command('dark', 'Dark')),
+  );
+  input.focus();
+  await keyboard.press('t');
+  expect(input.value).toBe('t');
+  const parent = host.parentElement!;
+  host.remove();
+  host.openPage('theme');
+  parent.append(host);
+  await settle();
+  expect(shown()).toEqual(['dark']);
+  expect(input.value).toBe('');
+
+  // What was typed on the page above waits there.
+  host.remove();
+  host.back();
+  parent.append(host);
+  await settle();
+  expect(shown()).toEqual(['theme']);
+  expect(input.value).toBe('t');
+
+  // And with nothing opened meanwhile, the text stays.
+  host.remove();
+  parent.append(host);
+  await settle();
+  expect(shown()).toEqual(['theme']);
+  expect(input.value).toBe('t');
+});
+
 it('gives a screen reader its full second from when a page shows, however long writing it takes', async () => {
   const { host, input } = await paged(
     command('theme', 'Theme') + page('theme', command('dark', 'Dark')),

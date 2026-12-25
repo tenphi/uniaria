@@ -109,6 +109,10 @@ export interface ReorderContext extends InteractionContext {
     effect: (key: string, element: unknown) => void | (() => void),
   ): void;
   invalidateItems(keys?: Iterable<string>): void;
+  watchItems<T>(
+    read: () => T,
+    keys?: (value: T, previous: T) => Iterable<string>,
+  ): void;
 }
 
 /** How the items run: a column, a row, or rows that wrap like a grid. */
@@ -397,17 +401,12 @@ export function createReorder(
   const grabKeys = () => options.grabKeys?.() ?? ['Enter', ' '];
 
   // Items whose moving or dragging state changed are written again.
-  ctx.watch(
+  ctx.watchItems(
     () => draft.get(),
-    (next, previous) => {
-      if (
-        next?.keys === previous?.keys &&
-        next?.isPointer === previous?.isPointer
-      ) {
-        return;
-      }
-      ctx.invalidateItems([...(next?.keys ?? []), ...(previous?.keys ?? [])]);
-    },
+    (next, previous) =>
+      next?.keys === previous?.keys && next?.isPointer === previous?.isPointer
+        ? []
+        : [...(next?.keys ?? []), ...(previous?.keys ?? [])],
   );
 
   // Items added or removed while one moves: a block that moved stays after

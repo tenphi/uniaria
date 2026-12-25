@@ -83,7 +83,7 @@ import type {
   DomKeyedPartProps,
   DomPartProps,
 } from './types';
-import { mergeHandlers } from './types';
+import { followItems, mergeHandlers } from './types';
 
 /** What a transfer needs of `setup()`'s context. */
 export type TransferContext = ReorderContext;
@@ -354,24 +354,15 @@ export function createTransfer(
   };
 
   // Items whose moving or dragging state changed are written again.
-  ctx.watch(
+  ctx.watchItems(
     () => draft.get(),
-    (next, previous) => {
-      if (
-        next?.keys === previous?.keys &&
-        next?.isPointer === previous?.isPointer
-      ) {
-        return;
-      }
-      ctx.invalidateItems([...(next?.keys ?? []), ...(previous?.keys ?? [])]);
-    },
+    (next, previous) =>
+      next?.keys === previous?.keys && next?.isPointer === previous?.isPointer
+        ? []
+        : [...(next?.keys ?? []), ...(previous?.keys ?? [])],
   );
   // A list the item enters or leaves is written again.
-  ctx.watch(targetList, (next, previous) => {
-    ctx.invalidateItems(
-      [next, previous].filter((list) => list !== null) as string[],
-    );
-  });
+  followItems(ctx, targetList);
 
   // Lists that change while an item moves: a block that moved stays after
   // the same item, and the move ends, with the pointer drag moving it, if

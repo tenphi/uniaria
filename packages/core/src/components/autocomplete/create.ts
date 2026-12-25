@@ -105,9 +105,7 @@ export function createCreateOption(
     partElement(ctx, PART) !== null && options.isOffered();
 
   // Virtualized, each option says how many rows there are.
-  ctx.watch(isOffered, () => {
-    if (list.virtual.isOn()) ctx.invalidateItems();
-  });
+  ctx.watchItems(() => list.virtual.isOn() && isOffered());
 
   const isOn = ctx.state(false);
   const isHighlighted = () =>

@@ -126,7 +126,7 @@ export function cellRange(
 /**
  * The keys whose state differs between two ranges of one layout: the cells
  * that joined or left, and those whose edges moved. Pass them to
- * `ctx.invalidateItems()`, so a range growing by a row rewrites that row
+ * `ctx.watchItems()`, so a range growing by a row rewrites that row
  * and the old edge, not the grid.
  */
 export function cellRangeChanges(

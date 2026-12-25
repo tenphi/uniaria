@@ -61,7 +61,7 @@ import type {
   DomKeyedPartProps,
   InteractionContext,
 } from './types';
-import { partElement } from './types';
+import { followItems, partElement } from './types';
 
 /** A pointer that can press an option and slide across the others. */
 export type PreviewPointerType = 'mouse' | 'touch' | 'pen';
@@ -73,6 +73,10 @@ export interface PreviewContext extends InteractionContext {
     effect: (key: string, element: unknown) => void | (() => void),
   ): void;
   invalidateItems(keys?: Iterable<string>): void;
+  watchItems<T>(
+    read: () => T,
+    keys?: (value: T, previous: T) => Iterable<string>,
+  ): void;
 }
 
 export interface PreviewOptions {
@@ -445,11 +449,7 @@ export function createPreview(
     };
   });
 
-  ctx.watch(current, (next, previous) => {
-    ctx.invalidateItems(
-      [next, previous].filter((key): key is string => key !== null),
-    );
-  });
+  followItems(ctx, current);
 
   // Stopping mid-slide ends it and puts the page back.
   ctx.effect(() => () => {

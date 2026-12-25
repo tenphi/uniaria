@@ -82,6 +82,7 @@ import {
   indicatorStyle,
 } from '../../dom/indicator';
 import type { ActivationDirection } from '../../dom/indicator';
+import { followFocusedItem } from '../../dom/item-focus';
 import { isAnchorLink, openLink, opensElsewhere } from '../../dom/link';
 import { createFindable } from '../../dom/panel';
 import { createPlainItemPress } from '../../dom/press';
@@ -383,20 +384,19 @@ export const tabs = defineBehavior({
     // Each change a tab or panel shows names its keys (see the module notes).
     followItems(ctx, selectedKey);
     followItems(ctx, tabStop);
-    followItems(ctx, focusedKey.get);
-    ctx.watch(focusWithin.isFocusVisible, () => {
-      const key = focusedKey.get();
-      if (key !== null) ctx.invalidateItems([key]);
-    });
+    followFocusedItem(ctx, focusedKey, tabElement);
+    followItems(ctx, () =>
+      focusWithin.isFocusVisible() ? focusedKey.get() : null,
+    );
     // Every tab follows it, from a prop or a fieldset.
+    ctx.watchItems(isDisabled);
     ctx.watch(isDisabled, (isOn) => {
       if (isOn) indicatorHoverKey.set(null);
-      ctx.invalidateItems();
     });
     // Every panel's `hidden` follows them: support, known once a panel
     // attaches, and the panel the browser is revealing.
-    ctx.watch(findable.canFind, () => ctx.invalidateItems());
-    ctx.watch(findable.revealingPanel, () => ctx.invalidateItems());
+    ctx.watchItems(findable.canFind);
+    ctx.watchItems(findable.revealingPanel);
 
     /**
      * Moves focus to a tab after a key, and scrolls it into view for a list

@@ -386,12 +386,11 @@ export function createSpans<S extends Span = Span>(
   let shownTarget: string | null = null;
 
   /**
-   * Marks the spans whose place changed, and the parts whose drag state
-   * did. Run after every change of the draft rather than only in a
-   * watcher, which doesn't run once the instance has stopped, as when it
-   * stops mid-drag.
+   * The spans whose place changed since it was last asked, and the parts
+   * whose drag state did. Asked after every change of the draft too, which
+   * may end as the instance stops, when nothing is watched.
    */
-  const refresh = () => {
+  const changed = (): ReadonlySet<string> => {
     const keys = new Set<string>();
     const now = places();
     if (now !== shownPlaces) {
@@ -433,16 +432,16 @@ export function createSpans<S extends Span = Span>(
       for (const track of [target, shownTarget]) if (track) keys.add(track);
       shownTarget = target;
     }
-    if (keys.size) ctx.invalidateItems(keys);
+    return keys;
   };
 
   const setDraft = (next: SpansDraft<S> | null) => {
     draft.set(next);
-    refresh();
+    ctx.invalidateItems(changed());
   };
 
   // The spans changed from outside: their bindable, or props.
-  ctx.watch(places, refresh);
+  ctx.watchItems(places, changed);
 
   const label = (span: S) =>
     options.label?.(span) ?? `${span.track}, ${span.start} to ${span.end}`;

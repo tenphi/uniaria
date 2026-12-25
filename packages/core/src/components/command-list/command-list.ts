@@ -317,7 +317,7 @@ export const commandList = defineBehavior({
       () => true,
     );
     // Each command shows whether it is filtered out.
-    ctx.watch(filter.visible, () => ctx.invalidateItems());
+    ctx.watchItems(filter.visible);
 
     const collectionOf = (
       items: readonly unknown[],
@@ -527,7 +527,10 @@ export const commandList = defineBehavior({
       goTo(above, change);
       return true;
     };
-    ctx.watch(pages.open, (now, before) => {
+    /** The page the text and the highlight belong to. */
+    let followed: string | null | undefined;
+    const follow = (now: string | null, before: string | null) => {
+      followed = now;
       const path = pages.path(now);
       if (path.includes(before)) texts.set(before, text());
       // A page below this one, unless its command left with it.
@@ -550,7 +553,14 @@ export const commandList = defineBehavior({
         reveal(opener);
       }
       descendant.hold(PLACE_DELAY);
-      ctx.invalidateItems();
+    };
+    ctx.watch(pages.open, follow);
+    ctx.watchItems(pages.open);
+    // Another page may have opened while the list was out of the page.
+    ctx.effect(() => {
+      const now = pages.open();
+      if (followed !== undefined && followed !== now) follow(now, followed);
+      followed = now;
     });
 
     /**
@@ -734,11 +744,8 @@ export const commandList = defineBehavior({
     // Each change a command shows names its keys (see the module notes).
     followItems(ctx, highlighted);
     followItems(ctx, pending.keys);
-    ctx.watch(isHighlightVisible, () => {
-      const key = highlighted();
-      if (key !== null) ctx.invalidateItems([key]);
-    });
-    ctx.watch(isDisabled, () => ctx.invalidateItems());
+    followItems(ctx, () => (isHighlightVisible() ? highlighted() : null));
+    ctx.watchItems(isDisabled);
 
     /** The name of the open page: its command's text. */
     const pageName = () => {
