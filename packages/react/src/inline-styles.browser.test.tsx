@@ -643,4 +643,28 @@ describe.each(MODES)("the consumer's inline style%s", (_mode, wrap) => {
       expect(findPanel('a').offsetWidth, 'after a key').toBe(size);
     },
   );
+
+  it('stays over a collapsed panel', async () => {
+    function Collapsed({ turn }: { readonly turn: number }) {
+      const split = useSplitter({
+        panels: [{ key: 'a', isCollapsible: true, minSize: 20 }, { key: 'b' }],
+        defaultLayout: { a: 0, b: 100 },
+      });
+      const panel = split.getItemProps('panel', 'a');
+      return (
+        <div {...split.parts.root} title={String(turn)}>
+          <div
+            {...panel}
+            style={{ ...(panel.style as CSSProperties), flex: '0 0 120px' }}
+          />
+          <div {...split.getItemProps('handle', 'a')} aria-label="a" />
+          <div {...split.getItemProps('panel', 'b')} />
+        </div>
+      );
+    }
+    for (let turn = 0; turn < 3; turn++) {
+      await render(wrap(<Collapsed turn={turn} />));
+      expect(findPanel('a').offsetWidth, `turn ${turn}`).toBe(120);
+    }
+  });
 });
