@@ -317,6 +317,10 @@ for it too.
   nothing. So `#0D0C0D` and `rgb(13 12 13)` count as `#0d0c0d`.
 - **It is reported all the same,** by Escape too, when the last color asked for is another
   one and has no answer yet. Else that color would win. TextInput does it with `hasPending`.
+- **A step counts from the last color asked for,** so with a late owner a saturation set
+  right after a hue keeps the hue. Once focus leaves, it counts from the value again. Then a
+  color that was refused isn't asked for a second time. A press or a drag sets the channel
+  it is about, and takes the others from the same place.
 - **Moving a channel never changes another one of the same space.** HSB and HSL share one
   hue. The channels of other spaces follow the color as it is before it's rounded to a text.
 - **Chroma's thumb does move** when its end moves: its number is kept, and comes back when
@@ -364,7 +368,6 @@ A color outside sRGB needs a `format` that can hold one. So the gamut follows `f
 - **A color that doesn't fit is mapped as CSS Color 4 does it:** it loses chroma until cutting off the rest can't be seen (0.02 in OKLab), and is then cut off.
 - **Not chroma alone:** `oklch(45.2% 0.313 264.05)` is pure blue but for its last digits, and would become `#0031e5` (measured). With the rule above it is `#0000ff`.
 - **Not cutting off alone,** which shifts the hue.
-- **UI SDK's `toGamut`** is one to adapt.
 
 ### A color space of your own
 
@@ -436,7 +439,7 @@ const okhst: ColorTextSpace = {
 
 ### The module for colors
 
-`@uniaria/core/colors`, written here, since no dependency is approved for it. It has no DOM, as `@uniaria/core/dates`. The math is about 2 kB for every picker (measured).
+`@uniaria/core/colors`, written here, since no dependency is approved for it. It has no DOM, as `@uniaria/core/dates`. The module is 3.0 kB, and 3.5 kB with the [kept channels](#what-a-string-cant-hold) (measured).
 
 ```ts
 interface Color {
@@ -471,6 +474,9 @@ A person who can't see the color hears its name with its numbers, as in React Ar
 - **The default is English.** `getColorName(color, details)` replaces it. `details` has `hue`, `lightness` and `chroma` in OKLCH, `alpha`, `locale` and `isHueOnly`.
 - **`isHueOnly`** is for the hue slider, which says only "purple", also while the color is gray.
 - **It is on** the trigger, the area, the sliders except alpha, and swatches without a text of yours.
+- **At alpha 0** `colorName()` is "transparent", and so are the trigger and a swatch. The
+  area and the sliders name the color without its alpha, or a person who chooses a hue there
+  would hear "transparent" at each step: `details.alpha` is 1 for them.
 - **It costs about 0.5 kB** (a prototype), most of it the way to OKLCH.
 
 ## Events
@@ -610,7 +616,7 @@ Each step is a pull request with the scenarios, and one with the components.
 | Eye dropper         | yes                               | the app's                  | yes                   | no                                                   | yes, disabled where the browser has none                  |
 | Typing takes effect | on Enter and blur                 | on Enter and blur          | not checked           | with each valid text                                 | on Enter and blur                                         |
 
-`createArea` was adapted from UI SDK's area, and `toGamut` is to be.
+`createArea` was adapted from UI SDK's area. The mapping is written from the text of CSS Color 4.
 
 **What UI Kit still needs:** its OKHSL and OKHST, which it adds as [a space of its own](#a-color-space-of-your-own), and `formatMode`, which is for [later](#later).
 
