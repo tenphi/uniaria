@@ -493,6 +493,7 @@ export function useInstance<D extends AnyDefinition>(
     internal.provision?.update();
     instance.sync();
     if (flushed) items!.rewriteStaleItems(any, flushed);
+    binder.layBases();
   });
 
   const connected = instance.connect();

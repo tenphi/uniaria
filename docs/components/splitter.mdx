@@ -386,9 +386,8 @@ merge yours with the part's (`style={{ ...part.style, ...yours }}`, or
   `defaultSize`, `minSize` and `maxSize`, such as `'120px'`. Handles and a
   resize then leave it alone, and the other panels share the rest.
 - **Your `flex` may come and go.** Without it, the panel is back in the layout.
-  In a custom element, set `flex: var(--splitter-panel-flex)` again.
-- **Prefer all of `flex`** to `flex-basis` or `flex-shrink` alone. One alone
-  works, but markup you save with `innerHTML` loses the rest of `flex`.
+  In a custom element that takes until the layout's next change: set
+  `flex: var(--splitter-panel-flex)` to have it at once.
 - **`--splitter-panel-flex` and `--splitter-direction`** are UniAria's. Read
   them, and don't set them.
 

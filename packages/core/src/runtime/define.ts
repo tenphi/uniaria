@@ -60,10 +60,13 @@ export interface BaseStyle {
   readonly styles: Readonly<Record<string, string>>;
   /** Whether one of them sets `name`, itself or by a shorthand. */
   has(name: string): boolean;
-  /** Lays them on an element; returns what it wrote, by name. */
-  lay(element: unknown): ReadonlyMap<string, string>;
-  /** Takes them away, where the element holds them still. */
-  lift(element: unknown): void;
+  /** Lays on an element what it lacks of them: at any time, and cheap. */
+  lay(element: unknown): void;
+  /**
+   * Takes them away, where the element holds them still. With `isClaimed`,
+   * only what `lay()` wrote there and nobody else claims.
+   */
+  lift(element: unknown, isClaimed?: (name: string) => boolean): void;
 }
 
 /** Framework-neutral props for one part (root AGENTS.md → Part props). */
@@ -81,9 +84,9 @@ export interface PartProps {
   /**
    * What never changes, and lies under the consumer's own inline style:
    * one object per part, from `createBaseStyle()`, with `var()` for a value
-   * that does change, given in `style`. So nothing has to tell whose a value is: React and Vue never
-   * write one again, and the binder lays them once, where an element has
-   * none (#589, #601, #616).
+   * that does change, given in `style`. So nothing has to tell whose a value
+   * is: React and Vue never write one again, and the binder lays what an
+   * element lacks (#589, #601, #616).
    */
   readonly baseStyle?: BaseStyle | undefined;
   /**

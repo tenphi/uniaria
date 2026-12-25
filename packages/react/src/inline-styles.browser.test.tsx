@@ -739,6 +739,52 @@ describe.each(MODES)("the consumer's inline style%s", (_mode, wrap) => {
     });
   });
 
+  it.each([
+    { flexGrow: 5 },
+    { flexShrink: 0 },
+    { flexBasis: '90px' },
+    { flexGrow: 5, flexBasis: '90px' },
+    { flex: '0 0 120px' },
+  ])('%o taken away gives the layout back at once', async (own) => {
+    for (const size of [50, 51]) {
+      await render(wrap(<Split own={own} />));
+      await render(wrap(<Split own={{}} />));
+      expect(getComputedStyle(findPanel('a')).flex).toBe(`${size} 1 0px`);
+      find('[aria-label="a"]').focus();
+      await keyboard.press('ArrowRight');
+      expect(getComputedStyle(findPanel('a')).flex).toBe(`${size + 1} 1 0px`);
+      expect(findPanel('a').offsetWidth).toBe((size + 1) * 6);
+    }
+    // React's own warning, for a part of a shorthand that comes and goes.
+    for (const [message] of errors.mock.calls) {
+      expect(message).toContain('a style property during rerender');
+    }
+  });
+
+  it('a `flexBasis` in place of the whole style stays through an Activity', async () => {
+    function Alone({ isShown }: { readonly isShown: boolean }) {
+      const split = useSplitter({ panels: [{ key: 'a' }, { key: 'b' }] });
+      return (
+        <Activity mode={isShown ? 'visible' : 'hidden'}>
+          <div {...split.parts.root}>
+            <div
+              {...split.getItemProps('panel', 'a')}
+              style={{ flexBasis: '90px' }}
+            />
+            <div {...split.getItemProps('handle', 'a')} aria-label="a" />
+            <div {...split.getItemProps('panel', 'b')} />
+          </div>
+        </Activity>
+      );
+    }
+    for (const isShown of [true, false, true, false, true]) {
+      await render(wrap(<Alone isShown={isShown} />));
+      expect(findPanel('a').style.flexBasis).toBe('90px');
+      if (!isShown) continue;
+      expect(getComputedStyle(findPanel('a')).flex).toBe('50 1 90px');
+    }
+  });
+
   it('a `flex` that equals ours in part may change later (#589)', async () => {
     for (const [flex, turns] of [
       ['1 1 0px', 2],

@@ -94,6 +94,11 @@ export interface Binder {
    * blurs as React removes its `tabindex`).
    */
   rewriteItem(part: string, key: string): void;
+  /**
+   * Lays again what the elements lack of their base styles: a framework that
+   * clears a consumer's `flex-grow` breaks the `flex` under it.
+   */
+  layBases(): void;
 }
 
 export interface ItemTarget {
@@ -109,7 +114,7 @@ interface Bound {
   attrs: ReadonlySet<string>;
   /** The same for styles. */
   style: ReadonlySet<string>;
-  /** The part's constant styles, once they are on the element. */
+  /** The part's constant styles, as last laid. */
   base?: PartProps['baseStyle'];
   /** Each live property as the binder last wrote or found it. */
   properties?: Map<string, unknown>;
@@ -196,6 +201,7 @@ function release(entry: Bound): void {
       style.removeProperty(name);
     }
   }
+  entry.base?.lift(element, (name) => isClaimed(name, 'style'));
   entry.written = undefined;
   entry.writtenStyle = undefined;
 }
@@ -271,6 +277,8 @@ export function createBinder<D extends AnyDefinition>(
   let itemsByKey: Map<string, Set<BoundItem>> | undefined;
   /** Items, and a host's parts: nobody asks for another component's part. */
   let targets: Map<Element, Target> | undefined;
+  /** What has a base style: nothing in most components. */
+  let based: Set<Bound> | undefined;
   const host = createHostEvents?.((element) => targets?.get(element));
   let unsubscribe: (() => void) | undefined;
   let unsubscribeItems: (() => void) | undefined;
@@ -350,12 +358,14 @@ export function createBinder<D extends AnyDefinition>(
         );
       }
       // None any more, as for an input past a slider's last value.
-      if (!props.baseStyle) entry.base!.lift(element);
-      for (const [name, value] of props.baseStyle?.lay(element) ?? []) {
-        (entry.writtenStyle ??= new Map()).set(name, value);
+      if (props.baseStyle) (based ??= new Set()).add(entry);
+      else {
+        entry.base!.lift(element);
+        based!.delete(entry);
       }
       entry.base = props.baseStyle;
     }
+    entry.base?.lay(element);
     if (style) {
       if (props.style) entry.style = namesOf(entry.style, props.style);
       for (const name of entry.style) {
@@ -418,6 +428,7 @@ export function createBinder<D extends AnyDefinition>(
     const siblings = itemsByKey?.get(entry.key);
     siblings?.delete(entry);
     if (siblings?.size === 0) itemsByKey?.delete(entry.key);
+    based?.delete(entry);
     release(entry);
   };
 
@@ -436,6 +447,7 @@ export function createBinder<D extends AnyDefinition>(
             targets.delete(current.element);
           }
           bound.delete(part);
+          based?.delete(current);
           release(current);
         }
         if (entry) {
@@ -503,6 +515,9 @@ export function createBinder<D extends AnyDefinition>(
       if (!unsubscribe || !entry) return;
       entry.last = undefined;
       writeItem(entry);
+    },
+    layBases() {
+      for (const { base, element } of based ?? []) base!.lay(element);
     },
     itemOf(element) {
       const target = targets?.get(element);

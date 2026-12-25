@@ -90,6 +90,45 @@ it("the consumer's flex stays over Splitter's through later renders", async () =
   }
 });
 
+it.each(['flex-grow: 5', 'flex-shrink: 0', 'flex-basis: 90px', 'flex: none'])(
+  '"%s" taken away gives the layout back at once',
+  async (own) => {
+    const state = reactive({ own: '' });
+    app = createApp(
+      defineComponent(() => {
+        const split = useSplitter({ panels: [{ key: 'a' }, { key: 'b' }] });
+        return () =>
+          h('div', split.parts.root, [
+            h(
+              'div',
+              mergeProps(split.getItemProps('panel', 'a') as never, {
+                style: state.own,
+              }),
+            ),
+            h('div', {
+              ...split.getItemProps('handle', 'a'),
+              'aria-label': 'A',
+            }),
+            h('div', split.getItemProps('panel', 'b')),
+          ]);
+      }),
+    );
+    app.mount(container);
+    const flex = () => getComputedStyle(find('[data-element="Panel"]')).flex;
+    for (const size of [50, 51]) {
+      state.own = own;
+      await nextTick();
+      expect(flex()).not.toBe(`${size} 1 0px`);
+      state.own = '';
+      await nextTick();
+      expect(flex()).toBe(`${size} 1 0px`);
+      find('[aria-label="A"]').focus();
+      await keyboard.press('ArrowRight');
+      expect(flex()).toBe(`${size + 1} 1 0px`);
+    }
+  },
+);
+
 it("the consumer's flex goes with its element: a new one without it follows the layout", async () => {
   const state = reactive({ turn: 0, isPinned: true });
   app = createApp(

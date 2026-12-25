@@ -470,11 +470,9 @@ are UniAria's: a page may read them, and doesn't set them.
 | handle | `touch-action: none`                                            | none                                                                                                      |
 
 - **An inline style of the consumer's wins,** whenever it is set. In React and
-  Vue the layout is back once it is gone. On a custom element, the page puts
-  `flex: var(--splitter-panel-flex)` back.
-- **A `flex-basis` or `flex-shrink` alone** goes with the layout's growth. Saved
-  markup loses the layout's part then, since a browser writes a `var()` that
-  is overridden in part as empty.
+  Vue the layout is back once it is gone, on a custom element with the
+  layout's next change.
+- **A `flex-basis` or `flex-shrink` alone** goes with the layout's growth.
 - **Both variables are registered** with `inherits: false`, so a drag restyles
   the panels and not all that is in them: 0.2 ms a step with 5,000 elements
   inside, 5.8 without (Chromium). A transition of `flex-grow` still runs.

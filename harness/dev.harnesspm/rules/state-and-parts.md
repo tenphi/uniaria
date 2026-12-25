@@ -103,8 +103,9 @@ handler with its event.
   (Splitter's `flex: var(--splitter-panel-flex)`). Never read an element to
   find out whose a value is: a guess from a value was wrong in every version
   (#589, #601). React and Vue render its `styles` before `style`, and the
-  binder lays a base once per element, in front of what it holds, where a
-  longhand of it is missing. Register a variable that changes often with
+  binder lays what an element lacks of it, in front of what it holds, on each
+  write and after a framework's render (`layBases()`): a page or React may take
+  a part of it away at any time. Register a variable that changes often with
   `registerOwnProperty()`, or each write restyles all that is inside the part.
   Decided by the coordinating session, delegated by @tenphi on 2026-12-24.
 - Every part carries its part markers (below) and its state attributes

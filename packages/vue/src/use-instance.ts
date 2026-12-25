@@ -30,6 +30,7 @@ import {
   onBeforeUnmount,
   onDeactivated,
   onMounted,
+  onUpdated,
   queuePostFlushCb,
   ssrContextKey,
   useId,
@@ -455,6 +456,7 @@ export function useInstance<D extends AnyDefinition>(
     stop?.();
     stop = null;
   };
+  onUpdated(binder.layBases);
   onMounted(begin);
   onActivated(begin);
   onDeactivated(end);

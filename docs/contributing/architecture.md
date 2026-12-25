@@ -327,7 +327,8 @@ interface PartProps {
 - **`baseStyle`.** Inline styles that never change and lie under the
   consumer's own: one `createBaseStyle()` per part. A value that changes is a
   `var()`, whose variable is in `style`. So nothing has to guess whose a value
-  on an element is.
+  on an element is. The binder puts back what an element lacks of them, on each
+  write and after a framework's render.
 - **`properties`.** Live DOM properties that no attribute holds once the user
   acts: an input's `value`, a checkbox's `checked` and `indeterminate`. They
   are set only when they differ from the element; `undefined` leaves one
