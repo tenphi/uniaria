@@ -22,6 +22,8 @@ import type {
 type MountedField = Mounted<NumberFieldProps, NumberFieldState>;
 
 const PHASE = { phase: 4 } as const;
+/** A submit by code sends what is still being typed (#603). */
+const SUBMITTED = { phase: 68 } as const;
 const TOUCH = { phase: 4, needs: ['touch'] } as const;
 /** The scrub area (owner, 2026-12-08, #362). */
 const SCRUB = { phase: 28 } as const;
@@ -1579,6 +1581,30 @@ export const numberFieldConformance = defineConformance<
         expect(submitted).toEqual(['7.5']);
       },
       PHASE,
+    );
+
+    scenario(
+      'code that submits the form takes the number still being typed first',
+      async ({ mount, keyboard }) => {
+        const mounted = await mount({
+          template: inForm(quantity()),
+          props: { defaultValue: 5 },
+          events: EVENTS,
+        });
+        const form = formOf(mounted);
+        const submitted: unknown[] = [];
+        form.addEventListener('submit', (event) => {
+          event.preventDefault();
+          submitted.push(new FormData(form).get('quantity'));
+        });
+        selectAll(mounted);
+        await typeText(keyboard, '12');
+        form.requestSubmit();
+        expect(submitted).toEqual(['12']);
+        expect(changes(mounted)).toEqual([12]);
+        expect(document.activeElement).toBe(inputOf(mounted));
+      },
+      SUBMITTED,
     );
 
     scenario(

@@ -47,6 +47,8 @@ const PHASE = { phase: 4 } as const;
 const TOUCH = { phase: 4, needs: ['touch'] } as const;
 /** Blocked presses outside and the popover's role (owner, 2026-12-07). */
 const MODALITY = { phase: 13 } as const;
+/** Opened again while it still plays its exit animation (#602). */
+const REOPENED = { phase: 68 } as const;
 
 /** The named parts every template renders and the state attributes reach. */
 const PARTS = [
@@ -1831,6 +1833,30 @@ export const selectConformance = defineConformance<SelectProps, SelectState>(
           expect(active(mounted)).toBe(trigger(mounted));
         },
         PHASE,
+      );
+
+      scenario(
+        'opened again while it still closes, the list takes focus and the arrow keys go on',
+        async ({ mount, keyboard }) => {
+          const mounted = await mount({
+            template: fruit({
+              head: [exitAnimation('.sc-pop[data-exiting]')],
+            }),
+            props: { items: FRUIT },
+          });
+          await openWith(mounted, keyboard);
+          await keyboard.press('Escape');
+          expect(active(mounted)).toBe(trigger(mounted));
+          await keyboard.press('ArrowDown');
+          await expect.poll(() => focusedKey(mounted)).toBe('apple');
+          await keyboard.press('ArrowDown');
+          expect(focusedKey(mounted)).toBe('banana');
+          // Also once the exit it cut short would have ended.
+          await new Promise((resolve) => setTimeout(resolve, EXIT));
+          expect(isOpen(mounted)).toBe(true);
+          expect(focusedKey(mounted)).toBe('banana');
+        },
+        REOPENED,
       );
     });
 
