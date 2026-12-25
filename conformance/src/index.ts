@@ -78,6 +78,10 @@ import {
   oneTimeCodeFieldConformance,
   oneTimeCodeFieldFormConformance,
 } from './one-time-code-field/one-time-code-field.conformance';
+import {
+  fileFieldConformance,
+  fileFieldFormConformance,
+} from './file-field/file-field.conformance';
 import { popoverConformance } from './popover/popover.conformance';
 import { popoverInlineConformance } from './popover/inline.conformance';
 import { popoverNativeConformance } from './popover/native.conformance';
@@ -449,4 +453,7 @@ export const suites = [
   oneTimeCodeFieldFormConformance,
   // The Rating spec (phase 60).
   ratingConformance,
+  // The FileField spec, step 1: choosing files (phase 61), and in a Form.
+  fileFieldConformance,
+  fileFieldFormConformance,
 ];
