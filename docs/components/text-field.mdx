@@ -425,6 +425,8 @@ that updates late loses no keystrokes and the caret stays put:
 - Every text that was on screen is reported, also one that equals the `value` you
   still hold while an answer is on its way.
 - Text you never accept goes back to your `value` when the input loses focus.
+  So does what you take out again, such as a space: your `value` hasn't changed,
+  and the field hears nothing.
 - An edit you cancel goes back at once, with its caret (see
   [Filtering keystrokes](#filtering-keystrokes)).
 - While an input method is composing text, a new `value` waits until the
