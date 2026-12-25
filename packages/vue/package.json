@@ -80,6 +80,11 @@
       "types": "./dist/radio-group.d.ts",
       "default": "./dist/radio-group.js"
     },
+    "./color-area": {
+      "uniaria-source": "./src/color-area.ts",
+      "types": "./dist/color-area.d.ts",
+      "default": "./dist/color-area.js"
+    },
     "./color-picker": {
       "uniaria-source": "./src/color-picker.ts",
       "types": "./dist/color-picker.d.ts",

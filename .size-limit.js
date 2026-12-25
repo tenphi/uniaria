@@ -44,6 +44,7 @@ const COMPONENTS = {
   switch: 'toggleSwitch',
   radio: 'radio',
   'radio-group': 'radioGroup',
+  'color-area': 'colorArea',
   'color-picker': 'colorPicker',
   'color-slider': 'colorSlider',
   rating: 'rating',
@@ -184,7 +185,7 @@ const elements = [
 ];
 
 /** Components `@uniaria/styles` has no file for yet. */
-const UNSTYLED = new Set(['form', 'color-picker', 'color-slider']);
+const UNSTYLED = new Set(['form', 'color-area', 'color-picker', 'color-slider']);
 
 /**
  * The prebuilt CSS as shipped (not minified), brotlied.

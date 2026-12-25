@@ -20,6 +20,7 @@ const entries = {
   '@uniaria/vue/switch': () => import('./switch'),
   '@uniaria/vue/radio': () => import('./radio'),
   '@uniaria/vue/radio-group': () => import('./radio-group'),
+  '@uniaria/vue/color-area': () => import('./color-area'),
   '@uniaria/vue/color-picker': () => import('./color-picker'),
   '@uniaria/vue/color-slider': () => import('./color-slider'),
   '@uniaria/vue/rating': () => import('./rating'),

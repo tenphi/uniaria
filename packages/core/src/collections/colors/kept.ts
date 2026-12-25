@@ -75,6 +75,8 @@ export interface KeptColor {
   at(text: string | null): ColorView;
   /** What a step counts from: the color asked for last, or the value. */
   last(): ColorView & { readonly text: string | null };
+  /** Whether a text asked for has no answer yet. */
+  isWaiting(text: string | null): boolean;
   /** Where a channel ends, which can depend on the others. */
   maxOf(space: ColorSpace, values: readonly number[], index: number): number;
   /** The color now, or `null`. */
@@ -261,6 +263,7 @@ export function createKeptColor({
     // The value that is here already stays, whatever waits for an answer.
     at: (text) => viewOf(text === shown.text ? shown : answer(text)[0]),
     last: () => ({ ...viewOf(last()), text: last().text }),
+    isWaiting: (text) => waiting.some((entry) => entry.text === text),
     maxOf,
     color: () => shown.color,
     channels: (space) => channelsOf(shown, space),
