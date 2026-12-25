@@ -13,6 +13,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { comeBack } from '../../core/src/dom/restored.fixture';
 import type { FormHandle } from './form';
 import { useForm } from './form';
+import { countStarts, hydrated } from './hydration.fixture';
 import { OwnerProvider } from './owner';
 import { useRating } from './rating';
 import { useTextField } from './text-field';
@@ -60,17 +61,21 @@ const checked = () =>
 /** How a star comes to be picked with nobody listening. */
 const ways = {
   async early(app: ReactElement, pick: () => void) {
-    container.innerHTML = renderToString(app);
+    const page = countStarts(app);
+    container.innerHTML = renderToString(page);
     document.body.append(container);
     pick();
-    root = hydrateRoot(container, app);
+    root = hydrateRoot(container, page);
+    await hydrated(page);
     await wait();
   },
   async 'after Back, hydrated'(app: ReactElement, pick: () => void) {
     const restore = comeBack();
-    container.innerHTML = renderToString(app);
+    const page = countStarts(app);
+    container.innerHTML = renderToString(page);
     document.body.append(container);
-    root = hydrateRoot(container, app);
+    root = hydrateRoot(container, page);
+    await hydrated(page);
     await wait();
     await restore(pick);
     await wait();
@@ -79,7 +84,9 @@ const ways = {
     const restore = comeBack();
     document.body.append(container);
     root = createRoot(container);
-    root.render(app);
+    const page = countStarts(app);
+    root.render(page);
+    await hydrated(page);
     await wait();
     await restore(pick);
     await wait();

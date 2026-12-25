@@ -27,7 +27,7 @@ each one starts (see [Component workflow](./component-workflow.md)).
 | Next                                 | Why now                                                                                 | What it builds on                                                     |
 | ------------------------------------ | --------------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
 | **Drawer**                           | [Drawer](../components/drawer.mdx) is here: one that leaves the page usable comes later | Dialog, `createDrag`, [`createSpring`](../api/motion.md#createspring) |
-| **FileInput, ColorPicker, Carousel** | Larger, and asked for less often                                                        | Area, Slider, scroll snap                                             |
+| **FileField, ColorPicker, Carousel** | Larger, and asked for less often                                                        | Area, Slider, scroll snap                                             |
 
 [Issue #362](https://github.com/tenphi/uniaria/issues/362) has the full list,
 with what each component reuses.

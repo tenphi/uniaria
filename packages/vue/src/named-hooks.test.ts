@@ -44,6 +44,7 @@ const ENTRIES = {
   'command-palette': () => import('./command-palette'),
   'tag-group': () => import('./tag-group'),
   'toast-region': () => import('./toast-region'),
+  'file-field': () => import('./file-field'),
   progress: () => import('./progress'),
   meter: () => import('./meter'),
   calendar: () => import('./calendar'),

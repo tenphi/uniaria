@@ -28,7 +28,13 @@ import type { BehaviorHandle } from './use-behavior';
 import { useBehavior, useBehaviorState } from './use-behavior';
 
 /** Attributes a definition leaves to the consumer who writes them last. */
-const KEPT = ['aria-haspopup', 'autocomplete', 'inputmode', 'dir'] as const;
+const KEPT = [
+  'aria-haspopup',
+  'autocomplete',
+  'inputmode',
+  'dir',
+  'title',
+] as const;
 
 /** The registered definitions by component name, as suites name them. */
 const definitions = new Map<string, AnyDefinition>();

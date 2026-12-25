@@ -15,6 +15,7 @@ import { useCheckboxGroup } from './checkbox-group';
 import { useField } from './field';
 import type { FormHandle } from './form';
 import { useForm } from './form';
+import { countStarts, hydrated } from './hydration.fixture';
 import { useOneTimeCodeField } from './one-time-code-field';
 import { OwnerProvider } from './owner';
 import { useRadio } from './radio';
@@ -38,11 +39,13 @@ async function hydrate(
   before: (page: HTMLElement) => unknown = () => undefined,
 ): Promise<HTMLElement> {
   root?.unmount();
+  const page = countStarts(app);
   container = document.createElement('main');
-  container.innerHTML = renderToString(app);
+  container.innerHTML = renderToString(page);
   document.body.replaceChildren(container);
   before(container);
-  root = hydrateRoot(container, app);
+  root = hydrateRoot(container, page);
+  await hydrated(page);
   await wait();
   return container;
 }
@@ -307,7 +310,9 @@ it('a field with its own ids that mounts again reports nothing', async () => {
   container = document.createElement('main');
   document.body.append(container);
   root = createRoot(container);
-  root.render(<App />);
+  const page = countStarts(<App />);
+  root.render(page);
+  await hydrated(page);
   await wait();
   again();
   await wait();
@@ -517,7 +522,9 @@ describe('in a Form, untouched', () => {
     root!.unmount();
     onSubmit.mockClear();
     root = createRoot(container);
-    root.render(<App />);
+    const page = countStarts(<App />);
+    root.render(page);
+    await hydrated(page);
     await wait();
     await check();
   });

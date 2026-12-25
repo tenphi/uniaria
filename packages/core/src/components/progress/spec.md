@@ -210,7 +210,7 @@ None.
 
 One step, in two pull requests: the scenarios, then both components with their docs
 and styles. It depends on none of the other small components, and comes first: Toast
-and FileInput can use it.
+and FileField can use it.
 
 ## Compared
 

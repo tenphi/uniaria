@@ -37,6 +37,7 @@ const COMPONENTS = {
   fieldset: 'fieldset',
   'text-field': 'textField',
   'number-field': 'numberField',
+  'file-field': 'fileField',
   'one-time-code-field': 'oneTimeCodeField',
   checkbox: 'checkbox',
   'checkbox-group': 'checkboxGroup',

@@ -33,6 +33,7 @@ const AHEAD: Readonly<Record<string, number>> = {
   combobox: 59,
   'command-palette': 58,
   drawer: 56,
+  'file-field': 61,
   form: 68,
   meter: 57,
   'number-field': 68,
