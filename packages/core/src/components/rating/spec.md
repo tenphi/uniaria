@@ -177,17 +177,18 @@ needs 48. The docs say so.
 
 ## Expected spoken output
 
-Heard on plain HTML with this markup (run 1):
+Heard on the component, in React and as a custom element, with the description "How was
+it?" ([run](https://github.com/tenphi/uniaria/actions/runs/51814189720)):
 
-| Step                 | VoiceOver                                       | NVDA                                                         |
-| -------------------- | ----------------------------------------------- | ------------------------------------------------------------ |
-| Tab, not rated       | 1 star radio button, 1 of 5 Quality radio group | Quality, grouping. 1 star, radio button, not checked, 1 of 5 |
-| Arrow Right          | 2 stars selected radio button, 2 of 5           | 2 stars, radio button, checked, 2 of 5                       |
-| Backspace on 3 stars | 3 stars radio button, 3 of 5. No rating         | not checked. No rating                                       |
-| An average           | Average 4.2 out of 5 stars image                | graphic, Average 4.2 out of 5 stars                          |
+| Step                 | VoiceOver                                                   | NVDA                                                                     |
+| -------------------- | ----------------------------------------------------------- | ------------------------------------------------------------------------ |
+| Tab, not rated       | 1 star radio button, 1 of 5 Quality How was it? radio group | Quality, grouping, How was it? 1 star, radio button, not checked, 1 of 5 |
+| Arrow Right          | 2 stars selected radio button, 2 of 5                       | 2 stars, radio button, checked, 2 of 5                                   |
+| Backspace on 2 stars | 2 stars radio button, 2 of 5. No rating                     | No rating. not checked                                                   |
+| An average           | Quality 4.2 out of 5 stars How was it? image                | graphic, Quality 4.2 out of 5 stars                                      |
 
-The image in the run took its name from a hidden text. The component names it with
-`aria-label` and the label's id, so the scenarios check it again.
+Half stars were heard on plain HTML only (run 1), in the table at the top. The average is
+named with `aria-label` and the label's id.
 
 ## The rest
 
