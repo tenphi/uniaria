@@ -8,6 +8,7 @@
  */
 
 import { suites } from '@uniaria/conformance';
+import type { ConformanceSuite } from '@uniaria/testing';
 import type { RunExports } from '@uniaria/testing/browser';
 import { runConformance } from '@uniaria/testing/browser';
 
@@ -23,23 +24,29 @@ export const REACHED = 50;
  * Components ahead of `REACHED`, by name, while others are behind: new
  * scenarios take the next free phase, and the change that implements them
  * adds its component here. Raise `REACHED` and drop the entries once no
- * scenario below them is waiting.
+ * scenario below them is waiting. An object, so that a component a merge
+ * leaves here twice is a type error: of two entries in a `Map` the later
+ * one wins, and scenarios are skipped with nobody the wiser.
  */
-const AHEAD: ReadonlyMap<string, number> = new Map([
-  ['drawer', 56],
-  ['form', 63],
-  ['meter', 57],
-  ['one-time-code-field', 66],
-  ['progress', 57],
-  ['splitter', 65],
-  ['tag-field', 59],
-  ['combobox', 59],
-  ['command-palette', 58],
-]);
+const AHEAD: Readonly<Record<string, number>> = {
+  combobox: 59,
+  'command-palette': 58,
+  drawer: 56,
+  form: 63,
+  meter: 57,
+  'one-time-code-field': 66,
+  progress: 57,
+  splitter: 65,
+  'tag-field': 59,
+};
 
-/** The phase a component has reached, by its name. */
-export const phaseOf = (component: string): number =>
-  AHEAD.get(component) ?? REACHED;
+/**
+ * The phase the component a suite waits for has reached: its own, or the one
+ * its `phaseOf` names.
+ */
+export const phaseOf = (
+  suite: Pick<ConformanceSuite<unknown, unknown>, 'component' | 'phaseOf'>,
+): number => AHEAD[suite.phaseOf ?? suite.component] ?? REACHED;
 
 /**
  * Runs every suite of a component, by its name, in roadmap order. `exports`
@@ -49,11 +56,13 @@ export function runComponent(
   component: string,
   exports: RunExports = {},
 ): void {
-  const phase = phaseOf(component);
   const own = suites.filter((suite) => suite.component === component);
   if (own.length === 0) throw new Error(`No suite names "${component}".`);
   // A run per suite, so each registers its scenarios on its own.
   for (const suite of own) {
-    runConformance(elementsAdapter, [suite], { phase, exports });
+    runConformance(elementsAdapter, [suite], {
+      phase: phaseOf(suite),
+      exports,
+    });
   }
 }
