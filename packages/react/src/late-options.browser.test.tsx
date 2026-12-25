@@ -318,3 +318,42 @@ describe('outside a form', () => {
     observe.mockRestore();
   });
 });
+
+it.each(['select', 'input'] as const)(
+  'the default of a %s is not checked: nobody changed it',
+  async (Tag) => {
+    const validate = vi.fn(() => 'No');
+    function Checked() {
+      const { parts } = useField({ name: 'field', validate });
+      return (
+        <div {...parts.root}>
+          <label {...parts.label}>Field</label>
+          {Tag === 'select' ? (
+            <select {...parts.control}>
+              <option>a</option>
+            </select>
+          ) : (
+            <input {...parts.control} defaultValue="a" />
+          )}
+        </div>
+      );
+    }
+    function App() {
+      form = useForm({ validationTrigger: 'change' });
+      return (
+        <OwnerProvider owner={form}>
+          <form {...form.parts.root}>
+            <Checked />
+          </form>
+        </OwnerProvider>
+      );
+    }
+    document.body.append(page);
+    root = createRoot(page);
+    root.render(<App />);
+    await settle();
+    expect(form.instance.getState().values).toEqual({ field: 'a' });
+    expect(validate).not.toHaveBeenCalled();
+    expect(form.instance.getState().fields.field!.errors).toEqual([]);
+  },
+);

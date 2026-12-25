@@ -1036,9 +1036,14 @@ export const form = defineBehavior({
         if (!changed.has(key)) {
           const previous = values.get();
           values.set(writePath(previous, path, value));
-          // An error about the value before it, such as an empty one.
+          // What a check found, or is finding, in the value before it, such as
+          // an empty one. Nothing else asks for a check: nobody changed it.
           const record = records.get(key);
-          if (record && values.get() !== previous) {
+          if (
+            record &&
+            values.get() !== previous &&
+            (record.hasChecked || record.running || record.errors.length > 0)
+          ) {
             settleChange(record, PROGRAM_WRITE);
           }
         }
