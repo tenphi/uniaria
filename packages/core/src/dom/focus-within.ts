@@ -45,6 +45,12 @@ export interface FocusWithinOptions {
   /** The part to watch, or several watched as one. */
   readonly part: string | readonly string[];
   isDisabled?(): boolean;
+  /**
+   * Focus came in or left. Also as the component stops because its element
+   * was moved or removed: a watcher runs only while it is started, and focus
+   * that leaves a recoverable item for nowhere ends later than that (#639).
+   */
+  onChange?(isFocusWithin: boolean): void;
 }
 
 export interface FocusWithin {
@@ -64,6 +70,18 @@ export function createFocusWithin(
 ): FocusWithin {
   const isFocusWithin = ctx.state(false);
   const isFocusVisible = ctx.state(false);
+  /** What `onChange` heard last. */
+  let told = false;
+  const tell = () => {
+    const isIn = isFocusWithin.get();
+    if (isIn === told) return;
+    told = isIn;
+    options.onChange?.(isIn);
+  };
+  ctx.watch(isFocusWithin.get, tell);
+  ctx.effect(() => {
+    told = isFocusWithin.get();
+  });
   const parts =
     typeof options.part === 'string' ? [options.part] : options.part;
   /** The watched parts' elements, as they attach. */
@@ -172,7 +190,11 @@ export function createFocusWithin(
         elements.delete(element);
         element.removeEventListener('focusin', onFocusIn);
         element.removeEventListener('focusout', onFocusOut);
-        if (!isHeld()) end();
+        if (isHeld()) return;
+        end();
+        // React stops a component that still has focus, before it takes it
+        // out of the page: no component reports that.
+        if (!holdsFocus(element)) tell();
       };
     });
   }

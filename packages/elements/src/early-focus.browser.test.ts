@@ -207,3 +207,45 @@ it('a list that starts with focus elsewhere asks no item', async () => {
   contains.mockRestore();
   expect(asked).toEqual([]);
 });
+
+describe.each([
+  ['listbox', listbox, 'Option'],
+  ['tag-group', tagGroup, 'Tag'],
+] as const)(
+  'a %s that loses its place with focus in it',
+  (name, definition, part) => {
+    it.each(['moved', 'removed'])('reports it once: %s', async (how) => {
+      document.body.append(page);
+      const { html, define } = markup(
+        name,
+        definition,
+        `<div data-element="${part}" data-key="a">a</div>`,
+        true,
+      );
+      page.innerHTML = `${html}<section></section>`;
+      define();
+      await settle();
+      const host = page.firstElementChild!;
+      const changes: unknown[] = [];
+      host.addEventListener('focuschange', (event) =>
+        changes.push((event as CustomEvent).detail),
+      );
+      item(page, 'a').focus();
+      await settle();
+      if (how === 'moved') page.querySelector('section')!.append(host);
+      else host.remove();
+      await settle();
+      expect(changes).toEqual([true, false]);
+
+      // It goes on as before.
+      page.append(host);
+      await settle();
+      item(page, 'a').focus();
+      await settle();
+      expect(changes).toEqual([true, false, true]);
+      item(page, 'a').blur();
+      await settle();
+      expect(changes).toEqual([true, false, true, false]);
+    });
+  },
+);

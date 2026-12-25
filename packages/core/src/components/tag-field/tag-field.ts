@@ -702,8 +702,8 @@ export const tagField = defineBehavior({
     const focusWithin = createFocusWithin(ctx, {
       part: FOCUS_PARTS,
       isDisabled,
+      onChange: (isIn) => onFocusChange(isIn),
     });
-    ctx.watch(focusWithin.isFocusWithin, (isIn) => onFocusChange(isIn));
 
     // With suggestions, the list in a popover, as Combobox's: before
     // Autocomplete, so the popover is shown before an option scrolls into
