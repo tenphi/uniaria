@@ -202,11 +202,26 @@ export const radio = defineBehavior({
         const input = radioInput();
         const value = props.value();
         // The one it unchecked says nothing: the checked one asks.
-        if (!input || !isChecked || value === undefined) return;
-        if (isDisabled() || isReadOnly()) return writeAgain();
+        if (!input || !isChecked || value === undefined) return false;
+        if (isDisabled() || isReadOnly()) {
+          writeAgain();
+          return false;
+        }
         group()?.api.select(value, input);
+        return true;
       },
       write: writeAgain,
+      // Another radio of the group: the browser unchecked this one then.
+      owns: (changed) => {
+        const input = radioInput();
+        const other = changed as HTMLInputElement;
+        return (
+          other === input ||
+          (other.type === 'radio' &&
+            other.name === input?.name &&
+            other.form === input.form)
+        );
+      },
     });
     ctx.watch(() => partElement(ctx, 'input'), joinChecked);
     ctx.watch(() => group()?.instance, joinChecked);

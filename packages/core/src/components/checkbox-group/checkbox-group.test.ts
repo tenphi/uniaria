@@ -25,7 +25,6 @@ describe('a parent checkbox', () => {
     value: () => value,
     isLocked: () => options.isLocked ?? false,
     inputId: () => options.id ?? `${value}-input`,
-    writeAgain: () => undefined,
     input: () =>
       options.id === undefined
         ? null

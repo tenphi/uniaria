@@ -57,8 +57,6 @@ export interface CheckboxMember {
   /** Its input's id, for a parent's `aria-controls`. */
   inputId(): string;
   input(): HTMLInputElement | null;
-  /** Writes its state to its input again. */
-  writeAgain(): void;
 }
 
 /** A parent checkbox's state: all, none or some of its children selected. */
@@ -268,7 +266,7 @@ export const checkboxGroup = defineBehavior({
     );
     // Put back by the browser after the start (#583): one change for them
     // all, since a controlled group answers each one on a render, so the
-    // second would undo the first.
+    // second would undo the first. Each checkbox writes its own state again.
     followRestored(ctx, () => children()[0]?.input() ?? null, {
       held: () =>
         children().map(
@@ -290,23 +288,18 @@ export const checkboxGroup = defineBehavior({
           isTicked && !kept.includes(item) ? [item] : [],
         );
         const next = [...kept, ...added];
-        if (
+        const canAsk =
           !isSame(next, current) &&
           !labelling.api.isDisabled() &&
-          !labelling.api.isReadOnly()
-        ) {
+          !labelling.api.isReadOnly();
+        if (canAsk) {
           const input = children()[0]?.input() ?? undefined;
           setValue(next, changeOf('press', undefined, input));
         }
-        writeMembers();
+        return canAsk;
       },
-      write: () => writeMembers(),
+      write: () => undefined,
     });
-    /** What a controlled group, or a locked checkbox, didn't take goes back. */
-    const writeMembers = () => {
-      for (const member of members.get()) member.writeAgain();
-    };
-
     /** The values a parent counts: `allValues`, else its checkboxes'. */
     const childValues = (): readonly string[] => {
       const all = props.allValues();

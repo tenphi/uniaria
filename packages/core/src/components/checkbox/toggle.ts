@@ -250,15 +250,17 @@ export function createToggle(ctx: ToggleContext, options: ToggleOptions = {}) {
     isControlled: () => !external() && props.isSelected.isControlled(),
     take: (isChecked) => {
       const input = inputElement();
-      if (!input) return;
       // A group takes its checkboxes' in one change, and a parent's state
       // follows the others.
+      const canAsk = !external() && !isDisabled() && !isReadOnly();
       if (
-        external() ||
+        !input ||
+        !canAsk ||
         !select(isChecked, changeOf('press', undefined, input))
       ) {
         writeAgain();
       }
+      return canAsk;
     },
     write: writeAgain,
   });
@@ -324,7 +326,6 @@ export function createToggle(ctx: ToggleContext, options: ToggleOptions = {}) {
     field: labelling,
     isSelected,
     select,
-    writeAgain,
     isDisabled,
     isInert,
     isReadOnly,

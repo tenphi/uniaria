@@ -417,9 +417,12 @@ What the component and its control hold is noted again at `DOMContentLoaded`,
 so a default that a script set before isn't a person's change. All controls
 are read before the first one takes anything: one field's change makes its
 form write the others again. They settle in the order they started, and a
-controlled one whose owner hasn't answered gets the time for a render, or the
-fields of one state object would each write over the last one's change. A value
-that changed after `DOMContentLoaded` wins. A form checks what came back
+controlled one whose owner hasn't answered holds the next ones back, for 100 ms
+at most, or the fields of one state object would each write over the last one's
+change: React rendered later than two nested timeouts in 1 of 600 Backs at a
+sixth of the speed. A field that a person changes meanwhile, told by its
+`input` or `change`, is left alone. A value that changed between
+`DOMContentLoaded` and the read wins too. A form checks what came back
 without announcing the errors. The browser saves no
 control with `autocomplete="off"` and no hidden input (measured, #586). With a
 real Back in an iframe (measured on CI), Firefox puts the values back before

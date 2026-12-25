@@ -17,7 +17,7 @@
  */
 
 import type { InteractionContext } from './types';
-import { elementEffect } from './types';
+import { elementEffect, partElement } from './types';
 
 export interface RestoredOptions<Held> {
   /** What the native control holds: plain data, compared as JSON. */
@@ -29,10 +29,15 @@ export interface RestoredOptions<Held> {
   value(): unknown;
   /** Whether an owner answers a change, which can take a render. */
   isControlled(): boolean;
-  /** Takes what the control held as the person's change, with no event. */
-  take(held: Held): void;
+  /**
+   * Takes what the control held as the person's change, with no event.
+   * Returns whether it asked for one, so an owner may have to answer.
+   */
+  take(held: Held): boolean;
   /** Writes the component's value to the control again. */
   write(): void;
+  /** Whether a person's `input` or `change` there is one of this value. */
+  owns?(control: Element): boolean;
 }
 
 interface Follower {
@@ -42,8 +47,11 @@ interface Follower {
   read(): Settle | undefined;
 }
 
-/** Returns whether an owner hasn't answered yet. */
-type Settle = () => boolean;
+/**
+ * Settles one control, unless it is among those a person `touched` meanwhile.
+ * Returns what tells whether an owner still has to answer, if one has.
+ */
+type Settle = (touched: ReadonlySet<Element>) => (() => boolean) | undefined;
 
 /** A window's controls: shared by copies of UniAria. */
 interface Restoring {
@@ -52,6 +60,13 @@ interface Restoring {
   /** While what the browser put back is being taken. */
   isSettling: boolean;
 }
+
+/**
+ * How long an owner has to answer a change, in ms. React rendered later than
+ * two nested timeouts in 1 of 600 Backs at a sixth of the speed (#585). One
+ * that refuses never answers.
+ */
+const ANSWER_TIME = 100;
 
 const KEY = Symbol.for('@uniaria/restored');
 type Holder = Window & { [KEY]?: Restoring };
@@ -75,18 +90,38 @@ const afterTwoTimeouts = (run: () => void) => setTimeout(() => setTimeout(run));
  * render gets the time for it before the next control: four fields of one
  * React state object would each write over the last one's change.
  */
-function settleAll(restoring: Restoring, settles: readonly Settle[]): void {
+function settleAll(
+  view: Window,
+  restoring: Restoring,
+  settles: readonly Settle[],
+): void {
   const queue = [...settles];
+  const touched = new Set<Element>();
+  // An event tells a person's change from one the page's own code made.
+  const onChange = (event: Event) => {
+    const [target] = event.composedPath();
+    if (target) touched.add(target as Element);
+  };
+  const listen = (method: 'addEventListener' | 'removeEventListener') => {
+    for (const type of ['input', 'change']) view[method](type, onChange, true);
+  };
+  let isListening = false;
   const next = () => {
-    for (let settle = queue.shift(); settle; settle = queue.shift()) {
+    while (queue.length > 0) {
+      const settle = queue.shift()!;
       restoring.isSettling = true;
-      const isWaiting = attempt(settle);
+      const isAsking = attempt(() => settle(touched));
       restoring.isSettling = false;
-      if (isWaiting) {
-        afterTwoTimeouts(next);
-        return;
-      }
+      if (!isAsking || queue.length === 0) continue;
+      if (!isListening) listen('addEventListener');
+      isListening = true;
+      const end = Date.now() + ANSWER_TIME;
+      const look = () =>
+        attempt(isAsking) && Date.now() < end ? afterTwoTimeouts(look) : next();
+      afterTwoTimeouts(look);
+      return;
     }
+    if (isListening) listen('removeEventListener');
   };
   next();
 }
@@ -113,6 +148,7 @@ function followersOf(view: Window): Set<Follower> | null {
     // All of them before the first one settles: one field's change makes its
     // form write the others again, over what the browser had put back.
     settleAll(
+      view,
       restoring,
       [...followers].flatMap((each) => attempt(() => each.read()) ?? []),
     );
@@ -153,7 +189,16 @@ export const isSettlingRestored = (view: Window | null | undefined): boolean =>
 export function followRestored<Held>(
   ctx: InteractionContext,
   element: () => HTMLElement | null,
-  { held, value, isControlled, take, write }: RestoredOptions<Held>,
+  {
+    held,
+    value,
+    isControlled,
+    take,
+    write,
+    owns = (changed) =>
+      changed === element() ||
+      (partElement(ctx, 'root')?.contains(changed) ?? false),
+  }: RestoredOptions<Held>,
 ): void {
   elementEffect(ctx, element, (control) => {
     const view = control.ownerDocument.defaultView;
@@ -171,13 +216,19 @@ export function followRestored<Held>(
         const now = held();
         if (written === undefined || JSON.stringify(now) === written) return;
         const hasChanged = JSON.stringify(value()) !== before;
-        return () => {
-          // Gone while another field's owner answered.
-          if (!isFollowing) return false;
-          ctx.batch(hasChanged ? write : () => take(now));
-          return (
-            !hasChanged && isControlled() && JSON.stringify(value()) === before
-          );
+        return (touched) => {
+          // Gone, or changed by the person, while another's owner answered.
+          if (!isFollowing) return undefined;
+          if ([...touched].some((changed) => owns(changed))) return undefined;
+          let hasAsked = false;
+          ctx.batch(() => {
+            if (hasChanged) write();
+            else hasAsked = take(now);
+          });
+          if (!hasAsked || !isControlled()) return undefined;
+          const isAsking = () =>
+            isFollowing && JSON.stringify(value()) === before;
+          return isAsking() ? isAsking : undefined;
         };
       },
     };

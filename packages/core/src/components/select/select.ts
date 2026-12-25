@@ -845,7 +845,8 @@ export const select = defineBehavior({
       isControlled: value.isControlled,
       take: (keys) => {
         if (labelling.api.isDisabled() || labelling.api.isReadOnly()) {
-          return writeHidden();
+          writeHidden();
+          return false;
         }
         // A value whose option hasn't loaded yet can't be in the `<select>`.
         const current = value.get();
@@ -858,11 +859,15 @@ export const select = defineBehavior({
           : keys.length > 0
             ? keys.slice(0, 1)
             : stay;
-        if (hasSameKeys(next, current)) return writeHidden();
+        if (hasSameKeys(next, current)) {
+          writeHidden();
+          return false;
+        }
         setValue(
           next,
           changeOf('input', undefined, hiddenSelect() ?? undefined),
         );
+        return true;
       },
       write: writeHidden,
     });

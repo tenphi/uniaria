@@ -326,11 +326,13 @@ export const field = defineBehavior({
       isControlled: props.value.isControlled,
       take: (value) => {
         const control = nativeControl();
-        if (value === null || !control) return;
-        if (!isDisabled() && !isReadOnly() && !isHeld(value)) {
+        if (value === null || !control) return false;
+        const canAsk = !isDisabled() && !isReadOnly() && !isHeld(value);
+        if (canAsk) {
           props.value.set(value, changeOf('input', undefined, control));
         }
         writeNative();
+        return canAsk;
       },
       write: writeNative,
     });

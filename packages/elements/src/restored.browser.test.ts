@@ -480,6 +480,8 @@ it('several errors that this finds are shown, and none interrupts', async () => 
       'true',
     );
   }
+  // Longer than a new announcer waits before its first message.
+  await new Promise((resolve) => setTimeout(resolve, 400));
   const said = document.querySelectorAll(
     '[data-uni-live-announcer] [aria-live="assertive"] > *',
   );

@@ -226,12 +226,15 @@ export const textInput = defineBehavior({
       isControlled: props.value.isControlled,
       take: (restored) => {
         const element = inputElement();
-        if (!element) return;
-        if (isDisabled() || props.isReadOnly()) return writeAgain();
+        if (!element || isDisabled() || props.isReadOnly()) {
+          writeAgain();
+          return false;
+        }
         const isFocused = element.ownerDocument.activeElement === element;
         const change = changeOf('input', undefined, element);
         const outcome = apply(restored, change, isFocused);
         if (outcome === 'taken' && !isFocused) settleLeft?.();
+        return true;
       },
       write: writeAgain,
     });

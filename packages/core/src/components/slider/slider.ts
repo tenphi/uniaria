@@ -458,8 +458,10 @@ export const slider = defineBehavior({
       isControlled: props.value.isControlled,
       take: (targets) => {
         // What didn't take goes back on the elements.
-        if (!isLocked()) takeInputs(targets);
+        const canAsk = !isLocked();
+        if (canAsk) takeInputs(targets);
         writeInputs();
+        return canAsk;
       },
       write: writeInputs,
     });

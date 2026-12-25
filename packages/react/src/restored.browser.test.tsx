@@ -221,6 +221,55 @@ it('fields of one state object all come back, reported once each', async () => {
   expect(reports).toEqual(FIELDS.map((name) => `${name}=my ${name}`));
 });
 
+it('a slow owner is waited for, one that refuses not for long, and what a person types meanwhile stays', async () => {
+  const changes = { slow: '', last: '' };
+  function Page() {
+    const [slow, setSlow] = useState('');
+    const [typed, setTyped] = useState('');
+    const [last, setLast] = useState('');
+    return (
+      <>
+        <Name value="fixed" />
+        <Name
+          value={slow}
+          onValueChange={(value) => {
+            setTimeout(() => setSlow((changes.slow = value)), 40);
+          }}
+        />
+        <Name value={typed} onValueChange={setTyped} />
+        <Name
+          value={last}
+          onValueChange={(value) => {
+            // The slow one has answered by now.
+            changes.last = `${value} after ${changes.slow}`;
+            setLast(value);
+          }}
+        />
+      </>
+    );
+  }
+  const page = await hydrateEarly(<Page />);
+  const typed = page.inputs[2]!;
+  await page.restore(
+    () => {
+      for (const input of page.inputs) input.value = 'old';
+    },
+    () =>
+      setTimeout(() => {
+        typed.value = 'new';
+        typed.dispatchEvent(new InputEvent('input', { bubbles: true }));
+      }, 30),
+  );
+  await new Promise((resolve) => setTimeout(resolve, 250));
+  expect(page.inputs.map((input) => input.value)).toEqual([
+    'fixed',
+    'old',
+    'new',
+    'old',
+  ]);
+  expect(changes.last).toBe('old after old');
+});
+
 it('a callback that writes another field keeps what that one held', async () => {
   function Pair() {
     const [name, setName] = useState('');

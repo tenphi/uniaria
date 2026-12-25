@@ -18,9 +18,8 @@ const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 export function comeBack(
   type: 'back_forward' | 'navigate' = 'back_forward',
 ): (write: () => void, meanwhile?: () => void) => Promise<void> {
-  const forget = () =>
-    delete (window as unknown as Record<symbol, unknown>)[KEY];
-  forget();
+  // What an earlier test's page left.
+  delete (window as unknown as Record<symbol, unknown>)[KEY];
   const loading = vi
     .spyOn(document, 'readyState', 'get')
     .mockReturnValue('loading');
@@ -44,9 +43,11 @@ export function comeBack(
     write();
     meanwhile?.();
     await wait(50);
+    // On a busy machine that timer can come before UniAria's nested ones:
+    // later ones can't.
+    for (let times = 0; times < 4; times++) await wait(0);
     loading.mockRestore();
     navigation.mockRestore();
-    forget();
   };
 }
 

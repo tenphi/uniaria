@@ -200,7 +200,6 @@ export const checkbox = defineBehavior({
       isLocked: () => props.isDisabled() || props.isReadOnly(),
       inputId: () => ctx.ids.input,
       input: () => partElement(ctx, 'input') as HTMLInputElement | null,
-      writeAgain: toggle.writeAgain,
     };
     let unregister: (() => void) | undefined;
     const register = () => {

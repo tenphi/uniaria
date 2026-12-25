@@ -1000,13 +1000,16 @@ export const tagField = defineBehavior({
       value: values,
       isControlled: props.value.isControlled,
       take: (keys) => {
-        if (!canEdit()) return writeHidden();
         const left = values().filter((key) => keys.includes(key));
-        if (left.length === values().length) return writeHidden();
+        if (!canEdit() || left.length === values().length) {
+          writeHidden();
+          return false;
+        }
         setValue(
           left,
           changeOf('input', undefined, hiddenSelect() ?? undefined),
         );
+        return true;
       },
       write: writeHidden,
     });
