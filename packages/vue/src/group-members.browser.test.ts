@@ -106,3 +106,53 @@ it('a radio whose input is created again takes nothing from the selected one', a
   await frame();
   expect(new FormData(form).getAll('plan')).toEqual(['a']);
 });
+
+it.each([
+  ['attribute', 'x', ['ac', 'xc']],
+  ['property', 'b', ['ac', 'xabc', 'xbac']],
+])(
+  'rows with index keys, and a checked %s of the page’s own, keep the selected radio',
+  async (how, own, [first, ...steps]) => {
+    const rows = ref([...first!]);
+    const Choice = defineComponent({
+      props: { value: { type: String, required: true } },
+      setup(props) {
+        const { parts } = useRadio(() => ({ value: props.value }));
+        return () => {
+          const isOwn = props.value === own;
+          return h('label', parts.root, [
+            h('input', {
+              ...parts.input,
+              type: 'radio',
+              ...(how === 'property'
+                ? { checked: isOwn }
+                : { '^checked': isOwn ? '' : null }),
+            }),
+          ]);
+        };
+      },
+    });
+    const form = document.createElement('form');
+    page.replaceChildren(form);
+    document.body.append(page);
+    app = createApp({
+      setup() {
+        const group = useRadioGroup({ name: 'plan', defaultValue: 'c' });
+        return () =>
+          h(
+            'div',
+            group.parts.root,
+            rows.value.map((value, index) => h(Choice, { key: index, value })),
+          );
+      },
+    });
+    app.mount(form);
+    await frame();
+    for (const next of steps) {
+      rows.value = [...next];
+      await nextTick();
+      await frame();
+      expect(new FormData(form).getAll('plan')).toEqual(['c']);
+    }
+  },
+);

@@ -243,6 +243,8 @@ export const radio = defineBehavior({
     // checked. At start too, once the binder's first write is done.
     const rejoin = () => ctx.afterFlush(() => group()?.api.keepChecked());
     partEffect(ctx, 'input', rejoin);
+    // With another value it may be the group's radio now, or no more.
+    ctx.watch(link, rejoin);
     // `name` and `form` set the native group.
     ctx.watch(() => JSON.stringify(group()?.api.submitAttrs() ?? null), rejoin);
 

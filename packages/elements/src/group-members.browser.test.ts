@@ -6,6 +6,7 @@
 
 import { keyboard, pointer, releaseInput } from '@uniaria/testing/browser';
 import { afterEach, describe, expect, it } from 'vitest';
+import { server } from 'vitest/browser';
 
 import './checkbox';
 import './checkbox-group';
@@ -134,14 +135,18 @@ it('Tab reaches the radios while the selected one is disabled, and only it once 
   const selected = group.children[1] as Host;
   selected.isDisabled = true;
   await news();
-  // A text field: WebKit's Tab skips buttons, and starts from none.
-  const [first] = inputs();
-  const before = document.createElement('input');
-  page.prepend(before);
-  before.focus();
-  await keyboard.press('Tab');
-  expect(document.activeElement).toBe(first);
-  before.remove();
+  expect(stops()).toEqual([0, 0, 0]);
+  // WebKit's own Tab passes a radio group by while its checked radio is
+  // disabled, whatever the others' `tabindex`, in plain HTML too.
+  if (server.browser !== 'webkit') {
+    const [first] = inputs();
+    const before = document.createElement('input');
+    page.prepend(before);
+    before.focus();
+    await keyboard.press('Tab');
+    expect(document.activeElement).toBe(first);
+    before.remove();
+  }
   selected.isDisabled = false;
   await news();
   expect(stops()).toEqual([-1, 0, -1]);
