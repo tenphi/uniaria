@@ -25,7 +25,7 @@
  *   checked radio is tabbable, or the first one when none is checked.
  */
 
-import { deepActiveElement } from './shadow';
+import { deepActiveElement, stepAcross } from './shadow';
 import type { InteractionContext } from './types';
 
 const FOCUSABLE = [
@@ -216,6 +216,51 @@ export function lastFocusable(
     last = node;
   }
   return last as HTMLElement | null;
+}
+
+/**
+ * Where Tab stops next in `root` after `from`, or first without one. It also
+ * looks inside open shadow roots and slots, which `focusableWalker()` doesn't
+ * enter. A radio group is one stop, as there. With `isWrapping`, it goes on
+ * from the other end, up to `from`.
+ */
+export function nextTabStop(
+  root: Element,
+  from: Element | null,
+  options: {
+    readonly isBackward?: boolean;
+    readonly isWrapping?: boolean;
+    /** `false` also takes what only a script can focus. */
+    readonly isTabbable?: boolean;
+    accept?(element: Element): boolean;
+  } = {},
+): HTMLElement | null {
+  const { isBackward = false, isWrapping = false, accept } = options;
+  const matches = options.isTabbable === false ? isFocusable : isTabbable;
+  const isStop = (element: Element) => {
+    if (accept && !accept(element)) return false;
+    if (isRadio(element)) {
+      const isOn = radiosInGroup(element).some((radio) => radio.checked)
+        ? element.checked
+        : !(isRadio(from) && from.name === element.name);
+      if (!isOn) return false;
+    }
+    return true;
+  };
+  const search = (start: Element): Element | null => {
+    let current = stepAcross(root, start, isBackward);
+    while (
+      current &&
+      current !== from &&
+      !(matches(current) && isStop(current))
+    ) {
+      current = stepAcross(root, current, isBackward);
+    }
+    return current === from ? null : current;
+  };
+  const next =
+    search(from ?? root) ?? (isWrapping && from ? search(root) : null);
+  return next as HTMLElement | null;
 }
 
 /**

@@ -8,6 +8,7 @@ import {
   isFocusable,
   isTabbable,
   lastFocusable,
+  nextTabStop,
   passingFocus,
   settleFocus,
 } from './focusable';
@@ -133,6 +134,39 @@ describe('focusable and tabbable', () => {
     ).toBe('b');
     expect(firstFocusable(render('<p>Nothing</p>'))).toBeNull();
   });
+});
+
+it('nextTabStop goes through shadow roots and slots, both ways', () => {
+  const root = render(`
+    <button id="a"></button>
+    <div id="host"><button id="s1"></button><i slot="none"><button></button></i>
+      <button id="s2"></button></div>
+    <div inert><button></button></div>
+    <button id="z"></button>`);
+  const shadow = root.querySelector('#host')!.attachShadow({ mode: 'open' });
+  shadow.innerHTML = `<button id="h1"></button><div id="deep"><slot></slot></div>
+    <slot name="empty"><button id="fallback"></button></slot>`;
+  shadow.querySelector('#deep')!.attachShadow({ mode: 'open' }).innerHTML =
+    '<button id="d1"></button><slot></slot><button id="d2"></button>';
+  const order = ['a', 'h1', 'd1', 's1', 's2', 'd2', 'fallback', 'z'];
+  const walk = (isBackward: boolean) => {
+    const ids: string[] = [];
+    let at = nextTabStop(root, null, { isBackward });
+    for (; at; at = nextTabStop(root, at, { isBackward })) ids.push(at.id);
+    return ids;
+  };
+  expect(walk(false)).toEqual(order);
+  expect(walk(true)).toEqual([...order].reverse());
+  const z = root.querySelector('#z')!;
+  expect(nextTabStop(root, z, { isWrapping: true })?.id).toBe('a');
+  expect(
+    nextTabStop(root, z, { isWrapping: true, accept: ({ id }) => id === 's2' })
+      ?.id,
+  ).toBe('s2');
+  // Around once, and nothing else there.
+  expect(
+    nextTabStop(root, z, { isWrapping: true, accept: ({ id }) => id === 'z' }),
+  ).toBeNull();
 });
 
 describe('holdsFocus', () => {

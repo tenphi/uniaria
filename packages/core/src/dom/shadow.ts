@@ -19,11 +19,17 @@ export function deepestActive(from: Element | null): Element | null {
   return active;
 }
 
-/** The parent node, or a shadow root's host. */
+/**
+ * The parent as the page is drawn: the slot a node is assigned to, else its
+ * parent, else a shadow root's host.
+ */
 export const parentAcross = (node: Node): Node | null =>
-  node.parentNode ?? (node as Partial<ShadowRoot>).host ?? null;
+  (node as Partial<Element>).assignedSlot ??
+  node.parentNode ??
+  (node as Partial<ShadowRoot>).host ??
+  null;
 
-/** Whether `ancestor` is or holds `node`, across shadow roots. */
+/** Whether `ancestor` is or holds `node`, across shadow roots and slots. */
 export function containsDeep(
   ancestor: Node | null | undefined,
   node: Node | null | undefined,
@@ -35,7 +41,7 @@ export function containsDeep(
 }
 
 /** The host of the shadow root `node` is in, or `null` in the document. */
-export const hostOf = (node: Node): Element | null =>
+const hostOf = (node: Node): Element | null =>
   (node.getRootNode() as Partial<ShadowRoot>).host ?? null;
 
 /** The roots around `node`: its own, each host's, and the document last. */
@@ -45,4 +51,57 @@ export function rootsAround(node: Node): Node[] {
     roots.push(current.getRootNode());
   }
   return roots;
+}
+
+/** The first or last child as the page is drawn. */
+function childAcross(element: Element, isLast: boolean): Element | null {
+  if (element.hasAttribute('inert')) return null;
+  if (element.localName === 'slot') {
+    const shown = (element as HTMLSlotElement).assignedElements();
+    if (shown.length > 0) return shown.at(isLast ? -1 : 0)!;
+  }
+  const box = element.shadowRoot ?? element;
+  return isLast ? box.lastElementChild : box.firstElementChild;
+}
+
+function siblingAcross(element: Element, isBackward: boolean): Element | null {
+  const beside = element.assignedSlot?.assignedElements();
+  if (beside) {
+    return beside[beside.indexOf(element) + (isBackward ? -1 : 1)] ?? null;
+  }
+  return isBackward
+    ? element.previousElementSibling
+    : element.nextElementSibling;
+}
+
+/**
+ * The element after `from` inside `root`, or before it, in the order the page
+ * is drawn: into open shadow roots and what slots show, and not into anything
+ * `inert`. From `root` itself, the first or the last one.
+ */
+export function stepAcross(
+  root: Element,
+  from: Element,
+  isBackward: boolean,
+): Element | null {
+  const deepest = (element: Element | null) => {
+    let last = element;
+    for (let next = last; next; next = childAcross(next, true)) last = next;
+    return last;
+  };
+  if (isBackward && from === root) return deepest(childAcross(root, true));
+  if (!isBackward) {
+    const child = childAcross(from, false);
+    if (child) return child;
+  }
+  let current: Element | null = from;
+  while (current && current !== root) {
+    const beside = siblingAcross(current, isBackward);
+    if (beside) return isBackward ? deepest(beside) : beside;
+    const parent: Node | null = parentAcross(current);
+    current = ((parent as Partial<ShadowRoot> | null)?.host ??
+      parent) as Element | null;
+    if (isBackward) return current === root ? null : current;
+  }
+  return null;
 }
