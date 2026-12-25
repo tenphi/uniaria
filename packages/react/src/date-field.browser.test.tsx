@@ -112,15 +112,13 @@ it('takes digits typed before the page hydrates', async () => {
 });
 
 /**
- * A field whose owner stores each date 300 ms after it was asked for, and
- * none before `mayStore`: a slow page can take longer for the next key.
+ * A field whose owner stores a date only when the test calls `answer()`, which
+ * gives the oldest one asked for: a late answer, however slow the page is.
  */
-function renderLate(
-  start: string | null = '2026-04-05',
-  mayStore: Promise<void> = Promise.resolve(),
-) {
+function renderLate(start: string | null = '2026-04-05') {
   const asked: (string | null)[] = [];
   const stored: (string | null)[] = [];
+  const waiting: (() => void)[] = [];
   function Late() {
     const [value, setValue] = useState(start);
     return (
@@ -129,32 +127,41 @@ function renderLate(
         value={value}
         onValueChange={(next) => {
           asked.push(next);
-          void mayStore.then(() =>
-            setTimeout(() => {
-              stored.push(next);
-              setValue(next);
-            }, 300),
-          );
+          waiting.push(() => {
+            stored.push(next);
+            setValue(next);
+          });
         }}
       />
     );
   }
   render(<Late />);
-  return { asked, stored };
+  const answer = () => waiting.shift()!();
+  return { asked, stored, answer };
 }
 
+/** Lets React render what the owner stored. */
+const settled = () => new Promise((resolve) => setTimeout(resolve, 50));
+
 it('keeps text, focus and the next digits while its owner stores each date late', async () => {
-  const { stored } = renderLate();
+  const { asked, stored, answer } = renderLate();
   inputs()[0]!.focus();
   const seen = new Set<string>();
   const timer = setInterval(() => seen.add(texts().join('/')));
   for (const digit of '1225') await keyboard.press(digit);
   await keyboard.press('2');
-  await expect.poll(() => stored).toEqual(['2026-12-05', '2026-12-25']);
+  expect(asked).toEqual(['2026-12-05', '2026-12-25']);
+  answer();
+  await settled();
+  answer();
+  await settled();
+  expect(stored).toEqual(asked);
   await expect.poll(texts).toEqual(['12', '25', '2']);
   expect(document.activeElement).toBe(inputs()[2]);
   for (const digit of '027') await keyboard.press(digit);
-  await expect.poll(() => stored.at(-1)).toBe('2027-12-25');
+  expect(asked.at(-1)).toBe('2027-12-25');
+  answer();
+  await settled();
   clearInterval(timer);
   // Never the text from before, even for a moment.
   const after = [...seen].slice([...seen].indexOf('12/25/2') + 1);
@@ -163,9 +170,7 @@ it('keeps text, focus and the next digits while its owner stores each date late'
 });
 
 it('keeps a change back to the date it started from, though its owner still stores the one before', async () => {
-  let store!: () => void;
-  const mayStore = new Promise<void>((resolve) => (store = resolve));
-  const { asked, stored } = renderLate('2026-12-23', mayStore);
+  const { asked, answer } = renderLate('2026-12-23');
   inputs()[0]!.focus();
   await keyboard.press('ArrowDown');
   await keyboard.press('ArrowUp');
@@ -174,8 +179,9 @@ it('keeps a change back to the date it started from, though its owner still stor
   const seen = new Set<string>();
   const timer = setInterval(() => seen.add(texts().join('/')));
   // The answer to November comes: December is asked for then.
-  store();
-  await expect.poll(() => stored).toEqual(['2026-11-23', '2026-12-23']);
+  answer();
+  await expect.poll(() => asked).toEqual(['2026-11-23', '2026-12-23']);
+  answer();
   await new Promise((resolve) => setTimeout(resolve, 1200));
   clearInterval(timer);
   expect([...seen]).toEqual(['12/23/2026']);
@@ -184,11 +190,16 @@ it('keeps a change back to the date it started from, though its owner still stor
 });
 
 it('keeps a segment emptied again, though its owner still stores the whole date', async () => {
-  const { stored } = renderLate(null);
+  const { asked, answer } = renderLate(null);
   inputs()[0]!.focus();
   for (const digit of '12232026') await keyboard.press(digit);
   await keyboard.press('Delete');
-  await expect.poll(() => stored).toEqual(['2026-12-23', null]);
+  await expect.poll(() => asked).toEqual(['2026-12-23']);
+  answer();
+  await expect.poll(() => asked).toEqual(['2026-12-23', null]);
+  expect(texts()).toEqual(['12', '23', '']);
+  answer();
+  await settled();
   expect(texts()).toEqual(['12', '23', '']);
 });
 
