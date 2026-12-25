@@ -88,12 +88,10 @@ it("the server's HTML works: the input lies over the trigger", async () => {
   const input = container.querySelector('input')!;
   const over = input.getBoundingClientRect();
   const under = part('Trigger').getBoundingClientRect();
-  expect([over.x, over.y, over.width, over.height]).toEqual([
-    under.x,
-    under.y,
-    under.width,
-    under.height,
-  ]);
+  expect([over.x, over.y, over.width]).toEqual([under.x, under.y, under.width]);
+  // Over an unstyled label of 20 pixels, WebKit makes it 21 high.
+  expect(over.height - under.height).toBeGreaterThanOrEqual(0);
+  expect(over.height - under.height).toBeLessThanOrEqual(1);
   expect(getComputedStyle(input).opacity).toBe('0');
   expect([input.type, input.name, input.accept]).toEqual([
     'file',
