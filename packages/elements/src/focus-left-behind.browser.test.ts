@@ -3,7 +3,8 @@
  * with focus in it. WebKit and Firefox report no `focusout` for an element
  * that leaves the page, so nothing told it that focus is gone; the tests hold
  * it back in every engine. An element moved with `moveBefore()` keeps focus,
- * and its marks. A toast region doesn't: it closes its popover as it goes.
+ * and its marks. A toast region closes its popover as it goes, so Chromium
+ * takes focus from it.
  */
 import { createToastQueue } from '@uniaria/core/toast-region';
 import { keyboard, releaseInput } from '@uniaria/testing/browser';
@@ -207,12 +208,14 @@ it("shows a toast's button as focused only while it is", async () => {
   const element = host.querySelector('button')!;
   element.focus();
   await expect.poll(() => element.hasAttribute('data-focused')).toBe(true);
-  // The browser takes focus only once the region is hidden.
+  // Its popover closes and opens again. Chromium takes focus away late, once
+  // the button is hidden; in WebKit and Firefox it stays.
   host.instance.stop();
   host.instance.start();
   await settle();
-  expect(document.activeElement).toBe(document.body);
-  expect(element.hasAttribute('data-focused')).toBe(false);
+  expect(element.hasAttribute('data-focused')).toBe(
+    document.activeElement === element,
+  );
   element.focus();
   await expect.poll(() => element.hasAttribute('data-focused')).toBe(true);
   await takeOutAndBack(host);
