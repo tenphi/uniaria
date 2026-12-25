@@ -322,3 +322,86 @@ it('leaves the field a dialog gave its first focus when a second one opens over 
     document.body.replaceChildren();
   }
 });
+
+// Typed over an error, a value that is too short yet is held back; one that is
+// long enough is checked again, whatever the trigger (#590).
+it.each(['blur', 'submit'] as const)(
+  'checks what was too short as soon as it is long enough, with the %s trigger',
+  async (validationTrigger) => {
+    const asked: unknown[] = [];
+    let status!: () => { status: string; errors: readonly unknown[] };
+    function Code() {
+      const form = useForm({ validationTrigger, defaultValues: { code: '' } });
+      status = () => form.instance.getState().fields.code!;
+      return (
+        <OwnerProvider owner={form}>
+          <form {...form.parts.root}>
+            <CodeField asked={asked} />
+            <button type="button" id="next">
+              Next
+            </button>
+          </form>
+        </OwnerProvider>
+      );
+    }
+    const type = async (text: string) => {
+      for (const key of text) await keyboard.press(key);
+    };
+    const container = mount(<Code />);
+    const input = await find<HTMLInputElement>(container, 'input');
+    input.form!.requestSubmit();
+    await expect.poll(() => status().status).toBe('invalid');
+    input.focus();
+
+    await type('abc');
+    expect(status()).toMatchObject({ status: 'unvalidated', errors: [] });
+    expect(asked).toEqual([]);
+    // Long enough and wrong.
+    await type('d');
+    await expect.poll(() => status().errors).toEqual(['digits only']);
+    await type('e');
+    await expect.poll(() => asked).toEqual(['abcd', 'abcde']);
+    expect(status().errors).toEqual(['digits only']);
+
+    // Short again: cleared, and long enough and right is right.
+    input.select();
+    asked.length = 0;
+    await type('123');
+    expect(status()).toMatchObject({ status: 'unvalidated', errors: [] });
+    await type('4');
+    await expect.poll(() => status().status).toBe('valid');
+    expect(asked).toEqual(['1234']);
+
+    // Wrong, then short, then left.
+    input.select();
+    await type('ab');
+    input.form!.requestSubmit();
+    await expect.poll(() => status().status).toBe('invalid');
+    input.select();
+    await type('abcd');
+    await expect.poll(() => status().errors).toEqual(['digits only']);
+    input.select();
+    await type('ab');
+    expect(status()).toMatchObject({ status: 'unvalidated', errors: [] });
+    await pointer.click(container.querySelector('#next')!);
+    await expect.poll(() => status().status).toBe('invalid');
+    expect(status().errors).not.toEqual(['digits only']);
+  },
+);
+
+function CodeField({ asked }: { readonly asked: unknown[] }) {
+  const field = useTextField({
+    name: 'code',
+    isRequired: true,
+    validate: (value: unknown) => {
+      asked.push(value);
+      return /^[0-9]+$/.test(String(value)) ? null : 'digits only';
+    },
+  });
+  return (
+    <div {...field.parts.root}>
+      <label {...field.parts.label}>Code</label>
+      <input {...field.parts.input} minLength={4} />
+    </div>
+  );
+}

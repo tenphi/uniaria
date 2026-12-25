@@ -445,7 +445,8 @@ gets `{ name, value, min, max, step }`.
   the value only too short clears the error and runs no further check, so
   `validate` isn't asked about half a value (decided by the coordinating session,
   delegated by @tenphi on 2026-12-24;
-  [#590](https://github.com/tenphi/uniaria/issues/590)). Leaving the field, a
+  [#590](https://github.com/tenphi/uniaria/issues/590)). As soon as the value is long
+  enough, the change checks it like any other. Leaving the field, a
   submit and `validate()` report it, also with the `submit` trigger. A field with
   the `change` trigger is told to check while typing, and does. Every other check
   stays as it is.

@@ -776,7 +776,7 @@ export const form = defineBehavior({
     /** Checks what a change to the record's value asks, or forgets the last check. */
     const settleChange = (record: FieldRecord, options: WriteOptions) => {
       const registration = ownerOf(record);
-      // Held back, and still too short: leaving the field reports it.
+      // An error shows, or one was held back while the value was too short.
       const isHeld = record.isShort || record.errors.length > 0;
       record.isShort =
         isHeld &&
@@ -786,8 +786,7 @@ export const form = defineBehavior({
       else if (
         options.validation === 'always' ||
         (registration &&
-          (triggerOf(registration) === 'change' ||
-            (record.errors.length > 0 && !record.isShort)))
+          (triggerOf(registration) === 'change' || (isHeld && !record.isShort)))
       ) {
         void check(record, options.cause);
       } else {
