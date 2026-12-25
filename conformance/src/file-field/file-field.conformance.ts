@@ -1413,13 +1413,24 @@ export const fileFieldConformance = defineConformance<
         expect(await screenReader.spoken()).toMatch(
           /Attachments Choose files.*No file chosen.*Up to 5 MB each.*Required/,
         );
-        await mounted.call('addFiles', [pdf()]);
-        let said = '';
-        await expect
-          .poll(async () => (said += await screenReader.spoken()), {
-            timeout: 10_000,
-          })
-          .toMatch(/Added report( dot |\.)pdf/);
+        // Space opens the dialog, in which a person chooses the file. The key
+        // is part of it: VoiceOver is heard only right after one.
+        const choosing = (event: MouseEvent) => {
+          event.preventDefault();
+          pick(mounted, pdf());
+        };
+        window.addEventListener('click', choosing);
+        try {
+          await screenReader.press('Space');
+          let said = '';
+          await expect
+            .poll(async () => (said += await screenReader.spoken()), {
+              timeout: 10_000,
+            })
+            .toMatch(/Added report( dot |\.)pdf/);
+        } finally {
+          window.removeEventListener('click', choosing);
+        }
       },
       SCREEN_READER,
     );
