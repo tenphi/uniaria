@@ -92,6 +92,8 @@ const TOUCH_41 = { phase: 41, needs: ['touch'] } as const;
 const PHASE_52 = { phase: 52 } as const;
 /** VoiceOver's "more" in a right-to-left page (#530). */
 const PHASE_55 = { phase: 55 } as const;
+/** The consumer's inline values through later renders (#589). */
+const PHASE_65 = { phase: 65 } as const;
 
 const EVENTS = ['layoutChange', 'layoutCommit'];
 
@@ -693,6 +695,33 @@ export const splitterConformance = defineConformance<
         expect(panel(mounted, 'editor').style.flex).toBe('1 1 0px');
       },
       PHASE,
+    );
+
+    scenario(
+      'the consumer’s inline values stay as the props change',
+      async ({ mount }) => {
+        const mounted = await mount({
+          template: splitter({
+            root: { style: 'display: inline-flex' },
+            panel: { files: { style: 'flex: 0 0 120px' } },
+            handle: { files: { style: 'touch-action: pan-y' } },
+          }),
+          props: { panels: TWO },
+        });
+        // Twice: a framework may lose one only at a second render.
+        for (const isDisabled of [true, false, true]) {
+          await mounted.setProps({ isDisabled });
+          const files = panel(mounted, 'files');
+          expect(files.style.flex).toBe('0 0 120px');
+          expect(files.getBoundingClientRect().width).toBe(120);
+          expect(files.style.minWidth).toBe('0px');
+          expect(panel(mounted, 'editor').style.flexGrow).toBe('50');
+          expect(mounted.part().style.display).toBe('inline-flex');
+          expect(mounted.part().style.flexDirection).toBe('row');
+          expect(handle(mounted, 'files').style.touchAction).toBe('pan-y');
+        }
+      },
+      PHASE_65,
     );
 
     scenario(
