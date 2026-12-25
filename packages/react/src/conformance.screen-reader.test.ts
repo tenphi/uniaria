@@ -96,7 +96,7 @@ registerDefinitions([
 ]);
 for (const suite of suites) {
   runConformance(reactAdapter, [suite], {
-    phase: phaseOf(suite.component),
+    phase: phaseOf(suite),
     screenReader: true,
     exports: { createToastQueue },
   });

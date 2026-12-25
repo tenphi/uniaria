@@ -72,3 +72,47 @@ it('has no conformance file for a component that is gone', () => {
     expect(components).toEqual(expect.arrayContaining(files));
   }
 });
+
+/**
+ * Phases decide which scenarios run, and a wrong one only skips them, so
+ * nothing else tells of a misspelt name or a list somebody forgot
+ * (docs/contributing/testing.md → Phases).
+ */
+describe('conformance phases', () => {
+  /** The entries of `AHEAD` in an adapter's `conformance-run.ts`. */
+  const aheadOf = (adapter) => {
+    const [, entries] = read(
+      `packages/${adapter}/src/conformance-run.ts`,
+    ).match(/\nconst AHEAD\b[^=]*= \{\n(.*?)\n\};/s);
+    return entries.split('\n').map((line) => {
+      const [, name, phase] = line.match(/^ {2}'?([\w-]+)'?: (\d+),$/);
+      return [name, Number(phase)];
+    });
+  };
+  const withSuites = folders('conformance/src/');
+
+  it.each(ADAPTERS)('%s names only components that have suites', (adapter) => {
+    const names = aheadOf(adapter).map(([name]) => name);
+    expect(names).not.toEqual([]);
+    expect(withSuites).toEqual(expect.arrayContaining(names));
+  });
+
+  it('is the same in every adapter', () => {
+    const [first, ...others] = ADAPTERS.map((adapter) =>
+      Object.fromEntries(aheadOf(adapter)),
+    );
+    for (const other of others) expect(other).toEqual(first);
+  });
+
+  it('counts for a component that has suites', () => {
+    const waitedFor = readdirSync(new URL('conformance/src/', root), {
+      recursive: true,
+    })
+      .filter((file) => file.endsWith('.conformance.ts'))
+      .flatMap((file) => [
+        ...read(`conformance/src/${file}`).matchAll(/\bphaseOf: '([^']*)'/g),
+      ])
+      .map(([, name]) => name);
+    expect(withSuites).toEqual(expect.arrayContaining(waitedFor));
+  });
+});
