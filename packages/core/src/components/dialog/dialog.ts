@@ -29,6 +29,7 @@ import {
 import type { DomPartProps, PressEvent } from '../../dom';
 import { settleEscape } from '../../dom/layers';
 import { dialogsAround } from '../../dom/modal-dialogs';
+import { watchMoved } from '../../dom/moved';
 import { focusOrigin, noteReturn, returnFocus } from '../../dom/return-focus';
 import { containsDeep, deepActiveElement } from '../../dom/shadow';
 import type { ChangeOptions, PartProps } from '../../runtime';
@@ -322,6 +323,20 @@ export const dialog = defineBehavior({
 
     // Set by the last cleanup on `stop()`, which runs before the others.
     let isStopping = false;
+    /** Shows it as a modal dialog, while it is open or exiting. */
+    let show: (() => void) | null = null;
+    // Opened again before its exit ended, and out of the top layer: it left
+    // the page meanwhile (#622).
+    ctx.watch(
+      () => isOpen.get(),
+      (isOpening) => {
+        if (!isOpening || !show) return;
+        ctx.afterFlush(() => {
+          const root = partElement(ctx, 'root');
+          if (isOpen.get() && !root?.matches(':modal')) show?.();
+        });
+      },
+    );
 
     partEffect(
       ctx,
@@ -336,7 +351,7 @@ export const dialog = defineBehavior({
         // A dialog opened from inside another returns focus there at last.
         const below = before && dialogsAround(before)[0];
         let isClosedByBrowser = false;
-        const show = () => {
+        const showModal = () => {
           isClosedByBrowser = false;
           // An `open` attribute in the markup opened it non-modally.
           if (element.open && !element.matches(':modal')) element.close();
@@ -345,7 +360,16 @@ export const dialog = defineBehavior({
             initialFocus(element).focus();
           });
         };
-        show();
+        // Still exiting as it comes back to the page (#622): it isn't shown
+        // again, so nothing plays, and it ends in a frame.
+        if (isOpen.get()) showModal();
+        show = showModal;
+        const stopWatching = watchMoved(element, () => {
+          if (element.matches(':modal')) return;
+          if (isOpen.get()) showModal();
+          // It would show in the page, in no top layer, until its exit ends.
+          else if (element.open) element.close();
+        });
         // A custom element may get its title after its root: check later.
         const nameCheck = isDevelopmentMode
           ? setTimeout(() => checkNames(element))
@@ -380,7 +404,7 @@ export const dialog = defineBehavior({
           isClosedByBrowser = true;
           requestClose('browser', '', closeEvent);
           // Controlled and still open: open it again, as a refused toggle.
-          if (isOpen.get()) show();
+          if (isOpen.get()) showModal();
         };
         // After the consumer's handlers, which may prevent it to validate:
         // the document is above every React root.
@@ -402,6 +426,8 @@ export const dialog = defineBehavior({
         document.addEventListener('submit', onSubmit);
 
         return () => {
+          stopWatching();
+          show = null;
           clearTimeout(nameCheck);
           view?.removeEventListener('keydown', onKeyDown);
           element.removeEventListener('pointerdown', forget, true);

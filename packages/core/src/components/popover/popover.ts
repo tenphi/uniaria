@@ -63,6 +63,7 @@ import type {
   PressEvent,
 } from '../../dom';
 import { focusedElementIn, holdsFocus } from '../../dom/focusable';
+import { watchMoved } from '../../dom/moved';
 import { focusOrigin, noteReturn, returnFocus } from '../../dom/return-focus';
 import { containsDeep, deepActiveElement } from '../../dom/shadow';
 import type { ChangeOptions, PartProps } from '../../runtime';
@@ -302,6 +303,8 @@ export const popover = defineBehavior({
     // popover several buttons share goes back to the one that opened it.
     let cameFrom: HTMLElement | null = null;
     let isReopened = false;
+    /** Shows the root unless it is shown, while it is open or exiting. */
+    let show: (() => void) | null = null;
     /** Until the end of the task in which focus moved in. */
     let isArriving = false;
     const isModal = () => !props.isNonModal() && !isNested();
@@ -673,7 +676,11 @@ export const popover = defineBehavior({
         cameFrom = focusOrigin(document);
         isReopened = false;
         const isNative = supportsPopover(view);
-        if (isNative) {
+        const showRoot = () => {
+          if (!isNative) {
+            root.hidden = false;
+            return;
+          }
           toggleItself(() => {
             if (root.popover !== 'manual') root.popover = 'manual';
             if (!root.matches(':popover-open')) {
@@ -684,9 +691,17 @@ export const popover = defineBehavior({
               });
             }
           });
-        } else {
-          root.hidden = false;
-        }
+        };
+        // Still exiting as it comes back to the page (#622): it isn't shown
+        // again, so nothing plays, and it ends in a frame.
+        const isComingIn = isOpenNow();
+        if (isComingIn) showRoot();
+        show = showRoot;
+        const stopWatching = watchMoved(root, () => {
+          if (!isOpenNow()) return;
+          showRoot();
+          if (props.shouldFocusOnOpen() && !holdsFocus(root)) focusInside(root);
+        });
         // Shown before UniAria started: focus goes back where it was
         // inside. Otherwise the element adapter attaches a part before the
         // binder writes its attributes, and a popover that takes focus
@@ -696,7 +711,7 @@ export const popover = defineBehavior({
         focusAtStart = null;
         if (focused?.isConnected && containsDeep(root, focused)) {
           focused.focus({ preventScroll: true });
-        } else if (props.shouldFocusOnOpen()) {
+        } else if (isComingIn && props.shouldFocusOnOpen()) {
           isArriving = true;
           queueMicrotask(() => {
             isArriving = false;
@@ -709,6 +724,8 @@ export const popover = defineBehavior({
           : undefined;
 
         return () => {
+          stopWatching();
+          show = null;
           clearTimeout(checks);
           const isRemoved = !root.isConnected && isShown() && !isStopping;
           // Read before hiding, which drops focus inside to the body.
@@ -759,9 +776,11 @@ export const popover = defineBehavior({
     // as the closing starts.
     ctx.watch(isOpenNow, (isOpening) => {
       const root = partElement(ctx, 'root');
-      if (!isOpening || !root?.hasAttribute('data-exiting')) return;
+      if (!isOpening || !root || !show) return;
       ctx.afterFlush(() => {
-        if (!isOpenNow() || holdsFocus(root)) return;
+        if (!isOpenNow()) return;
+        show?.();
+        if (holdsFocus(root)) return;
         // Safari focuses no button on a click: the first place stays then.
         const from = focusOrigin(root.ownerDocument);
         if (from && from !== root.ownerDocument.body) {
