@@ -419,9 +419,16 @@ export const rating = defineBehavior({
       isReplaced.set(true);
     };
     const readOnlyText = () => (isReadOnly() ? valueText() : null);
+    // The root a stop left without a name: the binder took its own off it
+    // (StrictMode, Activity), which doesn't say that the page has none.
+    let left: unknown = null;
     ctx.effect(() => {
-      readName(rootName());
+      const root = partElement(ctx, 'root');
+      if (rootName() !== null || root !== left) readName(rootName());
       noteText(readOnlyText());
+      return () => {
+        left = rootName() === null ? null : partElement(ctx, 'root');
+      };
     });
     ctx.watch(rootName, readName);
     ctx.watch(readOnlyText, noteText);

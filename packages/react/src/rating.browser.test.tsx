@@ -4,10 +4,10 @@
  */
 
 import { pointer, releaseInput } from '@uniaria/testing/browser';
-import { act, startTransition, useState } from 'react';
+import { act, Activity, startTransition, StrictMode, useState } from 'react';
 import { createRoot, hydrateRoot } from 'react-dom/client';
 import { renderToString } from 'react-dom/server';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { mergeProps } from './merge-props';
 import { useRating } from './rating';
@@ -208,3 +208,78 @@ it.each(['before', 'after'])(
     container.remove();
   },
 );
+
+describe('the name of the page after a stop and a start', () => {
+  function Reviewed({ isDone }: { isDone: boolean }) {
+    const rating = useRating({ defaultValue: 2, isReadOnly: isDone });
+    return (
+      <div {...rating.parts.root} aria-label={isDone ? undefined : 'Food'}>
+        <span {...rating.getItemProps('star', '1')}>
+          <input {...rating.getItemProps('input', '1')} />
+        </span>
+      </div>
+    );
+  }
+  function Food({ isDone }: { isDone: boolean }) {
+    const rating = useRating({ defaultValue: 2, isReadOnly: isDone });
+    return (
+      <div {...rating.parts.root} aria-label="Food">
+        <span {...rating.getItemProps('star', '1')}>
+          <input {...rating.getItemProps('input', '1')} />
+        </span>
+      </div>
+    );
+  }
+  const show = async (steps: readonly React.ReactNode[]) => {
+    const container = document.createElement('div');
+    document.body.append(container);
+    const root = createRoot(container);
+    for (const step of steps) await act(async () => root.render(step));
+    const name = container.querySelector('div')!.getAttribute('aria-label');
+    await act(async () => root.unmount());
+    container.remove();
+    return name;
+  };
+  const strict = (isDone: boolean) => (
+    <StrictMode>
+      <Food isDone={isDone} />
+    </StrictMode>
+  );
+  const activity = (isDone: boolean, mode: 'hidden' | 'visible') => (
+    <Activity mode={mode}>
+      <Food isDone={isDone} />
+    </Activity>
+  );
+
+  it('is there in StrictMode, read-only from the start', async () => {
+    expect(await show([strict(true), strict(false)])).toBe('Food');
+  });
+
+  it('is there in an Activity that was hidden before or after the change', async () => {
+    expect(
+      await show([
+        activity(true, 'visible'),
+        activity(false, 'visible'),
+        activity(false, 'hidden'),
+        activity(false, 'visible'),
+      ]),
+    ).toBe('Food');
+    expect(
+      await show([
+        activity(true, 'visible'),
+        activity(true, 'hidden'),
+        activity(true, 'visible'),
+        activity(false, 'visible'),
+      ]),
+    ).toBe('Food');
+  });
+
+  it('is there if it is written only while the rating can be changed', async () => {
+    const page = (isDone: boolean) => (
+      <StrictMode>
+        <Reviewed isDone={isDone} />
+      </StrictMode>
+    );
+    expect(await show([page(true), page(false)])).toBe('Food');
+  });
+});

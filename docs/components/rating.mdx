@@ -189,8 +189,8 @@ leave its radios out:
 
 Name a rating with its `label` part or `labelledBy`. Read-only replaces an
 `aria-label` on the root, which comes back once the rating can be changed again. One
-that you change while the rating is read-only is lost. In React and Vue, write it after
-the root's props.
+that you change or remove once the rating has been read-only may go unnoticed. In
+React and Vue, write it after the root's props.
 
 To let a person change an average, leave `isReadOnly` out: 4.2 then counts as the
 nearest star, 4, until they pick one. Halfway goes up.
