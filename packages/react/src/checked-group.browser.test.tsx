@@ -6,11 +6,14 @@
 import { renderToString } from 'react-dom/server';
 import { createRoot, hydrateRoot } from 'react-dom/client';
 import type { Root } from 'react-dom/client';
-import { StrictMode } from 'react';
+import { StrictMode, useState } from 'react';
+import type { ReactNode } from 'react';
+import { flushSync } from 'react-dom';
 import { afterEach, expect, it, vi } from 'vitest';
 
 import { useCheckbox } from './checkbox';
 import { useCheckboxGroup, useCheckboxGroupState } from './checkbox-group';
+import { useForm } from './form';
 import { OwnerProvider } from './owner';
 
 const KEYS = Array.from({ length: 40 }, (_, index) => String(index));
@@ -83,5 +86,63 @@ it.each([
       KEYS.length,
     );
     expect(error).not.toHaveBeenCalled();
+  },
+);
+
+function Plan({ value }: { readonly value: string }) {
+  const { parts } = useCheckbox({ value });
+  return (
+    <input
+      {...parts.input}
+      id={value}
+      aria-label={value}
+      defaultChecked={value === 'd'}
+    />
+  );
+}
+
+function Plans({ keys }: { readonly keys: readonly string[] }) {
+  const group = useCheckboxGroup({ name: 'plans' });
+  return (
+    <OwnerProvider owner={group}>
+      <div {...group.parts.root} aria-label="Plans">
+        {keys.map((key) => (
+          <Plan key={key} value={key} />
+        ))}
+      </div>
+    </OwnerProvider>
+  );
+}
+
+function FormOf({ children }: { readonly children: ReactNode }) {
+  const form = useForm();
+  return (
+    <OwnerProvider owner={form}>
+      <form {...form.parts.root}>{children}</form>
+    </OwnerProvider>
+  );
+}
+
+it.each([false, true])(
+  'one that joins checked counts as another is ticked in the same task (in a form: %s)',
+  async (isInForm) => {
+    let add!: () => void;
+    function App() {
+      const [keys, setKeys] = useState(['c']);
+      add = () => setKeys(['c', 'd']);
+      const plans = <Plans keys={keys} />;
+      return isInForm ? <FormOf>{plans}</FormOf> : <form>{plans}</form>;
+    }
+    const wait = () => new Promise((resolve) => setTimeout(resolve, 30));
+    const container = document.createElement('div');
+    document.body.append(container);
+    root = createRoot(container);
+    flushSync(() => root!.render(<App />));
+    await wait();
+    flushSync(add);
+    container.querySelector<HTMLInputElement>('#c')!.click();
+    await wait();
+    const data = new FormData(container.querySelector('form')!);
+    expect(data.getAll('plans')).toEqual(['c', 'd']);
   },
 );

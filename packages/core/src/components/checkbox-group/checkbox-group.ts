@@ -153,6 +153,7 @@ export const checkboxGroup = defineBehavior({
         Array.isArray(value) ? (value as readonly string[]) : [],
       kind: 'checkbox',
       defaultTrigger: 'change',
+      settle: () => tellForm(),
       isFocusWithin: focusWithin.isFocusWithin,
       holdsFocus: focusWithin.holdsFocus,
       focusTarget: () =>
@@ -173,12 +174,27 @@ export const checkboxGroup = defineBehavior({
     // Each one that joins checked adds its value, and every checkbox follows
     // the group: they are told once, for all of them (#633).
     const adopted = ctx.state<readonly string[]>([], { shouldTellLater: true });
+    let isUntold = false;
+    ctx.watch(adopted.get, () => {
+      isUntold = false;
+    });
+    /**
+     * In a form, the form holds the value, and hears of the adopted ones as
+     * the others do. What builds on the value in the same task has it told
+     * first.
+     */
+    const tellForm = () => {
+      if (isUntold && labelling.api.isBound()) refresh();
+    };
     let isPristine = true;
     /** What a person did in the page before its scripts ran, by value. */
     const early = new Map<string, boolean>();
     const value = (): readonly string[] => {
       const current = keysOf(props.value.get());
-      return isPristine && !props.value.isControlled() && current.length === 0
+      // A form's is still empty while it hasn't been told of them.
+      return isPristine &&
+        current.length === 0 &&
+        (isUntold || !props.value.isControlled())
         ? adopted.get()
         : current;
     };
@@ -199,6 +215,7 @@ export const checkboxGroup = defineBehavior({
       isSelected: boolean,
       change?: ChangeOptions,
     ) => {
+      tellForm();
       const current = value();
       if (current.includes(item) === isSelected) return;
       setValue(
@@ -231,6 +248,7 @@ export const checkboxGroup = defineBehavior({
         return;
       }
       if (hasOwnValue()) return;
+      isUntold = true;
       adopted.set([...adopted.get(), item]);
       initial = adopted.get();
     };
@@ -323,6 +341,7 @@ export const checkboxGroup = defineBehavior({
       input = firstInput(),
       all?: boolean,
     ) => {
+      tellForm();
       const ticked = new Map(ticks);
       const current = all === undefined ? value() : withAll(all);
       const kept = current.filter((item) => ticked.get(item) !== false);
@@ -412,6 +431,7 @@ export const checkboxGroup = defineBehavior({
      * leaving the rest of the value where it is.
      */
     const setAll = (isSelected: boolean, change?: ChangeOptions) => {
+      tellForm();
       const next = withAll(isSelected);
       if (!isSame(next, value())) setValue(next, change);
     };
