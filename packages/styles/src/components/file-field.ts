@@ -27,8 +27,9 @@ const triggerButtonStyles: Styles = Object.fromEntries(
 
 /**
  * FileField: Field's column (`../shared/field.ts`), with the trigger as a
- * Button and what is chosen beside it. The files are boxes under them, 4
- * pixels apart, each with a quiet × at its end.
+ * Button and what is chosen beside it, in a dashed box where there is a drop
+ * zone. The files are boxes under them, 4 pixels apart, each with a quiet × at
+ * its end. Files dragged over the area light up the box, else the trigger.
  *
  * The input lies over the trigger, and its text is out of sight, from the
  * page's first paint: UniAria writes the same inline, but a custom element's
@@ -47,6 +48,29 @@ export const fileFieldStyles: Styles = {
     ...fieldStackStyles.Label,
     gridColumn: ROW,
   },
+  DropZone: {
+    display: 'grid',
+    gridColumns: 'auto minmax(0, 1fr)',
+    gap: '.5x 1x',
+    gridColumn: ROW,
+    boxSizing: 'border-box',
+    padding: '(1x - 1bw)',
+    radius: '1r',
+    fill: {
+      '': '#clear',
+      'drop-target': '#uni-accent-surface',
+      'drop-rejecting': '#uni-danger-surface',
+    },
+    border: {
+      '': '1bw dashed #uni-border',
+      'drop-target': '1bw dashed #uni-accent-border',
+      'drop-rejecting': '1bw dashed #uni-danger-border',
+      disabled: '1bw dashed #uni-disabled-border',
+      '@uni-forced-colors': '1bw dashed ButtonText',
+      '@uni-forced-colors & drop-target': '1bw solid Highlight',
+      '@uni-forced-colors & disabled': '1bw dashed GrayText',
+    },
+  },
   Trigger: {
     // eslint-disable-next-line tasty/no-style-spread -- Button's look, on the part's own state
     ...triggerButtonStyles,
@@ -55,8 +79,11 @@ export const fileFieldStyles: Styles = {
     border: {
       '': '1bw #uni-border',
       invalid: '1bw #uni-danger-border',
+      '!:has(DropZone) & drop-target': '1bw #uni-accent-border',
+      '!:has(DropZone) & drop-rejecting': '1bw #uni-danger-border',
       disabled: '1bw #uni-disabled-border',
       '@uni-forced-colors': '1bw ButtonText',
+      '@uni-forced-colors & !:has(DropZone) & drop-target': '1bw Highlight',
       '(@uni-forced-colors & disabled)': '1bw GrayText',
     },
     outline: {

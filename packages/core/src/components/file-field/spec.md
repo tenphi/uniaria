@@ -380,6 +380,7 @@ own: a tree's folder, a canvas, an editor.
 ```ts
 const drop = createFileDrop(ctx, {
   part: 'root', // or a function
+  input: () => fileInput, // the native input it is for, whose own drop it prevents
   accept: () => props.accept(), // optional, as all below but onDrop
   maxFiles: () => props.maxFiles(),
   scope: () => 'field',
@@ -562,8 +563,9 @@ chosen file in the `value` part.
 
 ## Idle cost
 
-While nothing is dragged: one `dragenter` listener per window while there is an area,
-and one `paste` listener per document. No timer, no measuring.
+While nothing is dragged: a `dragstart` and a `dragenter` listener per window while there
+is an area, the first to tell the page's own drags apart, and one `paste` listener per
+document. No timer, no measuring.
 
 ## Deviations from the WAI-ARIA pattern
 

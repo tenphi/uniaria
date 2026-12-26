@@ -896,15 +896,25 @@ const slider = (label: string, props: SliderProps) => `
 
 const chosenText = (files: readonly string[] = []) =>
   files.length > 1 ? `${files.length} files` : (files[0] ?? 'No file chosen');
-const fileField = (props: FieldProps & { files?: readonly string[] } = {}) => `
-  <uni-file-field data-text="${chosenText(props.files)}"${fieldFlags(props)}>
+interface FileFieldProps extends FieldProps {
+  readonly files?: readonly string[];
+  readonly hasDropZone?: boolean;
+  /** The state while files are dragged over it. */
+  readonly drag?: 'drop-target' | 'drop-rejecting';
+}
+const fileField = (props: FileFieldProps = {}) => `
+  <uni-file-field data-text="${chosenText(props.files)}"${
+    props.drag ? ` data-drag="${props.drag}"` : ''
+  }${fieldFlags(props)}>
     <div data-uni="file-field">
       <label data-element="Label">Attachments</label>
+      ${props.hasDropZone ? '<div data-element="DropZone">' : ''}
       <label data-element="Trigger">
         Choose files
         <input data-element="Input" type="file" multiple />
       </label>
       <span data-element="Value">No file chosen</span>
+      ${props.hasDropZone ? '</div>' : ''}
       ${
         props.files
           ? `<ul data-element="List">${props.files
@@ -1647,6 +1657,18 @@ const GALLERIES: readonly Gallery[] = [
     isFocused: true,
   },
   {
+    name: 'file-field-drop',
+    html: [
+      fileField({ hasDropZone: true }),
+      fileField({ hasDropZone: true, isDisabled: true }),
+      fileField({ hasDropZone: true, drag: 'drop-target' }),
+      fileField({ hasDropZone: true, drag: 'drop-rejecting' }),
+      fileField({ drag: 'drop-target' }),
+      fileField({ drag: 'drop-rejecting' }),
+    ].join(''),
+    columns: 2,
+  },
+  {
     name: 'one-time-code-field',
     html: [
       codeField('Security code', ''),
@@ -2104,6 +2126,13 @@ describe.skipIf(!isReference)('screenshots', () => {
       page.container.replaceChildren(content);
       if (gallery.toasts) showToasts(gallery.toasts);
       await settle();
+      // A page has one drag at a time, so its state is written by hand.
+      for (const host of page.container.querySelectorAll<HTMLElement>(
+        '[data-drag]',
+      )) {
+        for (const part of host.querySelectorAll('[data-uni], [data-element]'))
+          part.setAttribute(`data-${host.dataset.drag}`, '');
+      }
       if (gallery.opens) {
         const overlay = document.getElementById(gallery.opens) as
           (HTMLElement & { open(): void }) | null;

@@ -35,6 +35,12 @@ export default defineConfig({
   ssr: {
     resolve: { conditions: ['uniaria-source', ...defaultServerConditions] },
   },
+  // A CI job runs several Vitests side by side (`scripts/test-shards.mjs`),
+  // and two that bundle the dependencies below into one folder would replace
+  // each other's files.
+  cacheDir: process.env.TEST_RUN
+    ? `node_modules/.vite-${process.env.TEST_RUN}`
+    : undefined,
   // Reference repos are large and read-only; watching them wastes file handles.
   server: { watch: { ignored: ['**/references/**', '**/specs/**'] } },
   // Vue's compile-time flags, which its esm-bundler builds warn about when a
