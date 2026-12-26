@@ -125,8 +125,9 @@ describe('a dialog a menu item opened returns focus to the menu’s trigger', ()
   ])('while the menu still fades out: %s', async (_name, isMounted, wait) => {
     render(
       <>
-        <style>{`[data-uni='menu'] { transition: opacity 60s }
-          [data-uni='menu'][data-exiting] { opacity: 0 }`}</style>
+        {/* No transition: one that turns round takes only as long as it ran. */}
+        <style>{`@keyframes leave { to { opacity: 0; } }
+          [data-uni='menu'][data-exiting] { animation: leave 60s; }`}</style>
         <FileMenu isMounted={isMounted} />
       </>,
     );
@@ -367,7 +368,7 @@ function Region() {
   return (
     <div {...parts.root}>
       <style>{`@keyframes leave { to { opacity: 0; } }
-        [data-exiting] { animation: leave 400ms; }`}</style>
+        [data-exiting] { animation: leave 60s; }`}</style>
       <span {...parts.label}>Region</span>
       <button {...parts.trigger}>
         <span {...parts.value} />
