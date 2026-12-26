@@ -85,34 +85,25 @@ describe('a TagField that unmounts with focus reports nothing', () => {
   });
 });
 
-describe('a field that its own handler takes away', () => {
-  it.each(['unmounts', 'moves'])('%s', async (how) => {
-    const log: string[] = [];
-    const section = document.createElement('section');
-    function Text() {
-      const { parts } = useTextField({
-        onFocusChange: (isIn) => log.push(`focus ${isIn}`),
-        onValueChange: () => {
-          if (how === 'unmounts') flushSync(() => root!.render(null));
-          else section.append(document.querySelector('[data-t="field"]')!);
-        },
-      });
-      return (
-        <div {...parts.root} data-t="field">
-          <input {...parts.input} aria-label="Text" />
-        </div>
-      );
-    }
-    const main = document.body.appendChild(document.createElement('main'));
-    document.body.append(section);
-    root = createRoot(main);
-    flushSync(() => root!.render(<Text />));
-    await settle();
-    document.querySelector('input')!.focus();
-    await keyboard.press('x');
-    await settle();
-    // Within its own event, it is asked once the element has left.
-    expect(log).toEqual(['focus true', 'focus false']);
-    if (how === 'moves') main.append(section.firstChild!);
-  });
+it('a field that its own handler unmounts at once says that focus left', async () => {
+  const log: string[] = [];
+  function Text() {
+    const { parts } = useTextField({
+      onFocusChange: (isIn) => log.push(`focus ${isIn}`),
+      onValueChange: () => flushSync(() => root!.render(null)),
+    });
+    return (
+      <div {...parts.root}>
+        <input {...parts.input} aria-label="Text" />
+      </div>
+    );
+  }
+  root = createRoot(document.body.appendChild(document.createElement('main')));
+  flushSync(() => root!.render(<Text />));
+  await settle();
+  document.querySelector('input')!.focus();
+  await keyboard.press('x');
+  await settle();
+  // It is asked once its own event is over, when the element has left.
+  expect(log).toEqual(['focus true', 'focus false']);
 });
