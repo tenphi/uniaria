@@ -54,7 +54,7 @@ describe.each(['listbox', 'tag-group'])('%s', (name) => {
                         ? box.getItemProps('option', key)
                         : tags!.getItemProps('tag', key)),
                     },
-                    key,
+                    [key, name === 'tag-group' ? h('button', 'x') : null],
                   ),
                 );
           return () => [
@@ -111,6 +111,17 @@ describe.each(['listbox', 'tag-group'])('%s', (name) => {
         expect(state()).toEqual({ focus: 'b', marked: ['b'] });
       }
     });
+
+    it.runIf(name === 'tag-group')(
+      'a row whose control has focus takes it as it moves',
+      async () => {
+        const { row, state, set } = await show();
+        row('b').querySelector('button')!.focus();
+        await settle();
+        await set({ keys: ['c', 'b', 'a'] });
+        expect(state()).toEqual({ focus: 'b', marked: ['b'] });
+      },
+    );
 
     it('focus that the app takes from a row that moves stays there', async () => {
       const { row, state, set } = await show();
