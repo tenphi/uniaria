@@ -25,6 +25,7 @@ import type {
   DomPartProps,
 } from '../../dom';
 import { focusFromPress } from '../../dom/focusable';
+import { isPickedEarly, noteServed } from '../../dom/edited';
 import { followRestored } from '../../dom/restored';
 import type { ChangeOptions, PartProps } from '../../runtime';
 import { bindable, defineBehavior, event, prop } from '../../runtime';
@@ -220,6 +221,8 @@ export const rating = defineBehavior({
       // The star checked in markup gives the form its default.
       markupDefault: group.markupDefault,
     });
+    // The stars have no ids: their name finds them.
+    noteServed(ctx, (page) => page.getElementsByName(radios.name()));
 
     // The preview: the star under the mouse, until a key takes over.
     const isRadioKey = (key: string) =>
@@ -384,8 +387,7 @@ export const rating = defineBehavior({
     const seen = new WeakSet<Element>();
     ctx.itemEffect('input', (key, element) => {
       const input = element as HTMLInputElement;
-      const isPicked =
-        !seen.has(input) && input.checked && !input.defaultChecked;
+      const isPicked = !seen.has(input) && isPickedEarly(input);
       seen.add(input);
       if (input.defaultChecked || isPicked) adoptMarkup();
       // Picked before the instance started, in a page the server rendered,

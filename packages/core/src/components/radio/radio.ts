@@ -18,6 +18,7 @@ import {
 } from '../../dom';
 import type { DomPartProps } from '../../dom';
 import { followForm } from '../../dom/control-form';
+import { noteServed } from '../../dom/edited';
 import { followRestored, seeRestored } from '../../dom/restored';
 import type { PartProps } from '../../runtime';
 import { defineBehavior, event, prop } from '../../runtime';
@@ -52,6 +53,7 @@ export const radio = defineBehavior({
   },
   setup(ctx) {
     const { props } = ctx;
+    noteServed(ctx, (page) => [page.getElementById(ctx.ids.input)]);
     const group = () => ctx.owner(radioGroup);
     const isSelected = () => {
       const value = props.value();

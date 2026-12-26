@@ -184,6 +184,15 @@ interface FieldRecord {
   /** Typed only too short so far, which leaving the field reports. */
   isShort: boolean;
   running: RunningCheck | undefined;
+  /** Its public state, the same object while its content is. */
+  state?: FieldState;
+  /**
+   * What `state` was derived from, while a field has the name: a name that is
+   * gone would keep all values of its last question.
+   */
+  derivedFrom?: readonly unknown[] | undefined;
+  /** What its field was given last, while there is one. */
+  view?: FieldView | undefined;
 }
 
 interface CheckOutcome {
@@ -486,18 +495,15 @@ export const form = defineBehavior({
       );
     };
 
-    // Public state per name, each object kept while its content is the same.
-    const stateCache = new Map<string, FieldState>();
-    // And what it was derived from: a field asks several times per change.
-    const derivedFrom = new Map<string, readonly unknown[]>();
+    // A field asks several times per change, so its state is kept with what it
+    // was derived from.
     const stateOf = (record: FieldRecord): FieldState => {
       const from = [values.get(), defaults.get(), version()];
-      const last = derivedFrom.get(record.key);
-      const known = stateCache.get(record.key);
+      const { derivedFrom: last, state: known } = record;
       if (known && last?.every((each, index) => each === from[index])) {
         return known;
       }
-      derivedFrom.set(record.key, from);
+      record.derivedFrom = isActive(record) ? from : undefined;
       const value = readPath(values.get(), record.path);
       const defaultValue = readPath(defaults.get(), record.path);
       const next: FieldState = {
@@ -515,7 +521,7 @@ export const form = defineBehavior({
           Object.is(known[name], next[name]),
         );
       const state = isSame ? known : next;
-      stateCache.set(record.key, state);
+      record.state = state;
       return state;
     };
     const fields = ctx.memo(
@@ -524,9 +530,6 @@ export const form = defineBehavior({
         const result: Record<string, FieldState> = {};
         for (const record of records.values()) {
           result[record.key] = stateOf(record);
-        }
-        for (const key of stateCache.keys()) {
-          if (!records.has(key)) stateCache.delete(key);
         }
         return Object.freeze(result);
       },
@@ -564,7 +567,6 @@ export const form = defineBehavior({
       }),
     );
 
-    const views = new Map<string, FieldView>();
     const view = (key: string): FieldView => {
       // Its own alone: every field asks as it starts (#700).
       const record = records.get(key);
@@ -573,7 +575,7 @@ export const form = defineBehavior({
       const current = settings();
       const cause = record?.cause;
       const at = epoch.get();
-      const cached = views.get(key);
+      const cached = record?.view;
       if (
         cached &&
         cached.state === state &&
@@ -591,7 +593,7 @@ export const form = defineBehavior({
         cause,
         epoch: at,
       };
-      views.set(key, next);
+      if (record && isActive(record)) record.view = next;
       return next;
     };
 
@@ -1016,6 +1018,7 @@ export const form = defineBehavior({
           const index = record.registrations.indexOf(registration);
           if (index !== -1) record.registrations.splice(index, 1);
           if (record.registrations.length === 0) {
+            record.derivedFrom = record.view = undefined;
             abortCheck(record);
             // `shouldPreserve: false` drops the value a microtask later,
             // unless the name registers again first, as in UI Kit.

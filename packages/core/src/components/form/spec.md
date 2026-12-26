@@ -651,7 +651,11 @@ browser restored going back in history), counts as the user's change: the
 form takes it, and the name is dirty. In the server's HTML the field takes
 such a value itself as it starts, and the form gets it with that: the field
 reports it once, as outside a form (#623). A field that focus has left by then
-is checked as on a blur, in silence. So does a value the user gave the
+is checked as on a blur, in silence. What the server ticked is no change, also
+where the form has another value by the time the field hydrates, as with a
+draft (#688): a checkbox, a radio and a star note it in `setup()`, before React
+writes the client's value to its default. In a shadow root they can't find
+their input then, and the server's choice still wins. So does a value the user gave the
 field before it found its form, different from the field's default, and the
 ticks from before its start that a group took as its default (#687); the
 default the field itself wrote into its control doesn't count. Only the

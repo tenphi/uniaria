@@ -27,7 +27,12 @@ import {
   warn,
 } from '../../dom';
 import type { DomPartProps } from '../../dom';
-import { cleanedDefaultOf, isEdited, pickedBeside } from '../../dom/edited';
+import {
+  cleanedDefaultOf,
+  isEdited,
+  isTickedEarly,
+  pickedBeside,
+} from '../../dom/edited';
 import { followRestored, isTakenEarly } from '../../dom/restored';
 import { createLeave, holdsFocus, passingFocus } from '../../dom/focusable';
 import type { Bindable, Linked } from '../../runtime';
@@ -608,10 +613,9 @@ export const field = defineBehavior({
      */
     const handOverTicks = (path: Path) => {
       const ticks = isStarting ? undefined : handed?.markupDefault?.();
-      const isTicked = controls().some((control) => {
-        const { checked, defaultChecked } = control as HTMLInputElement;
-        return checked !== defaultChecked;
-      });
+      const isTicked = (controls() as readonly HTMLInputElement[]).some(
+        isTickedEarly,
+      );
       const mine = registered;
       if (ticks === undefined || !isTicked) return;
       queueMicrotask(() => {

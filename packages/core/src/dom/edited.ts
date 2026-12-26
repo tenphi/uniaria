@@ -40,9 +40,43 @@ export const isEdited = (control: TextControl): boolean =>
   control.value !== shownDefault(control, true) &&
   control.value !== shownDefault(control);
 
+/** What the server's HTML had as `checked`, before a framework changed it. */
+const served = new WeakMap<Element, boolean>();
+
+/**
+ * Notes what the server ticked, in `setup()`: React keeps `checked` as it
+ * hydrates an input, and writes the client's value to its default. Where that
+ * differs from the server's, as with a draft that the app has put into its form
+ * by then, the input would look like one that a person changed (#688). `find`
+ * gets the page's document; inputs in a shadow root aren't found, and only
+ * their default tells.
+ */
+export function noteServed(
+  ctx: { readonly env: { readonly document?: unknown } },
+  find: (page: Document) => Iterable<Element | null>,
+): void {
+  const page = (ctx.env.document ?? globalThis.document) as
+    Document | undefined;
+  // None on a server.
+  if (!page?.getElementById) return;
+  for (const element of find(page)) {
+    // The first note counts: a render can start again.
+    if (!element || served.has(element)) continue;
+    served.set(element, (element as HTMLInputElement).defaultChecked);
+  }
+}
+
+/** Whether the input was ticked before anybody touched it. */
+export const wasChecked = (input: HTMLInputElement): boolean =>
+  served.get(input) ?? input.defaultChecked;
+
+/** Whether a person ticked or unticked it in the page the server rendered. */
+export const isTickedEarly = (input: HTMLInputElement): boolean =>
+  input.checked !== wasChecked(input);
+
 /** Whether a person picked this radio in the page the server rendered. */
 export const isPickedEarly = (radio: HTMLInputElement): boolean =>
-  radio.checked && !radio.defaultChecked;
+  radio.checked && !wasChecked(radio);
 
 /**
  * The radios picked in a page or a group, collected once for all that start
