@@ -77,6 +77,7 @@ import type {
 } from '../../dom';
 import { isAnchorLink } from '../../dom/link';
 import { createPlainItemPress } from '../../dom/press';
+import { deepestActive, parentAcross } from '../../dom/shadow';
 import type { ItemPartProps, PartProps } from '../../runtime';
 import { bindable, defineBehavior, event, itemId, prop } from '../../runtime';
 import { collectionItems, toKeys } from '../agent';
@@ -148,6 +149,17 @@ const defaultGetSelectionMode = (group: never): MenuSelectionMode | undefined =>
   (group as DefaultMenuItem).selectionMode;
 
 const flag = (isOn: boolean): string | undefined => (isOn ? '' : undefined);
+
+/**
+ * The path of an event on `active`, the inside first: from the element that
+ * has focus, in the shadow roots inside `active` too.
+ */
+function pathOf(active: Element): Node[] {
+  const path: Node[] = [];
+  let at: Node | null = deepestActive(active);
+  for (; at; at = parentAcross(at)) path.push(at);
+  return path;
+}
 
 /** What each item is, read once per collection and mode. */
 interface ItemKinds {
@@ -356,7 +368,21 @@ export const menuList = defineBehavior({
     const rootElement = () => partElement(ctx, 'root');
 
     const focusWithin = createFocusWithin(ctx, { part: 'root' });
+    /** Whether `path`, from inside an item, passes another component first. */
+    const isNestedPath = (key: string, path: Iterable<unknown>): boolean => {
+      const element = itemElement(key);
+      if (!element) return false;
+      for (const node of path) {
+        if (node === element) return false;
+        const candidate = node as Element;
+        if (candidate.nodeType === 1 && candidate.hasAttribute('data-uni')) {
+          return true;
+        }
+      }
+      return false;
+    };
     const roving = createRovingFocus(ctx, {
+      isNested: (active, key) => isNestedPath(key, pathOf(active)),
       collection,
       element: itemElement,
       root: rootElement,
@@ -535,18 +561,8 @@ export const menuList = defineBehavior({
      * Whether an event on an item came from another component inside it,
      * such as the submenu nested in its item (Submenus): that one's own.
      */
-    const isFromNested = (key: string, domEvent: Event): boolean => {
-      const element = itemElement(key);
-      if (!element) return false;
-      for (const node of domEvent.composedPath?.() ?? []) {
-        if (node === element) return false;
-        const candidate = node as Element;
-        if (candidate.nodeType === 1 && candidate.hasAttribute('data-uni')) {
-          return true;
-        }
-      }
-      return false;
-    };
+    const isFromNested = (key: string, domEvent: Event): boolean =>
+      isNestedPath(key, domEvent.composedPath?.() ?? []);
 
     const handlers = mergeHandlers(
       // Before the roving focus, which would take Space for typeahead.

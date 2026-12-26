@@ -215,6 +215,11 @@ in the last run: it gives each browser as many jobs as its files need to
 finish in about three minutes, and runs the longest files first. A file with
 no recorded time gets a guess, so a new one needs no setup.
 
+Chromium and WebKit run eight files side by side in one browser. Firefox's
+pages take each other's focus, so it runs one file at a time, and each of its
+jobs starts three Firefoxes. Their lines in the log start with `[1]`, `[2]`
+and `[3]`.
+
 The `shards` job checks the result after every run. It fails when the split
 can't fix itself:
 

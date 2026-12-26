@@ -384,7 +384,20 @@ export const tabs = defineBehavior({
     // Each change a tab or panel shows names its keys (see the module notes).
     followItems(ctx, selectedKey);
     followItems(ctx, tabStop);
-    followFocusedItem(ctx, focusedKey, tabElement);
+    /** A tab took focus. */
+    const enterTab = (active: EventTarget | null, key: string) => {
+      const element = tabElement(key);
+      if (!element || active !== element) return;
+      focusedKey.set(key);
+      // Focus moves to the tab now shown once it leaves (Focus).
+      markRecoverable(element);
+    };
+    followFocusedItem(ctx, focusedKey, {
+      keys: () => collection().keys,
+      element: tabElement,
+      root: () => partElement(ctx, 'list'),
+      enter: enterTab,
+    });
     followItems(ctx, () =>
       focusWithin.isFocusVisible() ? focusedKey.get() : null,
     );
@@ -501,13 +514,7 @@ export const tabs = defineBehavior({
           // it to the body.
           if (!isEnabled(key)) mouseEvent.preventDefault();
         },
-        focusin(focusEvent, key) {
-          const element = tabElement(key);
-          if (!element || focusEvent.target !== element) return;
-          focusedKey.set(key);
-          // Focus moves to the tab now shown once it leaves (Focus).
-          markRecoverable(element);
-        },
+        focusin: (focusEvent, key) => enterTab(focusEvent.target, key),
         focusout(focusEvent, key) {
           const element = tabElement(key);
           if (focusEvent.target !== element) return;

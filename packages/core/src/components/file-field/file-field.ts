@@ -1,5 +1,5 @@
 /**
- * FileField (`./spec.md`), step 1: choosing files. The control is the
+ * FileField (`./spec.md`): choosing, dropping and pasting files. The control is the
  * browser's own `<input type="file">`, laid invisibly over a label that looks
  * like the button, so it opens the dialog, takes the keyboard and submits
  * before any script runs. Field labels it.
@@ -17,7 +17,7 @@
  *   action does neither.
  *
  * What is chosen shows in the element-owned `value` part, so choosing renders
- * nothing. Dropping and pasting are step 2.
+ * nothing. Who gets files that are dropped or pasted is `dom/file-drop.ts`'s.
  */
 
 import { isDevelopmentMode, warn } from '#dev';
@@ -40,6 +40,8 @@ import {
 } from '../../dom';
 import type { DomItemPartProps, DomPartProps, PressEvent } from '../../dom';
 import { holdsFocus } from '../../dom/focusable';
+import { createFileDrop, followPastes } from '../../dom/file-drop';
+import type { FileDropScope } from '../../dom/file-drop';
 import { onFormReset } from '../../dom/form-reset';
 import { modalityTrackerFor } from '../../dom/modality';
 import { createBaseStyle } from '../../dom/base-style';
@@ -127,6 +129,7 @@ export const fileField = defineBehavior({
     'trigger',
     'input',
     'value',
+    'dropZone',
     'list',
     'clear',
     'description',
@@ -150,6 +153,7 @@ export const fileField = defineBehavior({
     validateFile: prop<ValidateFile | undefined>(undefined, {
       attribute: false,
     }),
+    fileScope: prop<FileDropScope>('field'),
     getValueText: prop<(files: readonly File[]) => string>(valueText, {
       attribute: false,
     }),
@@ -396,8 +400,9 @@ export const fileField = defineBehavior({
       chosen: readonly File[],
       change: ChangeOptions,
       isSilent = false,
+      folders: readonly File[] = [],
     ): boolean => {
-      if (isLocked() || chosen.length === 0) {
+      if (isLocked() || chosen.length + folders.length === 0) {
         writeInput();
         return false;
       }
@@ -405,13 +410,18 @@ export const fileField = defineBehavior({
       const allowsMultiple = props.allowsMultiple();
       let checked;
       try {
-        checked = checkFiles(chosen, held, {
-          allowsMultiple,
-          accept: props.accept(),
-          maxFiles: props.maxFiles(),
-          maxSize: props.maxSize(),
-          validateFile: props.validateFile(),
-        });
+        checked = checkFiles(
+          chosen,
+          held,
+          {
+            allowsMultiple,
+            accept: props.accept(),
+            maxFiles: props.maxFiles(),
+            maxSize: props.maxSize(),
+            validateFile: props.validateFile(),
+          },
+          folders,
+        );
       } finally {
         // A check of the app's that throws: unchecked files aren't sent.
         if (!checked) writeInput();
@@ -491,6 +501,31 @@ export const fileField = defineBehavior({
         );
       },
       write: () => writeInput(),
+    });
+
+    // Dropped and pasted (spec, Dropping, Pasting): one area for both, the
+    // root, unless a part of its own takes the drops.
+    const root = () => partElement(ctx, 'root');
+    const isPageWide = () => props.fileScope() === 'page';
+    const drop = createFileDrop(ctx, {
+      part: () => partElement(ctx, 'dropZone') ?? root(),
+      input: inputElement,
+      accept: props.accept,
+      maxFiles: () =>
+        props.allowsMultiple() ? props.maxFiles() - files().length : 1,
+      scope: props.fileScope,
+      isDisabled: isLocked,
+      onDrop: ({ files: dropped, folders, event: dropEvent }) => {
+        receive(dropped, changeOf('drop', dropEvent), false, folders);
+      },
+    });
+    followPastes(ctx, {
+      element: root,
+      isPageWide,
+      isDisabled: isLocked,
+      paste: (pasted, pasteEvent) => {
+        receive(pasted, changeOf('paste', pasteEvent, inputElement()));
+      },
     });
 
     // A form reset goes back to the default. The native reset empties the
@@ -685,6 +720,7 @@ export const fileField = defineBehavior({
       isFocused: focus.isFocused,
       isFocusVisible: focus.isFocusVisible,
       isHovered: hover.isHovered,
+      drop,
       clearButton,
       hoveredRemove: removeHover.hoveredKey,
       pressedRemove: removePress.pressedKey,
@@ -751,6 +787,9 @@ export const fileField = defineBehavior({
       value: api.files(),
       rejections: api.rejections(),
       isFull: api.isFull(),
+      isDropTarget: api.drop.isDropTarget(),
+      isDropRejecting: api.drop.isRejecting(),
+      isFileDragActive: api.drop.isFileDragActive(),
       isFocused: api.isFocused(),
       isFocusVisible: api.isFocusVisible(),
       isDisabled: api.isDisabled(),
@@ -768,6 +807,9 @@ export const fileField = defineBehavior({
       'data-empty': flag(isEmpty),
       'data-full': flag(api.isFull()),
       'data-readonly': flag(api.isReadOnly()),
+      'data-file-drag': flag(api.drop.isFileDragActive()),
+      'data-drop-target': flag(api.drop.isDropTarget()),
+      'data-drop-rejecting': flag(api.drop.isRejecting()),
     };
     // The input can't be seen, so its focus shows here.
     const focused = {
@@ -808,7 +850,11 @@ export const fileField = defineBehavior({
     };
     const clear = api.clearButton.connect().root as DomPartProps;
     return {
-      root: withState(parts.root, focused),
+      root: {
+        ...withState(parts.root, focused),
+        // For the drops of a root that is the area itself.
+        on: api.drop.handlers,
+      },
       label: { ...withState(parts.label), on: api.labelHandlers },
       trigger,
       input: nativelyDisabled(input, api.field.api.isNativelyDisabled()),
@@ -816,6 +862,7 @@ export const fileField = defineBehavior({
         attrs: { ...shared, ...state, 'aria-hidden': 'true' },
         properties: { textContent: props.getValueText()(files) },
       },
+      dropZone: { attrs: { ...shared, ...state }, on: api.drop.handlers },
       list: {
         attrs: {
           ...shared,

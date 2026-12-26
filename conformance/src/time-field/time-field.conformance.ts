@@ -927,6 +927,24 @@ export const timeFieldConformance = defineConformance<
       },
       PHASE,
     );
+
+    scenario(
+      'the form keeps the changed value when the app renders again with the same props',
+      async ({ mount, keyboard }) => {
+        const mounted = await mount({
+          template: inForm(starts()),
+          props: { ...BASE, defaultValue: '14:30', name: 'start' },
+        });
+        const form = mounted.container.querySelector('form')!;
+        const sent = () => new FormData(form).get('start');
+        at(mounted, 'minute').focus();
+        await typeText(keyboard, '45');
+        expect(sent()).toBe('14:45');
+        await mounted.setProps({});
+        expect(sent()).toBe('14:45');
+      },
+      PHASE,
+    );
   });
 
   group('render counts', () => {

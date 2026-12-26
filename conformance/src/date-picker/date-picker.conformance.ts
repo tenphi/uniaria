@@ -1602,6 +1602,25 @@ export const datePickerConformance = defineConformance<
     );
 
     scenario(
+      'the form keeps the changed value when the app renders again with the same props',
+      async ({ mount, keyboard, pointer }) => {
+        const mounted = await mount({
+          template: inForm(due()),
+          props: { ...WITH_DATE, name: 'due' },
+        });
+        const form = mounted.container.querySelector('form')!;
+        const sent = () => new FormData(form).get('due');
+        await open(mounted, keyboard);
+        await pointer.click(day(mounted, '2026-12-16'));
+        await closed(mounted);
+        expect(sent()).toBe('2026-12-16');
+        await mounted.setProps({});
+        expect(sent()).toBe('2026-12-16');
+      },
+      PHASE,
+    );
+
+    scenario(
       'a reset puts the default back, also after a pick',
       async ({ mount, keyboard, pointer }) => {
         const mounted = await mount({

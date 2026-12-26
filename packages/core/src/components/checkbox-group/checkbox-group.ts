@@ -108,6 +108,7 @@ export const checkboxGroup = defineBehavior({
     const focusWithin = createFocusWithin(ctx, {
       part: 'root',
       isDisabled: labelling.api.isDisabled,
+      onChange: (isFocusWithin) => ctx.emit('focusChange', isFocusWithin),
     });
     // The checkboxes that registered while started, children and parents.
     // Not state: every checkbox follows the group, so a change as each one
@@ -163,9 +164,6 @@ export const checkboxGroup = defineBehavior({
       // The checkboxes checked in markup give the form its default.
       markupDefault: () =>
         adopted.get().length > 0 ? adopted.get() : undefined,
-    });
-    ctx.watch(focusWithin.isFocusWithin, (isFocusWithin) => {
-      ctx.emit('focusChange', isFocusWithin);
     });
 
     // Until the first change, an uncontrolled group with no default takes

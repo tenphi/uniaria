@@ -240,6 +240,15 @@ than "200", and into the optional `output` part, which UniAria fills in every
 adapter: "$200 – $800" for a range, "20 – 50 – 80" for three values. Leave
 the output empty. A step with decimals shows at least as many.
 
+`getValueText` writes a text of your own, for each thumb and for the output:
+
+```ts
+useSlider({
+  maxValue: 359,
+  getValueText: (hue, { formatted }) => `${formatted}°, ${nameOf(hue)}`,
+});
+```
+
 For a label of your own (a thumb with the value inside it), select the value
 in React or Vue and render it, or read the `valuechange` event on the
 element.
@@ -305,7 +314,7 @@ ends at once (a screen reader, an action) commits only a value that
 took: controlled, once you pass back the value it asked for. A change you
 cancel, or answer with another value, commits nothing.
 
-Escape during a drag puts the value back where the drag started, and reports
+Escape during a drag puts the value back as it was, also one off its step, and reports
 it with the reason `drag`, without a commit. So does the window losing focus
 mid-drag (another window, a system dialog). A drag the browser cancels (a
 touch that turns into a scroll, a system gesture) or the slider unmounting
@@ -379,6 +388,7 @@ on the inputs: UniAria writes it and removes yours.
 | `minStepsBetweenThumbs`  | `min-steps-between-thumbs`                                       | `number`                      | `0`                               | The steps neighbouring thumbs keep between them. With 0 they may meet but not cross.                                                   |
 | `orientation`            | `orientation`                                                    | `'horizontal' \| 'vertical'`  | `'horizontal'`                    | Vertical runs from the bottom to the top.                                                                                              |
 | `formatOptions`          | — (property only)                                                | `Intl.NumberFormatOptions`    | `{}`                              | How the value text is formatted.                                                                                                       |
+| `getValueText`           | — (property only)                                                | `(value, details) => string`  | the formatted value               | Writes a thumb's text, and the output's. `details` has `formatted` and `index`.                                                        |
 | `locale`                 | `locale`                                                         | `string`                      | the root's language               | A BCP 47 tag, such as `de-DE`.                                                                                                         |
 | `startThumbLabel`        | `start-thumb-label`                                              | `string`                      | `'Minimum'`                       | A pair's first thumb is named this, then the label: "Minimum Price". `thumbLabels` wins.                                               |
 | `endThumbLabel`          | `end-thumb-label`                                                | `string`                      | `'Maximum'`                       | The second thumb's.                                                                                                                    |

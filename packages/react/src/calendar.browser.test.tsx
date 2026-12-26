@@ -3,8 +3,8 @@
  * consumer's own content in the days, read from its state.
  */
 
-import { pointer, releaseInput } from '@uniaria/testing/browser';
-import { StrictMode } from 'react';
+import { keyboard, pointer, releaseInput } from '@uniaria/testing/browser';
+import { StrictMode, useLayoutEffect } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot, hydrateRoot } from 'react-dom/client';
 import type { Root } from 'react-dom/client';
@@ -20,11 +20,22 @@ const PRICES: Readonly<Record<string, string>> = { '2027-01-01': '$90' };
 let root: Root | undefined;
 let renders = 0;
 
+/** Focuses a day as the page mounts, before the calendar around it starts. */
+function FocusDay({ place }: { readonly place: string }) {
+  useLayoutEffect(() => {
+    document.querySelector<HTMLElement>(`[data-place="${place}"]`)?.focus();
+  }, [place]);
+  return null;
+}
+
 function Departure({
   hasPrices = false,
   today = '2026-12-23',
+  focused,
 }: {
   readonly hasPrices?: boolean;
+  /** The place of a day that has focus before the calendar starts. */
+  readonly focused?: string;
   /** `null` leaves it to the clock. */
   readonly today?: string | null;
 }) {
@@ -50,6 +61,7 @@ function Departure({
                   <td
                     key={day}
                     {...calendar.getItemProps('day', String(place))}
+                    data-place={place}
                   >
                     <span
                       {...calendar.getItemProps('dayNumber', String(place))}
@@ -62,6 +74,7 @@ function Departure({
           ))}
         </tbody>
       </table>
+      {focused !== undefined && <FocusDay place={focused} />}
     </div>
   );
 }
@@ -266,3 +279,26 @@ it('renders once a month for content that reads the dates', async () => {
   // The number is UniAria's, beside the consumer's own.
   expect(cell.textContent).toBe('1$90');
 });
+
+it.each([false, true])(
+  'a day that has focus before the calendar starts is the focused one (StrictMode: %s)',
+  async (isStrict) => {
+    // An earlier test used the mouse, which shows no focus.
+    await keyboard.press('F2');
+    const app = <Departure focused="10" />;
+    const container = document.body.appendChild(document.createElement('div'));
+    root = createRoot(container);
+    flushSync(() =>
+      root!.render(isStrict ? <StrictMode>{app}</StrictMode> : app),
+    );
+    const day = container.querySelector<HTMLElement>('[data-place="10"]')!;
+    expect(document.activeElement).toBe(day);
+    await expect.poll(() => day.hasAttribute('data-focused')).toBe(true);
+    expect(day.hasAttribute('data-focus-visible')).toBe(true);
+    // Not today's, which it is otherwise.
+    const stops = [...container.querySelectorAll<HTMLElement>('td')].filter(
+      (each) => each.tabIndex === 0,
+    );
+    expect(stops).toEqual([day]);
+  },
+);

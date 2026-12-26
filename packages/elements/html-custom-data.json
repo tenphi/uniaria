@@ -3235,7 +3235,7 @@
       "name": "uni-file-field",
       "description": {
         "kind": "markdown",
-        "value": "Files that a person chooses, checked, listed and submitted with the form, over the browser's own file input."
+        "value": "Files that a person chooses, drops or pastes, checked, listed and submitted with the form, over the browser's own file input."
       },
       "attributes": [
         {
@@ -3266,6 +3266,14 @@
             "kind": "markdown",
             "value": "The largest file, in bytes."
           }
+        },
+        {
+          "name": "file-scope",
+          "description": {
+            "kind": "markdown",
+            "value": "Where files can be dropped and pasted."
+          },
+          "values": [{ "name": "field" }, { "name": "page" }]
         },
         {
           "name": "remove-label",
@@ -5874,6 +5882,13 @@
           "description": {
             "kind": "markdown",
             "value": "- `description` of `<uni-button>`: Optional.\n- `description` of `<uni-toggle-button>`: Optional.\n- `description` of `<uni-field>`: UniAria writes its `id` (unless it has one).\n- `description` of `<uni-fieldset>`: Optional.\n- `description` of `<uni-text-field>`: As Field's description.\n- `description` of `<uni-checkbox>`: Optional.\n- `description` of `<uni-checkbox-group>`: Optional.\n- `description` of `<uni-dialog>`: Optional.\n- `description` of `<uni-drawer>`.\n- `description` of `<uni-popover>`: Optional.\n- `description` of `<uni-number-field>`: As Field's description.\n- `description` of `<uni-one-time-code-field>`: As Field's.\n- `description` of `<uni-listbox>`: Optional.\n- `description` of `<uni-select>`: Optional.\n- `description` of `<uni-autocomplete>`: Optional.\n- `description` of `<uni-combobox>`: Optional.\n- `description` of `<uni-slider>`: As Field's description.\n- `description` of `<uni-command-palette>`: Optional.\n- `description` of `<uni-tag-group>`: Optional.\n- `description` of `<uni-file-field>`: As Field's.\n- `description` of `<uni-calendar>`: As Field's description.\n- `description` of `<uni-date-field>`: As Field's description.\n- `description` of `<uni-time-field>`.\n- `description` of `<uni-date-picker>`: As Field's.\n- `description` of `<uni-tag-field>`: Optional.\n- `description` of `<uni-radio>`: Optional.\n- `description` of `<uni-radio-group>`: Optional.\n- `description` of `<uni-rating>`: As Field's.\n- `description` of `<uni-switch>`: Optional."
+          }
+        },
+        {
+          "name": "DropZone",
+          "description": {
+            "kind": "markdown",
+            "value": "- `dropZone` of `<uni-file-field>`: Optional."
           }
         },
         {
