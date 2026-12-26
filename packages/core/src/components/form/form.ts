@@ -1078,7 +1078,7 @@ export const form = defineBehavior({
       });
     };
 
-    const blurred = (key: string) => {
+    const blurred = (key: string, cause: CheckCause = 'blur') => {
       const record = records.get(key);
       const registration = record && ownerOf(record);
       if (!record || !registration) return;
@@ -1089,8 +1089,25 @@ export const form = defineBehavior({
         }
         if (triggerOf(registration) !== 'blur' && !record.isShort) return;
         if (isSubmitPressed) heldBlurs.add(key);
-        else void check(record, 'blur');
+        else void check(record, cause);
       });
+    };
+    /**
+     * Fields that a person changed and left before the page's scripts ran:
+     * all of them at once, since each change of the form asks every field.
+     */
+    const left = new Set<string>();
+    const leftEarly = (key: string) => {
+      if (left.size === 0) {
+        queueMicrotask(() => {
+          const keys = [...left];
+          left.clear();
+          ctx.batch(() => {
+            for (const each of keys) blurred(each, 'program');
+          });
+        });
+      }
+      left.add(key);
     };
 
     const onPointerDown = (pointerEvent: PointerEvent) => {
@@ -1681,7 +1698,8 @@ export const form = defineBehavior({
         write(path, value, { ...PROGRAM_WRITE, report: 'program' }),
       register,
       adoptDefault,
-      blurred,
+      blurred: (key) => blurred(key),
+      leftEarly,
       view,
       isSubmitPressed: () => isSubmitPressed,
     };

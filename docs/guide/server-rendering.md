@@ -81,8 +81,7 @@ page looks right from the first paint after hydration.
 A page from the server can be used before its scripts load. In React and Vue,
 UniAria keeps what a person did in a native control by then, and calls your
 change callback once, as if they had done it after hydration. In a
-[Form](../components/form.mdx), the form takes the value, and some fields don't call
-their own callback for it. This covers:
+[Form](../components/form.mdx), the form takes the value too. This covers:
 
 - text typed into a text field, a number field, a combo box, a tag field or a
   command list;
@@ -92,24 +91,36 @@ their own callback for it. This covers:
 - what a person picked or typed in a native control in a [Field](../components/field.mdx).
 
 If focus has already left a number field, a combo box or a tag field, its text
-is committed right away, as on blur. A controlled value asks your component as
-usual, so you can still refuse the change. A checkbox group gets all ticks in one
-change.
+is committed right away, as on blur. A Form checks a field that focus has left, too,
+if it checks on blur. A controlled value asks your component as
+usual, so you can still refuse the change. If your component answers later and focus
+has left the field, your old value shows for a moment before the new one. A checkbox
+group gets all ticks in one change.
 
 Controlled fields ask one after another, and your component renders each answer before
 the next one asks. So fields that share one state object (`setForm({ ...form, name })`)
 all keep what a person did. All of it happens as the page hydrates: a press on Submit
 right after sends every value.
 
-Two things to know when you control the values:
+**Pass `locale` to a number field** on a page that isn't in English. The server can't
+read the page's language and formats numbers as in the United States, while an early
+number is read in the language of the page: on a German page, someone who edits the
+server's "1,234.5" gets 1.235.
+
+Three things to know when you control the values:
 
 - **Set the state in the callback itself.** If you set it later (after a request, in a
   timer or in `startTransition`), or keep it in a store outside React, give it a
   function. Otherwise each field writes over the last one's change:
-  `setForm((form) => ({ ...form, name }))`.
+  `setForm((form) => ({ ...form, name }))`. The same goes for a value that an effect
+  copies into the state object: the next field asks before the effect has run.
 - **Keep a field in the same place in the tree.** If one field's answer moves another
   one to a new parent, key or branch, React and Vue make that field anew, and its early
   text is lost.
+- **In Vue, let UniAria hold a native control's value.** Vue writes a `:value`, and a
+  `v-model` on a checkbox or a `<select>`, over what a person did, before a
+  [Field](../components/field.mdx) sees it. Give the value to `useField()` instead
+  (`value` and `onValueChange`). A `v-model` on a text input keeps the text.
 
 A native control in a Field counts only if Field can tell that the server rendered it:
 by the `id` it gives the control or its label. If the control has an `id` of your own,
@@ -121,6 +132,11 @@ default instead, without a callback. In a Form, so does one picked in a controll
 group without a default: its owner isn't asked. Custom elements do the same with
 text, and with ticks in a group without a default: what a control holds when its
 element upgrades is its starting state.
+
+**A default in a React Form** is in the server's HTML only if the form has it. Put it
+in the form's `defaultValues`: one on the field itself (`defaultValue`,
+`defaultSelected`) shows once the page hydrates. A native control in a Field shows its
+value then too, unless you write it on the control yourself.
 
 **After the Back button** the browser may load the page again and put back what a
 person had entered. Chromium does that a few milliseconds after `DOMContentLoaded`,

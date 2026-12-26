@@ -39,6 +39,7 @@ import {
   watchLanguage,
 } from '../../dom';
 import type { DomItemPartProps, DomPartProps, PressEvent } from '../../dom';
+import { holdsFocus } from '../../dom/focusable';
 import { createFileDrop, followPastes } from '../../dom/file-drop';
 import type { FileDropScope } from '../../dom/file-drop';
 import { onFormReset } from '../../dom/form-reset';
@@ -275,10 +276,7 @@ export const fileField = defineBehavior({
       // The dialog takes the window's focus, and leaves the input the page's.
       isFocusWithin: () => {
         const input = inputElement();
-        return (
-          focus.isFocused() ||
-          (input !== null && input.ownerDocument.activeElement === input)
-        );
+        return focus.isFocused() || holdsFocus(input);
       },
       // Taken before the form was there: an element can upgrade before its
       // form. What is in the input as the field starts is checked first.

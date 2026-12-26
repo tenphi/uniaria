@@ -166,10 +166,10 @@ describe('Menu, a submenu that fades out', () => {
     return (
       <>
         <style>{`
-          .popup { width: 100px; margin: 0; padding: 0; border: 0; opacity: 1 }
+          .popup { width: 100px; margin: 0; padding: 0; border: 0 }
           .popup [role] { height: 24px }
-          #share { transition: opacity 600ms }
-          #share[data-exiting] { opacity: 0 }
+          @keyframes leave { to { opacity: 0 } }
+          #share[data-exiting] { animation: leave 60s }
         `}</style>
         <button {...file.parts.trigger}>File</button>
         <div className="popup" {...file.parts.root}>
@@ -205,6 +205,8 @@ describe('Menu, a submenu that fades out', () => {
     await pointer.move(item('Rename'));
     await expect.poll(() => submenu.hasAttribute('data-exiting')).toBe(true);
     await pointer.click(item('Email'));
+    // It fades until here, however long the pointer's moves take.
+    for (const animation of submenu.getAnimations()) animation.finish();
     await expect.poll(() => page.querySelector(':popover-open')).toBe(null);
     expect(actions).toEqual(['email']);
   });

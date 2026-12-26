@@ -141,17 +141,17 @@ panel with no key alone.
 
 ## Events
 
-| Event       | Detail                            | When                                                                                                                                                                           |
-| ----------- | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| valueChange | the value, and its change details | Every change: each step of a drag, each key, a track press, a screen reader's adjustment, a form reset, an action.                                                             |
-| valueCommit | the value, and its change details | Once the change is done: a drag ends, a key is released (a held key commits once), a track press is released, a screen reader adjusts it, an action. Not for a reset (UI SDK). |
+| Event       | Detail                            | When                                                                                                                                                                                                                                                |
+| ----------- | --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| valueChange | the value, and its change details | Every change: each step of a drag, each key, a track press, a screen reader's adjustment, a form reset, an action.                                                                                                                                  |
+| valueCommit | the value, and its change details | Once the change is done: a drag ends, a key is released (a held key commits once), a track press is released, a screen reader adjusts it, an action. Not for a reset (UI SDK). An owner that answers late can get two (An owner that answers late). |
 
 The change details' reasons (change details spec): `drag` for a thumb drag,
 `press` for a track press and the drag that follows it, `step` for a key,
 `input` for a phone screen reader's adjustment, `reset` and `action`. A
 canceled drag (Escape) reports the value it started from, with `drag`, as it was
 given: also one off its step (#640). A second drag that begins before the first
-one's answer goes back to the value that showed as it began.
+one's answer goes back to the value that showed at its own first change (#671).
 
 An owner that answers late still hears of a change back to the value it holds,
 since the change before it is on its way (#646). It hears of it once, so an owner
@@ -161,6 +161,28 @@ for isn't reported at all.
 A key counts from the value the slider shows. So with a late owner, Arrow Right and then
 Arrow Left can end one step off: an owner that refuses would else hear numbers that
 nobody sees (coordinating session, delegated by @tenphi on 2026-12-25).
+
+**An owner that answers late** (#671; decided by the coordinating session,
+delegated by @tenphi on 2026-12-24). At the end of a gesture, an owner that is
+late looks like one that keeps a limit of its own. So:
+
+1. **At its end** a gesture commits the value it has reached, if that isn't the one
+   committed last.
+2. **Once the owner sets the last value asked for,** that one is committed,
+   unless it was already, with the details of the gesture's end.
+3. **Nothing more** when the owner sets another value first, or never answers.
+4. **A change that ends at once** (a screen reader's, an action) ends before its owner
+   can answer. So what the owner sets in the next 100 ms is what it has reached: that is
+   committed, also where the owner keeps a limit. A drag to the same place does too. A
+   value that the owner sets for another reason in that time counts as the answer too:
+   it is what shows.
+
+A late owner can get two commits, and the last is the right one. The next change
+drops a commit that waits; a press that asks for nothing doesn't. Escape commits
+nothing, but for one case: the drag began on a value that was only passing by, on
+its way to the last one asked for. An owner that
+is late and also limits the value may end past the last commit: nothing tells
+the slider that no more will come.
 
 `valueCommit` is React Aria's `onChangeEnd` and UI SDK's `onValueCommit`. It
 is what a consumer that saves or fetches listens to (Resolved questions 4).

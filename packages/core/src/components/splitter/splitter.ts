@@ -74,7 +74,7 @@ import { focusedElementIn } from '../../dom/focusable';
 import { createBaseStyle } from '../../dom/base-style';
 import { watchDirection } from '../../dom/locale';
 import { createOwnProperty } from '../../dom/own-property';
-import { createPendingCommit } from '../../dom/pending-commit';
+import { createAsked } from '../../dom/asked';
 import { bindResizeHandle } from '../../dom/resize-handle';
 import type { ResizeHandleRegistration } from '../../dom/resize-handle';
 import type { ValueStorage } from '../../preferences';
@@ -458,12 +458,25 @@ export const splitter = defineBehavior({
     const request = (next: readonly number[], change: ChangeOptions) =>
       props.layout.set(toRecord(next), change);
 
-    // A change that commits at once waits for a controlled layout to
-    // arrive, and a cancelled one commits nothing.
-    const pending = createPendingCommit(ctx, {
-      read: sizes,
-      isSame: isSameLayout,
-    });
+    // A drag, keys, Enter and an action commit what took of what they ask for.
+    const asked = createAsked(ctx, sizes, isSameLayout);
+    /** Asks for a person's or an agent's change; returns whether it took. */
+    const ask = (next: readonly number[], change: ChangeOptions): boolean => {
+      if (isSameLayout(next, sizes()) && !asked.isOther(next)) return false;
+      let isTaken = false;
+      asked.ask(next, () => {
+        let isCanceled = false;
+        isTaken = request(next, {
+          ...change,
+          cancel() {
+            isCanceled = true;
+            change.cancel?.();
+          },
+        });
+        return !isCanceled;
+      });
+      return isTaken;
+    };
 
     /** Reports the layout as done, and saves it under `storageKey`. */
     const commitLayout = (change: ChangeOptions) => {
@@ -483,49 +496,31 @@ export const splitter = defineBehavior({
     });
 
     /**
-     * Commits a drag's or a held key's layout once it ends: now, when the
-     * last one it asked for took; when a controlled layout hasn't caught up
-     * with it yet (it may hold an earlier step), once the consumer passes
-     * it back, a render of the step it holds waiting on; else the layout
-     * that took, if it moved. A known limit: a layout more than one step
-     * behind drops the commit, since the step between is another layout.
+     * Commits a drag's or a held key's layout once it ends: what it reached,
+     * then the last one it asked for (`dom/asked.ts`).
      */
     const commitEnd = (
-      { start, last, panels: set, isMoved }: Move,
+      { panels: set, isMoved }: Move,
       change: ChangeOptions,
     ) => {
+      const isSameSet = set === panelList();
+      asked.end(() => {
+        if (isSameSet) commitLayout(change);
+      });
       // A panel came or went: what is left of the move is the layout carried
       // over, once that is reported.
-      if (set !== panelList()) {
-        pending.clear();
-        if (isMoved) ctx.afterFlush(() => commitLayout(change));
-        return;
-      }
-      const now = sizes();
-      if (isSameLayout(now, last)) {
-        if (!isSameLayout(now, start)) commitLayout(change);
-      } else if (props.layout.isControlled() && !isSameLayout(last, start)) {
-        pending.after(last, false, true, () => commitLayout(change), {
-          shouldWaitThroughSame: true,
-        });
-      } else if (!isSameLayout(now, start)) {
-        commitLayout(change);
-      }
+      if (!isSameSet && isMoved) ctx.afterFlush(() => commitLayout(change));
     };
 
     /**
      * Asks for a layout and commits it once it took: Enter, a double-click,
      * an action. Returns whether it took.
      */
-    const changeNow = (next: readonly number[], change: ChangeOptions) => {
-      pending.clear();
-      if (isSameLayout(next, sizes())) return false;
-      const isTaken = request(next, change);
-      pending.after(next, isTaken, props.layout.isControlled(), () =>
-        commitLayout(change),
+    const changeNow = (next: readonly number[], change: ChangeOptions) =>
+      asked.once(
+        () => ask(next, change),
+        () => commitLayout(change),
       );
-      return isTaken;
-    };
 
     const indexOf = (key: string) => keys().indexOf(key);
 
@@ -643,7 +638,6 @@ export const splitter = defineBehavior({
           return false;
         }
         endKeys();
-        pending.clear();
         session = {
           ...startMove(key),
           index,
@@ -668,7 +662,7 @@ export const splitter = defineBehavior({
         );
         if (isSameLayout(next, drag.last)) return;
         drag.last = next;
-        request(next, changeOf('drag', detail.event));
+        ask(next, changeOf('drag', detail.event));
       },
       onDragEnd(detail) {
         const drag = session;
@@ -676,14 +670,17 @@ export const splitter = defineBehavior({
         if (draggingKey.get() === drag?.key) draggingKey.set(null);
         if (!drag) return;
         registrations.get(drag.key)?.release();
-        const isMoved = !isSameLayout(sizes(), drag.start);
         // Escape and the window losing focus put the layout back. The
         // browser's `pointercancel`, disabling the splitter (Props) and a
         // stop end a drag as finished: its changes already reported the
         // layout it reached, so a consumer that saves on commit stays in
         // step, as with Slider and `createArea`.
         if (detail.cause === 'escape' || detail.cause === 'blur') {
-          if (isMoved) request(drag.start, changeOf('drag', detail.event));
+          const change = changeOf('drag', detail.event);
+          asked.back(
+            (start) => ask(start, change),
+            () => commitLayout(change),
+          );
           return;
         }
         // The layout that took: a cancelled or refused change isn't one.
@@ -766,7 +763,6 @@ export const splitter = defineBehavior({
         endKeys(keyEvent);
       }
       if (keyEvent.repeat && pressing) draggingKey.set(key);
-      if (!pressing) pending.clear();
       pressing ??= { ...startMove(key), code: keyEvent.key, event: keyEvent };
       pressing.event = keyEvent;
       const next = resizeAt(
@@ -777,9 +773,7 @@ export const splitter = defineBehavior({
         KEY_THRESHOLD,
         lockedHandles(),
       );
-      if (isSameLayout(next, sizes())) return;
-      pressing.last = next;
-      request(next, changeOf('step', keyEvent));
+      ask(next, changeOf('step', keyEvent));
     };
 
     const onHandleKeyUp = (key: string, keyEvent: KeyboardEvent) => {

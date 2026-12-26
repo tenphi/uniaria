@@ -66,7 +66,7 @@ Through an inherited link, as a field finds its Form: `colorPickerLink` in `colo
 
 - **By itself:** the nearest picker around it, also from inside the popover.
 - **Elsewhere on the page:** the prop `picker` in React and Vue takes an instance. On an element, the attribute `picker="accent"` takes an id.
-- **None on purpose:** `picker={null}`, or an empty attribute.
+- **None on purpose:** `picker={null}`. On an element, `element.picker = null` or an empty attribute.
 - **Not `ctx.owner()`,** which imports the owner's definition. A lone hue slider would bundle Popover and Button: 33.9 kB in place of 18.4 (measured). Each piece has a size limit from step 1 on.
 
 ### What a piece takes from its picker
@@ -140,7 +140,7 @@ Field's (`name`, `isRequired`, `isInvalid`, `validate`, …), `isDisabled`, `isR
 | clearLabel          | `string`                            | `'Clear'`                        | no       | —             |                                                                                                          |
 | getColorName        | `(color: Color, details) => string` | English                          | no       | —             | [Names](#names-of-colors). Property only.                                                                |
 
-**Actions:** `open()`, `close()`, `clear()` and `pickFromScreen()`.
+**Actions:** `open()`, `close()`, `clear()` and `pickFromScreen()`, which returns a promise of whether a color was picked.
 
 ### Public state
 
@@ -210,6 +210,10 @@ The whole color as text. Its parts are TextField's without `clear`, whose Escape
 - **It takes the color** on Enter and when focus leaves, not while a person types: `#7a4` on the way to `#7a4dbf` is a color too.
 - **A text that nobody changed is never read.** Passing through reports nothing, even if the field's `format` holds less than the color.
 - **A text that is no color** goes back to the last color. **An empty one** is `null`.
+- **Enter on a text that is no color** only puts the last color back, and submits nothing. A
+  person sees it before the form is sent. A submit button and a submit by code send the
+  last color as usual.
+- **`spellcheck="false"`** is on the input: `#7a4dbf` is no typo.
 - **The input has `dir="ltr"`,** also in a right-to-left page.
 - **Keys:** [Keyboard](#keyboard).
 
@@ -318,6 +322,8 @@ for it too.
   nothing. So `#0D0C0D` and `rgb(13 12 13)` count as `#0d0c0d`.
 - **It is reported all the same,** by Escape too, when the last color asked for is another
   one and has no answer yet. Else that color would win. TextInput does it with `hasPending`.
+- **Going back to the value that is there,** while an owner still owes another one, is reported
+  as `valueChange`, and commits nothing: that value is saved already.
 - **A step counts from the last color asked for,** so with a late owner a saturation set
   right after a hue keeps the hue. Once focus leaves, it counts from the value again. Then a
   color that was refused isn't asked for a second time. A press or a drag sets the channel
@@ -334,6 +340,8 @@ for it too.
 - **A drag let go on the text it began with** (in `format`) gives back that text as it was
   written. The thumb stays where it was let go, so on a gray a person can choose the hue
   first.
+- **Only a thumb that never leaves its step gives back the exact value.** A hue of 263.7 comes
+  back from a drag as 264, since a slider rests on its steps once a person moved it.
 - `valueCommit` fires for neither.
 
 **An owner that holds the value answers later,** or refuses. So the colors asked for wait in
@@ -465,8 +473,12 @@ contrastRatio(one: Color | string, other: Color | string): number; // WCAG 2
 
 - **The button is hidden** where there is none, and in the server's HTML. `hasEyeDropper` tells the app.
 - **The color it returns is opaque sRGB.** It replaces the whole color, alpha too.
+- **The page hears nothing meanwhile,** neither the press that picks nor Escape. So the picker does
+  nothing to stay open. Tried on a plain popover in Chromium with a window, with input from the
+  operating system (2026-12-26). The picker's own tests use a stand-in.
 - **Escape while picking** changes nothing. The popover stays open, for Escape and for the press on the page.
 - **Focus** goes back to the button.
+- **Disabling the picker,** or making it read-only, ends a pick that is open, and nothing changes.
 
 ## Names of colors
 
@@ -484,21 +496,39 @@ A person who can't see the color hears its name with its numbers, as in React Ar
 
 `valueChange` comes with each step. Save on `valueCommit`: it comes once, when a change is done, and only if the value has another text in `format` than at the start. The rule for [the same color](#the-same-color) isn't used here, since one OKLCH step can be less.
 
-| What a person does                                                                | `valueCommit`                  | Reason                                                           |
-| --------------------------------------------------------------------------------- | ------------------------------ | ---------------------------------------------------------------- |
-| Drags on an area, or a slider's thumb                                             | on release                     | `drag`                                                           |
-| Presses an area or a track                                                        | on release                     | `press`, on a track also for the drag that follows, as in Slider |
-| Holds a key on an area, a slider or a channel field, or a channel field's stepper | once, when it is let go        | `step`                                                           |
-| Turns the wheel on a channel field                                                | with each step                 | `step`                                                           |
-| Drags a channel field's scrub area                                                | on release                     | `scrub`                                                          |
-| Swipes with a phone's screen reader                                               | with the change                | `input`                                                          |
-| Types a color or a number                                                         | on Enter, or when focus leaves | `commit`                                                         |
-| Presses a swatch; moves to one with the arrows                                    | with the change                | `press`; `navigation`                                            |
-| Uses the eye dropper                                                              | with the change                | `option`                                                         |
-| Clears, also an agent                                                             | with the change                | `clear`                                                          |
-| An action, also `clear()`, or an agent that sets a color                          | with the change                | `action`                                                         |
-| Escape during a drag                                                              | never                          |                                                                  |
-| A reset, or a value from outside                                                  | never                          |                                                                  |
+It compares with **the last value that was committed,** or the one the app held as nothing waited
+for its answer. So Save gets each color that shows in the end, and none twice in a row.
+
+**An app that answers late** (#671; decided by the coordinating session, delegated by @tenphi on
+2026-12-24). The rule is Slider's, and so is the code (`dom/asked.ts`):
+
+1. **At its end** a gesture commits the value it has reached, if that isn't the one committed last.
+2. **Once the app sets the last value asked for,** that one is committed, unless it was already.
+3. **Nothing more** when the app sets another value first, or never answers.
+
+A late app can get two commits, and the last is the right one. Three examples:
+
+- **An app that stays at a color halfway:** a drag goes to C, and the app follows only to B. B is
+  committed.
+- **B asked for, then A again before the answer:** neither is committed. The app never heard to
+  save B.
+- **B asked for and given back, then A:** both are committed, in that order.
+
+| What a person does                                                                | `valueCommit`                                                      | Reason                                                           |
+| --------------------------------------------------------------------------------- | ------------------------------------------------------------------ | ---------------------------------------------------------------- |
+| Drags on an area, or a slider's thumb                                             | on release                                                         | `drag`                                                           |
+| Presses an area or a track                                                        | on release                                                         | `press`, on a track also for the drag that follows, as in Slider |
+| Holds a key on an area, a slider or a channel field, or a channel field's stepper | once, when it is let go                                            | `step`                                                           |
+| Turns the wheel on a channel field                                                | with each step                                                     | `step`                                                           |
+| Drags a channel field's scrub area                                                | on release                                                         | `scrub`                                                          |
+| Swipes with a phone's screen reader                                               | with the change                                                    | `input`                                                          |
+| Types a color or a number                                                         | on Enter, or when focus leaves                                     | `commit`                                                         |
+| Presses a swatch; moves to one with the arrows                                    | with the change                                                    | `press`; `navigation`                                            |
+| Uses the eye dropper                                                              | with the change                                                    | `option`                                                         |
+| Clears, also an agent                                                             | with the change                                                    | `clear`                                                          |
+| An action, also `clear()`, or an agent that sets a color                          | with the change                                                    | `action`                                                         |
+| Escape during a drag                                                              | never, but for a color that was still on its way as the drag began |                                                                  |
+| A reset, or a value from outside                                                  | never                                                              |                                                                  |
 
 `change-details.md` gets a row for each component.
 
@@ -531,7 +561,7 @@ A person who can't see the color hears its name with its numbers, as in React Ar
 ## Forms
 
 - **The hidden input submits** the string, and an empty text for `null`, as DateField's.
-- **In a picker, every native input of a piece has `form=""` and `autocomplete="off"`.** So no form submits, resets or restores it. The radios of a swatch group keep a generated `name`, which makes them one group.
+- **In a picker, every native input of a piece has `form=""` and `autocomplete="off"`.** So no form submits, resets or restores it. **The ranges of an area and a slider have both alone too:** without `form=""`, Enter on one submits the form in Chromium. The radios of a swatch group keep a generated `name`, which makes them one group.
 - **After Back** the picker has its default.
 - **A submit by code** takes what is typed: through a UniAria Form's `settle`, and on a plain form's `submit`, as DateField (#631).
 - **A piece alone:** ColorField and ColorChannelField submit their `value` through a hidden input: the color, not the channel's number. A swatch's radio has the color in `format` as its `value`.

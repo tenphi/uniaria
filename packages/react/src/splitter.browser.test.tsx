@@ -99,7 +99,7 @@ describe('Splitter in React', () => {
 });
 
 describe('Splitter in React with a controlled layout that lags behind', () => {
-  it('a key held and released before the layout catches up commits, and saves, the last layout it asked for once it does', async () => {
+  it('a key held and released before the layout catches up commits, and saves, what it reached, then the last layout it asked for', async () => {
     const texts = new Map<string, string>();
     const storage: ValueStorage = {
       get: (key) => texts.get(key) ?? null,
@@ -132,13 +132,13 @@ describe('Splitter in React with a controlled layout that lags behind', () => {
     expect(log).toEqual(['change 51', 'change 52', 'change 52']);
     expect(handle.getAttribute('aria-valuenow')).toBe('51');
     await keyboard.up('ArrowRight');
-    expect(log).toHaveLength(3);
-    expect(texts.size).toBe(0);
+    const reached = ['change 51', 'change 52', 'change 52', 'commit 51'];
+    expect(log).toEqual(reached);
     // An earlier step coming back commits nothing; the last one does.
     render({ ...given, layout: { files: 51, editor: 49 } });
-    expect(log).toHaveLength(3);
+    expect(log).toEqual(reached);
     render({ ...given, layout: { files: 52, editor: 48 } });
-    expect(log).toEqual(['change 51', 'change 52', 'change 52', 'commit 52']);
+    expect(log).toEqual([...reached, 'commit 52']);
     expect(handle.getAttribute('aria-valuenow')).toBe('52');
     expect(JSON.parse(texts.get('ide')!)).toEqual({
       'files,editor': { files: 52, editor: 48 },
