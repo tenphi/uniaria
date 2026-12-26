@@ -82,6 +82,7 @@ import {
   fileFieldConformance,
   fileFieldFormConformance,
 } from './file-field/file-field.conformance';
+import { fileFieldDroppingConformance } from './file-field/dropping.conformance';
 import { popoverConformance } from './popover/popover.conformance';
 import { popoverInlineConformance } from './popover/inline.conformance';
 import { popoverNativeConformance } from './popover/native.conformance';
@@ -456,4 +457,6 @@ export const suites = [
   // The FileField spec, step 1: choosing files (phase 61), and in a Form.
   fileFieldConformance,
   fileFieldFormConformance,
+  // Step 2: dropping and pasting (phase 62).
+  fileFieldDroppingConformance,
 ];

@@ -999,7 +999,7 @@ export const splitter = defineBehavior({
         ] as const,
       (...state) => state,
     );
-    ctx.watch(itemState, () => ctx.invalidateItems());
+    ctx.watchItems(itemState);
     /**
      * A handle enabled again that still holds focus, as Firefox and WebKit
      * leave one whose `tabindex` goes, is focused once more: it gets no
@@ -1029,8 +1029,8 @@ export const splitter = defineBehavior({
       } else {
         refocus();
       }
-      ctx.invalidateItems();
     });
+    ctx.watchItems(isDisabled);
     // Nor is a handle disabled on its own.
     ctx.watch(
       () => isHandleLocked(hoveredKey.get()),
@@ -1046,12 +1046,16 @@ export const splitter = defineBehavior({
     );
     ctx.watch(lockedHandles, refocus);
     // A handle that unmounts under a resting pointer gets no pointerleave,
-    // and one that unmounts with focus no focusout.
-    ctx.itemEffect('handle', (key) => () => {
-      if (hoveredKey.get() === key) hoveredKey.set(null);
-      if (focusedKey.get() === key) focusedKey.set(null);
-      // Nothing is left to drag.
-      if (session?.key === key) drag.cancel();
+    // and one that unmounts with focus no focusout. One that has focus as it
+    // attaches got its focusin before.
+    ctx.itemEffect('handle', (key, element) => {
+      if (focusedElementIn(element as Element) === element) refocus();
+      return () => {
+        if (hoveredKey.get() === key) hoveredKey.set(null);
+        if (focusedKey.get() === key) focusedKey.set(null);
+        // Nothing is left to drag.
+        if (session?.key === key) drag.cancel();
+      };
     });
 
     if (isDevelopmentMode) {
