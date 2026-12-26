@@ -2344,7 +2344,7 @@ none: `createPress` focuses what it presses.
 ### createFocusWithin
 
 ```ts
-createFocusWithin(ctx, { part, isDisabled?(), onChange?(isFocusWithin) }): FocusWithin
+createFocusWithin(ctx, { part, isDisabled?(), onChange?(isFocusWithin, hasStopped) }): FocusWithin
 ```
 
 Returns `{ isFocusWithin(), isFocusVisible() }`: true while the part or
@@ -2355,8 +2355,10 @@ focus on descendants that are parts of their own.
 `onChange` is called as focus comes in or leaves. A `ctx.watch()` of `isFocusWithin()`
 hears that only while the component runs. `onChange` also hears that focus left with the
 component, because its element was moved or removed: it's called with `false` once the
-component has stopped, so report it there and do nothing else. It isn't called where the
-element still has focus as the component stops, as when React unmounts it.
+component has stopped: `hasStopped` is true then, so report it and do nothing else. It
+isn't called where the element still has focus as the component stops, as when React
+unmounts it. A component that a handler of its own event unmounts at once (`flushSync`)
+is asked once that event is over, when focus has left.
 
 ```ts
 createFocusWithin(ctx, {

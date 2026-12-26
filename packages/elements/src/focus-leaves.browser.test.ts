@@ -4,7 +4,7 @@
  */
 
 import { keyboard, releaseInput } from '@uniaria/testing/browser';
-import { afterEach, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import './tag-field';
 import './select';
 import './radio';
@@ -13,6 +13,9 @@ import './checkbox';
 import './checkbox-group';
 import './tree';
 import './listbox';
+import './tag-group';
+import './rating';
+import './command-list';
 afterEach(async () => {
   await releaseInput();
   document.body.replaceChildren();
@@ -91,7 +94,11 @@ const IN_TREE_BOXES = IN_TREE.replaceAll('radio-group', 'checkbox-group')
   .replaceAll('data-uni="radio"', 'data-uni="checkbox"');
 const LISTBOX = `<uni-listbox id="host"><div data-uni="listbox"><div data-element="List" aria-label="L">
   <div data-element="Option" data-key="a" data-focus>a</div></div></div></uni-listbox>`;
+const COMMANDS = `<uni-tree><div data-uni="tree" aria-label="T"><div data-element="Item" data-key="x">x
+  <uni-command-list id="host"><div data-uni="command-list"><input data-element="Input" aria-label="C" data-focus />
+  <div data-element="List"><div data-element="Item" data-key="a">A</div></div></div></uni-command-list></div></div></uni-tree>`;
 it.each([
+  ['a CommandList in a Tree row', COMMANDS, 'host'],
   ['a Select with its list open', SELECT, 'host'],
   ['a RadioGroup', RADIOS, 'host'],
   ['a RadioGroup in a Tree row', IN_TREE, 'host'],
@@ -159,4 +166,83 @@ it('a TagField that is moved keeps the text in its input', async () => {
   expect(events).toEqual(['focuschange true', 'focuschange false']);
   expect(field.value).toEqual(['Ana']);
   expect(field.querySelector('input')!.value).toBe('C');
+});
+
+const TAGS = `<uni-tag-group id="host" selection-mode="single"><div data-uni="tag-group"><div data-element="List" aria-label="L">
+  <div data-element="Tag" data-key="a" data-focus><div data-element="TagCell" data-key="a">a</div></div></div></div></uni-tag-group>`;
+const STARS = `<uni-rating id="host"><div data-uni="rating"><span data-element="Label">Q</span>
+  <span data-element="Star" data-key="1"><input data-element="Input" data-key="1" type="radio" data-focus /></span></div></uni-rating>`;
+const BY_ITSELF: [string, string, string][] = [
+  ['a Listbox', LISTBOX, 'Enter'],
+  ['a TagGroup', TAGS, 'Enter'],
+  ['a Select', SELECT, 'Enter'],
+  ['a RadioGroup', RADIOS, 'Space'],
+  [
+    'a CheckboxGroup',
+    RADIOS.replaceAll('radio-group', 'checkbox-group')
+      .replaceAll('uni-radio', 'uni-checkbox')
+      .replaceAll('data-uni="radio"', 'data-uni="checkbox"'),
+    'Space',
+  ],
+  ['a Rating', STARS, 'Space'],
+];
+describe.each(['moves', 'removes'])('whose own handler %s it', (how) => {
+  it.each(BY_ITSELF)('%s says that focus left', async (_name, html, key) => {
+    document.body.innerHTML = `<main>${html.replace(
+      '<uni-listbox',
+      '<uni-listbox selection-mode="single"',
+    )}</main><section></section>`;
+    await settle();
+    const host = document.getElementById('host') as unknown as Host & {
+      open(): void;
+    };
+    const changes: unknown[] = [];
+    host.addEventListener('focuschange', (event) => {
+      if (event.target === host) changes.push((event as CustomEvent).detail);
+    });
+    let isDone = false;
+    host.addEventListener('valuechange', (event) => {
+      if (event.target !== host || isDone) return;
+      isDone = true;
+      if (how === 'moves') document.querySelector('section')!.append(host);
+      else host.remove();
+    });
+    if (html === SELECT) host.open();
+    await settle();
+    host.querySelector<HTMLElement>('[data-focus]')!.focus();
+    await settle();
+    await keyboard.press(key as 'Enter');
+    await settle();
+    expect(isDone).toBe(true);
+    // A Select takes focus again after the move.
+    const isBack = host.contains(document.activeElement);
+    expect(changes).toEqual(isBack ? [true, false, true] : [true, false]);
+  });
+
+  it('a TagField says so, and adds no text', async () => {
+    const field = await tagFieldOnPage();
+    const events: string[] = [];
+    let isDone = false;
+    for (const type of ['valuechange', 'focuschange']) {
+      field.addEventListener(type, (event) => {
+        events.push(`${type} ${JSON.stringify((event as CustomEvent).detail)}`);
+        if (type !== 'valuechange' || isDone) return;
+        isDone = true;
+        if (how === 'moves') document.querySelector('section')!.append(field);
+        else field.remove();
+      });
+    }
+    field.querySelector('input')!.focus();
+    await keyboard.press('C');
+    field.querySelector<HTMLElement>('[data-element="Tag"]')!.focus();
+    await settle();
+    await keyboard.press('Delete');
+    await settle();
+    expect(events).toEqual([
+      'focuschange true',
+      'valuechange []',
+      'focuschange false',
+    ]);
+    expect(field.querySelector('input')!.value).toBe('C');
+  });
 });

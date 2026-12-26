@@ -70,3 +70,46 @@ it.each(['listbox', 'tag-group'])('%s', async (name) => {
   await settle();
   expect(changes()).toEqual([true, false, true]);
 });
+
+it('an error in the app’s handler, as KeepAlive hides the list, leaves it working', async () => {
+  let hasThrown = false;
+  const List = defineComponent({
+    setup() {
+      const { parts, getItemProps } = useListbox({
+        items,
+        onFocusChange: (isFocusWithin) => {
+          if (isFocusWithin || hasThrown) return;
+          hasThrown = true;
+          throw new Error('mine');
+        },
+      });
+      return () =>
+        h('div', parts.root, [
+          h('div', { ...parts.list, 'aria-label': 'Letters' }, [
+            h('div', getItemProps('option', 'a'), 'a'),
+          ]),
+        ]);
+    },
+  });
+  const isShown = ref(true);
+  app = createApp({
+    render: () => h(KeepAlive, () => (isShown.value ? h(List) : undefined)),
+  });
+  const onError = vi.fn();
+  app.config.errorHandler = onError;
+  document.body.append(page);
+  app.mount(page);
+  await settle();
+  const option = () =>
+    page.querySelector<HTMLElement>('[data-element="Option"]')!;
+  option().focus();
+  await settle();
+  isShown.value = false;
+  await settle();
+  expect(onError).toHaveBeenCalledOnce();
+  isShown.value = true;
+  await settle();
+  option().click();
+  await settle();
+  expect(option().getAttribute('aria-selected')).toBe('true');
+});
