@@ -270,6 +270,18 @@ export interface RovingFocusSettings {
    */
   readonly hasItemControls?: () => boolean;
   /**
+   * An item takes focus: before `focusedKey()` says so, and also where the
+   * item heard no `focusin`, because it had focus before the list started
+   * (`autofocus`). What the composite does as an item gets focus belongs here
+   * and not in a `focusin` handler.
+   */
+  onEnter?(key: string): void;
+  /**
+   * Whether focus on `active`, inside an item, is another component's, such
+   * as a submenu's in its item: then the item doesn't have it.
+   */
+  isNested?(active: Element, key: string): boolean;
+  /**
    * After a key, typeahead included, moved focus to `key`. `intent` says
    * what the modifiers ask: Shift extends a selection, and Ctrl (Alt on
    * Apple devices) moves focus alone. Typing asks neither.
@@ -916,6 +928,14 @@ export function createRovingFocus(
     options.onMove?.(target, event, intent);
   };
 
+  /** The one way an item takes focus, heard or found. */
+  const enter = (key: string) =>
+    ctx.batch(() => {
+      options.onEnter?.(key);
+      focused.set(key);
+      last.set(key);
+    });
+
   // An item may show that it has focus.
   followFocusedItem(ctx, focused, {
     keys: () => options.collection().keys,
@@ -923,10 +943,10 @@ export function createRovingFocus(
     root: rootElement,
     enter(active, key) {
       recovery.enter(active, key);
-      focused.set(key);
-      last.set(key);
+      enter(key);
     },
     isPassing: () => isLeaving,
+    ...(options.isNested ? { isNested: options.isNested } : {}),
   });
 
   const handlers = mergeHandlers(recovery.handlers, {
@@ -941,10 +961,7 @@ export function createRovingFocus(
       ) {
         return;
       }
-      ctx.batch(() => {
-        focused.set(key);
-        last.set(key);
-      });
+      enter(key);
     },
     focusout(_event, key) {
       if (focused.get() === key) focused.set(null);

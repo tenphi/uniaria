@@ -11,9 +11,10 @@
  *   `autoFocus`, or a person who was faster than the page's script. The item
  *   may also join a list that runs already: then only the root hears of it.
  *
- * So a list asks the page where focus is as it starts, and as focus comes in
- * onto nothing it knows. It looks for the item only while the list holds
- * focus, and once each time: a list may have thousands of items.
+ * So a list asks the page where focus is as it starts, as its root attaches,
+ * and as focus comes in onto nothing it knows. It looks for the item only
+ * while the list holds focus, and once each time: a list may have thousands
+ * of items.
  */
 import { focusedElementIn, holdsFocus } from './focusable';
 import type { InteractionContext, ItemInteractionContext } from './types';
@@ -25,12 +26,17 @@ export interface FocusedItemOptions {
   /** The element around the items, where the list has one. */
   root(): HTMLElement | null | undefined;
   /**
-   * Takes the item found, as its `focusin` would: `active` is the item, or a
-   * control in it.
+   * Takes the item found. It has to do all that the item's `focusin` does:
+   * `active` is the item, or a control in it.
    */
   enter(active: HTMLElement, key: string): void;
   /** Whether focus comes in now that the list moves for a moment only. */
   isPassing?(): boolean;
+  /**
+   * Whether focus on `active`, in the item, is another component's: that of
+   * a submenu inside its item.
+   */
+  isNested?(active: Element, key: string): boolean;
 }
 
 /**
@@ -41,11 +47,19 @@ export interface FocusedItemOptions {
 export function followFocusedItem(
   ctx: Pick<ItemInteractionContext, 'watchItems'> & InteractionContext,
   focused: { get(): string | null; set(key: null): void },
-  { keys, element, root, enter, isPassing }: FocusedItemOptions,
+  { keys, element, root, enter, isPassing, isNested }: FocusedItemOptions,
 ): void {
   followItems(ctx, focused.get);
+  /**
+   * Whether the list has an item that holds focus. One that lost it unheard
+   * doesn't count: React tells nothing as it replaces the focused item.
+   */
+  const isKnown = () => {
+    const key = focused.get();
+    return key !== null && holdsFocus(element(key));
+  };
   const look = () => {
-    if (focused.get() !== null) return;
+    if (isKnown()) return;
     const rendered = () => {
       for (const key of keys()) if (element(key)) return element(key);
       return null;
@@ -53,35 +67,64 @@ export function followFocusedItem(
     const around = root() ?? rendered();
     const active = around && focusedElementIn(around);
     if (!active || (root() && !root()!.contains(active))) return;
-    const key = keys().find((each) => element(each)?.contains(active));
-    if (key !== undefined) enter(active as HTMLElement, key);
+    // Up from there, so the innermost: an item can be inside another one.
+    const path = new Map<Node, number>();
+    for (let at: Node | null = active; at; at = at.parentNode) {
+      path.set(at, path.size);
+    }
+    let found: string | undefined;
+    let nearest = Infinity;
+    for (const key of keys()) {
+      const place = path.get(element(key) as Node) ?? Infinity;
+      if (place < nearest) [found, nearest] = [key, place];
+    }
+    if (found === undefined || isNested?.(active, found)) return;
+    enter(active as HTMLElement, found);
   };
+  let isLive = false;
   ctx.effect(() => {
-    const key = focused.get();
-    if (key !== null && !holdsFocus(element(key))) focused.set(null);
-    look();
+    isLive = true;
+    if (focused.get() !== null && !isKnown()) focused.set(null);
+    // Once all has started: what the items are can still change with it, such
+    // as a calendar's week in the page's language.
+    ctx.afterFlush(() => {
+      if (isLive) ctx.batch(look);
+    });
+    return () => {
+      isLive = false;
+    };
   });
+  /**
+   * Looks once the render that moved focus is over: a microtask later, and
+   * one more, since React hands over an item's element in one of its own when
+   * the list's component doesn't render.
+   */
+  const lookLater = () =>
+    queueMicrotask(() =>
+      queueMicrotask(() => {
+        if (isLive) ctx.batch(look);
+      }),
+    );
   elementEffect(
     ctx,
     () => root() ?? null,
     (around) => {
-      const view = around.ownerDocument.defaultView;
-      // The items' own handlers come first, and may sit above the list, as
-      // React's do. The browser runs microtasks between two listeners, so
-      // the event ends at the window; and a render that focused the item
-      // ends before the microtask.
-      const onEnd = () =>
-        queueMicrotask(() => {
-          if (focused.get() === null) ctx.batch(look);
-        });
+      // Focus that moves inside a shadow root is heard nowhere above it.
+      const tree = around.getRootNode();
+      const top = 'host' in tree ? tree : around.ownerDocument.defaultView;
       const onFocusIn = () => {
-        if (focused.get() !== null || isPassing?.()) return;
-        view?.addEventListener('focusin', onEnd, { once: true });
+        if (isKnown() || isPassing?.()) return;
+        // The items' own handlers come first, and may sit above the list, as
+        // React's do. The browser runs microtasks between two listeners, so
+        // the event ends at the window.
+        top?.addEventListener('focusin', lookLater, { once: true });
       };
       around.addEventListener('focusin', onFocusIn);
+      // It can have come with this element, before anybody listened.
+      lookLater();
       return () => {
         around.removeEventListener('focusin', onFocusIn);
-        view?.removeEventListener('focusin', onEnd);
+        top?.removeEventListener('focusin', lookLater);
       };
     },
   );

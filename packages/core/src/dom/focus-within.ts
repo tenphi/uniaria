@@ -46,9 +46,11 @@ export interface FocusWithinOptions {
   readonly part: string | readonly string[];
   isDisabled?(): boolean;
   /**
-   * Focus came in or left. Also as the component stops because its element
-   * was moved or removed: a watcher runs only while it is started, and focus
-   * that leaves a recoverable item for nowhere ends later than that (#639).
+   * Focus came in or left. A watcher of `isFocusWithin()` hears that only while
+   * the component runs. This is called also once it has stopped, if focus left
+   * with its element, moved or removed (#639): report it then, and do nothing
+   * else, since the component isn't running. Not where the element still has
+   * focus as the component stops, as when React unmounts it.
    */
   onChange?(isFocusWithin: boolean): void;
 }
@@ -82,6 +84,22 @@ export function createFocusWithin(
   ctx.effect(() => {
     told = isFocusWithin.get();
   });
+  /** The parts watched as the component began to stop, until it has. */
+  let stopping: readonly Element[] | null = null;
+  /**
+   * Called as a part goes, which can be the first of all of them: reports once
+   * the last one is gone, and asks them together. A handler may put the element
+   * back, which starts the component again.
+   */
+  const tellAfter = () => {
+    if (stopping) return;
+    stopping = [...elements];
+    ctx.afterFlush(() => {
+      const watched = stopping!;
+      stopping = null;
+      if (!watched.some(holdsFocus)) tell();
+    });
+  };
   const parts =
     typeof options.part === 'string' ? [options.part] : options.part;
   /** The watched parts' elements, as they attach. */
@@ -187,14 +205,11 @@ export function createFocusWithin(
         begin(element);
       }
       return () => {
+        if (isFocusWithin.get()) tellAfter();
         elements.delete(element);
         element.removeEventListener('focusin', onFocusIn);
         element.removeEventListener('focusout', onFocusOut);
-        if (isHeld()) return;
-        end();
-        // React stops a component that still has focus, before it takes it
-        // out of the page: no component reports that.
-        if (!holdsFocus(element)) tell();
+        if (!isHeld()) end();
       };
     });
   }

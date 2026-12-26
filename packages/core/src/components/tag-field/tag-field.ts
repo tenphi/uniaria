@@ -1783,7 +1783,17 @@ export const tagField = defineBehavior({
         refusal.set(null);
       }
     };
+    let isRunning = false;
+    ctx.effect(() => {
+      isRunning = true;
+      return () => {
+        isRunning = false;
+      };
+    });
     const onFocusChange = (isFocusWithin: boolean) => {
+      // Gone from the page with focus: its text stays in the input, since a
+      // field that has stopped reports no tag for it.
+      if (!isRunning) return ctx.emit('focusChange', isFocusWithin);
       if (isFocusWithin) passing.arrive();
       else if (!passing.isPassing()) {
         leave(inputElement(), focusWithin.holdsFocus, onLeave);
