@@ -1608,6 +1608,24 @@ export const numberFieldConformance = defineConformance<
     );
 
     scenario(
+      'the form keeps the changed value when the app renders again with the same props',
+      async ({ mount, keyboard }) => {
+        const mounted = await mount({
+          template: inForm(quantity()),
+          props: { defaultValue: 5 },
+        });
+        const sent = () => new FormData(formOf(mounted)).get('quantity');
+        selectAll(mounted);
+        await typeText(keyboard, '12');
+        await keyboard.press('Tab');
+        expect(sent()).toBe('12');
+        await mounted.setProps({});
+        expect(sent()).toBe('12');
+      },
+      PHASE,
+    );
+
+    scenario(
       'form reset returns an uncontrolled field to its default',
       async ({ mount, keyboard, pointer }) => {
         const mounted = await mount({

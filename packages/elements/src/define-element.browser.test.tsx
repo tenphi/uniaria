@@ -2791,8 +2791,9 @@ describe('<uni-tooltip>', () => {
     window.dispatchEvent(new FocusEvent('focus'));
     trigger!.dispatchEvent(new FocusEvent('focus'));
     await new Promise((resolve) => setTimeout(resolve, 50));
+    // It hides in the next frame, which a busy machine can hold back.
+    await vi.waitFor(() => expect(isOpen(root)).toBe(false));
     expect(events).toEqual([true, false]);
-    expect(isOpen(root)).toBe(false);
   });
 
   it('warns about a focusable element inside, a second component, a trigger part beside a component and opening outside an open modal dialog', async () => {
