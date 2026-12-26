@@ -74,24 +74,31 @@ const DEFAULT_PROPS: Readonly<Record<string, string>> = {
   checked: 'defaultChecked',
 };
 
-/** A part's or an item's live properties as React defaults. */
-export function liveDefaults(props: PartProps): Record<string, unknown> {
+/**
+ * A part's or an item's live properties as React defaults, from its first
+ * render: a later default would reset the value attribute, which a form reset
+ * goes back to.
+ *
+ * A hidden input has no value besides its default, and React writes that
+ * again each time it updates the element: also from a child that renders with
+ * older props, or from a render that commits late (#659). So its default is
+ * read from `latest` as React turns it into text, which is when it writes it.
+ */
+export function liveDefaults(
+  props: PartProps,
+  latest: () => PartProps | undefined,
+): Record<string, unknown> {
   const result: Record<string, unknown> = {};
   for (const [name, value] of Object.entries(props.properties ?? {})) {
     const prop = DEFAULT_PROPS[name];
     if (prop && value !== undefined) result[prop] = value;
   }
+  if ('defaultValue' in result && props.attrs.type === 'hidden') {
+    result.defaultValue = {
+      toString: () => String(latest()?.properties?.value ?? ''),
+    };
+  }
   return result;
-}
-
-/**
- * A hidden input's default. The input has no value besides it, and React
- * writes it again each time it updates the element: also from a child that
- * renders with older props, or from a render that commits late. So it is
- * read as React turns it into text, which is when React writes it.
- */
-function hiddenDefault(latest: () => PartProps | undefined): object {
-  return { toString: () => String(latest()?.properties?.value ?? '') };
 }
 
 /** What a part keeps from one render to the next, once a render read it. */
@@ -360,12 +367,7 @@ function partCache<D extends AnyDefinition>(
       binder.attach(part, element);
       if (isDevelopmentMode && internal.isStarted) reportOverridden(internal);
     },
-    // From the first render only: a later default would reset the value
-    // attribute, which a form reset goes back to.
-    defaults:
-      internal.first![part]!.attrs.type === 'hidden'
-        ? { defaultValue: hiddenDefault(latest) }
-        : liveDefaults(internal.first![part]!),
+    defaults: liveDefaults(internal.first![part]!, latest),
     // Calls the handler from the latest connect() with the native event.
     handler: (event) => {
       const on = latest()?.on;

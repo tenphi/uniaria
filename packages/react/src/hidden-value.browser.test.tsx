@@ -5,6 +5,9 @@
  * it and however late it commits, must leave the field's value there.
  */
 
+import { defineBehavior } from '@uniaria/core';
+import type { InteractionContext } from '@uniaria/core/dom';
+import { partElement } from '@uniaria/core/dom';
 import { keyboard, releaseInput } from '@uniaria/testing/browser';
 import {
   Fragment,
@@ -26,7 +29,10 @@ import { useDateField } from './date-field';
 import { useDatePicker } from './date-picker';
 import { countStarts, hydrated } from './hydration.fixture';
 import { useNumberField } from './number-field';
+import { useRadio } from './radio';
+import { useRadioGroup } from './radio-group';
 import { useTimeField } from './time-field';
+import { useBehavior } from './use-behavior';
 
 let root: Root | undefined;
 
@@ -307,4 +313,139 @@ it('keeps a value that changes between a slow render and its commit', async () =
   expect(sent()).toBe('2');
   await expect.poll(() => committed).toBe(1);
   expect(sent()).toBe('2');
+});
+
+/** A press on `root` changes what the hidden inputs of an own definition hold. */
+describe('a hidden input of an own definition', () => {
+  const all = () =>
+    new FormData(document.querySelector('form')!).getAll('value');
+  const press = () => document.querySelector('button')!.click();
+
+  it('sends the value of its item after a render', () => {
+    const bag = defineBehavior({
+      name: 'bag',
+      parts: ['root'],
+      itemParts: ['field'],
+      props: {},
+      setup(ctx) {
+        const count = ctx.state(1);
+        ctx.watchItems(count.get);
+        return { count, add: () => count.set(count.get() + 1) };
+      },
+      connect: ({ api }) => ({ root: { attrs: {}, on: { click: api.add } } }),
+      connectItem: ({ api }, _part, key) => ({
+        attrs: { type: 'hidden' },
+        properties: { value: `${key} x${api.count.get()}` },
+      }),
+    });
+    const Bag = () => {
+      const { parts, getItemProps } = useBehavior(bag, {});
+      return (
+        <button type="button" {...parts.root}>
+          {['apple', 'pear'].map((key) => (
+            <input key={key} {...getItemProps('field', key)} name="value" />
+          ))}
+        </button>
+      );
+    };
+    show(<App>{() => <Bag />}</App>);
+    press();
+    expect(all()).toEqual(['apple x2', 'pear x2']);
+    renderApp();
+    expect(all()).toEqual(['apple x2', 'pear x2']);
+  });
+
+  it('keeps what the definition wrote there itself', () => {
+    const stamp = defineBehavior({
+      name: 'stamp',
+      parts: ['root', 'field'],
+      props: {},
+      setup: (ctx) => ({
+        stamp() {
+          const field = partElement(ctx as InteractionContext, 'field');
+          (field as HTMLInputElement).value = 'stamped';
+        },
+      }),
+      connect: ({ api }) => ({
+        root: { attrs: {}, on: { click: api.stamp } },
+        field: { attrs: { type: 'hidden' } },
+      }),
+    });
+    const Stamp = () => {
+      const { parts } = useBehavior(stamp, {});
+      return (
+        <button type="button" {...parts.root}>
+          <input {...parts.field} name="value" />
+        </button>
+      );
+    };
+    show(<App>{() => <Stamp />}</App>);
+    press();
+    renderApp();
+    expect(all()).toEqual(['stamped']);
+  });
+
+  it('may have its value as an attribute, without a warning', () => {
+    const swatch = defineBehavior({
+      name: 'swatch',
+      parts: ['root', 'field'],
+      props: {},
+      setup(ctx) {
+        const color = ctx.state('red');
+        return { color, next: () => color.set('blue') };
+      },
+      connect: ({ api }) => ({
+        root: { attrs: {}, on: { click: api.next } },
+        field: { attrs: { type: 'hidden', value: api.color.get() } },
+      }),
+    });
+    const Swatch = () => {
+      const { parts } = useBehavior(swatch, {});
+      return (
+        <button type="button" {...parts.root}>
+          <input {...parts.field} name="value" />
+        </button>
+      );
+    };
+    show(<App>{() => <Swatch />}</App>);
+    press();
+    renderApp();
+    expect(all()).toEqual(['blue']);
+  });
+});
+
+// React writes the first radio's `checked` attribute again with each update,
+// and after a reset nothing but the group had changed that radio.
+it('keeps a radio chosen after a reset, once the group renders again', async () => {
+  const Plan = ({ value }: { readonly value: string }) => {
+    const { parts } = useRadio({ value });
+    return (
+      <label {...parts.wrapper}>
+        <input {...parts.input} data-value={value} />
+        {value}
+      </label>
+    );
+  };
+  const Plans = () => {
+    const { parts } = useRadioGroup({ name: 'value', defaultValue: 'a' });
+    return (
+      <div {...parts.root}>
+        <span {...parts.label}>Plan</span>
+        <Plan value="a" />
+        <Plan value="b" />
+      </div>
+    );
+  };
+  show(<App>{() => <Plans />}</App>);
+  const radio = (value: string) =>
+    document.querySelector<HTMLInputElement>(`[data-value="${value}"]`)!;
+  radio('b').click();
+  expect(sent()).toBe('b');
+  document.querySelector('form')!.reset();
+  await nextTask();
+  expect(sent()).toBe('a');
+  radio('b').click();
+  renderApp();
+  expect(radio('b').checked).toBe(true);
+  expect(sent()).toBe('b');
 });
