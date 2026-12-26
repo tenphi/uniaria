@@ -5302,6 +5302,13 @@
           }
         },
         {
+          "name": "required-description",
+          "description": {
+            "kind": "markdown",
+            "value": "What the button says when `isRequired`. `''` says nothing."
+          }
+        },
+        {
           "name": "position-area",
           "description": {
             "kind": "markdown",
