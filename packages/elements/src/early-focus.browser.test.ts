@@ -244,8 +244,8 @@ describe.each([
       await settle();
       expect(changes).toEqual([true, false, true]);
       item(page, 'a').blur();
-      await settle();
-      expect(changes).toEqual([true, false, true, false]);
+      // Two tasks later, since focus may come back to a list.
+      await expect.poll(() => changes).toEqual([true, false, true, false]);
     });
   },
 );
