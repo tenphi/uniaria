@@ -311,7 +311,8 @@ so browsers count them (React Aria writes them only while virtualized).
   (UI Kit's fix: focus restored over it was a bug). The menu is still open
   while the action runs, so it lets focus leave until the action returns
   (#524). A dialog the action opened returns focus to the trigger when it
-  closes (Dialog's Focus, #523). A context menu returns
+  closes (Dialog's Focus, #523), also while the menu still plays its exit
+  animation. A context menu returns
   focus to where it was before it opened. A press outside that the menu
   swallows moves no focus, so focus returns as after Escape; one that
   `shouldBlockOutsidePress` lets through leaves focus where the press put
@@ -522,6 +523,8 @@ Phase 3.
   closes the whole tree. A press outside every level closes them all, and
   is swallowed (Pointer and touch, Outside).
   Closing a menu closes its submenus (the layer stack does this already).
+  A submenu still takes a press while it plays its exit animation: an item
+  chosen then closes the whole tree too.
   A submenu's `openChange` reports why: `trigger` for a key or a press on
   its item, `hover`, `focus` when focus moves to another item, `escape`
   for Escape and the arrow back (a dismiss, as Escape's), `option` when an

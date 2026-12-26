@@ -30,7 +30,12 @@ import type { DomPartProps, PressEvent } from '../../dom';
 import { isKeyIn, settleEscape } from '../../dom/layers';
 import { dialogsAround } from '../../dom/modal-dialogs';
 import { keepShown, showWaiting } from '../../dom/moved';
-import { focusOrigin, noteReturn, returnFocus } from '../../dom/return-focus';
+import {
+  focusOrigin,
+  forgetReturn,
+  noteReturn,
+  returnFocus,
+} from '../../dom/return-focus';
 import { containsDeep, deepActiveElement } from '../../dom/shadow';
 import type { ChangeOptions, PartProps } from '../../runtime';
 import {
@@ -348,6 +353,7 @@ export const dialog = defineBehavior({
         if (typeof element.showModal !== 'function') return;
         const document = element.ownerDocument;
         const before = focusOrigin(document);
+        forgetReturn(element);
         const isFromKey = keyOrigin === before;
         keyOrigin = undefined;
         // A dialog opened from inside another returns focus there at last.

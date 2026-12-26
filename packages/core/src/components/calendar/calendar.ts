@@ -603,6 +603,15 @@ export const calendar = defineBehavior({
         // The key is taken; focus follows the month (above).
         return key;
       },
+      onEnter(key) {
+        if (roving.focusedKey() === null) {
+          // A new day never turns the page under the user.
+          const shown = month();
+          checkClock();
+          if (month() !== shown) settled.set(shown);
+        }
+        remember(dateAt(key));
+      },
       // The day with focus is outside new limits: the day Tab lands on,
       // rather than the next place.
       fallback() {
@@ -727,15 +736,6 @@ export const calendar = defineBehavior({
           // A place that takes no focus leaves it where it is, rather than
           // dropping it to the page.
           if (!collection().isEnabled(key)) event.preventDefault();
-        },
-        focusin(_event, key) {
-          if (roving.focusedKey() === null) {
-            // A new day never turns the page under the user.
-            const shown = month();
-            checkClock();
-            if (month() !== shown) settled.set(shown);
-          }
-          remember(dateAt(key));
         },
       },
       hover.handlers,

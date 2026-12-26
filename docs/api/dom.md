@@ -206,6 +206,18 @@ What an element lacks of them is put back with the next change of the part, and
 after a render of React or Vue: when your page replaces the whole `style`, or
 sets one of them and clears it again.
 
+**One limit:** a shorthand with a `var()` and one longhand of it, both inline
+on such a part, can lose a side:
+
+| Your inline style                                           | What is lost                                                                                             |
+| ----------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| `flex: var(--mine)`, then `flex-basis: 90px`                | On a part with a `flex` of its own, `flex-grow` and `flex-shrink`, once the element stops being the part |
+| `margin-inline: var(--mine)`, then `margin-inline-end: 3px` | The start side, on a part with a `margin` of its own                                                     |
+
+A browser doesn't tell what such a shorthand said, so nothing can write it
+again. Give all of it in the shorthand (`margin-inline: var(--mine) 3px`), or
+use longhands only.
+
 An element that stops being the part may keep a base style it was rendered
 with, and an inline one beats your page's stylesheet: take it off if you use
 the element for something else.
@@ -2344,13 +2356,28 @@ none: `createPress` focuses what it presses.
 ### createFocusWithin
 
 ```ts
-createFocusWithin(ctx, { part, isDisabled?() }): FocusWithin
+createFocusWithin(ctx, { part, isDisabled?(), onChange?(isFocusWithin, hasStopped) }): FocusWithin
 ```
 
 Returns `{ isFocusWithin(), isFocusVisible() }`: true while the part or
 anything inside it has focus, unchanged while focus moves inside. It listens
 on the part element itself, so it has no handlers to spread, and it sees
 focus on descendants that are parts of their own.
+
+`onChange` is called as focus comes in or leaves. A `ctx.watch()` of `isFocusWithin()`
+hears that only while the component runs. `onChange` also hears that focus left with the
+component, because its element was moved or removed: it's called with `false` once the
+component has stopped: `hasStopped` is true then, so report it and do nothing else. It
+isn't called where the element still has focus as the component stops, as when React
+unmounts it. A component that a handler of its own event unmounts at once (`flushSync`)
+is asked once that event is over, when focus has left.
+
+```ts
+createFocusWithin(ctx, {
+  part: 'root',
+  onChange: (isFocusWithin) => ctx.emit('focusChange', isFocusWithin),
+});
+```
 
 ### createRovingFocus
 
@@ -2417,6 +2444,8 @@ Each pair takes exactly one: `items` or `collection`, `part` or `element`.
 | `allowsPageKeys()`           | Page Up and Page Down move focus by the visible height of `root()` (its width on the horizontal axis), as in a list or a tree; to the first or last item when the root doesn't scroll. A `move` that leaves them alone gets them too.                                                                                              |
 | `layout()`                   | Where the items sit in a virtualized list, rendered or not: `span(key)` (`{ start, size }` along the axis), `view`, `content` and `scrollTo(key)`. The page keys measure by it, and focus moving to an item scrolls to it by `scrollTo` rather than its element, before it renders. `undefined` measures the elements in `root()`. |
 | `hasItemControls()`          | Items hold controls of their own, such as a row's buttons: Left and Right move focus through them, Tab leaves past them (see below).                                                                                                                                                                                               |
+| `onEnter(key)`               | An item takes focus, before `focusedKey()` says so. Also for one that had focus before the list started (`autofocus`), which hears no `focusin`: put what your list does on an item's focus here and not in a `focusin` handler.                                                                                                   |
+| `isNested(active, key)`      | Whether focus on `active`, inside the item, is another component's, such as a submenu's in its item: then the item doesn't have it.                                                                                                                                                                                                |
 | `onMove(key, event, intent)` | After a key, typeahead included, moved focus: a tab list selects the tab there. `intent` is what the modifiers ask (see below).                                                                                                                                                                                                    |
 | `fallback(lost)`             | Where focus goes when the focused item leaves, instead of the next or the previous item (see [createFocusRecovery](#createfocusrecovery)); `null` lets it fall, `undefined` keeps the rule.                                                                                                                                        |
 

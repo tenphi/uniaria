@@ -60,7 +60,7 @@ import {
   warn,
 } from '../../dom';
 import type { DomItemPartProps, DomPartProps } from '../../dom';
-import { markRecoverable } from '../../dom/focus-recovery';
+import { isFocusLost, markRecoverable } from '../../dom/focus-recovery';
 import { followFocusedItem } from '../../dom/item-focus';
 import { createPlainItemPress } from '../../dom/press';
 import type { ChangeOptions, ItemPartProps, PartProps } from '../../runtime';
@@ -206,9 +206,7 @@ export const listbox = defineBehavior({
     const focusWithin = createFocusWithin(ctx, {
       part: 'list',
       isDisabled,
-    });
-    ctx.watch(focusWithin.isFocusWithin, (isFocusWithin) => {
-      ctx.emit('focusChange', isFocusWithin);
+      onChange: (isFocusWithin) => ctx.emit('focusChange', isFocusWithin),
     });
 
     // Built once per items; the accessors are read with them.
@@ -336,7 +334,21 @@ export const listbox = defineBehavior({
 
     // Each change an option shows names its keys (see the module notes).
     followItems(ctx, tabStop);
-    followFocusedItem(ctx, focusedKey, optionElement);
+    /** An option took focus. */
+    const enterOption = (active: EventTarget | null, key: string) => {
+      const element = optionElement(key);
+      if (!element || active !== element) return;
+      focusedKey.set(key);
+      lastFocused.set(key);
+      // Recovery moves focus on from it once it leaves (below).
+      markRecoverable(element);
+    };
+    followFocusedItem(ctx, focusedKey, {
+      keys: () => collection().keys,
+      element: optionElement,
+      root: () => partElement(ctx, 'list'),
+      enter: enterOption,
+    });
     followItems(ctx, highlightedKey.get);
     followItems(ctx, value);
     followItems(ctx, () =>
@@ -596,14 +608,7 @@ export const listbox = defineBehavior({
             mouseEvent.preventDefault();
           }
         },
-        focusin(focusEvent, key) {
-          const element = optionElement(key);
-          if (!element || focusEvent.target !== element) return;
-          focusedKey.set(key);
-          lastFocused.set(key);
-          // Recovery moves focus on from it once it leaves (below).
-          markRecoverable(element);
-        },
+        focusin: (focusEvent, key) => enterOption(focusEvent.target, key),
         focusout(focusEvent, key) {
           const element = optionElement(key);
           if (!element || focusEvent.target !== element) return;
@@ -664,7 +669,9 @@ export const listbox = defineBehavior({
 
     // The focused option went away (its item removed or disabled): focus
     // moves to the next option of the old order still enabled, else the
-    // previous, else the list. After the flush, so the list has its tab stop.
+    // previous, else the list, unless it is elsewhere by then: the page
+    // focused something, or a new option took it. After the flush, so the
+    // list has its tab stop.
     ctx.watch(collection, (next, previous) => {
       const highlighted = highlightedKey.get();
       if (highlighted !== null && !next.isEnabled(highlighted)) {
@@ -680,7 +687,10 @@ export const listbox = defineBehavior({
         previous.options.slice(option.index + 1).find(isLeft) ??
         previous.options.slice(0, option.index).reverse().find(isLeft);
       focusedKey.set(null);
+      const left = optionElement(key);
+      const doc = partElement(ctx, 'list')?.ownerDocument;
       queueMicrotask(() => {
+        if (!isFocusLost(doc, left)) return;
         if (target && virtual.isOn()) {
           moveTo(target.key);
           return;

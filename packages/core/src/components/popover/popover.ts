@@ -65,7 +65,12 @@ import type {
 import { focusedElementIn, holdsFocus } from '../../dom/focusable';
 import { focusInitial } from '../../dom/initial-focus';
 import { keepShown, showWaiting } from '../../dom/moved';
-import { focusOrigin, noteReturn, returnFocus } from '../../dom/return-focus';
+import {
+  focusOrigin,
+  forgetReturn,
+  noteReturn,
+  returnFocus,
+} from '../../dom/return-focus';
 import {
   containsDeep,
   deepActiveElement,
@@ -681,6 +686,7 @@ export const popover = defineBehavior({
         const view = document.defaultView;
         if (!view || !root.isConnected) return;
         cameFrom = focusOrigin(document);
+        forgetReturn(root);
         isReopened = false;
         const isNative = supportsPopover(view);
         const showRoot = () => {

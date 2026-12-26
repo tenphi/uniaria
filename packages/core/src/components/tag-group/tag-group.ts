@@ -164,9 +164,7 @@ export const tagGroup = defineBehavior({
     const focusWithin = createFocusWithin(ctx, {
       part: 'list',
       isDisabled,
-    });
-    ctx.watch(focusWithin.isFocusWithin, (isFocusWithin) => {
-      ctx.emit('focusChange', isFocusWithin);
+      onChange: (isFocusWithin) => ctx.emit('focusChange', isFocusWithin),
     });
 
     // Built once per items; the accessors are read with them. A disabled

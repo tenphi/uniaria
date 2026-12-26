@@ -55,9 +55,7 @@ export const radioGroup = defineBehavior({
     const focusWithin = createFocusWithin(ctx, {
       part: 'root',
       isDisabled: labelling.api.isDisabled,
-    });
-    ctx.watch(focusWithin.isFocusWithin, (isFocusWithin) => {
-      ctx.emit('focusChange', isFocusWithin);
+      onChange: (isFocusWithin) => ctx.emit('focusChange', isFocusWithin),
     });
 
     const radios = createRadios(ctx, {

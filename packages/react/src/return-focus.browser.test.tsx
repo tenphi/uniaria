@@ -118,6 +118,36 @@ describe('a dialog a menu item opened returns focus to the menu’s trigger', ()
     await expect.poll(focused).toBe('File');
   });
 
+  it.each([
+    ['Escape at once', true, 0],
+    ['Escape at once, rendered only while open', false, 0],
+    ['Escape in the middle', true, 100],
+  ])('while the menu still fades out: %s', async (_name, isMounted, wait) => {
+    render(
+      <>
+        <style>{`[data-uni='menu'] { transition: opacity 400ms }
+          [data-uni='menu'][data-exiting] { opacity: 0 }`}</style>
+        <FileMenu isMounted={isMounted} />
+      </>,
+    );
+    const menu = container.querySelector('[data-uni="menu"]')!;
+    byText('File').focus();
+    // The second time, the menu has closed before.
+    for (let round = 0; round < 2; round += 1) {
+      await keyboard.press('Enter');
+      await expect.poll(focused).toBe('Rename');
+      await keyboard.press('Enter');
+      await expect.poll(isModal).toBe(true);
+      await new Promise((resolve) => setTimeout(resolve, wait));
+      expect(menu.hasAttribute('data-exiting')).toBe(true);
+      await keyboard.press('Escape');
+      await expect.poll(isModal).toBe(false);
+      await expect.poll(focused).toBe('File');
+      await expect.poll(() => menu.matches(':popover-open')).toBe(false);
+      expect(focused()).toBe('File');
+    }
+  });
+
   it('after a press', async () => {
     render(<FileMenu />);
     await pointer.click(byText('File'));

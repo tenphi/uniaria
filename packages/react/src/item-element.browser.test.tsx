@@ -182,8 +182,11 @@ describe.each([
     expect(left).toEqual(expect.arrayContaining(told));
     expect(renders).toBe(_mode === '' ? 1 : 2);
     expect(KEYS.map((key) => row(key).tabIndex)).toEqual([-1, 0, -1]);
-    expect(document.activeElement === row('b')).toBe(isFocusedAgain);
-    if (isFocusedAgain) return;
+    if (isFocusedAgain) {
+      await expect.poll(() => document.activeElement === row('b')).toBe(true);
+      return;
+    }
+    expect(document.activeElement).not.toBe(row('b'));
     const outside = document.createElement('button');
     document.body.append(outside);
     outside.focus();
