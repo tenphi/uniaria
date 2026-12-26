@@ -117,6 +117,9 @@ const show = async (props: OwnedProps) => {
   await wait(10);
 };
 const settled = () => wait(200);
+/** React renders a move's answer in a task after it. */
+const isShown = (value: number) =>
+  expect.poll(() => input().value).toBe(String(value));
 
 describe.each([
   ['at once', null],
@@ -136,6 +139,7 @@ describe.each([
     await show({ first: 30, delay });
     await pointer.down(at(30));
     for (const step of [50, 55, 60]) await pointer.move(at(step));
+    if (delay === null) await isShown(60);
     await pointer.up();
     await settled();
     // Before it, what the drag had reached at its end.
@@ -156,10 +160,10 @@ describe.each([
     await show({ first: 30, delay, answer: (v) => Math.min(Number(v), 55) });
     await pointer.down(at(30));
     for (const step of [50, 55, 60]) await pointer.move(at(step));
+    await isShown(55);
     await pointer.up();
     await settled();
-    expect([input().value, commits.at(-1)]).toEqual(['55', 55]);
-    expect(commits.length).toBeLessThanOrEqual(delay === null ? 1 : 2);
+    expect([input().value, commits]).toEqual(['55', [55]]);
   });
 });
 

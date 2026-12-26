@@ -613,6 +613,10 @@ it('after a real Back, fields report and send what their controls show, before t
     expect(page.readyState).not.toBe('complete');
   }
   const { form, name, terms } = controls(page);
+  if (server.browser !== 'webkit') {
+    // React hydrates in a task of its own.
+    await expect.poll(() => onName.mock.calls.length).toBe(1);
+  }
   const check = () => {
     if (server.browser !== 'webkit') {
       expect([name.value, terms.checked]).toEqual(['hello', true]);
