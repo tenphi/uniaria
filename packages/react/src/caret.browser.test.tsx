@@ -48,6 +48,13 @@ const upper = (text: string) => text.toUpperCase();
 const digits = (text: string) => text.replace(/\D/g, '');
 const card = (text: string) => digits(text).replace(/(.{4})(?=.)/g, '$1 ');
 
+/**
+ * Settles once all keys of a `press()` are typed. A late owner counts its
+ * delay from there: on a busy machine its answer came between two keys, which
+ * is another case (#669).
+ */
+let typed: Promise<unknown> = Promise.resolve();
+
 interface FieldProps {
   readonly first: string;
   readonly change: (text: string) => string;
@@ -61,7 +68,9 @@ function useOwner({ first, change, delay }: FieldProps) {
     text,
     (next = '') => {
       if (delay === undefined) setText(change(next));
-      else setTimeout(() => setText(change(next)), delay);
+      else {
+        void typed.then(() => setTimeout(() => setText(change(next)), delay));
+      }
     },
   ] as const;
 }
@@ -132,7 +141,10 @@ describe.each([
   ['late', 60],
 ])('an owner that answers %s', (_name, delay) => {
   const press = async (...keys: string[]) => {
-    for (const key of keys) await keyboard.press(key);
+    const type = async () => {
+      for (const key of keys) await keyboard.press(key);
+    };
+    await (typed = type());
     await wait((delay ?? 0) * 2 + 20);
   };
 

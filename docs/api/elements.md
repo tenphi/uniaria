@@ -417,6 +417,21 @@ upgrade as usual.
   between a `<table>` and its rows, directly inside a `<ul>` or `<ol>`, or
   inside a `<select>`. Wrap the whole table or list instead.
 
+## In a shadow root
+
+You can put the elements in a shadow root of your own component. Overlays
+open, close, keep focus and give it back there as in the page.
+
+In a **closed** root (`mode: 'closed'`), the page can't see what is inside.
+Presses, keys and Escape still work, but these don't:
+
+- An overlay's content that comes through a `<slot>`: Tab passes over it, and
+  a modal popover hides it from screen readers.
+- Focus that moves between two closed roots, or from a closed one to a toast:
+  a non-modal popover may close, and the toast can't give focus back.
+
+Use an open root where you need them.
+
 ## TypeScript
 
 Each registering entry adds its element to `HTMLElementTagNameMap`, so

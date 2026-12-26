@@ -44,6 +44,19 @@ function touchEvent(
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
+/**
+ * How far the page's clock is ahead of the finger's. A busy machine waits
+ * longer between two moves than a finger does, which would make a flick slow.
+ */
+let ahead = 0;
+
+/** The time from one move of the finger to the next. */
+async function untilNextMove(): Promise<void> {
+  const start = performance.now();
+  await wait(16);
+  ahead += performance.now() - start - 16;
+}
+
 let host: UniDrawerElement;
 let root: HTMLDialogElement;
 
@@ -100,6 +113,9 @@ function touch(type: string, ys: readonly number[], changed = 0): Event {
     isOver ? all.filter((_, index) => index !== changed) : all,
     [all[changed]!],
   );
+  Object.defineProperty(event, 'timeStamp', {
+    value: performance.now() - ahead,
+  });
   target.dispatchEvent(event);
   return event;
 }
@@ -107,7 +123,7 @@ function touch(type: string, ys: readonly number[], changed = 0): Event {
 async function drag(ys: readonly number[]): Promise<void> {
   touch('touchstart', [0]);
   for (const y of ys) {
-    await wait(16);
+    await untilNextMove();
     touch('touchmove', [y]);
   }
 }
