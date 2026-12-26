@@ -90,6 +90,7 @@ export default defineConfig({
     'agent/index': 'src/agent/index.ts',
     'history/index': 'src/history/index.ts',
     'async-options/index': 'src/async-options/index.ts',
+    'colors/index': 'src/colors/index.ts',
     'dates/index': 'src/dates/index.ts',
     'gesture/index': 'src/gesture/index.ts',
     'motion/index': 'src/motion/index.ts',
