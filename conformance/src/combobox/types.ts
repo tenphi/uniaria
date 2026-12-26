@@ -57,6 +57,7 @@ export interface ComboboxState extends VirtualizationState {
   value: readonly string[];
   inputValue: string;
   isOpen: boolean;
+  isExiting: boolean;
   focusedKey: string | null;
   isEmpty: boolean;
   isDisabled: boolean;

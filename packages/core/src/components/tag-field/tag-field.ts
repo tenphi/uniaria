@@ -1977,6 +1977,7 @@ export const tagField = defineBehavior({
       inputValue: state.inputValue,
       tags: api.tags(),
       isOpen: state.isOpen,
+      isExiting: api.layer.api.isExiting(),
       focusedKey: state.focusedKey,
       isEmpty: state.isEmpty,
       isFiltered: state.isFiltered,

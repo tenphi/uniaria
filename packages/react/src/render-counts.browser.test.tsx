@@ -194,7 +194,8 @@ const CASES: Record<string, Case> = {
       ['open', click('button'), 1],
       ['show focus', showFocus, 1],
       ['ArrowDown', press('ArrowDown'), 1],
-      ['Enter', press('Enter'), 1],
+      // It closes, then its exit has ended.
+      ['Enter', press('Enter'), 2],
     ],
   },
   combobox: {
@@ -213,7 +214,8 @@ const CASES: Record<string, Case> = {
       ['click', click('input'), 1],
       ['a character', press('b'), 1],
       ['ArrowDown', press('ArrowDown'), 1],
-      ['Enter', press('Enter'), 1],
+      // It closes, then its exit has ended.
+      ['Enter', press('Enter'), 2],
     ],
   },
   'command-palette': {
@@ -550,7 +552,8 @@ const CASES: Record<string, Case> = {
       ['hover', (root) => pointer.move(find(root, 'button')), 0],
       ['open', click('button'), 2],
       ['ArrowRight', press('ArrowRight'), 0],
-      ['pick, which closes it', press('Enter'), 1],
+      // It closes, then its exit has ended.
+      ['pick, which closes it', press('Enter'), 2],
     ],
   },
   calendar: {
