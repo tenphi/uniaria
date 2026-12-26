@@ -2331,7 +2331,7 @@ starts the area on `pointerleave` from its open submenu's item.
 ### createFocus
 
 ```ts
-createFocus(ctx, part, options?: { isTextInput?(): boolean }): Focus
+createFocus(ctx, part, options?: { isTextInput?(): boolean, onChange?(isFocused, hasStopped) }): Focus
 ```
 
 Returns `{ isFocused(), isFocusVisible(), handlers }` for focus on the part
@@ -2339,6 +2339,16 @@ itself (not its descendants). Focus is visible when the last input was a
 keyboard or assistive technology; a key pressed after a click makes it
 visible, except typing in a text field. `isTextInput()` marks a part that is
 a text field without looking like one.
+
+`onChange` is called as focus comes in or leaves, as that of
+[`createFocusWithin()`](#createfocuswithin): also once the component has
+stopped, because its element was moved or removed with focus.
+
+```ts
+createFocus(ctx, 'input', {
+  onChange: (isFocused) => ctx.emit('focusChange', isFocused),
+});
+```
 
 ### createPressFocus
 
@@ -2414,7 +2424,9 @@ connectItem: ({ api }, _part, key) =>
 isDisabled? }`; the collection is built again only when the array changes.
 `part` finds each item's element in that item part, and the root in the
 `root` part. For items of another shape, or elements found another way, pass
-a `collection` and an `element` of your own, the long form:
+a `collection` and an `element` of your own, the long form. Only with `part`
+does the list also notice an item that had focus before its element was the
+item's, such as a row that hydrates after its list:
 
 ```ts
 const collection = ctx.memo(

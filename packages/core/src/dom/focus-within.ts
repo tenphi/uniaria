@@ -36,6 +36,8 @@
  */
 
 import { isRecoverable } from './focus-recovery';
+import type { FocusChangeHandler } from './focus-report';
+import { reportFocus } from './focus-report';
 import { focusedElementIn, holdsFocus } from './focusable';
 import { isFocusVisibleKey, modalityTrackerFor } from './modality';
 import type { InteractionContext } from './types';
@@ -47,12 +49,9 @@ export interface FocusWithinOptions {
   isDisabled?(): boolean;
   /**
    * Focus came in or left. A watcher of `isFocusWithin()` hears that only while
-   * the component runs. This is called also once it has stopped, if focus left
-   * with its element, moved or removed (#639): report it then, and do nothing
-   * else: `hasStopped` is true. Not where the element still has focus as the
-   * component stops, as when React unmounts it.
+   * the component runs. This is called also once it has stopped.
    */
-  onChange?(isFocusWithin: boolean, hasStopped: boolean): void;
+  readonly onChange?: FocusChangeHandler;
 }
 
 export interface FocusWithin {
@@ -72,36 +71,7 @@ export function createFocusWithin(
 ): FocusWithin {
   const isFocusWithin = ctx.state(false);
   const isFocusVisible = ctx.state(false);
-  /** What `onChange` heard last. */
-  let told = false;
-  const tell = (hasStopped: boolean) => {
-    const isIn = isFocusWithin.get();
-    if (isIn === told) return;
-    told = isIn;
-    options.onChange?.(isIn, hasStopped);
-  };
-  /** The parts watched as the component began to stop, until it has. */
-  let stopping: readonly Element[] | null = null;
-  ctx.watch(isFocusWithin.get, () => tell(false));
-  // One that moves as it reports something stops and starts within that batch:
-  // what the stop has to tell comes after this.
-  ctx.effect(() => {
-    if (!stopping) told = isFocusWithin.get();
-  });
-  /**
-   * Called as a part goes, which can be the first of all of them: reports once
-   * the last one is gone, and asks them together. A handler may put the element
-   * back, which starts the component again.
-   */
-  const tellAfter = () => {
-    if (stopping) return;
-    stopping = [...elements];
-    ctx.afterFlush(() => {
-      const watched = stopping!;
-      stopping = null;
-      if (!watched.some(holdsFocus)) tell(true);
-    });
-  };
+  const tellAfter = reportFocus(ctx, isFocusWithin.get, options.onChange);
   const parts =
     typeof options.part === 'string' ? [options.part] : options.part;
   /** The watched parts' elements, as they attach. */
@@ -207,7 +177,7 @@ export function createFocusWithin(
         begin(element);
       }
       return () => {
-        if (told) tellAfter();
+        tellAfter(elements);
         elements.delete(element);
         element.removeEventListener('focusin', onFocusIn);
         element.removeEventListener('focusout', onFocusOut);

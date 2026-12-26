@@ -10,6 +10,8 @@
  * pressable.
  */
 
+import type { FocusChangeHandler } from './focus-report';
+import { reportFocus } from './focus-report';
 import { focusedElementIn, focusFromPress } from './focusable';
 import { isFocusVisibleKey, modalityTrackerFor } from './modality';
 import type { DomHandlers, InteractionContext } from './types';
@@ -21,6 +23,11 @@ export interface FocusOptions {
    * into it doesn't make focus visible.
    */
   isTextInput?(): boolean;
+  /**
+   * Focus came in or left. A watcher of `isFocused()` hears that only while the
+   * component runs. This is called also once it has stopped.
+   */
+  readonly onChange?: FocusChangeHandler;
 }
 
 export interface Focus {
@@ -37,6 +44,7 @@ export function createFocus(
 ): Focus {
   const isFocused = ctx.state(false);
   const isFocusVisible = ctx.state(false);
+  const tellAfter = reportFocus(ctx, isFocused.get, options.onChange);
   // Subscribed only while focused, so input elsewhere costs nothing.
   let unsubscribe: (() => void) | undefined;
 
@@ -74,7 +82,13 @@ export function createFocus(
       });
     };
   });
-  ctx.effect(() => leave);
+  // Not in the part's effect: made in the event that gives focus first, as
+  // Button's, that hasn't run yet when a handler of the event moves the part.
+  ctx.effect(() => () => {
+    const element = partElement(ctx, part);
+    tellAfter(element ? [element] : []);
+    leave();
+  });
 
   return {
     isFocused: () => isFocused.get(),

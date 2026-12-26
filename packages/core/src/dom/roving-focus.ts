@@ -345,6 +345,10 @@ export type RovingFocusContext = InteractionContext & {
     read: () => T,
     keys?: (value: T, previous: T) => Iterable<string>,
   ): void;
+  itemEffect(
+    part: string,
+    effect: (key: string, element: unknown) => void | (() => void),
+  ): void;
 };
 
 /** The options with `items` and `part` turned into what they stand for. */
@@ -939,6 +943,7 @@ export function createRovingFocus(
 
   // An item may show that it has focus.
   followFocusedItem(ctx, focused, {
+    part: given.part,
     keys: () => options.collection().keys,
     element: options.element,
     root: rootElement,
