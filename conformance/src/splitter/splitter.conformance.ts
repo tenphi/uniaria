@@ -96,6 +96,8 @@ const PHASE_55 = { phase: 55 } as const;
 const PHASE_65 = { phase: 65 } as const;
 /** An owner that answers after the drag has ended (#671). */
 const PHASE_77 = { phase: 77 } as const;
+/** An owner that answers an action at once, with its own layout. */
+const PHASE_78 = { phase: 78 } as const;
 
 const EVENTS = ['layoutChange', 'layoutCommit'];
 
@@ -1300,6 +1302,24 @@ export const splitterConformance = defineConformance<
         ]);
       },
       PHASE_77,
+    );
+
+    scenario(
+      'an action past a limit of the owner commits the layout the owner sets',
+      async ({ mount }) => {
+        const mounted = await mount({
+          template: splitter(),
+          props: { panels: COLLAPSIBLE, layout: { files: 50, editor: 50 } },
+          events: EVENTS,
+        });
+        const isDone = mounted.call('collapse', 'files');
+        // Right after, as an app that sets its state in the event.
+        await mounted.setProps({ layout: { files: 20, editor: 80 } });
+        await isDone;
+        expectLayouts(changes(mounted), [{ files: 0, editor: 100 }]);
+        expectLayouts(commits(mounted), [{ files: 20, editor: 80 }]);
+      },
+      PHASE_78,
     );
 
     scenario(
