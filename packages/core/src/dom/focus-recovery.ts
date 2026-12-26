@@ -6,7 +6,8 @@
  * When disabled items can take focus, an enabled one is preferred, as in
  * Cube UI Kit.
  * It is Listbox's rule; Listbox keeps its own code for it, since it also
- * moves its virtual focus and pins virtualized rows.
+ * moves its virtual focus and pins virtualized rows, and shares
+ * `isFocusLost()`.
  *
  * - It follows the data, not the DOM, so it works the same in every adapter:
  *   after a flush that changed `collection()`, a focused item that can't
@@ -104,10 +105,29 @@ export interface FocusRecoveryOptions {
 export interface FocusRecovery {
   /** The item that holds focus, kept while its element leaves the page. */
   heldKey(): string | null;
+  /** An item took focus unheard: `active` is the item, or a control in it. */
+  enter(active: HTMLElement | null, key: string): void;
   /** `focusin` and `focusout` for the item part, the same for every item. */
   readonly handlers: DomItemHandlers;
   /** An item's part props: the handlers. */
   itemProps(key: string): DomKeyedPartProps;
+}
+
+/**
+ * Whether focus is lost as an item can't hold it any more: on the page's body,
+ * nowhere, or still in `element`, the item's. Focus that went elsewhere
+ * meanwhile stays there. Ask once the adapter has removed the element.
+ */
+export function isFocusLost(
+  doc: Document | undefined,
+  element: Element | null,
+): boolean {
+  const active = doc?.activeElement;
+  // Still in the item, read in its own tree: in a shadow root the document's
+  // active element is the host.
+  return (
+    !active || active === doc.body || !active.isConnected || holdsFocus(element)
+  );
 }
 
 export function createFocusRecovery(
@@ -177,26 +197,17 @@ export function createFocusRecovery(
     heldElement = null;
     const doc = lost.element?.ownerDocument;
     queueMicrotask(() => {
-      const active = doc?.activeElement ?? null;
-      // Still in the item, read in its own tree: in a shadow root the
-      // document's active element is the host.
-      const isLost =
-        !active ||
-        active === doc?.body ||
-        !active.isConnected ||
-        (!!lost.element &&
-          lost.element.contains(focusedElementIn(lost.element)));
-      if (isLost) recover(lost, previous.keys);
+      if (isFocusLost(doc, lost.element)) recover(lost, previous.keys);
     });
   });
 
+  const enter = (active: HTMLElement | null, key: string) => {
+    held = key;
+    heldElement = options.element(key) ?? active;
+    if (heldElement) markRecoverable(heldElement);
+  };
   const handlers: DomItemHandlers = {
-    focusin(event, key) {
-      held = key;
-      heldElement =
-        options.element(key) ?? (event.target as HTMLElement | null);
-      if (heldElement) markRecoverable(heldElement);
-    },
+    focusin: (event, key) => enter(event.target as HTMLElement | null, key),
     focusout(_event, key) {
       if (held !== key) return;
       const element = heldElement;
@@ -211,6 +222,7 @@ export function createFocusRecovery(
   };
   return {
     heldKey: () => held,
+    enter,
     handlers,
     itemProps: (key) => ({ key, attrs: {}, on: handlers }),
   };

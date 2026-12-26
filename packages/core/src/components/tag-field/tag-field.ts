@@ -702,8 +702,8 @@ export const tagField = defineBehavior({
     const focusWithin = createFocusWithin(ctx, {
       part: FOCUS_PARTS,
       isDisabled,
+      onChange: (isIn, hasStopped) => onFocusChange(isIn, hasStopped),
     });
-    ctx.watch(focusWithin.isFocusWithin, (isIn) => onFocusChange(isIn));
 
     // With suggestions, the list in a popover, as Combobox's: before
     // Autocomplete, so the popover is shown before an option scrolls into
@@ -1783,7 +1783,10 @@ export const tagField = defineBehavior({
         refusal.set(null);
       }
     };
-    const onFocusChange = (isFocusWithin: boolean) => {
+    const onFocusChange = (isFocusWithin: boolean, hasStopped: boolean) => {
+      // Gone from the page with focus: its text stays in the input, since a
+      // field that has stopped reports no tag for it.
+      if (hasStopped) return ctx.emit('focusChange', isFocusWithin);
       if (isFocusWithin) passing.arrive();
       else if (!passing.isPassing()) {
         leave(inputElement(), focusWithin.holdsFocus, onLeave);
