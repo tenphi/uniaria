@@ -42,6 +42,7 @@ export interface SelectState extends VirtualizationState {
   isPlaceholder: boolean;
   selectionMode: 'single' | 'multiple';
   isOpen: boolean;
+  isExiting: boolean;
   focusedKey: string | null;
   isEmpty: boolean;
   isDisabled: boolean;

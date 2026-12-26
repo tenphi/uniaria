@@ -73,6 +73,7 @@ and field layouts that compose them.
 | `text-field`          | `textField`              | `<uni-text-field>`          | [TextField](../components/text-field.mdx)                                            |
 | `number-input`        | `numberInput`            | None                        | [Custom components](../guide/custom-components.md#a-number-in-your-own-field-layout) |
 | `number-field`        | `numberField`            | `<uni-number-field>`        | [NumberField](../components/number-field.mdx)                                        |
+| `file-field`          | `fileField`              | `<uni-file-field>`          | [FileField](../components/file-field.mdx)                                            |
 | `one-time-code-field` | `one-time-code-field`    | `<uni-one-time-code-field>` | [OneTimeCodeField](../components/one-time-code-field.mdx)                            |
 | `checkbox`            | `checkbox`               | `<uni-checkbox>`            | [Checkbox](../components/checkbox.mdx)                                               |
 | `checkbox-group`      | `checkboxGroup`          | `<uni-checkbox-group>`      | [CheckboxGroup](../components/checkbox-group.mdx)                                    |

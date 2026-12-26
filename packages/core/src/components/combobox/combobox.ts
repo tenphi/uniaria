@@ -599,7 +599,7 @@ export const combobox = defineBehavior({
     };
   },
   expose({ api }) {
-    return api.search.state();
+    return { ...api.search.state(), isExiting: api.layer.api.isExiting() };
   },
   connect({ props, api }) {
     const parts = api.search.connect();

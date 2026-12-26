@@ -33,6 +33,7 @@ import type {
 } from '@uniaria/testing';
 import { expect } from 'vitest';
 
+import { HELD_EXIT, expectExitInState } from '../exit';
 import {
   ACTIONS,
   ITEM_STYLE,
@@ -62,15 +63,11 @@ interface Inputs {
 }
 
 const PHASE = { phase: 17 } as const;
+/** `isExiting` in the public state (#643). */
+const EXITING = { phase: 70 } as const;
 /** Scenarios phase 17's implementation fails, written with step 2. */
 const FIXED = { phase: 18 } as const;
 const TOUCH = { phase: 17, needs: ['touch'] } as const;
-/**
- * `pendingKeys` in the public state (spec, Pending actions; owner,
- * 2026-12-08, #362): the exact public-state scenario lists it, so it waits
- * for the phase the pending suite runs at (`./pending.conformance.ts`).
- */
-const PENDING_STATE = { phase: 25 } as const;
 
 const COMPONENT = 'menu';
 
@@ -1272,6 +1269,7 @@ export const menuConformance = defineConformance<MenuProps, MenuState>(
             isDisabled: false,
             pendingKeys: [],
             isOpen: false,
+            isExiting: false,
             placement: undefined,
           });
           await openWith(mounted, keyboard);
@@ -1289,7 +1287,19 @@ export const menuConformance = defineConformance<MenuProps, MenuState>(
             isOpen: false,
           });
         },
-        PENDING_STATE,
+        EXITING,
+      );
+
+      scenario(
+        'isExiting while it closes, until its exit animation ends',
+        async ({ mount }) => {
+          const mounted = await mount({
+            template: [HELD_EXIT, ...menu({ items: VIEW })],
+            props: { items: VIEW },
+          });
+          await expectExitInState(mounted, mounted.part('root'));
+        },
+        EXITING,
       );
 
       scenario(

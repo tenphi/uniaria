@@ -540,12 +540,17 @@ changed](../guide/state.md#why-a-value-changed).
 
 ## State
 
+Read only the fields you need: a component that reads the whole state renders for
+each change. As the popup closes that is twice, the second time once its exit has
+ended.
+
 [DateField's](./date-field.mdx#state), where `isFocusWithin` counts the calendar
 too, `segments` has a range's both dates, and:
 
 | Field                                                     | Type                        | Meaning                                                                 |
 | --------------------------------------------------------- | --------------------------- | ----------------------------------------------------------------------- |
 | `isOpen`                                                  | `boolean`                   | The calendar is open.                                                   |
+| `isExiting`                                               | `boolean`                   | Closed, but still shown until its exit animations end.                  |
 | `problem`                                                 | `DatePickerProblem \| null` | DateField's, and for a range `rangeReversed`, `tooShort` and `tooLong`. |
 | `month`, `heading`, `dates`, `canGoPrevious`, `canGoNext` |                             | [Calendar's](./calendar.mdx#state).                                     |
 

@@ -123,9 +123,10 @@ EVENTS.set('dblclick', 'onDoubleClick');
  * DOM events the adapter listens for on the part element itself, since
  * React's prop of the name is another event: its `onChange` fires on every
  * keystroke in a text input and, for a checkbox, on the click, before a
- * cancelled click is undone.
+ * cancelled click is undone. `cancel` of a file input's dialog it hears on a
+ * `<dialog>` alone.
  */
-export const NATIVE_EVENTS: ReadonlySet<string> = new Set(['change']);
+export const NATIVE_EVENTS: ReadonlySet<string> = new Set(['change', 'cancel']);
 
 /** The React prop for a DOM attribute. */
 export function reactPropName(attribute: string): string {

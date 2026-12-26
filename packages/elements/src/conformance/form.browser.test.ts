@@ -8,6 +8,7 @@ import '../time-field';
 import '../date-picker';
 import '../dialog';
 import '../field';
+import '../file-field';
 import '../form';
 import '../number-field';
 import '../one-time-code-field';

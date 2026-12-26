@@ -13,7 +13,8 @@
  * `class`), a named part's `id`, which the part keeps (an item part's is
  * made from its key, so it is compared), `popover`, whose markup value is
  * the page's native form that UniAria takes over while it runs (Popover's
- * native markup spec), and attributes the props don't mention.
+ * native markup spec), `hidden`, which the docs have the page write on a part
+ * that shows only later, and attributes the props don't mention.
  */
 
 import type { PartProps } from '@uniaria/core';
@@ -29,6 +30,8 @@ const AUTHORED = new Set([
   'class',
   // The native form, which works before UniAria starts and after it stops.
   'popover',
+  // Hides a part before UniAria starts, such as a clear button (its docs).
+  'hidden',
 ]);
 
 export interface OwnedCheck {

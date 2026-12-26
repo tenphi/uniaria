@@ -920,6 +920,7 @@ export const select = defineBehavior({
       isPlaceholder: api.isPlaceholder(),
       selectionMode: props.selectionMode(),
       isOpen: props.isOpen.get(),
+      isExiting: api.layer.api.isExiting(),
       focusedKey: list.focusedKey,
       isEmpty: list.isEmpty,
       isDisabled: api.field.api.isDisabled(),

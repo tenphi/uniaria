@@ -188,6 +188,11 @@
       "types": "./dist/toast-region/index.d.ts",
       "default": "./dist/toast-region/index.js"
     },
+    "./file-field": {
+      "uniaria-source": "./src/components/file-field/index.ts",
+      "types": "./dist/file-field/index.d.ts",
+      "default": "./dist/file-field/index.js"
+    },
     "./progress": {
       "uniaria-source": "./src/components/progress/index.ts",
       "types": "./dist/progress/index.d.ts",
