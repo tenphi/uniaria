@@ -154,8 +154,19 @@ The change details' reasons (change details spec): `drag` for a thumb drag,
 `press` for a track press and the drag that follows it, `step` for a key,
 `input` for a phone screen reader's adjustment, `reset` and `action`. A
 canceled drag (Escape) reports the value it started from, with `drag`, as it was
-given: also one off its step (#640). A second drag that begins before the first
-one's answer goes back to the value that showed at its own first change (#671).
+given: also one off its step (#640).
+
+**While an answer is missing** (#699; decided by the coordinating session,
+delegated by @tenphi on 2026-12-24), what was asked for counts for one second:
+
+- **Escape** goes back to the last value asked for before the drag's first change: the
+  person took back the drag, and not the key before it. Later it goes back to what shows.
+- **A thumb leaves the others** where they were asked to go. The second counts from the
+  last change of each. It ends earlier when the owner sets that thumb to anything new,
+  when focus leaves the slider, on Escape and on a reset.
+- **Only a second,** since an owner that refuses in silence looks like one that is late:
+  asked again for the value it refused, it would refuse the drag's end or the other
+  thumb's change with it. For that second it still can.
 
 An owner that answers late still hears of a change back to the value it holds,
 since the change before it is on its way (#646). It hears of it once, so an owner
@@ -183,8 +194,8 @@ late looks like one that keeps a limit of its own. So:
 
 A late owner can get two commits, and the last is the right one. The next change
 drops a commit that waits; a press that asks for nothing doesn't. Escape commits
-nothing, but for one case: the drag began on a value that was only passing by, on
-its way to the last one asked for. An owner that
+nothing of its own drag. The value it goes back to may still wait for its answer, and
+is committed then. An owner that
 is late and also limits the value may end past the last commit: nothing tells
 the slider that no more will come.
 

@@ -651,3 +651,63 @@ describe('createArea whose owner answers after the end (#671)', () => {
     expect(commits.map((each) => each.value)).toEqual([{ x: 0.6, y: 0.75 }]);
   });
 });
+
+describe('createArea while its owner has not answered (#699)', () => {
+  const swipe = (input: HTMLInputElement, value: string) => {
+    input.value = value;
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  };
+  const asked = (changes: readonly { value: AreaValue }[]) =>
+    changes.map(({ value }) => [value.x, value.y]);
+  afterEach(() => void vi.useRealTimers());
+
+  it('one axis leaves what was asked for on the other', () => {
+    const { xInput, yInput, changes } = mount({ controlled: {} });
+    swipe(xInput, '0.2');
+    swipe(yInput, '0.8');
+    key(xInput, 'End');
+    key(yInput, 'PageDown');
+    expect(asked(changes)).toEqual([
+      [0.2, 0.5],
+      [0.2, 0.8],
+      [1, 0.8],
+      // A key counts from the value that shows.
+      [1, 0.4],
+    ]);
+  });
+
+  it('for a second, or until focus leaves', () => {
+    vi.useFakeTimers();
+    const refuse = { accept: () => ({ x: 0.5, y: 0.5 }) };
+    const { xInput, yInput, changes } = mount({ controlled: refuse });
+    swipe(xInput, '0.2');
+    vi.advanceTimersByTime(999);
+    swipe(yInput, '0.8');
+    // From the change of x, which the one of y doesn't keep up.
+    vi.advanceTimersByTime(1);
+    swipe(yInput, '0.7');
+    xInput.focus();
+    swipe(xInput, '0.3');
+    xInput.blur();
+    swipe(yInput, '0.6');
+    expect(asked(changes)).toEqual([
+      [0.2, 0.5],
+      [0.2, 0.8],
+      [0.5, 0.7],
+      [0.3, 0.7],
+      [0.5, 0.6],
+    ]);
+  });
+
+  it('and not once the owner set that axis, whatever to', async () => {
+    const accept = ({ y }: AreaValue) => ({ x: 0.4, y });
+    const { xInput, yInput, changes } = mount({ controlled: { accept } });
+    swipe(xInput, '0.2');
+    await Promise.resolve();
+    swipe(yInput, '0.8');
+    expect(asked(changes)).toEqual([
+      [0.2, 0.5],
+      [0.4, 0.8],
+    ]);
+  });
+});
