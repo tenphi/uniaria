@@ -719,11 +719,16 @@ custom element they are methods
 
 ## State
 
+Read only the fields you need: a component that reads the whole state renders for
+each change. As the popup closes that is twice, the second time once its exit has
+ended.
+
 | Field                                                 | Type                        | Meaning                                                                                                                      |
 | ----------------------------------------------------- | --------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
 | `value`                                               | `readonly string[]`         | The values.                                                                                                                  |
 | `inputValue`                                          | `string`                    | The text being typed.                                                                                                        |
 | `isOpen`                                              | `boolean`                   | With suggestions, the list is open.                                                                                          |
+| `isExiting`                                           | `boolean`                   | With suggestions, the list closed, but still shows until its exit animations end.                                            |
 | `focusedKey`                                          | `string \| null`            | The highlighted option, or `null`, also on the create option, which carries `data-focused`.                                  |
 | `isEmpty`                                             | `boolean`                   | No option matches the text, or there are no options. Not "no values": `value.length` says that.                              |
 | `isFiltered`                                          | `boolean`                   | The filter narrows the options now.                                                                                          |

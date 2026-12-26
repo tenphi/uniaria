@@ -188,6 +188,18 @@ to the one in its `form` prop. While the form controls the value, Field writes
 it back to the control, a `<select multiple>`'s options included. See
 [Field props for the form](./form.mdx#field-props-for-the-form).
 
+The options of a `<select>` in a form may come later, from a server for example,
+or change:
+
+- A default is shown as soon as its option is there.
+- Without one, the form holds the option the page shows, as with options from the
+  start.
+- When the option of the form's value goes away, the form takes the one the page
+  shows then. A person's pick can change that way without them, so `onValueChange`
+  isn't called; the form's `onValuesChange` is, with the source `program`.
+
+Outside a form, a controlled `value` is shown as soon as its option is there too.
+
 ### A control that isn't native
 
 A widget that isn't a native control (a date picker from another library, a

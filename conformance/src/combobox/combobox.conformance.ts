@@ -42,11 +42,14 @@ import type {
 } from '@uniaria/testing';
 import { expect } from 'vitest';
 
+import { HELD_EXIT, expectExitInState } from '../exit';
 import type { ComboboxItem, ComboboxProps, ComboboxState } from './types';
 
 type MountedCombobox = Mounted<ComboboxProps, ComboboxState>;
 
 const PHASE = { phase: 11 } as const;
+/** `isExiting` in the public state (#643). */
+const EXITING = { phase: 70 } as const;
 const TOUCH = { phase: 11, needs: ['touch'] } as const;
 /** `isFiltered` and `query` in the public state (owner, 2026-12-06). */
 const FILTER_STATE = { phase: 11 } as const;
@@ -2485,6 +2488,7 @@ export const comboboxConformance = defineConformance<
           value: [],
           inputValue: '',
           isOpen: false,
+          isExiting: false,
           focusedKey: null,
           isEmpty: false,
           isDisabled: false,
@@ -2524,7 +2528,7 @@ export const comboboxConformance = defineConformance<
           query: '',
         });
       },
-      FILTER_STATE,
+      EXITING,
     );
 
     scenario(
@@ -2587,6 +2591,18 @@ export const comboboxConformance = defineConformance<
         await closed(mounted);
       },
       PHASE,
+    );
+
+    scenario(
+      'isExiting while it closes, until its exit animation ends',
+      async ({ mount }) => {
+        const mounted = await mount({
+          template: [HELD_EXIT, ...fruit()],
+          props: { items: FRUIT },
+        });
+        await expectExitInState(mounted, mounted.part('popover'));
+      },
+      EXITING,
     );
 
     scenario(

@@ -77,6 +77,7 @@ export type {
   ResetOptions,
   SetupContext,
   StateOf,
+  StateOptions,
   ViewContext,
 } from './define';
 export type {

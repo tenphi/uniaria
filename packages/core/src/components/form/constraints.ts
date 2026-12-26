@@ -12,7 +12,8 @@
 import type { Issue, MessageKey } from './messages';
 
 /** The kind of control whose empty, required message a field uses. */
-export type ControlKind = 'text' | 'checkbox' | 'select' | 'radio';
+export type ControlKind =
+  'text' | 'checkbox' | 'select' | 'radio' | 'file' | 'files';
 
 /**
  * The constraints a detached copy takes from the control; `multiple`, so an
@@ -58,7 +59,8 @@ export function requiredMessage(doc: Document, kind: ControlKind): string {
     control = select;
   } else {
     const input = doc.createElement('input');
-    input.type = kind;
+    input.type = kind === 'files' ? 'file' : kind;
+    input.multiple = kind === 'files';
     if (kind === 'radio') {
       input.name = 'uni-required';
       doc.createElement('form').append(input);
@@ -80,7 +82,7 @@ export function isTextControl(
   if (localName === 'textarea') return true;
   if (localName !== 'input') return false;
   const { type } = element as HTMLInputElement;
-  return type !== 'checkbox' && type !== 'radio' && type !== 'hidden';
+  return !['checkbox', 'radio', 'hidden', 'file'].includes(type);
 }
 
 /** A length attribute as a number, or `undefined` when unset or invalid. */

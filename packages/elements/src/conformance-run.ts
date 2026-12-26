@@ -29,18 +29,21 @@ export const REACHED = 50;
  * one wins, and scenarios are skipped with nobody the wiser.
  */
 const AHEAD: Readonly<Record<string, number>> = {
-  combobox: 59,
+  combobox: 70,
   'command-palette': 58,
+  'date-picker': 70,
   drawer: 56,
+  'file-field': 61,
   form: 68,
+  menu: 70,
   meter: 57,
   'number-field': 68,
   'one-time-code-field': 69,
   progress: 57,
   rating: 60,
-  select: 68,
+  select: 70,
   splitter: 65,
-  'tag-field': 59,
+  'tag-field': 70,
   'text-field': 69,
 };
 

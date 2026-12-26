@@ -14,8 +14,8 @@ such as 4.2.
 - **Owner:** none.
 - **Custom element:** yes, `<uni-rating>`, hosting consumer markup.
 - **Level:** a field, with a form value.
-- **The name** has no "Field", as RadioGroup, Slider and Select have none: only a
-  text control gets it.
+- **The name** has no "Field", as RadioGroup, Slider and Select have none: it is
+  named after its widget.
 
 ### What RadioGroup doesn't do
 

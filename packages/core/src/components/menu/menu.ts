@@ -1238,6 +1238,7 @@ export const menu = defineBehavior({
       isDisabled: api.isDisabled(),
       pendingKeys: list.pendingKeys,
       isOpen: props.isOpen.get(),
+      isExiting: api.layer.api.isExiting(),
       placement: api.layer.api.placement(),
     };
   },

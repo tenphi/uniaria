@@ -178,6 +178,21 @@ export function createRadios(
     };
   });
 
+  // The made-up name is for the browser alone: like any control without a
+  // name, the group submits nothing (#642). It is the page's only one, so it
+  // is taken out of whatever form the radios are in. Heard on its way down at
+  // the root node, before the page's own listeners read the data.
+  partEffect(ctx, 'root', (element) => {
+    const root = element.getRootNode();
+    const onFormData = (event: Event) => {
+      if (name() === generatedName) {
+        (event as FormDataEvent).formData.delete(generatedName);
+      }
+    };
+    root.addEventListener('formdata', onFormData, true);
+    return () => root.removeEventListener('formdata', onFormData, true);
+  });
+
   /**
    * The group's radios in DOM order: the native group of one of them, the
    * radios of its name in its form, so those linked from outside the root

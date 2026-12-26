@@ -76,10 +76,11 @@ export interface ModalityTracker {
    */
   isRestingMove(event: PointerEvent): boolean;
   /**
-   * When the page handled the last `keydown` or `keyup`, any key, on
-   * `performance.now()`'s clock: a click a key set off (Space on a
-   * checkbox) comes right after it, so it isn't taken for a screen
-   * reader's (change details spec, Sources). Not the key's `timeStamp`,
+   * When the page was done with the last `keydown` or `keyup`, any key, on
+   * `performance.now()`'s clock, and now while it handles one: a click a key
+   * set off (Space on a checkbox) comes right after it, so it isn't taken for
+   * a screen reader's (change details spec, Sources), however long the page's
+   * own listeners took for the key (#660). Not the key's `timeStamp`,
    * which can be when the OS made it, long before a busy page handles it
    * and the events it sets off.
    */
@@ -190,6 +191,7 @@ function createTracker(view: Window): ModalityTracker {
   let focusFromOutside: WeakRef<EventTarget> | undefined;
   let lastTouchUp = -Infinity;
   let lastKey = -Infinity;
+  let isHandlingKey = false;
   // Where the last pointer move put the pointer (numbers only, so no removed
   // element stays referenced), and the moves that didn't move it.
   let lastMove = '';
@@ -218,7 +220,14 @@ function createTracker(view: Window): ModalityTracker {
 
   const onKey = (event: KeyboardEvent) => {
     hasInputBeforeFocus = true;
-    lastKey = view.performance.now();
+    if (!isHandlingKey) {
+      isHandlingKey = true;
+      // After the key's other listeners and the click it sets off.
+      view.setTimeout(() => {
+        isHandlingKey = false;
+        lastKey = view.performance.now();
+      });
+    }
     if (isNavigationKey(event)) notify('keyboard', event);
   };
 
@@ -338,7 +347,7 @@ function createTracker(view: Window): ModalityTracker {
       modality ? modality !== 'pointer' : isFocusShown(document),
     isEmulatingMouse,
     isRestingMove: (event) => restingMoves.has(event),
-    lastKeyTime: () => lastKey,
+    lastKeyTime: () => (isHandlingKey ? view.performance.now() : lastKey),
     isFocusFromOutside: (element) => focusFromOutside?.deref() === element,
     isWindowBlurred: () => isWindowBlurred,
     subscribe(listener) {

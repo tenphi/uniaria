@@ -254,7 +254,7 @@ export function createPressKeys(engine: PressEngine): PressKeys {
           },
           event,
         );
-        engine.listen(target.ownerDocument, 'keyup', onKeyUp, true);
+        engine.listen(target, 'keyup', onKeyUp, true);
       },
       keyup(event, key = '') {
         const target = element(key);
