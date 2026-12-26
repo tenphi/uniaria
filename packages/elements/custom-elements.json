@@ -13591,20 +13591,6 @@
             },
             {
               "kind": "field",
-              "name": "picker",
-              "type": { "text": "string | null | undefined" },
-              "description": "The `picker` attribute; `null` means none.",
-              "attribute": "picker"
-            },
-            {
-              "kind": "field",
-              "name": "form",
-              "type": { "text": "string | null | undefined" },
-              "description": "The `form` attribute; `null` means none.",
-              "attribute": "form"
-            },
-            {
-              "kind": "field",
               "name": "instance",
               "type": { "text": "Instance" },
               "readonly": true,
