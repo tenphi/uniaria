@@ -174,7 +174,9 @@ on a native radio.
 - **Before JavaScript.** The element group takes the `value` of the radio
   whose input is checked when it links (the markup's `checked`, or a click
   before upgrade) as its default, whichever upgrades first and wherever a
-  radio linked by id sits. A radio picked before hydration or upgrade, while
+  radio linked by id sits. An input that comes after its element (a template,
+  a server) gives its `checked` attribute the same way, while the group has no
+  value and nobody has chosen (#638). A radio picked before hydration or upgrade, while
   the group has a value or an owner that controls it, is a change instead,
   reported as a press is (#518), wherever its default sits (#595). In a form, a
   controlled group without a default takes it as its default too, and its owner isn't

@@ -627,6 +627,55 @@ export const field = defineBehavior({
     ctx.watch(key, register);
     ctx.watch(adoptable, adoptMarkupDefault);
 
+    // A `<select>` whose options come later or are replaced (#623): the
+    // browser chooses anew, and tells nobody. While a form or the consumer
+    // holds the value, it ends as it would have with those options from the
+    // start. An observer, since a value whose option has come must show then,
+    // not once somebody reads the form.
+    partEffect(
+      ctx,
+      'control',
+      (element) => {
+        const view = element.ownerDocument.defaultView;
+        if (element.localName !== 'select' || !view) return;
+        const control = element as HTMLSelectElement;
+        const read = () => Array.from(control.options, ({ value }) => value);
+        let known = read();
+        const onOptions = () => {
+          const before = known;
+          const options = read();
+          // None at all: they are on their way, and the form keeps its value.
+          if (options.length === 0) return;
+          known = options;
+          adoptMarkupDefault();
+          const held = String(props.value.get() ?? '');
+          if (
+            !registered ||
+            control.multiple ||
+            options.includes(held) ||
+            !before.includes(held)
+          ) {
+            return writeNative();
+          }
+          // Its option is gone. Read from a copy: the binder may have written
+          // the old value already, which leaves the control empty.
+          bound()?.api.follow(
+            pathOf(registered.key),
+            nativeDefaultOf(control, 'value'),
+          );
+        };
+        const observer = new view.MutationObserver(() => ctx.batch(onOptions));
+        observer.observe(control, {
+          childList: true,
+          subtree: true,
+          characterData: true,
+          attributeFilter: ['value'],
+        });
+        return () => observer.disconnect();
+      },
+      () => !handed && props.value.isControlled(),
+    );
+
     // Focus leaving a bound field is a blur for its form. Not when only the
     // window lost focus, nor when focus passed on its way into a dialog that
     // opens: the person left nothing (#588).

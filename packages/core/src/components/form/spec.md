@@ -105,6 +105,27 @@ Field gets the value it binds from:
    property out. A custom control reads `value` from Field's state and calls
    Field's `setValue` action.
 
+A `<select>` can get its options after it started, or others in their place
+(#623; decided by the coordinating session, delegated by @tenphi on
+2026-12-25). The browser then chooses anew without an event, so Field watches the
+options while the form holds the value, and ends as it would have with them from
+the start:
+
+- **The value's option is there:** the control shows it. So a default waits for
+  its own option.
+- **There is no default, and nobody picked one:** what the control shows is the
+  name's default (Defaults), so nothing is dirty.
+- **The value's option was there and is gone:** the form takes what the control
+  shows. The name isn't touched, no change of the field is reported, and
+  `valuesChange` reports it with the source `program`.
+- **There are no options at all:** they are on their way, and the form keeps its
+  value.
+- **A list with several picks** shows those the form holds, and the form drops none.
+
+The form's new value clears an error about the old one. Outside a form, a controlled
+value is shown once its option is there, and nothing is chosen while it isn't. An
+uncontrolled `<select>` is the browser's alone.
+
 A bound field's parts render the form's value from the first render: in
 React and Vue the link comes from context, so server HTML already shows it.
 Without `OwnerProvider` in React, server HTML shows the field's own default
@@ -312,11 +333,11 @@ Element attributes: `name` (one key), `form`, `validation-trigger`,
 
 ## Events
 
-| Event          | Detail                                                                                               | When                                                                                   |
-| -------------- | ---------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| `submitted`    | `{ values }`                                                                                         | `handleSubmit` resolved, or the native post went out.                                  |
-| `submitFailed` | `{ status: 'invalid', errors: Record<string, unknown[]> }` or `{ status: 'failed', error: unknown }` | The checks failed, or `handleSubmit` threw or rejected. Reported before focus moves.   |
-| `valuesChange` | `{ values, names: Name[], source: 'user' \| 'program', kind: 'set' \| 'reset' \| 'defaults' }`       | Once per batch of changes to values that the user made, or a program write that asked. |
+| Event          | Detail                                                                                               | When                                                                                                                                                            |
+| -------------- | ---------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `submitted`    | `{ values }`                                                                                         | `handleSubmit` resolved, or the native post went out.                                                                                                           |
+| `submitFailed` | `{ status: 'invalid', errors: Record<string, unknown[]> }` or `{ status: 'failed', error: unknown }` | The checks failed, or `handleSubmit` threw or rejected. Reported before focus moves.                                                                            |
+| `valuesChange` | `{ values, names: Name[], source: 'user' \| 'program', kind: 'set' \| 'reset' \| 'defaults' }`       | Once per batch of changes to values that the user made, or a program write that asked. Also as a `<select>` loses the option of the form's value (Field binds). |
 
 ## Public state
 
