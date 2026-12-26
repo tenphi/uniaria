@@ -5317,6 +5317,20 @@
           "valueSet": "v"
         },
         {
+          "name": "eye-dropper-label",
+          "description": {
+            "kind": "markdown",
+            "value": "Names the eye dropper button."
+          }
+        },
+        {
+          "name": "clear-label",
+          "description": {
+            "kind": "markdown",
+            "value": "Names the clear button."
+          }
+        },
+        {
           "name": "position-area",
           "description": {
             "kind": "markdown",
@@ -6520,7 +6534,7 @@
           "name": "Clear",
           "description": {
             "kind": "markdown",
-            "value": "- `clear` of `<uni-text-field>`: Optional, usually inside the wrapper.\n- `clear` of `<uni-file-field>`: Optional.\n- `clear` of `<uni-date-picker>`: Optional.\n- `clear` of `<uni-tag-field>`: Optional, usually in the wrapper.\n- `clear` of `<uni-rating>`: Optional."
+            "value": "- `clear` of `<uni-text-field>`: Optional, usually inside the wrapper.\n- `clear` of `<uni-file-field>`: Optional.\n- `clear` of `<uni-date-picker>`: Optional.\n- `clear` of `<uni-tag-field>`: Optional, usually in the wrapper.\n- `clear` of `<uni-color-picker>`: Optional.\n- `clear` of `<uni-rating>`: Optional."
           }
         },
         {
@@ -6619,6 +6633,13 @@
           "description": {
             "kind": "markdown",
             "value": "- `errorText` of `<uni-field>`: Optional.\n- `errorText` of `<uni-text-field>`: Optional.\n- `errorText` of `<uni-checkbox>`: Optional.\n- `errorText` of `<uni-checkbox-group>`: Optional.\n- `errorText` of `<uni-number-field>`: Optional.\n- `errorText` of `<uni-one-time-code-field>`: Optional.\n- `errorText` of `<uni-select>`: Optional.\n- `errorText` of `<uni-autocomplete>`.\n- `errorText` of `<uni-combobox>`: Optional.\n- `errorText` of `<uni-slider>`: Optional.\n- `errorText` of `<uni-file-field>`: UniAria writes why files were refused here, or a Form's first error.\n- `errorText` of `<uni-calendar>`: Optional.\n- `errorText` of `<uni-date-field>`: Optional.\n- `errorText` of `<uni-time-field>`.\n- `errorText` of `<uni-date-picker>`: As Field's.\n- `errorText` of `<uni-tag-field>`: Optional.\n- `errorText` of `<uni-radio-group>`: Optional.\n- `errorText` of `<uni-color-field>`: Optional.\n- `errorText` of `<uni-color-picker>`: Optional.\n- `errorText` of `<uni-color-swatch-group>`: Optional.\n- `errorText` of `<uni-rating>`: Optional.\n- `errorText` of `<uni-switch>`: Optional."
+          }
+        },
+        {
+          "name": "EyeDropper",
+          "description": {
+            "kind": "markdown",
+            "value": "- `eyeDropper` of `<uni-color-picker>`: Optional."
           }
         },
         {

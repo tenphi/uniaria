@@ -10,6 +10,8 @@ export const TEXTS = {
   emptyLabel: 'No color',
   buttonLabel: 'Choose color',
   requiredDescription: 'Required',
+  eyeDropperLabel: 'Pick a color from the screen',
+  clearLabel: 'Clear',
   areaLabel: 'Color',
   areaRoleDescription: '2D slider',
 } as const;

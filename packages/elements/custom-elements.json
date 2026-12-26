@@ -13724,6 +13724,20 @@
               "fieldName": "shouldCloseOnSelect"
             },
             {
+              "name": "eye-dropper-label",
+              "description": "Names the eye dropper button.",
+              "type": { "text": "string" },
+              "default": "\"Pick a color from the screen\"",
+              "fieldName": "eyeDropperLabel"
+            },
+            {
+              "name": "clear-label",
+              "description": "Names the clear button.",
+              "type": { "text": "string" },
+              "default": "\"Clear\"",
+              "fieldName": "clearLabel"
+            },
+            {
               "name": "position-area",
               "description": "Where the popover goes, and which presses close it.",
               "type": { "text": "string" },
@@ -13921,6 +13935,22 @@
             },
             {
               "kind": "field",
+              "name": "eyeDropperLabel",
+              "type": { "text": "string" },
+              "description": "Names the eye dropper button.",
+              "default": "\"Pick a color from the screen\"",
+              "attribute": "eye-dropper-label"
+            },
+            {
+              "kind": "field",
+              "name": "clearLabel",
+              "type": { "text": "string" },
+              "description": "Names the clear button.",
+              "default": "\"Clear\"",
+              "attribute": "clear-label"
+            },
+            {
+              "kind": "field",
               "name": "positionArea",
               "type": { "text": "string" },
               "description": "Where the popover goes, and which presses close it.",
@@ -14061,6 +14091,11 @@
               "kind": "method",
               "name": "clear",
               "description": "The `clear` action, as `instance.actions.clear()`."
+            },
+            {
+              "kind": "method",
+              "name": "pickFromScreen",
+              "description": "The `pickFromScreen` action, as `instance.actions.pickFromScreen()`."
             }
           ],
           "events": [
