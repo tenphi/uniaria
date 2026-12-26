@@ -348,17 +348,19 @@ export const slider = defineBehavior({
     const asked = createAsked(ctx, () => keyOf(props.value.get()));
     /** Asks for a value as it is; whether it took. */
     const setValue = (next: SliderValue, change: ChangeOptions): boolean => {
-      const key = keyOf(next);
-      let isCanceled = false;
-      const isTaken = props.value.set(next, {
-        ...change,
-        hasPending: asked.isOther(key),
-        cancel() {
-          isCanceled = true;
-          change.cancel?.();
-        },
+      let isTaken = false;
+      asked.ask(keyOf(next), (hasPending) => {
+        let isCanceled = false;
+        isTaken = props.value.set(next, {
+          ...change,
+          hasPending,
+          cancel() {
+            isCanceled = true;
+            change.cancel?.();
+          },
+        });
+        return !isCanceled;
       });
-      if (!isCanceled) asked.add(key);
       return isTaken;
     };
     /** Whether `next` isn't what shows and was asked for last. */

@@ -30,7 +30,7 @@
  *   End take x to its ends (UI SDK, as a native range does).
  * - **Two native range inputs**, one per axis, inside the thumb (React
  *   Aria). Only the one last used is a Tab stop, and the other is hidden
- *   until a key changes the value, so a screen reader lists one "2D
+ *   until a key or a swipe changes the value, so a screen reader lists one "2D
  *   slider"; Up and Down move focus to the y input, so its value is the one
  *   read. On iOS and Android both stay, so a swipe reaches each, and a
  *   swipe up or down sets one through its `input` event.
@@ -84,7 +84,9 @@ export interface AreaOptions {
   /** The value now, like a bindable's `get()`. */
   value(): AreaValue;
   /**
-   * Asks for a new value, snapped to each axis's step. Pass `change` on to
+   * Asks for a new value. A press and a drag put both axes on their steps; a
+   * key or a swipe puts its own there and passes the other on as it was, even
+   * out of its range. Pass `change` on to
    * a bindable's `set()`.
    * Cancelling it refuses the change: `change.cancel()` here, or the
    * bindable's owner cancelling the details it got. A controlled value
@@ -217,13 +219,12 @@ export function createArea(
   /** Asks for `next` as it is; whether it was a change, and not cancelled. */
   const change = (next: AreaValue, details: ChangeOptions) => {
     const key = keyOf(next);
-    const hasPending = waiting.isOther(key);
-    if (isSame(next, options.value()) && !hasPending) return false;
-    const isAsked = requestChange({ ...details, hasPending }, (each) =>
-      options.onChange(next, each),
+    if (isSame(next, options.value()) && !waiting.isOther(key)) return false;
+    return waiting.ask(key, (hasPending) =>
+      requestChange({ ...details, hasPending }, (each) =>
+        options.onChange(next, each),
+      ),
     );
-    if (isAsked) waiting.add(key);
-    return isAsked;
   };
   const commit = (start: AreaValue, details: ChangeOptions) => {
     const now = options.value();

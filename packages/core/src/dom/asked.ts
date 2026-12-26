@@ -12,11 +12,18 @@
  * in each render.
  */
 
+import { isHeard } from '../runtime/change';
+
 export interface Asked {
   /** Whether the last value asked for has no answer and is another one. */
   isOther(key: string): boolean;
-  /** Notes a value asked for, once its change stands. */
-  add(key: string): void;
+  /**
+   * Asks for a value: `run` gets whether an older one waits, and returns
+   * whether the change stands (no `cancel()`). It waits for its answer then,
+   * unless the owner didn't hear of it, holding that value already. Returns
+   * whether it stands.
+   */
+  ask(key: string, run: (hasPending: boolean) => boolean): boolean;
 }
 
 /** For an owner that refuses everything. */
@@ -37,11 +44,21 @@ export function createAsked(
     waiting.length > 0 && waiting[waiting.length - 1] !== key;
   return {
     isOther,
-    add(key) {
+    ask(key, run) {
+      const hasPending = isOther(key);
+      let isStanding = false;
+      const canAnswer = isHeard(() => {
+        isStanding = run(hasPending);
+      });
       // Taken at once, nothing waits.
-      if (isOther(key) || (waiting.length === 0 && read() !== key)) {
+      if (
+        isStanding &&
+        canAnswer &&
+        (isOther(key) || (waiting.length === 0 && read() !== key))
+      ) {
         waiting = [...waiting, key].slice(-MOST);
       }
+      return isStanding;
     },
   };
 }

@@ -1748,18 +1748,18 @@ Its parts are the area, a thumb inside it, and two
 focus and the keys, and screen readers read them; they lie invisibly over
 the thumb.
 
-| Option                     | Description                                                                                                              |
-| -------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| `area`                     | The surface part a press picks a point on.                                                                               |
-| `xInput`, `yInput`         | The range input parts for the x and the y axis.                                                                          |
-| `value()`                  | The value now: `{ x, y }`.                                                                                               |
-| `onChange(value, change)`  | Set this value, snapped to each axis's step. Pass `change` on to the bindable's `set()`; cancelling it refuses it.       |
-| `onCommit?(value, change)` | The value a press, a drag, held keys or a swipe ended on, when it changed, as Slider's `valueCommit`.                    |
-| `x?()`, `y?()`             | Each axis's `{ min, max, step, label }`: 0, 1, 0.01, and `X` or `Y`. x runs with the reading direction, y bottom to top. |
-| `valueText?(value, axis)`  | What screen readers hear for one axis, like "Saturation 40%"; the axis's label and percentage by default.                |
-| `roleDescription?()`       | What screen readers call the inputs; "2D slider" by default.                                                             |
-| `isDisabled?()`            | The value can't change. A drag in progress ends.                                                                         |
-| `isReadOnly?()`            | The same, but the inputs take focus and are read, with `aria-readonly`.                                                  |
+| Option                     | Description                                                                                                                                                                                                  |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `area`                     | The surface part a press picks a point on.                                                                                                                                                                   |
+| `xInput`, `yInput`         | The range input parts for the x and the y axis.                                                                                                                                                              |
+| `value()`                  | The value now: `{ x, y }`.                                                                                                                                                                                   |
+| `onChange(value, change)`  | Set this value. A press and a drag put both axes on their steps; a key or a swipe only its own, and the other stays exactly as it was. Pass `change` on to the bindable's `set()`; cancelling it refuses it. |
+| `onCommit?(value, change)` | The value a press, a drag, held keys or a swipe ended on, when it changed, as Slider's `valueCommit`.                                                                                                        |
+| `x?()`, `y?()`             | Each axis's `{ min, max, step, label }`: 0, 1, 0.01, and `X` or `Y`. x runs with the reading direction, y bottom to top.                                                                                     |
+| `valueText?(value, axis)`  | What screen readers hear for one axis, like "Saturation 40%"; the axis's label and percentage by default.                                                                                                    |
+| `roleDescription?()`       | What screen readers call the inputs; "2D slider" by default.                                                                                                                                                 |
+| `isDisabled?()`            | The value can't change. A drag in progress ends.                                                                                                                                                             |
+| `isReadOnly?()`            | The same, but the inputs take focus and are read, with `aria-readonly`.                                                                                                                                      |
 
 It returns:
 

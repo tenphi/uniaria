@@ -93,6 +93,40 @@ export const hasPendingReports = (options?: ChangeOptions): boolean =>
   options !== undefined &&
   (options.hasPending === true || pendingDetails.has(options));
 
+/** What became of the changes asked for while `isHeard()` runs. */
+let hearing: { isDropped: boolean; isReported: boolean } | null = null;
+
+/** Notes a change that a bindable drops, since its owner holds that value. */
+export function noteDropped(): void {
+  if (hearing) hearing.isDropped = true;
+}
+
+/** Notes a change that an instance reports to its owner. */
+export function noteReported(): void {
+  if (hearing) hearing.isReported = true;
+}
+
+/**
+ * Whether an owner can answer what `run` asks for. Not when the change ends at
+ * a bindable that holds the same already, however many definitions it passed:
+ * a hue on a slider is the same text for a color that is black.
+ */
+export function isHeard(run: () => void): boolean {
+  const outer = hearing;
+  const own = { isDropped: false, isReported: false };
+  hearing = own;
+  try {
+    run();
+  } finally {
+    hearing = outer;
+    if (outer) {
+      outer.isDropped ||= own.isDropped;
+      outer.isReported ||= own.isReported;
+    }
+  }
+  return own.isReported || !own.isDropped;
+}
+
 let override: ChangeSource | null = null;
 
 /**
