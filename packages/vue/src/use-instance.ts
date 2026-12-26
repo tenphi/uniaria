@@ -453,8 +453,11 @@ export function useInstance<D extends AnyDefinition>(
     };
   };
   const end = () => {
-    stop?.();
+    // Before the stop, which calls the app's `onFocusChange`: an error there
+    // must not keep the component from starting again.
+    const running = stop;
     stop = null;
+    running?.();
   };
   onUpdated(binder.layBases);
   onMounted(begin);

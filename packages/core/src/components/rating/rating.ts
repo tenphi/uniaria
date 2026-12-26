@@ -158,11 +158,11 @@ export const rating = defineBehavior({
     const focusWithin = createFocusWithin(ctx, {
       part: 'root',
       isDisabled: isFixed,
-    });
-    ctx.watch(focusWithin.isFocusWithin, (isFocusWithin) => {
-      // React runs no blur handler for a radio that it disables or removes.
-      if (!isFocusWithin) focusedKey.set(null);
-      ctx.emit('focusChange', isFocusWithin);
+      onChange(isFocusWithin) {
+        // React runs no blur handler for a radio that it disables or removes.
+        if (!isFocusWithin) focusedKey.set(null);
+        ctx.emit('focusChange', isFocusWithin);
+      },
     });
 
     const stars = () => starsOf(props.maxValue());
