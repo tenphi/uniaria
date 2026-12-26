@@ -79,6 +79,11 @@ export interface ColorHolderOptions {
   onAsk?(text: string | null): void;
 }
 
+/** What a press, a drag or a held key began with. */
+export interface ColorGesture extends ColorStart {
+  readonly value: string | null;
+}
+
 export interface ColorHolder {
   isDisabled(): boolean;
   isReadOnly(): boolean;
@@ -98,7 +103,7 @@ export interface ColorHolder {
   /** `locale` is read only for a name of the consumer's: asking Intl is slow. */
   nameOf(color: Color, locale: () => string, isHueOnly?: boolean): string;
   /** A press, a drag or a held key begins. Give it back to `end()`. */
-  begin(): ColorStart;
+  begin(): ColorGesture;
   /** Sets channels, by their keys, `alpha` (0 to 100) among them. */
   move(
     space: ColorSpace,
@@ -116,7 +121,7 @@ export interface ColorHolder {
     change: ChangeOptions,
   ): void;
   /** Commits what `begin()` started, or puts the color back. */
-  end(from: ColorStart, change: ChangeOptions, isTakenBack?: boolean): void;
+  end(from: ColorGesture, change: ChangeOptions, isTakenBack?: boolean): void;
   /**
    * Sets a whole color from its text, or none, and commits it. `false` for a
    * text that is no color, and where a person can't change it either.
@@ -248,9 +253,9 @@ export function createColorHolder(
     }
     act(change, () => kept.move(space, next));
   };
-  const begin = () => {
+  const begin = (): ColorGesture => {
     commit = null;
-    return kept.start();
+    return { ...kept.start(), value: value.get() };
   };
   const end: ColorHolder['end'] = (from, change, isTakenBack = false) => {
     if (isTakenBack) {
@@ -259,6 +264,9 @@ export function createColorHolder(
     }
     if (!act(change, () => kept.end(from))) return;
     const { text } = kept.last();
+    // Back at the value that was there: only what an owner still owed is
+    // taken back, and there is nothing to save.
+    if (keyOf(text) === keyOf(from.value)) return;
     const report = () => ctx.emit('valueCommit', value.get(), change);
     if (value.get() === text) report();
     else if (value.isControlled()) commit = { text, report };

@@ -5,7 +5,6 @@
  * every request, since a press can change the color and leave both numbers.
  */
 
-import type { ColorStart } from '../../collections/colors/kept';
 import { hsb } from '../../collections/colors/spaces';
 import { createArea, createFocusWithin, partElement } from '../../dom';
 import type { AreaAxisName, AreaValue, DomPartProps } from '../../dom';
@@ -18,7 +17,7 @@ import {
   fullHue,
 } from '../color-picker/channels';
 import { colorEvents, colorProps } from '../color-picker/holder';
-import type { ColorHolder } from '../color-picker/holder';
+import type { ColorGesture, ColorHolder } from '../color-picker/holder';
 import { colorPickerLink } from '../color-picker/link';
 import { createColorPiece } from '../color-picker/piece';
 import { areaText, axisText, channelLabel, TEXTS } from '../color-picker/texts';
@@ -69,7 +68,7 @@ export const colorArea = defineBehavior({
     /** What the press, the drag or the held key began with. */
     let started: {
       readonly holder: ColorHolder;
-      readonly at: ColorStart;
+      readonly at: ColorGesture;
     } | null = null;
     const area = createArea(ctx, {
       area: 'root',

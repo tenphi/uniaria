@@ -8,7 +8,6 @@
 
 import { isDevelopmentMode, warn } from '../../dom';
 import type { DomPartProps } from '../../dom';
-import type { ColorStart } from '../../collections/colors/kept';
 import { hsb } from '../../collections/colors/spaces';
 import type { ColorSpace } from '../../collections/colors/types';
 import type { ChangeDetails, Composed, PartProps } from '../../runtime';
@@ -22,7 +21,7 @@ import {
 } from '../color-picker/channels';
 import type { ColorSpaceName } from '../color-picker/channels';
 import { colorEvents, colorProps } from '../color-picker/holder';
-import type { ColorHolder } from '../color-picker/holder';
+import type { ColorGesture, ColorHolder } from '../color-picker/holder';
 import { colorPickerLink } from '../color-picker/link';
 import { createColorPiece } from '../color-picker/piece';
 import { channelLabel, sliderText } from '../color-picker/texts';
@@ -166,7 +165,7 @@ export const colorSlider = defineBehavior({
     /** What the press, the drag or the held key began with. */
     let started: {
       readonly holder: ColorHolder;
-      readonly at: ColorStart;
+      readonly at: ColorGesture;
     } | null = null;
     track.api.follow({
       onStart(change) {
