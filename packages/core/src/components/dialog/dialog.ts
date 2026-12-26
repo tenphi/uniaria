@@ -27,7 +27,7 @@ import {
   warn,
 } from '../../dom';
 import type { DomPartProps, PressEvent } from '../../dom';
-import { settleEscape } from '../../dom/layers';
+import { isKeyIn, settleEscape } from '../../dom/layers';
 import { dialogsAround } from '../../dom/modal-dialogs';
 import { focusOrigin, noteReturn, returnFocus } from '../../dom/return-focus';
 import { containsDeep, deepActiveElement } from '../../dom/shadow';
@@ -359,7 +359,7 @@ export const dialog = defineBehavior({
         const view = document.defaultView;
         const onKeyDown = (keyEvent: KeyboardEvent) => {
           if (keyEvent.key !== 'Escape') return;
-          if (!keyEvent.composedPath().includes(element)) return;
+          if (!isKeyIn(keyEvent, element)) return;
           settleEscape(keyEvent);
           keyEvent.preventDefault();
         };

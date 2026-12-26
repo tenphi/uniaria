@@ -64,7 +64,7 @@ import type {
 import { afterFrame } from '../../dom/after-frame';
 import { focusedElementIn, holdsFocus } from '../../dom/focusable';
 import { isOpenLayer } from '../../dom/layers';
-import { deepActiveElement } from '../../dom/shadow';
+import { containsDeep, deepActiveElement } from '../../dom/shadow';
 import { animationsBefore, exitAnimations } from '../../dom/presence';
 import { createPlainItemPress } from '../../dom/press';
 import type { ChangeOptions, ItemPartProps, PartProps } from '../../runtime';
@@ -303,6 +303,8 @@ export const toastRegion = defineBehavior({
     // Focus.
     /** Where focus was before it came into the region. */
     let returnTarget: HTMLElement | null = null;
+    /** What focus left last, in shadow roots too, while there is a toast. */
+    let leftLast: HTMLElement | null = null;
     /** The shortcut brought it, so Tab at either end takes it back. */
     let cameByShortcut = false;
     /** A toast to focus once it renders. */
@@ -608,6 +610,10 @@ export const toastRegion = defineBehavior({
         };
         const onVisibility = () =>
           ctx.batch(() => isPageHidden.set(doc.visibilityState === 'hidden'));
+        const onFocusOut = (event: FocusEvent) => {
+          leftLast = event.composedPath()[0] as HTMLElement;
+        };
+        doc.addEventListener('focusout', onFocusOut, true);
         view.addEventListener('blur', onBlur);
         view.addEventListener('focus', onFocus);
         doc.addEventListener('visibilitychange', onVisibility);
@@ -615,6 +621,8 @@ export const toastRegion = defineBehavior({
         onVisibility();
         return () => {
           view.clearTimeout(blurring);
+          leftLast = null;
+          doc.removeEventListener('focusout', onFocusOut, true);
           view.removeEventListener('blur', onBlur);
           view.removeEventListener('focus', onFocus);
           doc.removeEventListener('visibilitychange', onVisibility);
@@ -707,7 +715,9 @@ export const toastRegion = defineBehavior({
     const rootHandlers: DomHandlers = mergeHandlers(hover.handlers, {
       focusin(focusEvent) {
         const from = focusEvent.relatedTarget as HTMLElement | null;
-        if (from && !root()?.contains(from)) returnTarget = from;
+        if (!from || root()?.contains(from)) return;
+        // From inside a shadow root, `from` is only the host.
+        returnTarget = containsDeep(from, leftLast) ? leftLast : from;
       },
       focusout(focusEvent) {
         const to = focusEvent.relatedTarget as Node | null;
