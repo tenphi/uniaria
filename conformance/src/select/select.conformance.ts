@@ -39,11 +39,14 @@ import type {
 } from '@uniaria/testing';
 import { expect } from 'vitest';
 
+import { HELD_EXIT, expectExitInState } from '../exit';
 import type { SelectItem, SelectProps, SelectState } from './types';
 
 type MountedSelect = Mounted<SelectProps, SelectState>;
 
 const PHASE = { phase: 4 } as const;
+/** `isExiting` in the public state (#643). */
+const EXITING = { phase: 70 } as const;
 const TOUCH = { phase: 4, needs: ['touch'] } as const;
 /** Blocked presses outside and the popover's role (owner, 2026-12-07). */
 const MODALITY = { phase: 13 } as const;
@@ -1874,6 +1877,7 @@ export const selectConformance = defineConformance<SelectProps, SelectState>(
             isPlaceholder: true,
             selectionMode: 'single',
             isOpen: false,
+            isExiting: false,
             focusedKey: 'apple',
             isEmpty: false,
             isDisabled: false,
@@ -1903,7 +1907,19 @@ export const selectConformance = defineConformance<SelectProps, SelectState>(
             isOpen: false,
           });
         },
-        PHASE,
+        EXITING,
+      );
+
+      scenario(
+        'isExiting while it closes, until its exit animation ends',
+        async ({ mount }) => {
+          const mounted = await mount({
+            template: [HELD_EXIT, ...fruit()],
+            props: { items: FRUIT },
+          });
+          await expectExitInState(mounted, mounted.part('popover'));
+        },
+        EXITING,
       );
 
       scenario(
