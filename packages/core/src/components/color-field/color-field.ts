@@ -20,6 +20,7 @@ import {
   partElement,
 } from '../../dom';
 import type { DomPartProps } from '../../dom';
+import { createLeave, holdsFocus } from '../../dom/focusable';
 import type { ChangeOptions, PartProps } from '../../runtime';
 import { defineBehavior, event, prop } from '../../runtime';
 import { followColorForm } from '../color-picker/form';
@@ -145,6 +146,12 @@ export const colorField = defineBehavior({
       const input = partElement(ctx, 'input');
       ctx.batch(() => take(() => changeOf('commit', undefined, input)));
     };
+    const leave = createLeave(ctx);
+    /** Not when the window lost focus: the typing goes on. */
+    const settleLeft = () => {
+      const input = partElement(ctx, 'input');
+      leave(input, () => holdsFocus(input), settle);
+    };
 
     const input = ctx.use(
       textInput,
@@ -155,7 +162,8 @@ export const colorField = defineBehavior({
         isReadOnly: field.isReadOnly(),
         onFocusChange(isFocused: boolean) {
           if (!isFocused) {
-            settle();
+            // An input that was removed fires no `focusout`.
+            settleLeft();
             // In a picker, focus may go on to another piece.
             if (!hasPicker()) holder().leave();
           }
@@ -225,7 +233,11 @@ export const colorField = defineBehavior({
       text,
       hidden: () => holder().value() ?? '',
       focusInput: focusFromWrapper(ctx, field.isDisabled),
-      handlers: mergeHandlers(input.api.handlers, { keydown: onKeyDown }),
+      handlers: mergeHandlers(input.api.handlers, {
+        keydown: onKeyDown,
+        // At once, so a Form checks the color that was typed.
+        focusout: settleLeft,
+      }),
       setValue(value: unknown, change: ChangeOptions) {
         draft.set(null);
         return holder().setValue(value, change);
