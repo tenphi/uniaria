@@ -437,6 +437,16 @@ describe('focus leaves', () => {
   });
 });
 
+it('a text that rounds to another when it is read again is asked for once', () => {
+  const { move, asked } = setup('#7A4DBF', { format: oklch });
+  move(oklch, { hue: 41.594 });
+  move(oklch, { lightness: 80 });
+  const before = [...asked];
+  expect(before).toHaveLength(2);
+  expect(move(oklch, { lightness: 80 })).toBe(false);
+  expect(asked).toEqual(before);
+});
+
 it('another `format` asks nothing, and the next change is written in it', () => {
   const { state, move, asked, at } = setup(PURPLE);
   move(hsb, { saturation: 0 });

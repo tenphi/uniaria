@@ -207,6 +207,21 @@ it.each([
   expect(colorName(text)).toBe(name);
 });
 
+it('colorName of numbers too large to calculate with', () => {
+  expect(colorName('color(srgb 1e300 0 0)')).toMatch(/gray|white|black/);
+  expect(colorName('color(srgb 1e300 0 0)', { isHueOnly: true })).not.toBe('');
+});
+
+it.each([
+  // Almost white and black: what is written has no hue to tell.
+  ['color(srgb 1 0.9999 1)', 'hsl(0 0% 100%)'],
+  ['color(srgb 0 0 0.0001)', 'hsl(0 0% 0%)'],
+  ['#ffffff', 'hsl(0 0% 100%)'],
+  ['#fffffe', 'hsl(60 100% 99.8%)'],
+])('%s in HSL is %s', (text, hsl) => {
+  expect(formatColor(text, 'hsl')).toBe(hsl);
+});
+
 it('colorName of the hue alone', () => {
   expect(colorName('#7a4dbf', { isHueOnly: true })).toBe('purple');
 });

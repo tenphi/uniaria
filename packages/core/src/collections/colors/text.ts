@@ -157,10 +157,12 @@ export function formatColor(
   const end = opacity === '1' ? ')' : ` / ${opacity})`;
   if (format === 'rgb') return `rgb(${bytes.join(' ')}${end}`;
   const [hue = 0, saturation = 0, lightness = 0] = hsl.fromRgb(rgb);
-  const share = decimal(saturation, 1);
+  const middle = decimal(lightness, 1);
+  // What rounds to black or white has no color left.
+  const share = Number(middle) % 100 ? decimal(saturation, 1) : '0';
   const angle = decimal(hue, 1);
   // A gray has no hue, and 360 is 0.
-  return `hsl(${share === '0' || angle === '360' ? 0 : angle} ${share}% ${decimal(lightness, 1)}%${end}`;
+  return `hsl(${share === '0' || angle === '360' ? 0 : angle} ${share}% ${middle}%${end}`;
 }
 
 /** How much two colors may differ, in steps of 255. */

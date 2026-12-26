@@ -13,6 +13,9 @@
  *   leaves (`leave()`), it counts from the value again: a color that was
  *   refused isn't asked for twice. The list stays, so a late answer still
  *   finds its channels.
+ * - **Known limit:** an owner that answers several changes at once, and black
+ *   for two of them with different hues, can bring back the first one's hue:
+ *   the text can't say which it answers.
  *
  * It asks for texts through a callback and hears of values with `arrive()`. It
  * knows no component, so a slider on its own bundles no picker.
@@ -175,8 +178,9 @@ export function createKeptColor({
    */
   const request = (entry: Entry, isExact = false): boolean => {
     const key = keyOf(entry.color);
+    // The text too: a rounded one, read again, may round to another.
     const isSameText = (other: Entry) =>
-      isExact ? other.text === entry.text : keyOf(other.color) === key;
+      other.text === entry.text || (!isExact && keyOf(other.color) === key);
     const pending = waiting[waiting.length - 1];
     const isPending = pending !== undefined && !isSameText(pending);
     // The same one again: its newer channels count.

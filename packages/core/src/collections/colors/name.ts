@@ -47,7 +47,10 @@ const GRAY = 0.001;
 
 /** The hue's name, and the lightness its adjective goes by. */
 function hueName(lightness: number, chroma: number, hue: number) {
-  if (chroma < GRAY) return ['gray', lightness] as const;
+  // Numbers too large to calculate with have no hue either.
+  if (!(chroma >= GRAY) || Number.isNaN(hue)) {
+    return ['gray', lightness] as const;
+  }
   const index = HUES.findIndex(([start]) => hue >= start);
   const [start, name] = HUES[index]!;
   const [end, next] = HUES[index - 1] ?? [360, 'pink'];
