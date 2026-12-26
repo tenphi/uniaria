@@ -37,6 +37,8 @@ type Channels = ReadonlyMap<ColorSpace, readonly number[]>;
 interface Entry {
   /** As it was asked for, or given; `null` is no color. */
   readonly text: string | null;
+  /** What was asked for, where the owner writes the answer another way. */
+  readonly asked?: string | null;
   /** `null` without one. */
   readonly color: Color | null;
   readonly channels: Channels;
@@ -63,6 +65,8 @@ export interface ColorView {
   readonly color: Color | null;
   /** A space's channels as they were set, chroma's past its end included. */
   channels(space: ColorSpace): readonly number[];
+  /** The text it was asked for with; the value's own, where it wasn't. */
+  readonly asked: string | null;
 }
 
 export interface KeptColor {
@@ -239,8 +243,8 @@ export function createKeptColor({
         : color === entry.color;
     if (index === -1) index = waiting.findIndex(isLike);
     if (index !== -1) {
-      const { channels } = waiting[index]!;
-      return [{ text, color, channels }, waiting.slice(index + 1)];
+      const { text: asked, channels } = waiting[index]!;
+      return [{ text, asked, color, channels }, waiting.slice(index + 1)];
     }
     return keyOf(color) === keyOf(shown.color)
       ? [{ ...shown, text }, waiting]
@@ -248,6 +252,7 @@ export function createKeptColor({
   };
   const viewOf = (entry: Entry): ColorView => ({
     color: entry.color,
+    asked: entry.asked === undefined ? entry.text : entry.asked,
     channels: (space) => channelsOf(entry, space),
   });
 
