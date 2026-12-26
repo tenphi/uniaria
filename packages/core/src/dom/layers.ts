@@ -500,6 +500,14 @@ export function createLayer(
   options: LayerOptions,
 ): Layer {
   let current: { readonly stack: Stack; readonly entry: Entry } | null = null;
+  /**
+   * What was open over it as it stopped while open. It comes back under those,
+   * as when a custom element's host is moved (#622).
+   */
+  let over: readonly Element[] = [];
+  ctx.effect(() => {
+    if (!options.isOpen()) over = [];
+  });
 
   const open = (element: HTMLElement) => {
     const view = element.ownerDocument.defaultView;
@@ -510,7 +518,12 @@ export function createLayer(
       options,
       dismiss: (reason) => ctx.batch(() => options.onDismiss(reason)),
     };
-    stack.entries.push(entry);
+    const place = stack.entries.findIndex((each) =>
+      over.includes(each.element),
+    );
+    over = [];
+    if (place === -1) stack.entries.push(entry);
+    else stack.entries.splice(place, 0, entry);
     stack.stopListening ??= listen(view, stack);
     current = { stack, entry };
 
@@ -553,7 +566,10 @@ export function createLayer(
         stack.stopListening?.();
       }
       // Stopping or swapping elements while open closes no one.
-      if (options.isOpen()) return;
+      if (options.isOpen()) {
+        over = above.map((each) => each.element);
+        return;
+      }
       // A layer without a source (a dialog) closes only when it sits inside.
       for (const layer of above.reverse()) {
         if (!stack.entries.includes(layer)) continue;

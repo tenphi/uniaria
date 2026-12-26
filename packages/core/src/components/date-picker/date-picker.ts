@@ -805,6 +805,22 @@ export const datePicker = defineBehavior({
       () => isOpen.get() && layer.api.isShown() && !isUnderField(),
     );
 
+    // A calendar rendered only while the popover is open comes a moment after
+    // that: the day takes the focus the popover has until then.
+    ctx.watch(
+      () =>
+        isOpen.get() && layer.api.isShown() && !isUnderField()
+          ? days.api.focusTarget()
+          : null,
+      (day, before) => {
+        if (!day || before) return;
+        ctx.afterFlush(() => {
+          const root = popup();
+          if (root && focusedElementIn(root) === root) day.focus();
+        });
+      },
+    );
+
     // On the field or in the popover, which count as one.
     const focusWithin = createFocusWithin(ctx, {
       part: ['wrapper', 'startInput', 'endInput', 'popover'],

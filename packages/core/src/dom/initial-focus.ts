@@ -16,7 +16,7 @@
 
 import { afterFrame } from './after-frame';
 import { isFocusable } from './focusable';
-import { deepActiveElement } from './shadow';
+import { deepActiveElement, hiddenRootOf } from './shadow';
 
 function markedIn(root: Element): HTMLElement | undefined {
   return [
@@ -46,7 +46,7 @@ export function focusInitial(root: HTMLElement): () => void {
     view.removeEventListener('pointerdown', stop, true);
   };
   const observer = new view.MutationObserver(() => {
-    const active = deepActiveElement(doc);
+    const active = hiddenRootOf(root)?.activeElement ?? deepActiveElement(doc);
     const isHere =
       active === root ||
       ((!active || active === doc.body) && !root.hasAttribute('tabindex'));
@@ -55,7 +55,12 @@ export function focusInitial(root: HTMLElement): () => void {
     stop();
     if (late) late.focus();
   });
-  observer.observe(root, { childList: true, subtree: true });
+  // The marks too: a list that comes late marks its option a moment later.
+  observer.observe(root, {
+    childList: true,
+    subtree: true,
+    attributeFilter: ['autofocus', 'data-autofocus'],
+  });
   // A tab in the background gets no frames, and must not wait for ever.
   afterFrame(view, () => afterFrame(view, stop));
   view.addEventListener('keydown', stop, true);

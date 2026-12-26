@@ -11,7 +11,7 @@
  * `triggerDescription`, `triggerFrame` and `triggerExtras` (items spec).
  */
 
-import { isFocusable, settleFocus } from '../../dom/focusable';
+import { settleFocus } from '../../dom/focusable';
 import { focusInitial } from '../../dom/initial-focus';
 import {
   changeOf,
@@ -330,7 +330,7 @@ export const dialog = defineBehavior({
      * What had focus inside as it stopped while open, as a custom element does
      * when its host is moved, and starts again.
      */
-    let focusedAtStop: HTMLElement | null = null;
+    let focusedAtStop: HTMLElement | null | undefined;
     // Opened again before its exit ended, and out of the top layer: it left
     // the page meanwhile (#622).
     ctx.watch(
@@ -368,18 +368,17 @@ export const dialog = defineBehavior({
           }
           if (!element.open) element.showModal();
         };
-        const showModal = (focused?: HTMLElement | null) => {
+        const showModal = () => {
           settleFocus(document, () => {
             raise();
-            if (focused && focused !== element && isFocusable(focused)) {
-              focused.focus({ preventScroll: true });
-            } else takeFocus(element);
+            takeFocus(element);
           });
         };
         const kept = keepShown(element, {
           isOpen: () => isOpen.get(),
           isOnTop: () => element.matches(':modal'),
           show: raise,
+          isBlocking: true,
           // It would show in the page, in no top layer, until its exit ends.
           hide: () => {
             if (element.open) element.close(returnValue);
@@ -387,10 +386,13 @@ export const dialog = defineBehavior({
           focus: () => takeFocus(element),
         });
         const resumed = focusedAtStop;
-        focusedAtStop = null;
+        focusedAtStop = undefined;
         // Still exiting as it comes back to the page (#622): it isn't shown
         // again, so nothing plays, and it ends in a frame.
-        if (isOpen.get()) showModal(resumed);
+        if (isOpen.get()) {
+          if (resumed === undefined) showModal();
+          else kept.resume(resumed);
+        }
         show = showModal;
         // A custom element may get its title after its root: check later.
         const nameCheck = isDevelopmentMode
@@ -423,6 +425,8 @@ export const dialog = defineBehavior({
         // `close()` finds the dialog open again or the listener gone.
         const onClose = (closeEvent: Event) => {
           if (closeEvent.target !== element || element.open) return;
+          // Of the stop before it came back under another one.
+          if (kept.isWaiting()) return;
           isClosedByBrowser = true;
           requestClose('browser', '', closeEvent);
           // Controlled and still open: open it again, as a refused toggle.
@@ -502,6 +506,7 @@ export const dialog = defineBehavior({
     );
     ctx.effect(() => {
       isStopping = false;
+      if (!isOpen.get()) focusedAtStop = undefined;
       return () => {
         isStopping = true;
       };

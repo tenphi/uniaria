@@ -86,7 +86,11 @@ import { addLongPress } from '../../dom/press';
 import { tabFrom } from '../../dom/focus-scope';
 import { pinToPoint } from '../../dom/position';
 import { awaitReturn, noteReturn } from '../../dom/return-focus';
-import { containsDeep, deepActiveElement } from '../../dom/shadow';
+import {
+  containsDeep,
+  deepActiveElement,
+  hiddenRootOf,
+} from '../../dom/shadow';
 import type {
   ActionDetails,
   ChangeDetails,
@@ -500,7 +504,8 @@ export const menu = defineBehavior({
       const parent = parentMenu();
       const doc = returnTo.ownerDocument;
       const isLost = () => {
-        const active = deepActiveElement(doc);
+        const active =
+          hiddenRootOf(popup)?.activeElement ?? deepActiveElement(doc);
         return (
           active === null || active === doc.body || containsDeep(popup, active)
         );

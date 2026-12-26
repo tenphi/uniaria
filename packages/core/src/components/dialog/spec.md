@@ -225,7 +225,9 @@ ignored; probed), as React Aria and UI Kit also leave it off.
   the dialog was opened from the keyboard, following the modality tracker.
 
 - **Moved in the page while open** (#622): shown again by Popover's rules, with
-  no native `close` event.
+  no native `close` event. Moving the host of a custom element stops the dialog
+  and starts it again: that fires one, and settles `openForResult()` with
+  `unmount`.
 - **While open.** Focus stays in the dialog: Tab wraps (Keyboard), and the
   page is inert. A press on the backdrop moves focus to the dialog element
   (native; probed), which keeps it inside.

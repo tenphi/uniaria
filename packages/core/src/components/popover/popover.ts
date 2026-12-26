@@ -64,7 +64,7 @@ import type {
 } from '../../dom';
 import { focusedElementIn, holdsFocus } from '../../dom/focusable';
 import { focusInitial } from '../../dom/initial-focus';
-import { keepShown, showWaiting } from '../../dom/moved';
+import { keepShown, layersOver, showWaiting } from '../../dom/moved';
 import {
   focusOrigin,
   forgetReturn,
@@ -554,7 +554,12 @@ export const popover = defineBehavior({
       if (!isArriving || next !== cameFrom) return false;
       queueMicrotask(() => {
         const root = partElement(ctx, 'root');
-        if (root && isOpenNow() && !holdsFocus(root)) takeFocus(root);
+        if (!root || !isOpenNow()) return;
+        // Not what the page focused in the same commit.
+        const active = deepActiveElement(root.ownerDocument);
+        if (!active || active === next || active === root.ownerDocument.body) {
+          takeFocus(root);
+        }
       });
       return true;
     }
@@ -718,15 +723,17 @@ export const popover = defineBehavior({
           },
           onMoved: () => hideAgain?.(),
           focus: () => {
-            if (props.shouldFocusOnOpen()) takeFocus(root);
+            if (props.shouldFocusOnOpen()) arrive(root);
           },
+          isModal,
         });
         const resumed = focusedAtStop;
         focusedAtStop = undefined;
         // Still exiting as it comes back to the page (#622): it isn't shown
         // again, so nothing plays, and it ends in a frame.
         const isComingIn = isOpenNow();
-        if (isComingIn) showRoot();
+        const isResuming = isComingIn && resumed !== undefined;
+        if (isComingIn && !isResuming) showRoot();
         show = showRoot;
         // Shown before UniAria started: focus goes back where it was
         // inside. Otherwise the element adapter attaches a part before the
@@ -735,16 +742,10 @@ export const popover = defineBehavior({
         // element, as Select's, needn't.
         const focused = focusAtStart;
         focusAtStart = null;
-        if (focused?.isConnected && containsDeep(root, focused)) {
+        if (isResuming) {
+          kept.resume(resumed);
+        } else if (focused?.isConnected && containsDeep(root, focused)) {
           focused.focus({ preventScroll: true });
-        } else if (resumed !== undefined) {
-          // Moved with its host: focus goes back in only if it was inside.
-          const isNowhere = !cameFrom || cameFrom === document.body;
-          if (!isComingIn || !resumed || !isNowhere) {
-            // Nothing to give back.
-          } else if (resumed !== root && isFocusable(resumed)) {
-            resumed.focus({ preventScroll: true });
-          } else if (props.shouldFocusOnOpen()) arrive(root);
         } else if (isComingIn && props.shouldFocusOnOpen()) arrive(root);
         // A custom element may get its title after its root: check later.
         const checks = isDevelopmentMode
@@ -801,6 +802,7 @@ export const popover = defineBehavior({
     );
     ctx.effect(() => {
       isStopping = false;
+      if (!isOpenNow()) focusedAtStop = undefined;
       return () => {
         isStopping = true;
       };
@@ -834,7 +836,8 @@ export const popover = defineBehavior({
       ctx,
       'root',
       (root) => {
-        let reveal = hideOutside([root]);
+        // One that comes back under a later one leaves that readable.
+        let reveal = hideOutside([root, ...layersOver(root)]);
         hideAgain = () => {
           reveal();
           reveal = hideOutside([root]);
