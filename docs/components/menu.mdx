@@ -604,9 +604,14 @@ change to you.
 
 ## State
 
+Read only the fields you need: a component that reads the whole state renders for
+each change. As the popup closes that is twice, the second time once its exit has
+ended.
+
 | Field         | Type                                                  | Meaning                                                                                                |
 | ------------- | ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
 | `isOpen`      | `boolean`                                             | The menu is open.                                                                                      |
+| `isExiting`   | `boolean`                                             | Closed, but still shown until its exit animations end.                                                 |
 | `value`       | `readonly string[]`                                   | The checked keys.                                                                                      |
 | `focusedKey`  | `string \| null`                                      | The item with focus; `null` outside.                                                                   |
 | `isDisabled`  | `boolean`                                             | The menu is disabled, by the prop or a disabled fieldset around its trigger (a context menu's target). |

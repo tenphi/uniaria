@@ -209,7 +209,7 @@ MenuList:
 | isDisabled  | `boolean`           |                                                                                                                          |
 | pendingKeys | `readonly string[]` | The items whose action is pending, in the order they ran (owner, 2026-12-08, #362; [Pending actions](#pending-actions)). |
 
-Menu: MenuList's, and Popover's `isOpen` and `placement`.
+Menu: MenuList's, and Popover's `isOpen`, `isExiting` and `placement`.
 
 ## Actions
 
