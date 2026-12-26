@@ -381,6 +381,42 @@ it('text taken out is reported, though only the form has a default', async () =>
   }
 });
 
+it('a number taken out and an empty option picked are changes, not "no value"', async () => {
+  const pickNone = (props: Props) => {
+    const Choice = () => {
+      const { parts } = useField({
+        name: 'field',
+        onValueChange: props.onChange,
+      });
+      return (
+        <div {...parts.root}>
+          <label {...parts.label}>Choice</label>
+          <select {...parts.control} defaultValue="a">
+            <option value="">None</option>
+            <option value="a">A</option>
+          </select>
+        </div>
+      );
+    };
+    return <Choice />;
+  };
+  for (const [field, start, early, value] of [
+    [(p: Props) => <Amount {...p} />, 5, typeAndLeave(''), null],
+    [pickNone, 'a', pick(''), ''],
+  ] as const) {
+    const onChange = vi.fn();
+    const control = await hydrate(
+      <Page defaultValues={{ field: start }}>{field({ onChange })}</Page>,
+      early,
+    );
+    expect(control.value).toBe('');
+    expect(onChange.mock.calls.map(([each]) => each)).toEqual([value]);
+    expect(form.instance.getState().values).toEqual({ field: value });
+    root!.unmount();
+    document.body.replaceChildren();
+  }
+});
+
 it('a disabled or read-only text goes to the form without a report', async () => {
   for (const own of [{ isDisabled: true }, { isReadOnly: true }]) {
     const onChange = vi.fn();
