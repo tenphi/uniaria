@@ -15,7 +15,7 @@ import { focusableWalker } from '../../dom/focusable';
 import { localeOf } from '../../dom/locale';
 import { isIOS } from '../../dom/platform';
 import { formatColor } from '../../collections/colors/text';
-import type { ChangeDetails, PartProps } from '../../runtime';
+import type { ChangeDetails, ChangeOptions, PartProps } from '../../runtime';
 import { bindable, defineBehavior, prop } from '../../runtime';
 import { formFieldProps, readFormProps } from '../field/binding';
 import {
@@ -62,6 +62,7 @@ export const colorPicker = defineBehavior({
     isOpen: bindable(false),
     buttonLabel: prop<string>(TEXTS.buttonLabel),
     requiredDescription: prop<string>(TEXTS.requiredDescription),
+    shouldCloseOnSelect: prop(false),
     // Popover's.
     positionArea: prop<PositionArea>('block-end span-inline-end'),
     positionTryFallbacks: prop('flip-block, flip-inline'),
@@ -227,6 +228,11 @@ export const colorPicker = defineBehavior({
       onSettle(take: () => void) {
         takers.add(take);
         return () => void takers.delete(take);
+      },
+      picked(change: ChangeOptions) {
+        if (props.shouldCloseOnSelect() && props.isOpen.get()) {
+          props.isOpen.set(false, { ...change, reason: 'option' });
+        }
       },
       submitFrom(input: Element) {
         if (partElement(ctx, 'popover')?.contains(input)) return;

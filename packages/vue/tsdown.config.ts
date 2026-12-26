@@ -23,6 +23,7 @@ export default defineConfig({
     'color-field': 'src/color-field.ts',
     'color-picker': 'src/color-picker.ts',
     'color-slider': 'src/color-slider.ts',
+    'color-swatch-group': 'src/color-swatch-group.ts',
     rating: 'src/rating.ts',
     dialog: 'src/dialog.ts',
     drawer: 'src/drawer.ts',

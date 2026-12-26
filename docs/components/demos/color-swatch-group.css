@@ -1,0 +1,40 @@
+/* The page's own look. @uniaria/styles gives these no default yet. */
+:root {
+  font:
+    1rem/1.5 system-ui,
+    sans-serif;
+}
+body {
+  display: grid;
+  gap: 1.5rem;
+  max-width: 20rem;
+  margin: 1.5rem;
+  background: var(--uni-surface-color);
+  color: var(--uni-text-color);
+}
+.swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  padding: 8px 4px;
+}
+[data-uni='color-swatch-group'] [data-element='Swatch'] {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--swatch-color);
+  /* Forced colors drop backgrounds. */
+  forced-color-adjust: none;
+}
+[data-uni='color-swatch-group'] [data-element='Swatch'][data-selected] {
+  box-shadow:
+    0 0 0 2px var(--uni-surface-color, #fff),
+    0 0 0 4px var(--swatch-color);
+}
+[data-uni='color-swatch-group'] [data-element='Swatch'][data-focus-visible] {
+  outline: 2px solid var(--uni-focus-ring-color, Highlight);
+  outline-offset: 5px;
+}
+[data-uni='color-swatch-group'] [data-element='Swatch'][data-disabled] {
+  opacity: 0.4;
+}

@@ -26,6 +26,7 @@ const ENTRIES = {
   'color-field': () => import('./color-field'),
   'color-picker': () => import('./color-picker'),
   'color-slider': () => import('./color-slider'),
+  'color-swatch-group': () => import('./color-swatch-group'),
   rating: () => import('./rating'),
   dialog: () => import('./dialog'),
   drawer: () => import('./drawer'),

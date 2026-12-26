@@ -59,6 +59,7 @@ export default defineConfig({
     'color-field/index': 'src/components/color-field/index.ts',
     'color-picker/index': 'src/components/color-picker/index.ts',
     'color-slider/index': 'src/components/color-slider/index.ts',
+    'color-swatch-group/index': 'src/components/color-swatch-group/index.ts',
     'rating/index': 'src/components/rating/index.ts',
     'number-field/index': 'src/components/number-field/index.ts',
     'one-time-code-field/index': 'src/components/one-time-code-field/index.ts',

@@ -13717,6 +13717,13 @@
               "fieldName": "requiredDescription"
             },
             {
+              "name": "close-on-select",
+              "description": "A pick of a swatch closes the popover.",
+              "type": { "text": "boolean" },
+              "default": "false",
+              "fieldName": "shouldCloseOnSelect"
+            },
+            {
               "name": "position-area",
               "description": "Where the popover goes, and which presses close it.",
               "type": { "text": "string" },
@@ -13903,6 +13910,14 @@
               "description": "What the button says when `isRequired`. `''` says nothing.",
               "default": "\"Required\"",
               "attribute": "required-description"
+            },
+            {
+              "kind": "field",
+              "name": "shouldCloseOnSelect",
+              "type": { "text": "boolean" },
+              "description": "A pick of a swatch closes the popover.",
+              "default": "false",
+              "attribute": "close-on-select"
             },
             {
               "kind": "field",
@@ -14339,6 +14354,380 @@
           "declaration": {
             "name": "UniColorSlider",
             "module": "dist/color-slider.js"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "javascript-module",
+      "path": "dist/color-swatch-group.js",
+      "declarations": [
+        {
+          "kind": "class",
+          "name": "UniColorSwatchGroup",
+          "description": "Fixed colors to choose from, each a native radio button named by its color, alone or in a color picker.",
+          "customElement": true,
+          "tagName": "uni-color-swatch-group",
+          "superclass": { "name": "HTMLElement" },
+          "attributes": [
+            {
+              "name": "default-value",
+              "description": "The color, as any text UniAria reads. Not used in a picker.",
+              "type": { "text": "string | null" },
+              "default": "null",
+              "fieldName": "defaultValue"
+            },
+            {
+              "name": "format",
+              "description": "What a changed color is written in.",
+              "type": { "text": "'hex' | 'rgb' | 'hsl' | ColorTextSpace" },
+              "default": "\"hex\"",
+              "fieldName": "format"
+            },
+            {
+              "name": "has-alpha",
+              "description": "Colors may be transparent.",
+              "type": { "text": "boolean" },
+              "default": "false",
+              "fieldName": "hasAlpha"
+            },
+            {
+              "name": "disabled",
+              "description": "No focus and no change.",
+              "type": { "text": "boolean" },
+              "default": "false",
+              "fieldName": "isDisabled"
+            },
+            {
+              "name": "readonly",
+              "description": "It takes focus and is read, and nothing changes it.",
+              "type": { "text": "boolean" },
+              "default": "false",
+              "fieldName": "isReadOnly"
+            },
+            {
+              "name": "locale",
+              "description": "The language of the numbers.",
+              "type": { "text": "string" },
+              "fieldName": "locale"
+            },
+            {
+              "name": "empty-label",
+              "description": "Sets `emptyLabel`.",
+              "type": { "text": "string" },
+              "default": "\"No color\"",
+              "fieldName": "emptyLabel"
+            },
+            {
+              "name": "disabled-keys",
+              "description": "The same, by key.",
+              "type": { "text": "readonly string[]" },
+              "default": "[]",
+              "fieldName": "disabledKeys"
+            },
+            {
+              "name": "required",
+              "description": "`aria-required=\"true\"` on the group.",
+              "type": { "text": "boolean" },
+              "default": "false",
+              "fieldName": "isRequired"
+            },
+            {
+              "name": "invalid",
+              "description": "`aria-invalid=\"true\"` on the group, and the error shown and announced.",
+              "type": { "text": "boolean" },
+              "fieldName": "isInvalid"
+            },
+            {
+              "name": "labelled-by",
+              "description": "More ids that name the group.",
+              "type": { "text": "string" },
+              "fieldName": "labelledBy"
+            },
+            {
+              "name": "described-by",
+              "description": "More ids for `aria-describedby`.",
+              "type": { "text": "string" },
+              "fieldName": "describedBy"
+            },
+            {
+              "name": "name",
+              "description": "Sets `name`.",
+              "type": { "text": "string" },
+              "fieldName": "name"
+            },
+            {
+              "name": "validation-trigger",
+              "description": "Sets `validationTrigger`.",
+              "type": { "text": "string" },
+              "fieldName": "validationTrigger"
+            },
+            {
+              "name": "validation-delay",
+              "description": "Sets `validationDelay`.",
+              "type": { "text": "number" },
+              "fieldName": "validationDelay"
+            },
+            {
+              "name": "depends-on",
+              "description": "Sets `dependsOn`.",
+              "type": { "text": "unknown[]" },
+              "default": "[]",
+              "fieldName": "dependsOn"
+            },
+            {
+              "name": "preserve",
+              "description": "Sets `shouldPreserve`.",
+              "type": { "text": "boolean" },
+              "default": "true",
+              "fieldName": "shouldPreserve"
+            },
+            {
+              "name": "picker",
+              "description": "A picker elsewhere on the page. `null`, or an empty attribute, for none.",
+              "type": { "text": "string" }
+            },
+            {
+              "name": "form",
+              "description": "The id of the element its `form` link names; an empty value means none.",
+              "type": { "text": "string" }
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "value",
+              "type": { "text": "string | null" },
+              "description": "The color, as any text UniAria reads. Not used in a picker. Reads the current value; setting it controls the value, and `undefined` lets it go."
+            },
+            {
+              "kind": "field",
+              "name": "defaultValue",
+              "type": { "text": "string | null" },
+              "description": "The color, as any text UniAria reads. Not used in a picker.",
+              "default": "null",
+              "attribute": "default-value"
+            },
+            {
+              "kind": "field",
+              "name": "format",
+              "type": { "text": "'hex' | 'rgb' | 'hsl' | ColorTextSpace" },
+              "description": "What a changed color is written in.",
+              "default": "\"hex\"",
+              "attribute": "format"
+            },
+            {
+              "kind": "field",
+              "name": "hasAlpha",
+              "type": { "text": "boolean" },
+              "description": "Colors may be transparent.",
+              "default": "false",
+              "attribute": "has-alpha"
+            },
+            {
+              "kind": "field",
+              "name": "isDisabled",
+              "type": { "text": "boolean" },
+              "description": "No focus and no change.",
+              "default": "false",
+              "attribute": "disabled"
+            },
+            {
+              "kind": "field",
+              "name": "isReadOnly",
+              "type": { "text": "boolean" },
+              "description": "It takes focus and is read, and nothing changes it.",
+              "default": "false",
+              "attribute": "readonly"
+            },
+            {
+              "kind": "field",
+              "name": "locale",
+              "type": { "text": "string" },
+              "description": "The language of the numbers.",
+              "attribute": "locale"
+            },
+            {
+              "kind": "field",
+              "name": "channelLabels",
+              "type": { "text": "string" },
+              "description": "The `channelLabels` prop."
+            },
+            {
+              "kind": "field",
+              "name": "emptyLabel",
+              "type": { "text": "string" },
+              "description": "The `emptyLabel` prop.",
+              "default": "\"No color\"",
+              "attribute": "empty-label"
+            },
+            {
+              "kind": "field",
+              "name": "getColorName",
+              "type": { "text": "(color, details) => string" },
+              "description": "Names in your language."
+            },
+            {
+              "kind": "field",
+              "name": "items",
+              "type": { "text": "readonly Item[]" },
+              "description": "The colors, in order.",
+              "default": "[]"
+            },
+            {
+              "kind": "field",
+              "name": "getKey",
+              "type": { "text": "(item) => string" },
+              "description": "An item's color."
+            },
+            {
+              "kind": "field",
+              "name": "getTextValue",
+              "type": { "text": "(item) => string" },
+              "description": "Its name."
+            },
+            {
+              "kind": "field",
+              "name": "isItemDisabled",
+              "type": { "text": "(item) => boolean" },
+              "description": "Whether it can't be chosen."
+            },
+            {
+              "kind": "field",
+              "name": "disabledKeys",
+              "type": { "text": "readonly string[]" },
+              "description": "The same, by key.",
+              "default": "[]",
+              "attribute": "disabled-keys"
+            },
+            {
+              "kind": "field",
+              "name": "isRequired",
+              "type": { "text": "boolean" },
+              "description": "`aria-required=\"true\"` on the group.",
+              "default": "false",
+              "attribute": "required"
+            },
+            {
+              "kind": "field",
+              "name": "isInvalid",
+              "type": { "text": "boolean" },
+              "description": "`aria-invalid=\"true\"` on the group, and the error shown and announced.",
+              "attribute": "invalid"
+            },
+            {
+              "kind": "field",
+              "name": "labelElementType",
+              "type": { "text": "string" },
+              "description": "The label's tag.",
+              "default": "\"span\""
+            },
+            {
+              "kind": "field",
+              "name": "labelledBy",
+              "type": { "text": "string" },
+              "description": "More ids that name the group.",
+              "attribute": "labelled-by"
+            },
+            {
+              "kind": "field",
+              "name": "describedBy",
+              "type": { "text": "string" },
+              "description": "More ids for `aria-describedby`.",
+              "attribute": "described-by"
+            },
+            {
+              "kind": "field",
+              "name": "name",
+              "type": { "text": "string" },
+              "description": "The `name` prop.",
+              "attribute": "name"
+            },
+            {
+              "kind": "field",
+              "name": "validate",
+              "type": { "text": "string" },
+              "description": "The `validate` prop."
+            },
+            {
+              "kind": "field",
+              "name": "validationTrigger",
+              "type": { "text": "string" },
+              "description": "The `validationTrigger` prop.",
+              "attribute": "validation-trigger"
+            },
+            {
+              "kind": "field",
+              "name": "validationDelay",
+              "type": { "text": "number" },
+              "description": "The `validationDelay` prop.",
+              "attribute": "validation-delay"
+            },
+            {
+              "kind": "field",
+              "name": "validationMessages",
+              "type": { "text": "string" },
+              "description": "The `validationMessages` prop."
+            },
+            {
+              "kind": "field",
+              "name": "dependsOn",
+              "type": { "text": "unknown[]" },
+              "description": "The `dependsOn` prop.",
+              "default": "[]",
+              "attribute": "depends-on"
+            },
+            {
+              "kind": "field",
+              "name": "isEqual",
+              "type": { "text": "string" },
+              "description": "The `isEqual` prop."
+            },
+            {
+              "kind": "field",
+              "name": "shouldPreserve",
+              "type": { "text": "boolean" },
+              "description": "The `shouldPreserve` prop.",
+              "default": "true",
+              "attribute": "preserve"
+            },
+            {
+              "kind": "field",
+              "name": "instance",
+              "type": { "text": "Instance" },
+              "readonly": true,
+              "description": "The behavior instance the element drives."
+            }
+          ],
+          "events": [
+            {
+              "name": "valuechange",
+              "type": { "text": "CustomEvent<string | null>" },
+              "description": "A swatch was chosen, or a form reset. Never for a value you set. `detail` is the new `value`, and `reason`, `source` and `event` say why. Cancelable: `preventDefault()` keeps the value."
+            },
+            {
+              "name": "valuecommit",
+              "type": { "text": "CustomEvent" },
+              "description": "With it, but not for a reset."
+            }
+          ]
+        }
+      ],
+      "exports": [
+        {
+          "kind": "js",
+          "name": "UniColorSwatchGroup",
+          "declaration": {
+            "name": "UniColorSwatchGroup",
+            "module": "dist/color-swatch-group.js"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "uni-color-swatch-group",
+          "declaration": {
+            "name": "UniColorSwatchGroup",
+            "module": "dist/color-swatch-group.js"
           }
         }
       ]

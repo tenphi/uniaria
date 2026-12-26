@@ -24,6 +24,7 @@ const entries = {
   '@uniaria/vue/color-field': () => import('./color-field'),
   '@uniaria/vue/color-picker': () => import('./color-picker'),
   '@uniaria/vue/color-slider': () => import('./color-slider'),
+  '@uniaria/vue/color-swatch-group': () => import('./color-swatch-group'),
   '@uniaria/vue/rating': () => import('./rating'),
   '@uniaria/vue/dialog': () => import('./dialog'),
   '@uniaria/vue/drawer': () => import('./drawer'),
