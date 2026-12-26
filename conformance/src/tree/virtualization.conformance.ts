@@ -29,7 +29,7 @@ import type {
 } from '@uniaria/testing';
 import { expect } from 'vitest';
 
-import { byId, chord, details, typeText } from '../menu/fixtures';
+import { byId, chord, details } from '../menu/fixtures';
 import { COMPONENT, focusedRow, itemPart } from './fixtures';
 import type { TreeItem, TreeProps, TreeState } from './types';
 
@@ -570,7 +570,7 @@ export const treeVirtualizationConformance = defineConformance<
         async ({ mount, keyboard }) => {
           const mounted = await mountTree(mount, OPEN);
           await tabIn(mounted, keyboard);
-          await typeText(keyboard, 'Book 777');
+          await keyboard.type('Book 777');
           expect(focusedRow(mounted)).toBe('book-777');
           expect(isInView(mounted, row(mounted, 'book-777'))).toBe(true);
         },
@@ -672,7 +672,7 @@ export const treeVirtualizationConformance = defineConformance<
         async ({ mount, keyboard }) => {
           const mounted = await mountTree(mount, OPEN);
           await tabIn(mounted, keyboard);
-          await typeText(keyboard, 'Book 900');
+          await keyboard.type('Book 900');
           expect(focusedRow(mounted)).toBe('book-900');
           await keyboard.press('ArrowLeft');
           expect(focusedRow(mounted)).toBe('books');
@@ -687,7 +687,7 @@ export const treeVirtualizationConformance = defineConformance<
         async ({ mount, keyboard }) => {
           const mounted = await mountTree(mount, OPEN);
           await tabIn(mounted, keyboard);
-          await typeText(keyboard, 'Book 900');
+          await keyboard.type('Book 900');
           expect(focusedRow(mounted)).toBe('book-900');
           await mounted.call('collapse', 'books');
           await expect.poll(() => focusedRow(mounted)).toBe('books');

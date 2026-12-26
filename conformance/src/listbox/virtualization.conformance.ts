@@ -254,12 +254,6 @@ async function tabIn(
   await keyboard.tab();
 }
 
-async function type(keyboard: KeyboardInput, text: string): Promise<void> {
-  for (const character of text) {
-    await keyboard.press(character === ' ' ? 'Space' : character);
-  }
-}
-
 /** Presses `key` with modifiers held, released in reverse. */
 async function chord(
   keyboard: KeyboardInput,
@@ -547,7 +541,7 @@ export const listboxVirtualizationConformance = defineConformance<
         async ({ mount, keyboard }) => {
           const mounted = await mountList(mount);
           await tabIn(mounted, keyboard);
-          await type(keyboard, 'Item 777');
+          await keyboard.type('Item 777');
           expect(focusedKey(mounted)).toBe('item-777');
           expect(isInView(mounted, option(mounted, 'item-777'))).toBe(true);
         },

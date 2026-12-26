@@ -24,6 +24,7 @@ import { defineConformance, h } from '@uniaria/testing';
 import type { Mounted, TemplateNode } from '@uniaria/testing';
 import { expect } from 'vitest';
 
+import { HELD_EXIT, endAnimations } from '../exit';
 import type { PopoverDismissEvent, PopoverProps, PopoverState } from './types';
 
 type MountedPopover = Mounted<PopoverProps, PopoverState>;
@@ -31,9 +32,6 @@ type MountedPopover = Mounted<PopoverProps, PopoverState>;
 const PHASE = { phase: 35 } as const;
 
 const EVENTS = ['openChange', 'dismiss'];
-
-/** An exit animation long enough to see the closing phase. */
-const EXIT = 400;
 
 /**
  * Fixed places: the drawer 200px wide along the left edge, the toggle and
@@ -49,13 +47,6 @@ const LAYOUT = h(
    .sc-toggle { position: fixed; left: 300px; top: 20px; width: 100px; height: 30px; margin: 0 }
    .sc-below { position: fixed; left: 300px; top: 100px; width: 120px; height: 40px; margin: 0 }
    .sc-languages { position: fixed; inset: auto 0 0 auto; width: 120px; margin: 0; padding: 0; border: 0 }`,
-);
-
-const EXIT_ANIMATION = h(
-  'style',
-  null,
-  `@keyframes sc-native-fade { to { opacity: 0 } }
-   .sc-drawer[data-exiting] { animation: sc-native-fade ${EXIT}ms linear forwards }`,
 );
 
 /** An invoker's `popovertarget` and, when given, `popovertargetaction`. */
@@ -394,7 +385,7 @@ export const popoverNativeConformance = defineConformance<
       'a close part with popovertarget closes it once, through its closing phase',
       async ({ mount, pointer }) => {
         const mounted = await mount({
-          template: drawer({ hasClosePart: true, head: [EXIT_ANIMATION] }),
+          template: drawer({ hasClosePart: true, head: [HELD_EXIT] }),
           events: EVENTS,
         });
         const popover = root(mounted);
@@ -408,6 +399,7 @@ export const popoverNativeConformance = defineConformance<
         // Still shown while it exits: the browser didn't hide it.
         expect(popover.hasAttribute('data-exiting')).toBe(true);
         expect(isInTopLayer(popover)).toBe(true);
+        await endAnimations(popover);
         await closed(popover);
         expect(openChanges(mounted)).toEqual([false]);
       },

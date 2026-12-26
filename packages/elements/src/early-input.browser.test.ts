@@ -4,11 +4,16 @@
  * their controls hold as their start.
  */
 
-import { afterEach, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 
 import './checkbox';
 import './checkbox-group';
 import './form';
+import './radio';
+import './radio-group';
+import './rating';
+import './slider';
+import './switch';
 import './number-field';
 import './text-field';
 
@@ -206,5 +211,129 @@ it.each([
     expect(page.querySelector('uni-form')!.instance.getState().values).toEqual({
       field: value,
     });
+  },
+);
+
+const label = '<span data-element="Label">L</span>';
+const toggle = (tag: string, type: string, value: string, isOn = false) =>
+  `<uni-${tag} value="${value}"><label data-uni="${tag}"><input data-element="Input"
+    type="${type}" ${isOn ? 'checked' : ''} /></label></uni-${tag}>`;
+type Order = [
+  string,
+  string[],
+  string,
+  unknown,
+  (page: Element) => void,
+  unknown,
+];
+const ORDERS: Order[] = [
+  [
+    'text',
+    ['text-field'],
+    '<uni-text-field name="f"><div data-uni="text-field"><input data-element="Input" value="Bob" /></div></uni-text-field>',
+    'Bob',
+    (page) => (page.querySelector('input')!.value = 'Ann'),
+    'Ann',
+  ],
+  [
+    'a slider',
+    ['slider'],
+    `<uni-slider name="f"><div data-uni="slider">${label}<div data-element="Track"><div data-element="Thumb">
+      <input data-element="Input" type="range" value="30" /></div></div></div></uni-slider>`,
+    30,
+    (page) => (page.querySelector('input')!.value = '80'),
+    80,
+  ],
+  [
+    'stars',
+    ['rating'],
+    `<uni-rating name="f"><div data-uni="rating">${label}${[1, 2, 3]
+      .map(
+        (
+          key,
+        ) => `<span data-element="Star" data-key="${key}"><input data-element="Input"
+          data-key="${key}" type="radio" name="f" value="${key}" ${key === 1 ? 'checked' : ''} /></span>`,
+      )
+      .join('')}</div></uni-rating>`,
+    1,
+    (page) => (page.querySelectorAll('input')[2]!.checked = true),
+    3,
+  ],
+  [
+    'ticks',
+    ['checkbox-group', 'checkbox'],
+    `<uni-checkbox-group name="f"><div data-uni="checkbox-group">${label}
+      ${toggle('checkbox', 'checkbox', 'a', true)}${toggle('checkbox', 'checkbox', 'b')}</div></uni-checkbox-group>`,
+    ['a'],
+    (page) => (page.querySelectorAll('input')[1]!.checked = true),
+    ['a', 'b'],
+  ],
+  [
+    'a radio',
+    ['radio-group', 'radio'],
+    `<uni-radio-group name="f"><div data-uni="radio-group">${label}
+      ${toggle('radio', 'radio', 'a', true)}${toggle('radio', 'radio', 'b')}</div></uni-radio-group>`,
+    'a',
+    (page) => (page.querySelectorAll('input')[1]!.checked = true),
+    'b',
+  ],
+];
+describe.each(['first', 'last, at once', 'last, later'])(
+  'with the form defined %s',
+  (order) => {
+    it.each(
+      ORDERS.flatMap((each) =>
+        [true, false].flatMap((hasDefault) =>
+          [true, false].map(
+            (isChanged) => [...each, hasDefault, isChanged] as const,
+          ),
+        ),
+      ),
+    )(
+      '%s (%#): the form holds what the page shows',
+      async (
+        _name,
+        tags,
+        html,
+        start,
+        change,
+        value,
+        hasDefault,
+        isChanged,
+      ) => {
+        const run = crypto.randomUUID();
+        const nameOf = (tag: string) => `order-${run}-${tag}`;
+        const template = document.createElement('template');
+        template.innerHTML = ['form', ...tags].reduce(
+          (text, tag) =>
+            text.replace(
+              new RegExp(`(</?)uni-${tag}(?=[ >])`, 'g'),
+              `$1${nameOf(tag)}`,
+            ),
+          `<uni-form><form data-uni="form">${html}</form></uni-form>`,
+        );
+        const form = template.content.firstElementChild as HTMLElement & {
+          defaultValues: unknown;
+          instance: { getState(): { values: { f?: unknown } } };
+        };
+        if (hasDefault) form.defaultValues = { f: start };
+        document.body.append(template.content);
+        if (isChanged) change(form);
+        const wait = (ms = 60) =>
+          new Promise((resolve) => setTimeout(resolve, ms));
+        for (const tag of order === 'first'
+          ? ['form', ...tags]
+          : [...tags, 'form']) {
+          if (tag === 'form' && order === 'last, later') await wait(30);
+          const Element = customElements.get(`uni-${tag}`)!;
+          customElements.define(nameOf(tag), class extends Element {});
+        }
+        await wait();
+        const { f } = form.instance.getState().values;
+        // A slider's and a rating's own default isn't in this markup.
+        if (hasDefault || isChanged)
+          expect(f).toEqual(isChanged ? value : start);
+      },
+    );
   },
 );

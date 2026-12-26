@@ -1189,9 +1189,7 @@ export const listboxConformance = defineConformance<ListboxProps, ListboxState>(
             events: EVENTS,
           });
           await tabIn(mounted, keyboard);
-          for (const key of ['n', 'e', 'w', 'Space', 'y']) {
-            await keyboard.press(key);
-          }
+          await keyboard.type('new y');
           expect(focusedKey(mounted)).toBe('new-york');
           expect(changes(mounted)).toEqual([]);
         },

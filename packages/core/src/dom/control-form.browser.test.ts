@@ -109,6 +109,20 @@ describe.each(Object.entries(PLACES))('moved to %s', (_, placeOf) => {
     expect(log).toEqual(['submit', 'formdata', 'reset']);
   });
 
+  it('with a form that came later, hears it on if it was clicked before', () => {
+    const box = document.createElement('div');
+    const input = element<HTMLInputElement>('<input type="checkbox" form="a">');
+    box.append(input);
+    document.body.append(box);
+    const { log } = follow(input);
+    const form = formOf('a');
+    box.append(form);
+    input.click();
+    placeOf().appendChild(box);
+    sendAll(form);
+    expect(log).toEqual(['submit', 'formdata', 'reset']);
+  });
+
   it.each(['focused', 'clicked'])(
     'with a form that came later, hears it once %s there',
     (how) => {
@@ -298,4 +312,67 @@ it('hears what the browser resets, whatever became of the forms', async () => {
     stop();
     document.body.replaceChildren();
   }
+});
+
+describe('a group of controls', () => {
+  /** A group with inputs, each with the `form` attribute given. */
+  const groupOf = (...forms: readonly string[]) => {
+    const group = document.createElement('div');
+    for (const form of forms) {
+      const input = document.createElement('input');
+      if (form) input.setAttribute('form', form);
+      group.append(input);
+    }
+    const log: string[] = [];
+    const note = (event: Event) => log.push(event.type);
+    return {
+      group,
+      log,
+      start: () =>
+        stops.push(
+          followForm(
+            group,
+            { reset: note, submit: note, formdata: note },
+            () => [...group.querySelectorAll('input')],
+          ),
+        ),
+    };
+  };
+
+  it('hears each form that one of them has, once', () => {
+    const { group, log, start } = groupOf('a', 'a', 'b');
+    const [a, b, around] = [formOf('a'), formOf('b'), formOf('c')];
+    around.append(group);
+    document.body.append(around, a, b);
+    start();
+    sendAll(a);
+    expect(log).toEqual(['submit', 'formdata', 'reset']);
+    sendAll(b);
+    expect(log).toHaveLength(6);
+    sendAll(around);
+    expect(log).toHaveLength(6);
+  });
+
+  it('starts without a search for its controls', () => {
+    const controls = vi.fn(() => []);
+    const form = formOf('a');
+    const group = form.appendChild(document.createElement('div'));
+    document.body.append(form);
+    stops.push(followForm(group, {}, controls));
+    expect(controls).not.toHaveBeenCalled();
+  });
+
+  it.each(Object.entries(PLACES))(
+    'without any it has the form around it, also moved to %s',
+    (_, placeOf) => {
+      const { group, log, start } = groupOf();
+      const form = formOf('a');
+      form.append(group);
+      document.body.append(form);
+      start();
+      placeOf().appendChild(form);
+      sendAll(form);
+      expect(log).toEqual(['submit', 'formdata', 'reset']);
+    },
+  );
 });

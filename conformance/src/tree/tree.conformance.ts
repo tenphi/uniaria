@@ -28,7 +28,6 @@ import {
   chord,
   details,
   pause,
-  typeText,
   watchKeys,
   watchLinkClicks,
 } from '../menu/fixtures';
@@ -738,7 +737,7 @@ export const treeConformance = defineConformance<TreeProps, TreeState>(
           await keyboard.press('r');
           expect(focused(mounted)).toBe('readme');
           await pause(1100);
-          await typeText(keyboard, 'gu');
+          await keyboard.type('gu');
           expect(focused(mounted)).toBe('guide');
           expect(mounted.eventNames()).toEqual([]);
         },
@@ -758,9 +757,9 @@ export const treeConformance = defineConformance<TreeProps, TreeState>(
             events: EVENTS,
           });
           focusRow(mounted, 'new');
-          await typeText(keyboard, 'new f');
+          await keyboard.type('new f');
           expect(focused(mounted)).toBe('new');
-          await typeText(keyboard, 'o');
+          await keyboard.type('o');
           expect(focused(mounted)).toBe('newer');
           expect(actions(mounted)).toEqual([]);
         },

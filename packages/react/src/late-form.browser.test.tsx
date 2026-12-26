@@ -9,9 +9,10 @@ import type { ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 import type { Root } from 'react-dom/client';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { useCheckbox } from './checkbox';
+import { useCheckboxGroup } from './checkbox-group';
 import { useCombobox } from './combobox';
 import { useDateField } from './date-field';
 import { useFileField } from './file-field';
@@ -19,6 +20,8 @@ import { useForm } from './form';
 import { useNumberField } from './number-field';
 import { useOneTimeCodeField } from './one-time-code-field';
 import { OwnerProvider } from './owner';
+import { useRadio } from './radio';
+import { useRadioGroup } from './radio-group';
 import { useRating } from './rating';
 import { useSelect } from './select';
 import { useSlider } from './slider';
@@ -315,7 +318,7 @@ it('in a Form that holds its value, goes back to what the form has', async () =>
   expect(seen.length).toBeLessThanOrEqual(1);
 });
 
-describe.each<[string, () => Node]>([
+const PLACES: readonly [string, () => Node][] = [
   ['the same place', () => document.body],
   [
     'a shadow root',
@@ -330,44 +333,155 @@ describe.each<[string, () => Node]>([
       document.body.appendChild(document.createElement('iframe'))
         .contentDocument!.body,
   ],
-])('a form that moves to %s with its fields', (_, placeOf) => {
-  it('resets them, and sends what is being typed', async () => {
-    const seen: unknown[] = [];
-    const numbers: unknown[] = [];
-    function App() {
-      const text = useTextField({
-        defaultValue: 'start',
-        onValueChange: (value, { reason }) => seen.push([value, reason]),
-      });
-      const number = useNumberField({
-        onValueChange: (value) => numbers.push(value),
+];
+
+describe.each(PLACES)(
+  'a form that moves to %s with its fields',
+  (_, placeOf) => {
+    it('resets them, and sends what is being typed', async () => {
+      const seen: unknown[] = [];
+      const numbers: unknown[] = [];
+      function App() {
+        const text = useTextField({
+          defaultValue: 'start',
+          onValueChange: (value, { reason }) => seen.push([value, reason]),
+        });
+        const number = useNumberField({
+          onValueChange: (value) => numbers.push(value),
+        });
+        return (
+          <form onSubmit={(event) => event.preventDefault()}>
+            <input {...text.parts.input} aria-label="a" />
+            <input {...number.parts.input} aria-label="b" />
+          </form>
+        );
+      }
+      flushSync(() => root.render(<App />));
+      await settle();
+      // React keeps the fields as they are, and tells them nothing.
+      placeOf().appendChild(container);
+      await settle();
+      const form = container.querySelector('form')!;
+      const [text, number] = form.querySelectorAll('input');
+      const type = (input: HTMLInputElement, value: string) => {
+        input.value = value;
+        input.dispatchEvent(new InputEvent('input', { bubbles: true }));
+      };
+      type(text!, 'typed');
+      await settle();
+      form.reset();
+      await settle();
+      expect(text!.value).toBe('start');
+      expect(seen.at(-1)).toEqual(['start', 'reset']);
+      type(number!, '42');
+      form.requestSubmit();
+      expect(numbers).toEqual([42]);
+    });
+  },
+);
+
+function Check({ value }: { readonly value: string }) {
+  const { parts } = useCheckbox({ value });
+  return <input {...parts.input} aria-label={value} />;
+}
+function Pick({ value }: { readonly value: string }) {
+  const { parts } = useRadio({ value });
+  return <input {...parts.input} aria-label={value} />;
+}
+type Seen = (value: unknown, change: { readonly reason: string }) => void;
+/** Each, and the value it starts with. */
+const GROUPS: readonly [
+  string,
+  (props: { onChange: Seen }) => ReactNode,
+  unknown,
+][] = [
+  [
+    'checkbox group',
+    ({ onChange }) => {
+      const group = useCheckboxGroup({
+        defaultValue: ['a'],
+        onValueChange: onChange,
       });
       return (
-        <form onSubmit={(event) => event.preventDefault()}>
-          <input {...text.parts.input} aria-label="a" />
-          <input {...number.parts.input} aria-label="b" />
+        <OwnerProvider owner={group}>
+          <div {...group.parts.root}>
+            <Check value="a" />
+            <Check value="b" />
+          </div>
+        </OwnerProvider>
+      );
+    },
+    ['a'],
+  ],
+  [
+    'radio group',
+    ({ onChange }) => {
+      const group = useRadioGroup({
+        defaultValue: 'a',
+        onValueChange: onChange,
+      });
+      return (
+        <OwnerProvider owner={group}>
+          <div {...group.parts.root}>
+            <Pick value="a" />
+            <Pick value="b" />
+          </div>
+        </OwnerProvider>
+      );
+    },
+    'a',
+  ],
+  [
+    'rating',
+    ({ onChange }) => {
+      const { parts, getItemProps } = useRating({
+        defaultValue: 1,
+        onValueChange: onChange,
+      });
+      return (
+        <div {...parts.root}>
+          {['1', '2'].map((key) => (
+            <input key={key} {...getItemProps('input', key)} />
+          ))}
+        </div>
+      );
+    },
+    1,
+  ],
+];
+
+describe.each(PLACES)('a form that moves to %s with a group', (_, placeOf) => {
+  it.each(GROUPS)(
+    'resets a %s, which sends nothing',
+    async (_name, Group, first) => {
+      const onChange = vi.fn<Seen>();
+      const App = () => (
+        <form>
+          <Group onChange={onChange} />
         </form>
       );
-    }
-    flushSync(() => root.render(<App />));
-    await settle();
-    // React keeps the fields as they are, and tells them nothing.
-    placeOf().appendChild(container);
-    await settle();
-    const form = container.querySelector('form')!;
-    const [text, number] = form.querySelectorAll('input');
-    const type = (input: HTMLInputElement, value: string) => {
-      input.value = value;
-      input.dispatchEvent(new InputEvent('input', { bubbles: true }));
-    };
-    type(text!, 'typed');
-    await settle();
-    form.reset();
-    await settle();
-    expect(text!.value).toBe('start');
-    expect(seen.at(-1)).toEqual(['start', 'reset']);
-    type(number!, '42');
-    form.requestSubmit();
-    expect(numbers).toEqual([42]);
-  });
+      flushSync(() => root.render(<App />));
+      await settle();
+      placeOf().appendChild(container);
+      await settle();
+      const form = container.querySelector('form')!;
+      const inputs = [...form.querySelectorAll('input')];
+      const two = inputs.at(-1);
+      const states = () => inputs.map((input) => input.checked);
+      two!.checked = true;
+      two!.dispatchEvent(new Event('input', { bubbles: true }));
+      two!.dispatchEvent(new Event('change', { bubbles: true }));
+      await settle();
+      expect(states().at(-1)).toBe(true);
+      // Without a name.
+      expect([...new FormData(form).keys()]).toEqual([]);
+      onChange.mockClear();
+      form.reset();
+      await settle();
+      expect(states()).toEqual([true, false]);
+      expect(
+        onChange.mock.calls.map(([value, { reason }]) => [value, reason]),
+      ).toEqual([[first, 'reset']]);
+    },
+  );
 });

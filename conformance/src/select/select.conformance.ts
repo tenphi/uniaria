@@ -39,7 +39,7 @@ import type {
 } from '@uniaria/testing';
 import { expect } from 'vitest';
 
-import { HELD_EXIT, expectExitInState } from '../exit';
+import { HELD_EXIT, endAnimations, expectExitInState } from '../exit';
 import type { SelectItem, SelectProps, SelectState } from './types';
 
 type MountedSelect = Mounted<SelectProps, SelectState>;
@@ -73,9 +73,6 @@ const FRUIT: readonly SelectItem[] = [
   { key: 'cherry', textValue: 'Cherry' },
   { key: 'date', textValue: 'Date' },
 ];
-
-/** An exit animation long enough to see the closing phase. */
-const EXIT = 400;
 
 /**
  * Fixed places: the select at (150, 30) with its label above the trigger
@@ -282,22 +279,6 @@ function keyRange(from: number, to: number): string[] {
   return Array.from(
     { length: to - from + 1 },
     (_, index) => `item-${from + index}`,
-  );
-}
-
-async function typeText(keyboard: KeyboardInput, text: string): Promise<void> {
-  for (const character of text) {
-    await keyboard.press(character === ' ' ? 'Space' : character);
-  }
-}
-
-/** A stylesheet that animates `selector` while the popover exits. */
-function exitAnimation(selector: string): TemplateNode {
-  return h(
-    'style',
-    null,
-    `@keyframes uni-conformance-fade { to { opacity: 0 } }
-     ${selector} { animation: uni-conformance-fade ${EXIT}ms linear forwards }`,
   );
 }
 
@@ -844,9 +825,7 @@ export const selectConformance = defineConformance<SelectProps, SelectState>(
             props: { items },
           });
           trigger(mounted).focus();
-          for (const key of ['n', 'e', 'w', 'Space', 'y']) {
-            await keyboard.press(key);
-          }
+          await keyboard.type('new y');
           await pause(100);
           expect(mounted.state().value).toEqual(['new-york']);
           expect(isOpen(mounted)).toBe(false);
@@ -1820,9 +1799,7 @@ export const selectConformance = defineConformance<SelectProps, SelectState>(
         'focus returns to the trigger as the closing phase starts',
         async ({ mount, keyboard }) => {
           const mounted = await mount({
-            template: fruit({
-              head: [exitAnimation('.sc-pop[data-exiting]')],
-            }),
+            template: fruit({ head: [HELD_EXIT] }),
             props: { items: FRUIT },
           });
           await openWith(mounted, keyboard);
@@ -1832,6 +1809,7 @@ export const selectConformance = defineConformance<SelectProps, SelectState>(
             true,
           );
           expect(isShown(mounted)).toBe(true);
+          await endAnimations(mounted.part('popover'));
           await closed(mounted);
           expect(active(mounted)).toBe(trigger(mounted));
         },
@@ -1842,9 +1820,7 @@ export const selectConformance = defineConformance<SelectProps, SelectState>(
         'opened again while it still closes, the list takes focus and the arrow keys go on',
         async ({ mount, keyboard }) => {
           const mounted = await mount({
-            template: fruit({
-              head: [exitAnimation('.sc-pop[data-exiting]')],
-            }),
+            template: fruit({ head: [HELD_EXIT] }),
             props: { items: FRUIT },
           });
           await openWith(mounted, keyboard);
@@ -1854,8 +1830,11 @@ export const selectConformance = defineConformance<SelectProps, SelectState>(
           await expect.poll(() => focusedKey(mounted)).toBe('apple');
           await keyboard.press('ArrowDown');
           expect(focusedKey(mounted)).toBe('banana');
-          // Also once the exit it cut short would have ended.
-          await new Promise((resolve) => setTimeout(resolve, EXIT));
+          // The exit it cut short is over, and closes nothing.
+          await expect
+            .poll(() => mounted.part('popover').getAnimations().length)
+            .toBe(0);
+          await pause(100);
           expect(isOpen(mounted)).toBe(true);
           expect(focusedKey(mounted)).toBe('banana');
         },
@@ -2098,7 +2077,7 @@ export const selectConformance = defineConformance<SelectProps, SelectState>(
           await keyboard.press('End');
           expect(focusedKey(mounted)).toBe('item-999');
           expect(isInView(mounted, option(mounted, 'item-999'))).toBe(true);
-          await typeText(keyboard, 'Item 42');
+          await keyboard.type('Item 42');
           expect(focusedKey(mounted)).toBe('item-42');
           expect(isInView(mounted, option(mounted, 'item-42'))).toBe(true);
           await keyboard.press('Enter');

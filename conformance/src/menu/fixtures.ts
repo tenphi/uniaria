@@ -231,6 +231,10 @@ export async function chord(
   for (const modifier of [...modifiers].reverse()) await keyboard.up(modifier);
 }
 
+/**
+ * Types into a text field, key by key, so an owner can answer each. For a
+ * typeahead there is `keyboard.type()`.
+ */
 export async function typeText(
   keyboard: KeyboardInput,
   text: string,

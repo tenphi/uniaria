@@ -605,6 +605,10 @@ export function defineElement<D extends AnyDefinition>(
       this.#unprovide = undefined;
       this.#rootProvider?.stop();
       this.#rootProvider = undefined;
+      // Before it lets go of its links: a field that still runs would report
+      // what it shows without its form (#678).
+      this.#binder.stop();
+      this.instance.stop();
       this.#unlink?.();
       this.#unlink = undefined;
       this.instance.link(undefined);
@@ -614,8 +618,6 @@ export function defineElement<D extends AnyDefinition>(
       }
       this.#unlinks.clear();
       this.instance.sync();
-      this.#binder.stop();
-      this.instance.stop();
     }
 
     /** Asks for the owner again: on connect and when the attribute changes. */

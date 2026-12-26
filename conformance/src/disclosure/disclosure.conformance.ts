@@ -29,6 +29,7 @@ import type {
 } from '@uniaria/testing';
 import { expect } from 'vitest';
 
+import { HOLD, endAnimations } from '../exit';
 import type { DisclosureProps, DisclosureState } from './types';
 
 type MountedDisclosure = Mounted<DisclosureProps, DisclosureState>;
@@ -49,9 +50,6 @@ const FRAMED_PARTS = [
 ];
 
 const EVENTS = ['expandedChange'];
-
-/** A transition long enough to see a phase or a measured size. */
-const TRANSITION = 400;
 
 /** Whether this browser has `hidden="until-found"` and find in page reveals. */
 const canFind = () => 'onbeforematch' in HTMLElement.prototype;
@@ -127,7 +125,7 @@ function between(nodes: TemplateNode[]): TemplateNode[] {
 const SIZED = h(
   'style',
   null,
-  `.sc-panel { height: var(--panel-height); overflow: clip; margin: 0; padding: 0; transition: height ${TRANSITION}ms linear }
+  `.sc-panel { height: var(--panel-height); overflow: clip; margin: 0; padding: 0; transition: height ${HOLD}ms linear }
    .sc-panel p { height: 60px; margin: 0 }`,
 );
 
@@ -478,6 +476,7 @@ export const disclosureConformance = defineConformance<
           isExiting: true,
         });
 
+        await endAnimations(panel);
         await expectCollapsed(mounted);
         expect(mounted.state().isExiting).toBe(false);
       },
@@ -495,6 +494,7 @@ export const disclosureConformance = defineConformance<
         await pointer.click(mounted.part('trigger'));
         expect(size('--panel-height')).toBe('60px');
         expect(size('--panel-width')).toBe(`${panel.scrollWidth}px`);
+        await endAnimations(panel);
         await expect.poll(() => size('--panel-height')).toBe('auto');
         expect(size('--panel-width')).toBe('auto');
 
@@ -504,6 +504,7 @@ export const disclosureConformance = defineConformance<
         // The height transition runs before the panel hides.
         expect(panel.hasAttribute('hidden')).toBe(false);
         expect(panel.getBoundingClientRect().height).toBeGreaterThan(0);
+        await endAnimations(panel);
         await expectCollapsed(mounted);
       },
       PHASE,
