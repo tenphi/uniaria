@@ -1774,6 +1774,23 @@ export const dateFieldConformance = defineConformance<
     );
 
     scenario(
+      'the form keeps the changed value when the app renders again with the same props',
+      async ({ mount, keyboard }) => {
+        const mounted = await mount({
+          template: inForm(due()),
+          props: { ...BASE, defaultValue: '2026-01-31', name: 'due' },
+        });
+        const sent = () => new FormData(formOf(mounted)).get('due');
+        place(mounted, 1).focus();
+        await typeText(keyboard, '15');
+        expect(sent()).toBe('2026-01-15');
+        await mounted.setProps({});
+        expect(sent()).toBe('2026-01-15');
+      },
+      PHASE,
+    );
+
+    scenario(
       'a press on the submit button, or code that submits, takes what is typed first',
       async ({ mount, keyboard, pointer }) => {
         const mounted = await mount({

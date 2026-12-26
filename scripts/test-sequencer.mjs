@@ -5,7 +5,8 @@
  * a conformance file, the slowest kind, is a few lines.
  *
  * With `TEST_SHARD_PLAN`, `--shard` takes the shard's files from the plan
- * `test-shards.mjs` wrote rather than by a hash of their paths.
+ * `test-shards.mjs` wrote rather than by a hash of their paths: those of the
+ * job's browser number `TEST_RUN`.
  */
 
 import { readFileSync } from 'node:fs';
@@ -60,7 +61,7 @@ export class PlannedSequencer extends BaseSequencer {
             shard.browser === browserOf(spec) &&
             shard.shard === `${index}/${count}`,
         )
-        ?.files.includes(this.#file(spec)),
+        ?.runs[Number(process.env.TEST_RUN ?? 0)]?.includes(this.#file(spec)),
     );
   }
 

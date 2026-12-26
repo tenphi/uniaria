@@ -124,7 +124,7 @@ There is no OneTimeCodeInput, since nothing is built from one.
 FileField joined on 2026-12-24 (its spec,
 decided by the coordinating session, delegated by @tenphi on 2026-12-24), a field with its
 element `<uni-file-field>`: the browser's file input over a label that looks like
-the button, built in the spec's two steps (choosing, then dropping and pasting).
+the button, with `createFileDrop` for what is dropped and pasted.
 Rating joined on 2026-12-24 (owner, its spec), a field with its element
 `<uni-rating>`: stars as radios, in whole or half steps, or one image of an
 average. Its radios are item parts, not Radio instances.

@@ -36,7 +36,12 @@ import type {
 import { linkTarget, partMarker } from './define';
 import { createActionReport } from './action';
 import type { ChangeOptions } from './change';
-import { createChangeDetails, hasPendingReports } from './change';
+import {
+  createChangeDetails,
+  hasPendingReports,
+  noteDropped,
+  noteReported,
+} from './change';
 import type { ObservedChange } from './observe';
 import { reportChange } from './observe';
 import { isBatched, recordOf, sharedRecordOf, viewOf } from './record';
@@ -687,7 +692,10 @@ export function createInstance<D extends AnyDefinition>(
             hasPendingReports(change) &&
             bound() === null &&
             readProps()[key] !== undefined;
-          if (!isOld && Object.is(value, get())) return true;
+          if (!isOld && Object.is(value, get())) {
+            noteDropped();
+            return true;
+          }
           const previous = get();
           return store.batch(() => {
             const target = bound();
@@ -702,6 +710,7 @@ export function createInstance<D extends AnyDefinition>(
               changed();
             }
             const details = createChangeDetails(change);
+            if (scoped === definition) noteReported();
             (readProps()[onChange] as Callback)?.(value, details);
             // A cancelled uncontrolled change goes back before the flush;
             // a controlled or bound one is the owner's (change details spec,

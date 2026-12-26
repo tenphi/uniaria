@@ -2,12 +2,11 @@
 
 import { describe, expect, it, vi } from 'vitest';
 
+import { acceptTokens, isAccepted } from '../../dom/accept';
 import {
-  acceptTokens,
   checkFiles,
   formatFileSize,
   getFileKey,
-  isAccepted,
   hasSameFiles,
   messageFor,
 } from './files';
@@ -76,13 +75,19 @@ describe('accept', () => {
     [' , ', 'a', '', true],
     [undefined, 'a', '', true],
   ])('%s with %s (%s): %s', (accept, name, type, isTaken) => {
-    expect(isAccepted(file(name, type), acceptTokens(accept))).toBe(isTaken);
+    expect(isAccepted(file(name, type), acceptTokens(accept).known)).toBe(
+      isTaken,
+    );
   });
 
   it('ignores what is no extension and no type, and says so', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
-    expect(acceptTokens('pdf, .png')).toEqual(['.png']);
-    expect(acceptTokens('image')).toEqual([]);
+    expect(acceptTokens('pdf, .png')).toEqual({
+      known: ['.png'],
+      unknown: ['pdf'],
+    });
+    expect(acceptTokens('image').known).toEqual([]);
+    checkFiles([file('a')], [], rules({ accept: 'pdf, .png' }));
     expect(warn.mock.calls.join()).toContain('"pdf"');
     warn.mockRestore();
   });

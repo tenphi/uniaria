@@ -17,6 +17,14 @@
   [data-uni="file-field"] [data-element="Error"]:where(:not([data-uni="file-field"] [data-uni]:not([data-uni="file-field"]) *)) { color: var(--uni-danger-text-color); --current-color: var(--uni-danger-text-color); }
 }
 
+[data-uni="file-field"] [data-element="DropZone"]:where(:not([data-uni="file-field"] [data-uni]:not([data-uni="file-field"]) *)) { display: grid; gap: calc(0.5 * var(--uni-gap)) var(--uni-gap); grid-template-columns: auto minmax(0, 1fr); grid-column: 1 / -1; box-sizing: border-box; padding: calc(var(--uni-gap) - var(--uni-border-width)); border-radius: var(--uni-radius); }
+
+[data-uni="file-field"]:where(:not([data-drop-rejecting]):not([data-drop-target])) [data-element="DropZone"]:where(:not([data-uni="file-field"] [data-uni]:not([data-uni="file-field"]) *)) { background-color: transparent; }
+
+@media (not (forced-colors: active)) {
+  [data-uni="file-field"]:where(:not([data-disabled]):not([data-drop-rejecting]):not([data-drop-target])) [data-element="DropZone"]:where(:not([data-uni="file-field"] [data-uni]:not([data-uni="file-field"]) *)) { border: var(--uni-border-width) dashed var(--uni-border-color); }
+}
+
 [data-uni="file-field"] [data-element="Trigger"]:where(:not([data-uni="file-field"] [data-uni]:not([data-uni="file-field"]) *)):where(:not([data-focus-visible])) { outline: 0 solid transparent; outline-offset: var(--uni-border-width); }
 
 [data-uni="file-field"] [data-element="Trigger"]:where(:not([data-uni="file-field"] [data-uni]:not([data-uni="file-field"]) *)) { display: inline-flex; gap: calc(0.5 * var(--uni-gap)); align-items: center; justify-content: center; box-sizing: border-box; block-size: auto; min-block-size: max(24px, var(--uni-control-height)); max-block-size: initial; inline-size: auto; min-inline-size: max(24px, var(--uni-control-height)); max-inline-size: initial; margin: 0px; padding: calc(0.5 * var(--uni-gap)) calc(calc(var(--uni-control-height) - var(--uni-line-height)) / 2 - var(--uni-border-width) + calc(0.5 * var(--uni-gap))); border-radius: var(--uni-radius); font-size: var(--uni-font-size); line-height: var(--uni-line-height); font-weight: 500; font-family: inherit; text-align: center; text-decoration: none; overflow-wrap: anywhere; position: relative; justify-self: start; }
@@ -32,7 +40,7 @@
 }
 
 @media (not (forced-colors: active)) {
-  [data-uni="file-field"]:where(:not([data-disabled]):not([data-invalid])) [data-element="Trigger"]:where(:not([data-uni="file-field"] [data-uni]:not([data-uni="file-field"]) *)) { border: var(--uni-border-width) solid var(--uni-border-color); }
+  [data-uni="file-field"]:where(:not([data-disabled]):not([data-invalid]):is(:has([data-element="DropZone"]), :not([data-drop-rejecting]):not([data-drop-target]))) [data-element="Trigger"]:where(:not([data-uni="file-field"] [data-uni]:not([data-uni="file-field"]) *)) { border: var(--uni-border-width) solid var(--uni-border-color); }
 }
 
 @media (not (forced-colors: active)) {
@@ -103,6 +111,12 @@
   [data-uni="file-field"] [data-element="Error"]:where(:not([data-uni="file-field"] [data-uni]:not([data-uni="file-field"]) *)) { color: CanvasText; --current-color: CanvasText; }
 }
 
+[data-uni="file-field"]:where([data-drop-target]:not([data-drop-rejecting])) [data-element="DropZone"]:where(:not([data-uni="file-field"] [data-uni]:not([data-uni="file-field"]) *)) { background-color: var(--uni-accent-surface-color); }
+
+@media (not (forced-colors: active)) {
+  [data-uni="file-field"]:where([data-drop-target]:not([data-disabled]):not([data-drop-rejecting])) [data-element="DropZone"]:where(:not([data-uni="file-field"] [data-uni]:not([data-uni="file-field"]) *)) { border: var(--uni-border-width) dashed var(--uni-accent-border-color); }
+}
+
 @media (not (forced-colors: active)) {
   [data-uni="file-field"]:where(:not([data-invalid])) [data-element="Trigger"]:where(:not([data-uni="file-field"] [data-uni]:not([data-uni="file-field"]) *)):where([data-focus-visible]) { outline: var(--uni-outline-width) solid var(--uni-accent-outline-color); outline-offset: var(--uni-border-width); }
 }
@@ -114,7 +128,7 @@
 }
 
 @media (not (forced-colors: active)) {
-  [data-uni="file-field"]:where([data-invalid]:not([data-disabled])) [data-element="Trigger"]:where(:not([data-uni="file-field"] [data-uni]:not([data-uni="file-field"]) *)) { border: var(--uni-border-width) solid var(--uni-danger-border-color); }
+  [data-uni="file-field"]:where(:not([data-disabled]):is([data-drop-rejecting]:not(:has([data-element="DropZone"])), [data-invalid]:has([data-element="DropZone"]), [data-invalid]:not([data-drop-rejecting]):not([data-drop-target]))) [data-element="Trigger"]:where(:not([data-uni="file-field"] [data-uni]:not([data-uni="file-field"]) *)) { border: var(--uni-border-width) solid var(--uni-danger-border-color); }
 }
 
 @media (not (forced-colors: active)) {
@@ -167,6 +181,12 @@
   [data-uni="file-field"]:where(:not([data-disabled])) [data-element="Description"]:where(:not([data-uni="file-field"] [data-uni]:not([data-uni="file-field"]) *)) { color: CanvasText; --current-color: CanvasText; }
 }
 
+[data-uni="file-field"]:where([data-drop-rejecting]) [data-element="DropZone"]:where(:not([data-uni="file-field"] [data-uni]:not([data-uni="file-field"]) *)) { background-color: var(--uni-danger-surface-color); }
+
+@media (not (forced-colors: active)) {
+  [data-uni="file-field"]:where([data-drop-rejecting]:not([data-disabled])) [data-element="DropZone"]:where(:not([data-uni="file-field"] [data-uni]:not([data-uni="file-field"]) *)) { border: var(--uni-border-width) dashed var(--uni-danger-border-color); }
+}
+
 @media (not (forced-colors: active)) {
   [data-uni="file-field"]:where([data-invalid]) [data-element="Trigger"]:where(:not([data-uni="file-field"] [data-uni]:not([data-uni="file-field"]) *)):where([data-focus-visible]) { outline: var(--uni-outline-width) solid var(--uni-danger-outline-color); outline-offset: var(--uni-border-width); }
 }
@@ -176,7 +196,7 @@
 }
 
 @media (not (forced-colors: active)) {
-  [data-uni="file-field"]:where([data-disabled]) [data-element="Trigger"]:where(:not([data-uni="file-field"] [data-uni]:not([data-uni="file-field"]) *)) { border: var(--uni-border-width) solid var(--uni-disabled-border-color); }
+  [data-uni="file-field"]:where([data-drop-target]:not([data-disabled]):not([data-drop-rejecting]):not(:has([data-element="DropZone"]))) [data-element="Trigger"]:where(:not([data-uni="file-field"] [data-uni]:not([data-uni="file-field"]) *)) { border: var(--uni-border-width) solid var(--uni-accent-border-color); }
 }
 
 @media (not (forced-colors: active)) {
@@ -223,16 +243,16 @@
   [data-uni="file-field"]:where([data-disabled]) [data-element="Description"]:where(:not([data-uni="file-field"] [data-uni]:not([data-uni="file-field"]) *)) { color: GrayText; --current-color: GrayText; }
 }
 
+@media (not (forced-colors: active)) {
+  [data-uni="file-field"]:where([data-disabled]) [data-element="DropZone"]:where(:not([data-uni="file-field"] [data-uni]:not([data-uni="file-field"]) *)) { border: var(--uni-border-width) dashed var(--uni-disabled-border-color); }
+}
+
 @media (forced-colors: active) {
   [data-uni="file-field"] [data-element="Trigger"]:where(:not([data-uni="file-field"] [data-uni]:not([data-uni="file-field"]) *)):where([data-focus-visible]) { outline: var(--uni-outline-width) solid highlight; outline-offset: var(--uni-border-width); }
 }
 
 @media (not (forced-colors: active)) {
   [data-uni="file-field"] [data-element="Trigger"]:where(:not([data-uni="file-field"] [data-uni]:not([data-uni="file-field"]) *)):where([data-variant="quiet"]:is(:disabled, [data-disabled])), [data-uni="file-field"] [data-element="Trigger"]:where(:not([data-uni="file-field"] [data-uni]:not([data-uni="file-field"]) *)):where(:not([data-hovered]):not(:disabled, [data-disabled]):not(:active)[data-variant="quiet"]) { background-color: transparent; }
-}
-
-@media (forced-colors: active) {
-  [data-uni="file-field"]:where(:not([data-disabled])) [data-element="Trigger"]:where(:not([data-uni="file-field"] [data-uni]:not([data-uni="file-field"]) *)) { border: var(--uni-border-width) solid buttontext; }
 }
 
 @media (not (forced-colors: active)) {
@@ -259,12 +279,16 @@
   [data-uni="file-field"] [data-element="Clear"]:where(:not([data-uni="file-field"] [data-uni]:not([data-uni="file-field"]) *)):where(:not(:disabled, [data-disabled])[data-variant="danger"]) { color: var(--uni-danger-fill-text-color); --current-color: var(--uni-danger-fill-text-color); }
 }
 
+@media (forced-colors: active) {
+  [data-uni="file-field"]:where(:not([data-disabled]):not([data-drop-target])) [data-element="DropZone"]:where(:not([data-uni="file-field"] [data-uni]:not([data-uni="file-field"]) *)) { border: var(--uni-border-width) dashed buttontext; }
+}
+
 @media (not (forced-colors: active)) {
   [data-uni="file-field"] [data-element="Trigger"]:where(:not([data-uni="file-field"] [data-uni]:not([data-uni="file-field"]) *)):where(:not(:disabled, [data-disabled]):not(:active)[data-hovered][data-variant="quiet"]) { background-color: color-mix(in oklab, currentcolor calc(var(--uni-quiet-hover) * 100%), transparent); }
 }
 
-@media (forced-colors: active) {
-  [data-uni="file-field"]:where([data-disabled]) [data-element="Trigger"]:where(:not([data-uni="file-field"] [data-uni]:not([data-uni="file-field"]) *)) { border: var(--uni-border-width) solid graytext; }
+@media (not (forced-colors: active)) {
+  [data-uni="file-field"]:where([data-disabled]) [data-element="Trigger"]:where(:not([data-uni="file-field"] [data-uni]:not([data-uni="file-field"]) *)) { border: var(--uni-border-width) solid var(--uni-disabled-border-color); }
 }
 
 @media (not (forced-colors: active)) {
@@ -287,8 +311,16 @@
   [data-uni="file-field"] [data-element="Clear"]:where(:not([data-uni="file-field"] [data-uni]:not([data-uni="file-field"]) *)):where(:is(:disabled, [data-disabled])) { color: var(--uni-disabled-text-color); --current-color: var(--uni-disabled-text-color); }
 }
 
+@media (forced-colors: active) {
+  [data-uni="file-field"]:where([data-drop-target]:not([data-disabled])) [data-element="DropZone"]:where(:not([data-uni="file-field"] [data-uni]:not([data-uni="file-field"]) *)) { border: var(--uni-border-width) solid highlight; }
+}
+
 @media (not (forced-colors: active)) {
   [data-uni="file-field"] [data-element="Trigger"]:where(:not([data-uni="file-field"] [data-uni]:not([data-uni="file-field"]) *)):where(:not(:disabled, [data-disabled])[data-variant="quiet"]:active) { background-color: color-mix(in oklab, currentcolor calc(var(--uni-quiet-pressed) * 100%), transparent); }
+}
+
+@media (forced-colors: active) {
+  [data-uni="file-field"]:where(:not([data-disabled]):is(:has([data-element="DropZone"]), :not([data-drop-target]))) [data-element="Trigger"]:where(:not([data-uni="file-field"] [data-uni]:not([data-uni="file-field"]) *)) { border: var(--uni-border-width) solid buttontext; }
 }
 
 @media (forced-colors: active) {
@@ -307,8 +339,16 @@
   [data-uni="file-field"] [data-element="Clear"]:where(:not([data-uni="file-field"] [data-uni]:not([data-uni="file-field"]) *)):where(:not(:disabled, [data-disabled])) { color: ButtonText; --current-color: ButtonText; border: var(--uni-border-width) solid buttontext; }
 }
 
+@media (forced-colors: active) {
+  [data-uni="file-field"]:where([data-disabled]) [data-element="DropZone"]:where(:not([data-uni="file-field"] [data-uni]:not([data-uni="file-field"]) *)) { border: var(--uni-border-width) dashed graytext; }
+}
+
 @media (not (forced-colors: active)) {
   [data-uni="file-field"] [data-element="Trigger"]:where(:not([data-uni="file-field"] [data-uni]:not([data-uni="file-field"]) *)):where(:not([data-hovered]):not(:disabled, [data-disabled]):not(:active)[data-variant="primary"]) { background-color: var(--uni-accent-fill-color); }
+}
+
+@media (forced-colors: active) {
+  [data-uni="file-field"]:where([data-drop-target]:not([data-disabled]):not(:has([data-element="DropZone"]))) [data-element="Trigger"]:where(:not([data-uni="file-field"] [data-uni]:not([data-uni="file-field"]) *)) { border: var(--uni-border-width) solid highlight; }
 }
 
 @media (forced-colors: active) {
@@ -325,6 +365,10 @@
 
 @media (not (forced-colors: active)) {
   [data-uni="file-field"] [data-element="Trigger"]:where(:not([data-uni="file-field"] [data-uni]:not([data-uni="file-field"]) *)):where(:not(:disabled, [data-disabled]):not(:active)[data-hovered][data-variant="primary"]) { background-color: var(--uni-accent-fill-hover-color); }
+}
+
+@media (forced-colors: active) {
+  [data-uni="file-field"]:where([data-disabled]) [data-element="Trigger"]:where(:not([data-uni="file-field"] [data-uni]:not([data-uni="file-field"]) *)) { border: var(--uni-border-width) solid graytext; }
 }
 
 @media (not (forced-colors: active)) {

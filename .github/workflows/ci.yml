@@ -244,22 +244,15 @@ jobs:
 
       - name: Test
         env:
-          BROWSER: ${{ matrix.browser }}
-          SHARD: ${{ matrix.shard }}
-          WORKERS: ${{ matrix.workers }}
-          TEST_SHARD_PLAN: shard-plan.json
-          TEST_TIMES: times-${{ matrix.id }}.json
-        run: |
-          pnpm vitest run --project "browser ($BROWSER)" --shard "$SHARD" \
-            ${WORKERS:+--maxWorkers="$WORKERS"} \
-            --reporter=default --reporter=./scripts/test-times-reporter.mjs
+          JOB: ${{ matrix.id }}
+        run: node scripts/test-shards.mjs run shard-plan.json "$JOB"
 
       - name: Upload the times
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7.0.2
         with:
           name: times-${{ matrix.id }}
-          path: times-${{ matrix.id }}.json
+          path: times-${{ matrix.id }}-*.json
           if-no-files-found: ignore
           overwrite: true
           retention-days: 7

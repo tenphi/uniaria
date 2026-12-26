@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { withChangeSource } from './change';
+import { isHeard, withChangeSource } from './change';
 import type { ChangeDetails } from './change';
 import { defineBehavior } from './define';
 import { createInstance } from './instance';
@@ -209,5 +209,92 @@ describe('a report while the ones before it wait for their answer', () => {
       expect(instance.api.set(true, pending)).toBe(true);
     }
     expect(onOpenChange).not.toHaveBeenCalled();
+  });
+});
+
+describe('isHeard', () => {
+  /** A percent whose owner keeps it as text, in whole numbers. */
+  const composer = defineBehavior({
+    name: 'composer',
+    parts: ['root'],
+    props: { text: bindable('50%') },
+    setup(ctx) {
+      const inner = ctx.use(
+        defineBehavior({
+          name: 'number',
+          parts: ['root'],
+          props: { value: bindable(0) },
+          setup: ({ props }) => ({ set: props.value.set }),
+          connect: () => ({ root: { attrs: {} } }),
+        }),
+        () => ({
+          value: Number.parseFloat(ctx.props.text.get()),
+          onValueChange: (next: number, details: ChangeDetails) =>
+            ctx.props.text.set(`${Math.round(next)}%`, details),
+        }),
+      );
+      return { set: inner.api.set, batch: ctx.batch };
+    },
+    expose: ({ props }) => ({ text: props.text.get() }),
+    connect: () => ({ root: { attrs: {} } }),
+  });
+  const mount = (onTextChange = vi.fn()) => ({
+    onTextChange,
+    api: createInstance(composer, { props: { text: '50%', onTextChange } }).api,
+  });
+
+  it('is true for a change its owner is told of', () => {
+    const { api, onTextChange } = mount();
+    expect(isHeard(() => api.set(60))).toBe(true);
+    expect(onTextChange).toHaveBeenCalledTimes(1);
+  });
+
+  it('is false for one that a bindable drops, its own or a composer’s', () => {
+    const { api, onTextChange } = mount();
+    expect(isHeard(() => api.set(50))).toBe(false);
+    // Another number, and the same text.
+    expect(isHeard(() => api.set(50.2))).toBe(false);
+    expect(onTextChange).not.toHaveBeenCalled();
+  });
+
+  it('is true for one the owner cancels: it was told', () => {
+    const { api } = mount(
+      vi.fn((_text: string, details: ChangeDetails) => details.cancel()),
+    );
+    expect(isHeard(() => api.set(60))).toBe(true);
+  });
+
+  it('is the same inside a batch', () => {
+    const { api } = mount();
+    expect(isHeard(() => api.batch(() => void api.set(50.2)))).toBe(false);
+    expect(isHeard(() => api.batch(() => void api.set(60)))).toBe(true);
+    api.batch(() => {
+      expect(isHeard(() => api.set(50.2))).toBe(false);
+      expect(isHeard(() => api.set(60))).toBe(true);
+    });
+  });
+
+  it('is true when one of several changes is told, and when none is asked for', () => {
+    const { api } = mount();
+    expect(
+      isHeard(() => {
+        api.set(50.2);
+        api.set(60);
+      }),
+    ).toBe(true);
+    // An owner without a bindable, which nobody can see.
+    expect(isHeard(vi.fn())).toBe(true);
+  });
+
+  it('tells the one around it, and ends with an error', () => {
+    const { api } = mount();
+    expect(isHeard(() => void isHeard(() => api.set(50.2)))).toBe(false);
+    expect(isHeard(() => void isHeard(() => api.set(60)))).toBe(true);
+    expect(() =>
+      isHeard(() => {
+        throw new Error('no');
+      }),
+    ).toThrow('no');
+    expect(isHeard(() => api.set(50.2))).toBe(false);
   });
 });

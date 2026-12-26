@@ -573,6 +573,22 @@ From React Aria's texts. VoiceOver and NVDA say all of them, in an order of thei
 | A swatch          | "Brand", radio button, not checked, 1 of 6                                                                            |
 | `clear`           | "No color"                                                                                                            |
 
+### What was heard
+
+In the [probe](https://github.com/tenphi/uniaria/actions/runs/51975971727) of plain HTML, on 2026-12-26. Hear a text again before you change it.
+
+| Step                                      | VoiceOver                                                                                                   | NVDA                                                                                                                |
+| ----------------------------------------- | ----------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| Tab to the area, its group without a name | "Saturation 60%, Brightness 75%, dark vibrant purple Color 2d slider"                                       | "Color, 2D slider, Saturation 60 percent, Brightness 75 percent, dark vibrant purple"                               |
+| The same, the group named "Color"         | … "Color 2d slider Color group"                                                                             | "Color, grouping. Color, 2D slider, …"                                                                              |
+| Arrow Right                               | "Saturation 61%, dark vibrant purple"                                                                       | "Saturation 61 percent, dark vibrant purple"                                                                        |
+| Arrow Up then                             | "Brightness 76%, dark vibrant purple Color 2d slider"                                                       | "Color, 2D slider, Brightness 76 percent, dark vibrant purple"                                                      |
+| Tab to the hue slider                     | "264°, blue purple Hue slider"                                                                              | "Hue, slider, 264 degrees, blue purple"                                                                             |
+| Tab to a swatch                           | "Brand selected radio button, 1 of 3 Brand colors radio group"                                              | "Brand colors, grouping. Brand, radio button, checked, 1 of 3"                                                      |
+| Tab to the trigger                        | "Choose color, dark vibrant purple For buttons and links dialog pop up collapsed button Accent color group" | "Accent color, grouping, Choose color, dark vibrant purple, button, collapsed, opens dialog, For buttons and links" |
+| The same, the group described too         | … "Accent color For buttons and links group"                                                                | The same as without                                                                                                 |
+| Enter                                     | "Accent color dialog Color group"                                                                           | "Accent color, dialog. Color, grouping, Color, 2D slider, …"                                                        |
+
 ## The rest
 
 - **Read-only:** the popover opens, as DatePicker's, and shows the color. Nothing changes it. The ranges have `aria-readonly`.

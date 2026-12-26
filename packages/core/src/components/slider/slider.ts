@@ -59,6 +59,7 @@ import { createBaseStyle } from '../../dom/base-style';
 import { followRestored } from '../../dom/restored';
 import { focusedElementIn, focusFromPress } from '../../dom/focusable';
 import { onFormReset } from '../../dom/form-reset';
+import { createAsked } from '../../dom/asked';
 import { createPendingCommit } from '../../dom/pending-commit';
 import type { ChangeOptions, PartProps } from '../../runtime';
 import { bindable, defineBehavior, event, itemId, prop } from '../../runtime';
@@ -115,6 +116,13 @@ const OVERLAY = createBaseStyle({
 const THUMBS = ['thumb', 'endThumb'] as const;
 const INPUTS = ['input', 'endInput'] as const;
 
+/** A value as text, equal for equal values. */
+const keyOf = (value: unknown): string => JSON.stringify(value) ?? '';
+
+/** Whether a value given is numbers only, so it can be given back. */
+const isSliderValue = (value: unknown): value is SliderValue =>
+  (isArrayValue(value) ? (value as unknown[]) : [value]).every(Number.isFinite);
+
 /** An indexed part's key as a thumb's index; -1 for any other key. */
 const indexOfKey = (key: string): number =>
   /^(0|[1-9]\d*)$/.test(key) ? Number(key) : -1;
@@ -125,6 +133,17 @@ const enteredNode = (event: PointerEvent): Node | null =>
     ? event.relatedTarget
     : event.target) as Node | null;
 
+/** What `getValueText` gets beside the value. */
+export interface SliderTextDetails {
+  /** The value as `formatOptions` and the language write it: "$20". */
+  readonly formatted: string;
+  /** The thumb's index, from 0. */
+  readonly index: number;
+}
+
+/** Writes the text for a thumb's value. */
+export type SliderText = (value: number, details: SliderTextDetails) => string;
+
 /** A drag in progress, from the press on a thumb or the track. */
 interface Gesture {
   /** The dragged thumb; `null` while a press on stacked thumbs waits. */
@@ -132,8 +151,12 @@ interface Gesture {
   readonly stack: readonly number[];
   /** How far the press was from its thumb's value, kept as it moves. */
   readonly offset: number;
-  /** The values before the press, which Escape puts back. */
+  /** The values before the press, on their steps. */
   readonly start: readonly number[];
+  /** The value as it was given, which Escape puts back, also off its step. */
+  readonly given: SliderValue;
+  /** It as text, also where it was no number. */
+  readonly key: string;
   readonly reason: 'drag' | 'press';
   readonly pointerId: number;
   /** Removes the listeners for a release that comes before any move. */
@@ -170,6 +193,9 @@ export const slider = defineBehavior({
     minStepsBetweenThumbs: prop(0),
     orientation: prop<'horizontal' | 'vertical'>('horizontal'),
     formatOptions: prop<Intl.NumberFormatOptions>({}, { attribute: false }),
+    getValueText: prop<SliderText | undefined>(undefined, {
+      attribute: false,
+    }),
     locale: prop<string | undefined>(undefined, { type: 'string' }),
     startThumbLabel: prop<string | undefined>(undefined, { type: 'string' }),
     endThumbLabel: prop<string | undefined>(undefined, { type: 'string' }),
@@ -243,18 +269,24 @@ export const slider = defineBehavior({
           ),
       },
     });
-    const format = (value: number) => formatter().format(value);
+    const format = (value: number, index: number): string => {
+      const formatted = formatter().format(value);
+      // The end input's props are made for one thumb too.
+      const write = index < values().length ? props.getValueText() : undefined;
+      return write?.(value, { formatted, index }) ?? formatted;
+    };
     /**
      * The output's text: the value, a pair as one range ("$20 – $80"), or
-     * three and more joined by " – " (UI SDK; Resolved questions 14).
+     * three and more joined by " – " (UI SDK; Resolved questions 14), as a
+     * pair with texts of the consumer's is.
      */
     const text = () => {
       const current = values();
-      if (current.length > 2) return current.map(format).join(' – ');
       const [low = 0, high = low] = current;
-      if (current.length < 2) return format(low);
       // Intl reads equal ends as "~$20".
-      if (low === high) return `${format(low)} – ${format(high)}`;
+      if (current.length !== 2 || low === high || props.getValueText()) {
+        return current.map(format).join(' – ');
+      }
       return formatter().formatRange(low, high);
     };
 
@@ -315,11 +347,31 @@ export const slider = defineBehavior({
       });
     };
 
-    /** Asks for new values; whether they took. */
-    const setValues = (next: readonly number[], change: ChangeOptions) => {
-      if (sameValues(next, values())) return false;
-      return props.value.set(shapeOf(next, isArray()), change);
+    const asked = createAsked(ctx, () => keyOf(props.value.get()));
+    /** Asks for a value as it is; whether it took. */
+    const setValue = (next: SliderValue, change: ChangeOptions): boolean => {
+      let isTaken = false;
+      asked.ask(keyOf(next), (hasPending) => {
+        let isCanceled = false;
+        isTaken = props.value.set(next, {
+          ...change,
+          hasPending,
+          cancel() {
+            isCanceled = true;
+            change.cancel?.();
+          },
+        });
+        return !isCanceled;
+      });
+      return isTaken;
     };
+    /** Whether `next` isn't what shows and was asked for last. */
+    const isChange = (next: readonly number[]) =>
+      !sameValues(next, values()) ||
+      asked.isOther(keyOf(shapeOf(next, isArray())));
+    /** Asks for new values; whether they took. */
+    const setValues = (next: readonly number[], change: ChangeOptions) =>
+      isChange(next) && setValue(shapeOf(next, isArray()), change);
     /**
      * Reports `valueCommit`, with the change's details, when the values
      * differ from where they started.
@@ -339,8 +391,10 @@ export const slider = defineBehavior({
       change: () => ChangeOptions,
     ): boolean => {
       pending.clear();
-      if (sameValues(next, values())) return false;
+      const isBack = sameValues(next, values());
       const isTaken = setValues(next, change());
+      // Nothing to commit: what was asked for before is taken back.
+      if (isBack) return false;
       pending.after(next, isTaken, props.value.isControlled(), () =>
         ctx.emit('valueCommit', reported(), change()),
       );
@@ -511,7 +565,10 @@ export const slider = defineBehavior({
       isDragging.set(false);
       active.set(null);
       if (isCanceled) {
-        setValues(current.start, changeOf('drag', event));
+        const { given, key } = current;
+        if (key !== keyOf(props.value.get()) || asked.isOther(keyOf(given))) {
+          setValue(given, changeOf('drag', event));
+        }
         return;
       }
       commit(current.start, changeOf(current.reason, event));
@@ -538,6 +595,9 @@ export const slider = defineBehavior({
       const pressed = valueAt(event.clientX, event.clientY);
       if (pressed === null) return false;
       const current = values();
+      const given: unknown = props.value.get();
+      // Read now: the press may move an uncontrolled value.
+      const before = reported();
       const pressedThumb = thumbAt(event.target);
       let index: number | null;
       let stack: number[];
@@ -578,6 +638,8 @@ export const slider = defineBehavior({
         stack,
         offset,
         start: current,
+        given: isSliderValue(given) ? given : before,
+        key: keyOf(given),
         reason: pressedThumb === null ? 'press' : 'drag',
         pointerId: event.pointerId,
         stop() {
@@ -999,7 +1061,7 @@ export const slider = defineBehavior({
           // (Field spec, A disabled fieldset).
           disabled: flag(field.isNativelyDisabled()),
           'aria-orientation': orientation(),
-          'aria-valuetext': format(value),
+          'aria-valuetext': format(value, index),
           // A named thumb is named for itself, then the label: "Minimum
           // Price".
           'aria-label': name,
@@ -1040,6 +1102,7 @@ export const slider = defineBehavior({
           values(),
           range(),
           formatter(),
+          props.getValueText(),
           active.get(),
           focusedThumb(),
           hoveredThumb(),
