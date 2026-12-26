@@ -303,6 +303,64 @@ export const colorFieldConformance = defineConformance<
     PHASE,
   );
 
+  scenario(
+    'is required, and disabled it submits nothing',
+    async ({ mount }) => {
+      const mounted = await mount({
+        template: h('form', null, field()),
+        props: { name: 'accent', defaultValue: PURPLE, isRequired: true },
+      });
+      const submitted = () =>
+        Object.fromEntries(
+          new FormData(mounted.container.querySelector('form')!),
+        );
+      expect(inputOf(mounted).getAttribute('aria-required')).toBe('true');
+      expect(submitted()).toEqual({ accent: PURPLE });
+      await mounted.setProps({ isDisabled: true });
+      expect(submitted()).toEqual({});
+    },
+    PHASE,
+  );
+
+  scenario(
+    'reads alpha in every notation, and a chroma in percent',
+    async ({ mount, keyboard }) => {
+      const mounted = await mount({
+        template: page(),
+        props: { hasAlpha: true },
+        events: EVENTS,
+      });
+      for (const [text, color] of [
+        ['#f008', '#ff000088'],
+        ['rgb(100% 0% none / 50%)', '#ff000080'],
+        ['hsla(0.5turn, 100%, 50%, 0.5)', '#00ffff80'],
+        ['oklch(50% 25% 30)', '#944b40'],
+      ] as const) {
+        paste(mounted, text);
+        await keyboard.press('Enter');
+        expect(mounted.state().value, text).toBe(color);
+      }
+    },
+    PHASE,
+  );
+
+  scenario(
+    'an emptied text is no color only once it is taken',
+    async ({ mount, keyboard }) => {
+      const mounted = await mount({
+        template: page(),
+        props: { defaultValue: PURPLE },
+      });
+      const isEmpty = () => mounted.part().hasAttribute('data-empty');
+      paste(mounted, '');
+      expect(inputOf(mounted).value).toBe('');
+      expect(isEmpty()).toBe(false);
+      await keyboard.press('Enter');
+      expect(isEmpty()).toBe(true);
+    },
+    PHASE,
+  );
+
   group('in a form', () => {
     const form = (...more: Parameters<typeof h>[2][]) =>
       h('form', { id: 'form' }, field(), ...more);

@@ -774,6 +774,176 @@ export const colorSliderConformance = defineConformance<
       },
       LATE,
     );
+
+    scenario(
+      'a phone’s screen reader sets it, also from no color, and it is committed at once',
+      async ({ mount }) => {
+        for (const defaultValue of ['#ff0000', null]) {
+          const mounted = await mount({
+            template: page(),
+            props: { defaultValue },
+            events: EVENTS,
+          });
+          const input = inputOf(mounted);
+          input.value = '120';
+          input.dispatchEvent(new Event('input', { bubbles: true }));
+          expect(changes(mounted)).toEqual(['#00ff00']);
+          expect(commits(mounted)).toEqual(['#00ff00']);
+        }
+      },
+      PHASE,
+    );
+
+    scenario(
+      'another channel keeps the alpha, which `format` writes with up to three decimals',
+      async ({ mount, keyboard }) => {
+        const mounted = await mount({
+          template: page(),
+          props: { defaultValue: '#7a4dbf80', hasAlpha: true, channel: 'red' },
+          events: EVENTS,
+        });
+        inputOf(mounted).focus();
+        await keyboard.press('ArrowRight');
+        await mounted.setProps({ format: 'rgb' });
+        await keyboard.press('ArrowRight');
+        await mounted.setProps({ format: 'hsl' });
+        await keyboard.press('Home');
+        expect(changes(mounted)).toEqual([
+          '#7b4dbf80',
+          'rgb(124 77 191 / 0.502)',
+          'hsl(215.8 100% 37.5% / 0.502)',
+        ]);
+      },
+      PHASE,
+    );
+
+    scenario(
+      'an owner that answers late and in its own notation keeps the thumb, and gets one commit',
+      async ({ mount, keyboard }) => {
+        const mounted = await mount({
+          template: [h('button', { id: 'before' }, 'Before'), ...page()],
+          props: { value: '#0d0c0d', channel: 'saturation' },
+          events: EVENTS,
+        });
+        const { channelValue } = mounted.state();
+        inputOf(mounted).focus();
+        for (let step = 0; step < 4; step++) await keyboard.press('ArrowRight');
+        expect(changes(mounted)).toEqual(['#0d0b0d']);
+        // The answer comes once focus has left, and its text alone would say 15.
+        mounted.container.querySelector<HTMLElement>('#before')!.focus();
+        for (const value of ['rgb(13 11 13)', '#0D0B0D']) {
+          await mounted.setProps({ value });
+          expect(mounted.state().channelValue, value).toBe(channelValue + 4);
+          expect(commits(mounted), value).toHaveLength(1);
+        }
+        expect(changes(mounted)).toHaveLength(1);
+      },
+      PHASE,
+    );
+
+    scenario(
+      'an owner with another color of its own has answered, and commits nothing',
+      async ({ mount, keyboard }) => {
+        const mounted = await mount({
+          template: page(),
+          props: { value: PURPLE, channel: 'red' },
+          events: EVENTS,
+        });
+        inputOf(mounted).focus();
+        await keyboard.press('ArrowRight');
+        expect(changes(mounted)).toEqual(['#7b4dbf']);
+        await mounted.setProps({ value: '#00ff00' });
+        await mounted.setProps({ value: '#7b4dbf' });
+        expect(changes(mounted)).toHaveLength(1);
+        expect(commits(mounted)).toEqual([]);
+      },
+      PHASE,
+    );
+
+    scenario(
+      'Escape, or a window that loses focus, gives back the text, also from the color it began with',
+      async ({ mount, pointer, keyboard }) => {
+        const given = 'rgb(255 0 0)';
+        const ways = [
+          () => keyboard.press('Escape'),
+          () => window.dispatchEvent(new Event('blur')),
+        ];
+        for (const takeBack of ways) {
+          for (const at of [25, 0]) {
+            const mounted = await mount({
+              template: page(),
+              props: { defaultValue: given },
+              events: EVENTS,
+            });
+            await pointer.down(markAt(mounted.container, 50));
+            // At 0 it is red again, in another notation.
+            await pointer.move(markAt(mounted.container, at));
+            await takeBack();
+            await pointer.up();
+            expect(mounted.state()).toMatchObject({
+              value: given,
+              channelValue: 0,
+            });
+            expect(commits(mounted)).toEqual([]);
+          }
+        }
+      },
+      PHASE,
+    );
+
+    scenario(
+      'Escape gives back the color asked for last, also before its answer',
+      async ({ mount, pointer, keyboard }) => {
+        const mounted = await mount({
+          template: page(),
+          props: { value: PURPLE, channel: 'red' },
+          events: EVENTS,
+        });
+        inputOf(mounted).focus();
+        await keyboard.press('ArrowRight');
+        await pointer.down(markAt(mounted.container, 25));
+        await keyboard.press('Escape');
+        await pointer.up();
+        // The person took back the drag, and not the key before it.
+        expect(changes(mounted)).toEqual(['#7b4dbf', '#404dbf', '#7b4dbf']);
+        for (const value of changes(mounted)) {
+          await mounted.setProps({ value: value as string });
+        }
+        expect(commits(mounted)).toEqual(['#7b4dbf']);
+      },
+      PHASE,
+    );
+
+    scenario(
+      'black keeps the saturation too, and a gray has its own',
+      async ({ mount }) => {
+        const mounted = await mount({
+          template: page(),
+          props: { value: PURPLE, channel: 'saturation' },
+        });
+        await mounted.setProps({ value: '#000000' });
+        expect(mounted.state().channelValue).toBe(60);
+        await mounted.setProps({ value: '#808080' });
+        expect(mounted.state().channelValue).toBe(0);
+      },
+      PHASE,
+    );
+
+    scenario(
+      'the other channels stay exactly, not on their steps',
+      async ({ mount, keyboard }) => {
+        const mounted = await mount({
+          template: page(),
+          // 215.3 degrees, 40% and 33.3%: with 33% it would be #543232.
+          props: { defaultValue: '#334155' },
+          events: EVENTS,
+        });
+        inputOf(mounted).focus();
+        await keyboard.press('Home');
+        expect(changes(mounted)).toEqual(['#553333']);
+      },
+      PHASE,
+    );
   });
 
   group('disabled and read-only', () => {

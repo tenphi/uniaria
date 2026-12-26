@@ -196,15 +196,54 @@ export const colorSwatchGroupConformance = defineConformance<
   );
 
   scenario(
-    'of two swatches of the same color only the first is ever selected',
-    async ({ mount }) => {
-      const items = [{ key: '#ff0000' }, { key: 'rgb(255 0 0)' }];
+    'tells two alphas apart with `hasAlpha`, and selects the first of two like ones',
+    async ({ mount, pointer }) => {
+      const items = [
+        { key: '#ff000080' },
+        { key: '#ff0000' },
+        { key: 'rgb(255 0 0)' },
+        { key: '#00ff0000', isDisabled: true },
+      ];
+      const keys = items.map(({ key }) => key);
       const mounted = await mount({
-        template: [SWATCH_LAYOUT, swatchesRoot(items.map(({ key }) => key))],
-        props: { items, value: 'rgb(255 0 0)' },
+        template: [SWATCH_LAYOUT, swatchesRoot(keys)],
+        props: { items, hasAlpha: true, defaultValue: '#f00' },
+        events: EVENTS,
       });
-      expect(mounted.state().selectedKey).toBe('#ff0000');
-      expect(radio(mounted, 'rgb(255 0 0)').checked).toBe(false);
+      const on = () => keys.filter((key) => radio(mounted, key).checked);
+      expect(on()).toEqual(['#ff0000']);
+      expect(radio(mounted, '#00ff0000').disabled).toBe(true);
+      expect(radio(mounted, '#00ff0000').getAttribute('aria-label')).toBe(
+        'transparent',
+      );
+      await pointer.click(radio(mounted, '#ff000080'));
+      expect(on()).toEqual(['#ff000080']);
+      expect(commits(mounted)).toEqual(['#ff000080']);
+      await mounted.setProps({ hasAlpha: false });
+      // All three are red now, and only the first is ever selected.
+      expect(on()).toEqual(['#ff000080']);
+      const half = radio(mounted, '#ff000080');
+      expect(half.value).toBe('#ff0000');
+      expect(
+        half.parentElement!.style.getPropertyValue('--swatch-color').trim(),
+      ).toBe('rgb(255 0 0)');
+    },
+    PHASE,
+  );
+
+  scenario(
+    'a color one step away is another one, and another notation is not',
+    async ({ mount }) => {
+      const mounted = await mount({
+        template: page(),
+        props: { items: SWATCHES, value: '#7b4dbf' },
+      });
+      const chosen = () => mounted.state().selectedKey;
+      expect(chosen()).toBe(null);
+      await mounted.setProps({ value: 'oklch(52.76% 0.17204 298.52)' });
+      expect(chosen()).toBe('#7a4dbf');
+      await mounted.setProps({ value: '#7a4dc0' });
+      expect(chosen()).toBe(null);
     },
     PHASE,
   );

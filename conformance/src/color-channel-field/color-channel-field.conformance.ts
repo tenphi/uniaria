@@ -279,6 +279,68 @@ export const colorChannelFieldConformance = defineConformance<
   );
 
   scenario(
+    'disabled it submits nothing',
+    async ({ mount }) => {
+      const mounted = await mount({
+        template: h('form', null, ...page()),
+        props: { name: 'accent', defaultValue: PURPLE, isDisabled: true },
+      });
+      const form = mounted.container.querySelector('form')!;
+      expect(inputOf(mounted).disabled).toBe(true);
+      expect(Object.fromEntries(new FormData(form))).toEqual({});
+    },
+    PHASE,
+  );
+
+  scenario(
+    'the wheel and a scrub say how the color changed',
+    async ({ mount, pointer }) => {
+      const said: string[] = [];
+      const mounted = await mount({
+        template: page(),
+        props: {
+          defaultValue: PURPLE,
+          channel: 'red',
+          onValueChange: (_, { reason }) => void said.push(`change ${reason}`),
+          onValueCommit: (_, { reason }) => void said.push(`commit ${reason}`),
+        },
+      });
+      inputOf(mounted).focus();
+      await pointer.move(inputOf(mounted));
+      await pointer.wheel({ deltaY: -100 });
+      await expect.poll(() => said).toEqual(['change step', 'commit step']);
+      said.length = 0;
+      await withoutPointerLock(async () => {
+        await pointer.down(mounted.part('scrubArea'));
+        await pointer.move(mounted.container.querySelector('.far')!);
+        await pointer.up();
+      });
+      // How many steps it makes depends on the moves.
+      expect([...new Set(said)]).toEqual(['change scrub', 'commit scrub']);
+    },
+    PHASE,
+  );
+
+  scenario(
+    'a step counts from the color asked for last, and once focus left from the value',
+    async ({ mount, keyboard }) => {
+      const mounted = await mount({
+        template: page(),
+        props: { value: '#000000', channel: 'red' },
+        events: EVENTS,
+      });
+      inputOf(mounted).focus();
+      await keyboard.press('ArrowUp');
+      await keyboard.press('ArrowUp');
+      mounted.container.querySelector<HTMLElement>('#after')!.focus();
+      inputOf(mounted).focus();
+      await keyboard.press('ArrowUp');
+      expect(changes(mounted)).toEqual(['#010000', '#020000', '#010000']);
+    },
+    PHASE,
+  );
+
+  scenario(
     'Enter and a submit by code send the color that is typed, and a reset drops it',
     async ({ mount, keyboard }) => {
       const mounted = await mount({
