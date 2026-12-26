@@ -27,6 +27,7 @@ import type {
 } from '@uniaria/testing';
 import { expect } from 'vitest';
 
+import { HELD_EXIT, expectExitInState } from '../exit';
 import { dateNameOf, onPlatform, saidOnce } from '../calendar/fixtures';
 import type { DialogProps, DialogState } from '../dialog/types';
 import type { FormProps, FormState } from '../form/types';
@@ -36,6 +37,8 @@ type MountedPicker = Mounted<DatePickerProps, DatePickerState>;
 type AnyMounted = Pick<MountedPicker, 'container'>;
 
 const PHASE = { phase: 46 } as const;
+/** `isExiting` in the public state (#643). */
+const EXITING = { phase: 70 } as const;
 const TOUCH = { phase: 46, needs: ['touch'] } as const;
 
 const COMPONENT = 'date-picker';
@@ -1781,6 +1784,20 @@ export const datePickerConformance = defineConformance<
         expect(active(mounted)).toBe(mounted.part('trigger'));
       },
       NEEDS,
+    );
+  });
+
+  group('exit', () => {
+    scenario(
+      'isExiting while it closes, until its exit animation ends',
+      async ({ mount }) => {
+        const mounted = await mount({
+          template: [HELD_EXIT, due()],
+          props: WITH_DATE,
+        });
+        await expectExitInState(mounted, mounted.part('popover'));
+      },
+      EXITING,
     );
   });
 });

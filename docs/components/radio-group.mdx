@@ -238,8 +238,8 @@ buttons is the same two definitions with other CSS.
 
 - **Submission.** The group writes its `name` to every radio, so they form
   one native group and the form submits the selected `value` under it.
-  Without `name`, the group generates one from its id. A `name` in a radio's
-  markup is overwritten: put it on the group.
+  Without `name`, the group generates one from its id for the browser, and
+  submits nothing. A `name` in a radio's markup is overwritten: put it on the group.
 - **Reset.** A form reset returns an uncontrolled group to `defaultValue`,
   even one set after it rendered. Without `defaultValue`, the element goes
   back to the radio checked in its markup. A controlled group gets a

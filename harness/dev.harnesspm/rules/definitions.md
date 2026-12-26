@@ -232,7 +232,10 @@ paths:
   `connectItem(part, key)`, computed lazily per rendered item (React and Vue
   `getItemProps(part, key)`), never for every row at once. After a flush only
   the keys the definition invalidates are rewritten: `followItems()` in
-  `dom/` does it for state that is a key. Custom elements find them by
+  `dom/` does it for state that is a key, and `ctx.watchItems()` for the rest.
+  Never `ctx.invalidateItems()` in a `ctx.watch()`: a watcher misses what
+  changed while the instance was stopped, so an item hovered as `<KeepAlive>`
+  took its list away would stay so (#624). Custom elements find items by
   `data-element` and the consumer's `data-key`.
 - An item's handlers get its key as their second argument (#472). Make one
   set in `setup()` for every item (`createItemPress`, `createItemHover`,

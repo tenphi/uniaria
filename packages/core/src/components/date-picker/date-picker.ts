@@ -932,8 +932,8 @@ export const datePicker = defineBehavior({
       presetPress.handlers,
     );
     followItems(ctx, presetPress.pressedKey);
-    ctx.watch(given, () => ctx.invalidateItems(presets().keys()));
-    ctx.watch(presets, (list) => ctx.invalidateItems(list.keys()));
+    ctx.watchItems(given, () => presets().keys());
+    ctx.watchItems(presets, (list) => list.keys());
     const presetItem = (key: string): ItemPartProps => {
       const pair = presets().get(key);
       const isOff = isPresetOff(key);
@@ -1129,10 +1129,10 @@ export const datePicker = defineBehavior({
 
     // A disabled fieldset disables the native controls itself (Field spec,
     // A disabled fieldset).
-    ctx.watch(field.isNativelyDisabled, () => ctx.invalidateItems());
+    ctx.watchItems(field.isNativelyDisabled);
 
     // The calendar's items, while they are written.
-    ctx.watch(layer.api.isShown, () => ctx.invalidateItems());
+    ctx.watchItems(layer.api.isShown);
     const written = new Map<string, ItemPartProps>();
     type CalendarItem = Parameters<typeof days.connectItem>[0];
     const calendarItem = (part: CalendarItem, key: string): ItemPartProps => {

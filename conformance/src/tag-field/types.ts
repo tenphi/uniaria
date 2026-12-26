@@ -105,6 +105,7 @@ export interface TagFieldState extends VirtualizationState {
   inputValue: string;
   tags: readonly TagFieldTag[];
   isOpen: boolean;
+  isExiting: boolean;
   focusedKey: string | null;
   isEmpty: boolean;
   isFiltered: boolean;

@@ -33,6 +33,7 @@ export interface FileFieldProps {
   accept: string;
   maxFiles: number;
   maxSize: number;
+  fileScope: 'field' | 'page';
   validateFile: (
     file: File,
     context: { readonly files: readonly File[] },
@@ -64,6 +65,9 @@ export interface FileFieldState {
   value: readonly File[];
   rejections: readonly FileRejection[];
   isFull: boolean;
+  isDropTarget: boolean;
+  isDropRejecting: boolean;
+  isFileDragActive: boolean;
   isDisabled: boolean;
   isReadOnly: boolean;
   isRequired: boolean;

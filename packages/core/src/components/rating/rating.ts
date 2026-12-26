@@ -539,7 +539,7 @@ export const rating = defineBehavior({
         ] as const,
       (...state) => state,
     );
-    ctx.watch(itemState, () => ctx.invalidateItems());
+    ctx.watchItems(itemState);
 
     return {
       field: labelling,
