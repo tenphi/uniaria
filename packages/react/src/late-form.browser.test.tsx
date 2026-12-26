@@ -15,6 +15,7 @@ import { useCheckbox } from './checkbox';
 import { useCheckboxGroup } from './checkbox-group';
 import { useColorField } from './color-field';
 import { useColorPicker } from './color-picker';
+import { useColorSwatchGroup } from './color-swatch-group';
 import { useCombobox } from './combobox';
 import { useDateField } from './date-field';
 import { useFileField } from './file-field';
@@ -45,6 +46,7 @@ afterEach(() => {
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
 const ITEMS = [{ key: 'fig', textValue: 'Fig' }];
+const SWATCHES = [{ key: '#ff0000' }, { key: '#00ff00' }];
 const file = new File(['a'], 'a.txt');
 
 interface FieldProps<V> {
@@ -78,6 +80,28 @@ const KINDS = [
     },
     20,
     70,
+  ),
+  kind<string | null>(
+    'color swatch group',
+    ({ form, value, set }) => {
+      const { parts, getItemProps } = useColorSwatchGroup({
+        items: SWATCHES,
+        name: 'swatch',
+        value,
+        onValueChange: set,
+      });
+      return (
+        <div {...parts.root}>
+          {SWATCHES.map(({ key }) => (
+            <span key={key} {...getItemProps('swatch', key)}>
+              <input {...getItemProps('input', key)} form={form} />
+            </span>
+          ))}
+        </div>
+      );
+    },
+    '#ff0000',
+    '#00ff00',
   ),
   kind<string | null>(
     'color field',
