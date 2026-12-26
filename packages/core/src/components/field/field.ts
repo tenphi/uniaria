@@ -78,6 +78,13 @@ const textOf = (element: HTMLElement): string =>
   (element.textContent ?? '').replace(/\s+/g, ' ').trim();
 
 const identity = <T>(value: T) => value;
+/** Whether two values are the same, or lists of the same ones. */
+const isSameValue = (a: unknown, b: unknown): boolean =>
+  Object.is(a, b) ||
+  (Array.isArray(a) &&
+    Array.isArray(b) &&
+    a.length === b.length &&
+    a.every((each, index) => Object.is(each, b[index])));
 
 /**
  * A composer's own error (`api.showOwnError()`): its message. Each attempt
@@ -287,9 +294,11 @@ export const field = defineBehavior({
       return current === undefined ? undefined : form?.api.view(current);
     };
 
+    /** While the field reads the value it has without its form. */
+    let isAlone = false;
     const bindTo = (target: Bindable<unknown>) =>
       target.bind(() => {
-        const form = bound();
+        const form = isAlone ? undefined : bound();
         const current = form && key();
         if (!form || current === undefined) return null;
         const path = pathOf(current);
@@ -571,6 +580,46 @@ export const field = defineBehavior({
     };
     /** Whether the instance starts for the first time. */
     let isStarting = false;
+    /** The field's own value; none where the page's code holds it. */
+    const ownValue = (): unknown => {
+      isAlone = true;
+      try {
+        return valueOf().isControlled() ? undefined : valueOf().get();
+      } finally {
+        isAlone = false;
+      }
+    };
+    let ownFirst: unknown;
+    /**
+     * What a person changed in a field that ran before its form was there
+     * (#687): its own value, which isn't its default.
+     */
+    const readChanged = (): ReturnType<typeof readHeld> => {
+      const value = isStarting ? undefined : ownValue();
+      const ownDefault = valueOf().getDefault() ?? ownFirst;
+      return value === undefined || isSameValue(value, ownDefault)
+        ? undefined
+        : { value, ownDefault };
+    };
+    /**
+     * The same for the ticks from before its start that a group took as its
+     * default: they win over the form's. Asked a microtask later, when the
+     * form that was just defined has its `defaultValues`.
+     */
+    const handOverTicks = (path: Path) => {
+      const ticks = isStarting ? undefined : handed?.markupDefault?.();
+      const isTicked = controls().some((control) => {
+        const { checked, defaultChecked } = control as HTMLInputElement;
+        return checked !== defaultChecked;
+      });
+      const mine = registered;
+      if (ticks === undefined || !isTicked) return;
+      queueMicrotask(() => {
+        const form = registered === mine ? bound() : undefined;
+        if (!form || isSameValue(toForm(ticks), form.api.read(path))) return;
+        ctx.batch(() => form.api.write(path, toForm(ticks)));
+      });
+    };
     /**
      * Whether the field takes what a person did before the start, `held`, as
      * their change itself, as outside a form: it reports it, and the form gets
@@ -600,8 +649,9 @@ export const field = defineBehavior({
       const path = pathOf(current);
       // A value the control holds apart from its own default is the
       // user's: the form takes it (Form spec, Defaults).
-      const held = hasBound ? undefined : readHeld();
+      const isFirst = !hasBound;
       hasBound = true;
+      const held = isFirst ? (readHeld() ?? readChanged()) : undefined;
       // Compared as the form holds them: an adopted default can be text.
       const fallback = valueOf().getDefault();
       if (held && isAdopted(held.value)) {
@@ -616,6 +666,7 @@ export const field = defineBehavior({
         if (!willReport(held.value)) form.api.write(path, toForm(held.value));
       }
       adoptMarkupDefault();
+      if (isFirst && !held) handOverTicks(path);
     };
     /**
      * The default the markup gives, as a native form resets to it: a
@@ -667,6 +718,7 @@ export const field = defineBehavior({
     let isNew = true;
     ctx.effect(() => {
       isStarting = isNew;
+      if (isNew) ownFirst = ownValue();
       register();
       isStarting = isNew = false;
       return release;
