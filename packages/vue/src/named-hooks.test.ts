@@ -23,6 +23,7 @@ const ENTRIES = {
   radio: () => import('./radio'),
   'radio-group': () => import('./radio-group'),
   'color-area': () => import('./color-area'),
+  'color-field': () => import('./color-field'),
   'color-picker': () => import('./color-picker'),
   'color-slider': () => import('./color-slider'),
   rating: () => import('./rating'),

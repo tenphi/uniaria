@@ -28,7 +28,8 @@ const REACHED = 50;
  */
 const AHEAD: Readonly<Record<string, number>> = {
   'color-area': 71,
-  'color-picker': 72,
+  'color-field': 73,
+  'color-picker': 73,
   'color-slider': 77,
   combobox: 70,
   'command-palette': 58,

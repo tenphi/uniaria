@@ -45,6 +45,7 @@ const COMPONENTS = {
   radio: 'radio',
   'radio-group': 'radioGroup',
   'color-area': 'colorArea',
+  'color-field': 'colorField',
   'color-picker': 'colorPicker',
   'color-slider': 'colorSlider',
   rating: 'rating',
@@ -188,6 +189,7 @@ const elements = [
 const UNSTYLED = new Set([
   'form',
   'color-area',
+  'color-field',
   'color-picker',
   'color-slider',
 ]);

@@ -40,12 +40,9 @@ import { passProps } from '../pass-props';
 import { textInput } from '../text-input/text-input';
 import type { SubmitShortcut } from '../text-input/text-input';
 import { linkTooltip, tooltipLink } from '../tooltip/link';
+import { focusFromWrapper } from './wrapper';
 
 const flag = (isOn: boolean): string | undefined => (isOn ? '' : undefined);
-
-/** Elements inside the wrapper that keep their own press. */
-const CONTROLS =
-  'a[href], button, input, select, textarea, label, [contenteditable], [tabindex]';
 
 export const textField = defineBehavior({
   name: 'text-field',
@@ -173,27 +170,7 @@ export const textField = defineBehavior({
       return followForm(element, { reset: onReset });
     });
 
-    // The wrapper draws the box around the input, so a press on it outside
-    // any control focuses the input. A target no longer in the document (a
-    // button that removed itself) is left alone, as in UI SDK.
-    const focusInput = (event: MouseEvent) => {
-      const input = partElement(ctx, 'input');
-      const wrapper = partElement(ctx, 'wrapper');
-      const target = event.target as Element;
-      if (
-        !input ||
-        !wrapper ||
-        event.button !== 0 ||
-        !target.isConnected ||
-        labelling.api.isDisabled()
-      ) {
-        return;
-      }
-      const control = target.closest(CONTROLS);
-      if (control && wrapper.contains(control)) return;
-      event.preventDefault();
-      input.focus();
-    };
+    const focusInput = focusFromWrapper(ctx, labelling.api.isDisabled);
 
     // Clearing (TextField spec, Clearing): the `clear` part and Escape
     // empty a field that shows text and can change.
