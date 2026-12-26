@@ -102,6 +102,19 @@ it('commits nothing once the owner sets a value of its own', () => {
   expect(commits).toEqual([]);
 });
 
+it('commits a value taken back to that shows already, though older ones wait', () => {
+  const { commits, ask, end, set, taken } = owner();
+  ask(10);
+  ask(20);
+  end();
+  // On its way to 20, and another gesture starts from here.
+  set(10);
+  ask(30);
+  expect(taken()).toEqual([10]);
+  // An owner that answers 20, 30 and 10 at once changes nothing.
+  expect(commits).toEqual([10]);
+});
+
 it('a next request drops the commit that waits, a gesture without one does not', () => {
   const { commits, ask, end, set, taken } = owner();
   ask(10);

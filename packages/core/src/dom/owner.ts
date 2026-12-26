@@ -14,7 +14,10 @@
  *   providing later answers the waiting requests it matches, so upgrade and
  *   mount order don't matter.
  * - **Leaving.** An owner that stops providing releases its children, which
- *   ask again: another owner may answer.
+ *   ask again: another owner may answer. If none does, a child hears of it a
+ *   microtask later: an owner that is moved in the page lets go of its
+ *   children before they leave with it, and provides again at once, so they
+ *   keep it (#678).
  * - **Links** (Tooltip spec, Resolved questions 2) are asked for by key
  *   rather than definition, and only of the nearest UniAria host around the
  *   child: a button in a popover inside a tooltip isn't the tooltip's. An
@@ -220,6 +223,8 @@ export function requestOwner(
   // host.
   const isNearestHost = isLink && (wanted as LinkKey).isInherited !== true;
   let isDone = false;
+  /** Let go of, and nobody has answered since. */
+  let isLeft = false;
   let forget: (() => void) | undefined;
   let answeredBy: Element | undefined;
   /** A link's nearest host when it last asked. */
@@ -227,15 +232,24 @@ export function requestOwner(
   /** Stops waiting for the tags around the child still undefined. */
   let unwait: (() => void)[] = [];
 
+  /** Asks for another provider than the one that answered. */
+  const leave = () => {
+    forget = undefined;
+    answeredBy = undefined;
+    isLeft = true;
+    ask();
+    queueMicrotask(() => {
+      if (!isLeft || isDone) return;
+      isLeft = false;
+      onChange(undefined);
+    });
+  };
+
   const accept = (provider: Provider) => {
     waiting.delete(request);
+    isLeft = false;
     answeredBy = provider.element;
-    forget = provider.track(() => {
-      forget = undefined;
-      answeredBy = undefined;
-      onChange(undefined);
-      ask();
-    });
+    forget = provider.track(leave);
     onChange(provider.instance);
   };
 
@@ -262,14 +276,10 @@ export function requestOwner(
   /** Lets go of the provider that answered, and asks again. */
   const askAgain = () => {
     if (isDone) return;
-    if (forget) {
-      forget();
-      forget = undefined;
-      answeredBy = undefined;
-      onChange(undefined);
-    }
     waiting.delete(request);
-    ask();
+    if (!forget) return ask();
+    forget();
+    leave();
   };
 
   // A tag defined between the child and its host may make a nearer host.

@@ -33,6 +33,7 @@ declare module 'vitest/browser' {
     uniWheel(deltaX: number, deltaY: number): Promise<void>;
     uniKeyDown(key: string): Promise<void>;
     uniKeyUp(key: string): Promise<void>;
+    uniKeyPress(keys: readonly string[]): Promise<void>;
     uniTouchSupported(): Promise<boolean>;
     uniTouch(
       phase: 'touchStart' | 'touchMove' | 'touchEnd' | 'touchCancel',
@@ -44,11 +45,22 @@ declare module 'vitest/browser' {
 }
 
 const heldButtons = new Set<MouseButton>();
+/** The page a button was last pressed in, which hears its release. */
+let buttonView: Window = window;
 const heldKeys = new Set<string>();
 let isFingerDown = false;
 let hasLiftedFinger = false;
 /** Whether the mouse was moved since it was last taken to the corner. */
 let hasMovedMouse = false;
+/**
+ * Where the mouse is, as far as the page heard. A test file starts with it in
+ * the corner, where the one before left it.
+ */
+let mouse: { view: Window; x: number; y: number } | null = {
+  view: window,
+  x: 0,
+  y: 0,
+};
 let touchSupport: Promise<boolean> | undefined;
 
 /**
@@ -113,51 +125,93 @@ export function selectorFor(element: Element): string {
 }
 
 /**
- * Resolves in a task after the page's next `pointerdown`, once every
- * listener has it, and `stop` ends the wait.
+ * Sends input, and resolves as soon as the page has its last event, without
+ * waiting for the command to return: a scenario looks at what lasts a moment,
+ * or times a hold, and Node, which serves every page of the run, can take
+ * most of a second to answer. It resolves in a task after the event, once
+ * every listener has it and those that follow it, as a `click` does. The
+ * command's answer still counts where the page hears nothing: a layer stops
+ * the event at the window, or the mouse is there already.
  */
-function pressArrival(view: Window) {
+async function send(
+  view: Window,
+  type: string,
+  command: () => Promise<void>,
+  isLast: (event: Event) => boolean = () => true,
+): Promise<void> {
   let stop = () => undefined as void;
   const arrival = new Promise<void>((resolve) => {
-    const arrive = () => {
+    const arrive = (event: Event) => {
+      if (!event.isTrusted) return;
+      if ('clientX' in event) {
+        const { clientX, clientY } = event as MouseEvent;
+        mouse = { view, x: clientX, y: clientY };
+      }
+      if (!isLast(event)) return;
       stop();
       setTimeout(resolve);
     };
-    stop = () => view.removeEventListener('pointerdown', arrive, true);
-    view.addEventListener('pointerdown', arrive, true);
+    stop = () => view.removeEventListener(type, arrive, true);
+    view.addEventListener(type, arrive, true);
   });
-  return { arrival, stop };
-}
-
-/**
- * Resolves as soon as the page has the press, without waiting for the
- * command to return: a scenario that times a hold counts from here, and Node,
- * which serves every page of the run, can take over 150 ms to answer. The
- * command's answer still counts where the page hears no press: another
- * button is held already, or a layer stops the event at the window. Only the
- * left button is held on purpose, and the right one's menu may come after
- * its press.
- */
-const down: PointerInput['down'] = async (target, options) => {
-  const button = options?.button ?? 'left';
-  const view = target.ownerDocument.defaultView ?? window;
-  watchNativeDrags(view);
-  const { arrival, stop } = pressArrival(view);
-  hasMovedMouse = true;
-  const command = commands.uniPointerDown(selectorFor(target), button);
   try {
-    await (button === 'left' ? Promise.race([command, arrival]) : command);
+    await Promise.race([command(), arrival]);
   } finally {
     stop();
   }
+}
+
+const viewOf = (target: Element) => target.ownerDocument.defaultView ?? window;
+
+const down: PointerInput['down'] = async (target, options) => {
+  const button = options?.button ?? 'left';
+  const view = viewOf(target);
+  watchNativeDrags(view);
+  hasMovedMouse = true;
+  mouse = null;
+  const command = () => commands.uniPointerDown(selectorFor(target), button);
+  // The right button's menu may come after its press.
+  await (button === 'left' ? send(view, 'pointerdown', command) : command());
   heldButtons.add(button);
+  buttonView = view;
 };
 
 const up: PointerInput['up'] = async (options) => {
   const button = options?.button ?? 'left';
-  await commands.uniPointerUp(button);
+  const command = () => commands.uniPointerUp(button);
+  await (button === 'left'
+    ? send(buttonView, 'pointerup', command)
+    : command());
   heldButtons.delete(button);
 };
+
+/**
+ * Moves the mouse to a place on the target, or below it. It gets there in two
+ * steps, and the page knows the second one by its place. Where that is too
+ * near to tell the two apart, only the command's answer says that both are
+ * made. Resolved after the first, the second one came after the next input.
+ */
+async function moveTo(
+  target: Element,
+  where: 'center' | 'outside',
+): Promise<void> {
+  const view = viewOf(target);
+  const { left, top, width, height } = target.getBoundingClientRect();
+  const x = left + width / 2;
+  const y = where === 'center' ? top + height / 2 : top + height + 24;
+  const command = () => commands.uniPointerMove(selectorFor(target), where);
+  const from = mouse?.view === view ? mouse : null;
+  const isFar = from !== null && Math.hypot(from.x - x, from.y - y) > 8;
+  hasMovedMouse = true;
+  mouse = null;
+  await (isFar
+    ? send(view, 'pointermove', command, (event) => {
+        const { clientX, clientY } = event as PointerEvent;
+        return Math.abs(clientX - x) <= 1 && Math.abs(clientY - y) <= 1;
+      })
+    : command());
+  mouse = { view, x, y };
+}
 
 /** How long `pointer.wheel` waits for its event to reach the page. */
 const WHEEL_TIMEOUT = 1000;
@@ -200,14 +254,8 @@ export function wheelArrival(): Promise<void> {
 export const pointer: PointerInput = {
   down,
   up,
-  move(target) {
-    hasMovedMouse = true;
-    return commands.uniPointerMove(selectorFor(target), 'center');
-  },
-  moveOutside(target) {
-    hasMovedMouse = true;
-    return commands.uniPointerMove(selectorFor(target), 'outside');
-  },
+  move: (target) => moveTo(target, 'center'),
+  moveOutside: (target) => moveTo(target, 'outside'),
   async wheel({ deltaX = 0, deltaY = 0 }) {
     const arrival = wheelArrival();
     await commands.uniWheel(deltaX, deltaY);
@@ -217,12 +265,13 @@ export const pointer: PointerInput = {
   // and the release: on a loaded runner one can last long enough to count as
   // a hold (#443). A scenario that means to hold uses `down` and `up`.
   async click(target, options) {
-    watchNativeDrags(target.ownerDocument.defaultView ?? window);
+    const button = options?.button ?? 'left';
+    const view = viewOf(target);
+    watchNativeDrags(view);
     hasMovedMouse = true;
-    await commands.uniPointerClick(
-      selectorFor(target),
-      options?.button ?? 'left',
-    );
+    mouse = null;
+    const command = () => commands.uniPointerClick(selectorFor(target), button);
+    await (button === 'left' ? send(view, 'click', command) : command());
   },
 };
 
@@ -324,32 +373,63 @@ async function newlyFocused(): Promise<Document | null> {
 }
 
 const keyDown: KeyboardInput['down'] = async (key) => {
-  const send = () => commands.uniKeyDown(key);
+  const press = () => commands.uniKeyDown(key);
   const target = await newlyFocused();
   if (target) {
     // On a loaded machine the wait isn't always enough (#538).
-    await deliverKeyDown(target, send, () => commands.uniKeyUp(key));
+    await deliverKeyDown(target, press, () => commands.uniKeyUp(key));
     routedDocument = target;
   } else {
-    await send();
+    // Chromium inserts a key's text in a task after its `keydown`, so only
+    // the answer tells that it is there.
+    await press();
   }
   heldKeys.add(key);
 };
 
 const keyUp: KeyboardInput['up'] = async (key) => {
   await newlyFocused();
-  await commands.uniKeyUp(key);
+  await send(viewOfFocus(), 'keyup', () => commands.uniKeyUp(key));
   heldKeys.delete(key);
 };
+
+const viewOfFocus = () => focusedDocument().defaultView ?? window;
+
+/** Presses keys one after another, in one command. */
+async function pressKeys(keys: readonly string[]): Promise<void> {
+  const [first, ...others] = keys;
+  if (first === undefined) return;
+  // The first key into a frame can go astray: `keyDown` sends it again.
+  if (focusedDocument() !== routedDocument || !routedDocument.hasFocus()) {
+    await keyDown(first);
+    await keyUp(first);
+    return pressKeys(others);
+  }
+  let left = keys.length;
+  await send(
+    viewOfFocus(),
+    'keyup',
+    () => commands.uniKeyPress(keys),
+    () => --left === 0,
+  );
+}
 
 export const keyboard: KeyboardInput = {
   down: keyDown,
   up: keyUp,
-  async press(key) {
-    await keyDown(key);
-    await keyUp(key);
+  press: (key) => pressKeys([key]),
+  type: (text) =>
+    pressKeys([...text].map((each) => (each === ' ' ? 'Space' : each))),
+  tab(options) {
+    const isBackward = options?.isBackward ?? false;
+    return send(
+      viewOfFocus(),
+      'keyup',
+      () => userEvent.tab({ shift: isBackward }),
+      (event) =>
+        (event as KeyboardEvent).key === (isBackward ? 'Shift' : 'Tab'),
+    );
   },
-  tab: (options) => userEvent.tab({ shift: options?.isBackward ?? false }),
 };
 
 const touchDown: TouchInput['down'] = async (target) => {
@@ -405,6 +485,7 @@ export async function releaseInput(): Promise<void> {
   if (hasMovedMouse) {
     hasMovedMouse = false;
     await commands.uniPointerReset();
+    mouse = { view: window, x: 0, y: 0 };
   }
 }
 

@@ -177,7 +177,7 @@ describe('a form that holds an empty list', () => {
   function Steps({ defaultValues, defaultValue, setAt }: StepsProps) {
     form = useForm({ defaultValues });
     const [step, setStep] = useState(setAt === 'before' ? 2 : 1);
-    go = setStep;
+    go = (next) => flushSync(() => setStep(next));
     useLayoutEffect(() => {
       if (setAt === 'layout') form.actions.setValue('plans', []);
     }, [setAt]);

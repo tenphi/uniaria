@@ -8,13 +8,31 @@ import { h } from '@uniaria/testing';
 import type { TemplateNode } from '@uniaria/testing';
 import { expect } from 'vitest';
 
+/** How long a phase lasts that a scenario ends itself, in ms. */
+export const HOLD = 60_000;
+
+/** A stylesheet that animates what `selector` finds, for `HOLD`. */
+export function heldExit(selector: string): TemplateNode {
+  return h(
+    'style',
+    null,
+    `@keyframes uni-conformance-held { to { opacity: 0.5 } }
+     ${selector} { animation: uni-conformance-held ${HOLD}ms linear }`,
+  );
+}
+
 /** A stylesheet that animates the popup while it exits. */
-export const HELD_EXIT: TemplateNode = h(
-  'style',
-  null,
-  `@keyframes uni-conformance-held { to { opacity: 0.5 } }
-   :popover-open[data-exiting] { animation: uni-conformance-held 60s linear }`,
-);
+export const HELD_EXIT = heldExit(':popover-open[data-exiting]');
+
+/**
+ * Ends the animations and transitions an element plays, once they run. A reply
+ * to a real click or key can come a second late, so a phase that a scenario
+ * looks at after one is longer than any reply (`HOLD`), and ends here.
+ */
+export async function endAnimations(element: Element): Promise<void> {
+  await expect.poll(() => element.getAnimations().length).toBeGreaterThan(0);
+  for (const animation of element.getAnimations()) animation.finish();
+}
 
 interface Closing {
   state(): { readonly isOpen: boolean; readonly isExiting: boolean };
@@ -41,7 +59,7 @@ export async function expectExitInState(
   await mounted.call('close');
   await expect.poll(() => popup.getAnimations().length).toBeGreaterThan(0);
   expect(now()).toEqual({ isOpen: false, isExiting: true, isShown: true });
-  for (const animation of popup.getAnimations()) animation.finish();
+  await endAnimations(popup);
   await expect
     .poll(now)
     .toEqual({ isOpen: false, isExiting: false, isShown: false });

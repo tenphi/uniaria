@@ -93,7 +93,8 @@ export function createAsked<T>(
     const isOpen = waiting.length > 0;
     const last = isOpen ? waiting[waiting.length - 1]! : read();
     if (isSame(last, settled)) return;
-    if (isOpen) late = report;
+    // It may show already, where an owner answers several at once.
+    if (isOpen && !isSame(last, read())) late = report;
     else commit(report);
   };
 

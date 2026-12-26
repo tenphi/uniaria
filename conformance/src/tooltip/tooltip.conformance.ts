@@ -44,6 +44,7 @@ import type {
 } from '@uniaria/testing';
 import { expect } from 'vitest';
 
+import { HELD_EXIT, endAnimations } from '../exit';
 import type { TooltipProps, TooltipState } from './types';
 
 type MountedTooltip = Mounted<TooltipProps, TooltipState>;
@@ -75,9 +76,6 @@ const CLOSE_DELAY = 500;
 
 /** The phase of the scenario that checks the default delay (#259). */
 const DEFAULT_DELAY_PHASE = { phase: 14 } as const;
-
-/** An exit animation long enough to see the closing phase. */
-const EXIT = 400;
 
 /** The page's tooltips (spec, Warm-up). */
 const TOOLTIPS = Symbol.for('@uniaria/tooltips/v1');
@@ -182,14 +180,6 @@ function second(head: readonly TemplateNode[] = []): TemplateNode[] {
     head,
   });
 }
-
-/** A stylesheet that animates the tooltip while it exits. */
-const exitAnimation = h(
-  'style',
-  null,
-  `@keyframes uni-conformance-fade { to { opacity: 0 } }
-   .sc-tip[data-exiting] { animation: uni-conformance-fade ${EXIT}ms linear forwards }`,
-);
 
 function byId(mounted: MountedTooltip, id: string): HTMLElement {
   return mounted.container.querySelector<HTMLElement>(`#${id}`)!;
@@ -1080,11 +1070,11 @@ export const tooltipConformance = defineConformance<TooltipProps, TooltipState>(
         async (context) => {
           const { pointer } = context;
           const first = await context.mount({
-            template: tip({ head: [exitAnimation] }),
+            template: tip({ head: [HELD_EXIT] }),
             events: EVENTS,
           });
           const next = await context.mount({
-            template: second([exitAnimation]),
+            template: second([HELD_EXIT]),
             events: EVENTS,
           });
           const exiting = watchAttribute(first, 'data-exiting');
@@ -1236,7 +1226,7 @@ export const tooltipConformance = defineConformance<TooltipProps, TooltipState>(
         async (context) => {
           const { pointer } = context;
           const mounted = await context.mount({
-            template: tip({ head: [exitAnimation] }),
+            template: tip({ head: [HELD_EXIT] }),
             props: { closeDelay: 0 },
             events: EVENTS,
           });
@@ -1261,6 +1251,7 @@ export const tooltipConformance = defineConformance<TooltipProps, TooltipState>(
           expect(isInTopLayer(tooltip)).toBe(true);
 
           await rest(context, mounted);
+          await endAnimations(tooltip);
           await closed(tooltip);
           expect(openChanges(mounted)).toEqual([true, false, true, false]);
         },

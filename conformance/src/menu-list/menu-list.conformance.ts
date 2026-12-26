@@ -42,7 +42,6 @@ import {
   pause,
   referencedText,
   tabIndexes,
-  typeText,
   watchKeys,
   watchLinkClicks,
 } from '../menu/fixtures';
@@ -590,7 +589,7 @@ export const menuListConformance = defineConformance<
         await keyboard.press('m');
         expect(focused(mounted)).toBe('move');
         await pause(1100);
-        await typeText(keyboard, 'ar');
+        await keyboard.type('ar');
         expect(focused(mounted)).toBe('archive');
         expect(mounted.eventNames()).toEqual([]);
       },
@@ -610,9 +609,9 @@ export const menuListConformance = defineConformance<
           events: EVENTS,
         });
         focusItem(mounted, 'new');
-        await typeText(keyboard, 'new f');
+        await keyboard.type('new f');
         expect(focused(mounted)).toBe('new');
-        await typeText(keyboard, 'o');
+        await keyboard.type('o');
         expect(focused(mounted)).toBe('newer');
         expect(actions(mounted)).toEqual([]);
       },

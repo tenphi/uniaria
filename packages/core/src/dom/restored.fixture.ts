@@ -73,11 +73,52 @@ function within<T>(what: string, promise: Promise<T>): Promise<T> {
  * for a slow image: there the values come back between the two. In the other
  * engines they are there before the first script, or never, and in Firefox a
  * wait never ends with such a frame (seen on CI, #585).
+ *
+ * On the first trip of a test file, WebKit often puts nothing back, in no input
+ * and not later either; the next ones work (seen on CI, #698). An input of the
+ * fixture's own tells, and then the whole trip is made again in a new frame,
+ * `leave` included.
  */
 export async function goBackTo(
   html: string,
   leave: (page: Document) => void | Promise<void>,
-): Promise<{ page: Document; finishLoading: () => Promise<void> }> {
+): Promise<Trip> {
+  for (let trips = 0; trips < TRIPS; trips++) {
+    const trip = await travel(html, leave);
+    if (await isRestored(trip.page)) return trip;
+    await trip.finishLoading();
+    trip.frame.remove();
+  }
+  throw new Error(
+    `The browser put no value back in ${TRIPS} trips back to the page.`,
+  );
+}
+
+const TRIPS = 5;
+const PROOF = 'put back';
+const proofIn = (page: Document) =>
+  page.querySelector<HTMLInputElement>('#proof')!;
+
+/** Whether the browser has put the fixture's own value back. */
+async function isRestored(page: Document): Promise<boolean> {
+  for (let waits = 0; waits < 20; waits++) {
+    if (proofIn(page).value === PROOF) return true;
+    await wait(10);
+  }
+  return false;
+}
+
+interface Trip {
+  readonly page: Document;
+  readonly frame: HTMLIFrameElement;
+  finishLoading(): Promise<void>;
+}
+
+/** One visit, a page after it, and the way back. */
+async function travel(
+  html: string,
+  leave: (page: Document) => void | Promise<void>,
+): Promise<Trip> {
   const canHold = server.browser === 'chromium';
   const holder = window as { holdLoad?: (page: Document) => void };
   let release: () => void = () => undefined;
@@ -131,11 +172,13 @@ export async function goBackTo(
   };
   const first = await visit('the first visit', () => {
     frame.src = address(
-      `<!doctype html><body><script>parent.holdLoad(document)</script>${html}`,
+      `<!doctype html><body><script>parent.holdLoad(document)</script>${html}` +
+        '<input id="proof" name="proof" />',
     );
     document.body.append(frame);
   });
   await first.finishLoading();
+  proofIn(first.page).value = PROOF;
   await leave(first.page);
   const next = loaded('the next page');
   frame.contentWindow!.location.href = address('<!doctype html><p>Next</p>');
@@ -145,6 +188,7 @@ export async function goBackTo(
     frame.contentWindow!.history.back(),
   );
   return {
+    frame,
     page: back.page,
     async finishLoading() {
       await back.finishLoading();

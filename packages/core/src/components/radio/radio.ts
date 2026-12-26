@@ -17,6 +17,7 @@ import {
   warn,
 } from '../../dom';
 import type { DomPartProps } from '../../dom';
+import { followForm } from '../../dom/control-form';
 import { followRestored, seeRestored } from '../../dom/restored';
 import type { PartProps } from '../../runtime';
 import { defineBehavior, event, prop } from '../../runtime';
@@ -262,8 +263,6 @@ export const radio = defineBehavior({
     // of the same name stay.
     partEffect(ctx, 'input', (element) => {
       const input = element as HTMLInputElement;
-      const form = input.form;
-      if (!form) return;
       const onFormData = (formDataEvent: FormDataEvent) => {
         if (!isInert() || !input.checked || !input.name) return;
         const { formData } = formDataEvent;
@@ -275,8 +274,7 @@ export const radio = defineBehavior({
           if (at !== index) formData.append(input.name, value);
         });
       };
-      form.addEventListener('formdata', onFormData);
-      return () => form.removeEventListener('formdata', onFormData);
+      return followForm(input, { formdata: onFormData });
     });
 
     return {

@@ -350,7 +350,7 @@ it.each(['select', 'input'] as const)(
     }
     document.body.append(page);
     root = createRoot(page);
-    root.render(<App />);
+    flushSync(() => root!.render(<App />));
     await settle();
     expect(form.instance.getState().values).toEqual({ field: 'a' });
     expect(validate).not.toHaveBeenCalled();

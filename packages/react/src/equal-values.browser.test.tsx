@@ -126,7 +126,8 @@ it('a place in whole percents is reported once', async () => {
       value,
       onValueChange(next: string) {
         asked.push(next);
-        setValue(next);
+        // Before the next move, on a busy machine too.
+        flushSync(() => setValue(next));
       },
     });
     return (

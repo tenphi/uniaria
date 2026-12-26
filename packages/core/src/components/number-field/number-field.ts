@@ -29,7 +29,7 @@
 
 import { changeOf, partEffect, partElement } from '../../dom';
 import type { DomPartProps } from '../../dom';
-import { onFormReset } from '../../dom/form-reset';
+import { followForm } from '../../dom/control-form';
 import type { ChangeDetails, PartProps } from '../../runtime';
 import { bindable, defineBehavior, event, prop } from '../../runtime';
 import { formFieldProps, heldReader, readFormProps } from '../field/binding';
@@ -255,8 +255,6 @@ export const numberField = defineBehavior({
     let initial: number | null | undefined;
     partEffect(ctx, 'input', (element) => {
       if (initial === undefined) initial = input.api.committed();
-      const form = (element as HTMLInputElement).form;
-      if (!form) return;
       const onReset = (event: Event) => {
         props.value.reset({
           change: changeOf('reset', event),
@@ -265,7 +263,7 @@ export const numberField = defineBehavior({
           beforeReport: writeHidden,
         });
       };
-      return onFormReset(form, onReset);
+      return followForm(element, { reset: onReset });
     });
 
     return {

@@ -45,6 +45,7 @@ import {
 import type { Mounted, TemplateNode } from '@uniaria/testing';
 import { expect } from 'vitest';
 
+import { HELD_EXIT, endAnimations } from '../exit';
 import type {
   PopoverDismissEvent,
   PopoverPositionArea,
@@ -70,9 +71,6 @@ const BLOCKING_TOUCH = { phase: 13, needs: ['touch'] } as const;
 const PARTS = ['trigger', 'root', 'arrow', 'title', 'description', 'close'];
 
 const EVENTS = ['openChange', 'dismiss'];
-
-/** An exit animation long enough to see the closing phase. */
-const EXIT = 400;
 
 /** UniAria's development switch for its fallbacks (spec, Resolved questions 2). */
 const FALLBACKS = Symbol.for('@uniaria/fallbacks/v1');
@@ -175,16 +173,6 @@ function size({
 
 /** A second field, for Tab inside the popover. */
 const HEIGHT = h('input', { id: 'height', 'aria-label': 'Height' });
-
-/** A stylesheet that animates `selector` while the popover exits. */
-function exitAnimation(selector: string): TemplateNode {
-  return h(
-    'style',
-    null,
-    `@keyframes uni-conformance-fade { to { opacity: 0 } }
-     ${selector} { animation: uni-conformance-fade ${EXIT}ms linear forwards }`,
-  );
-}
 
 function byId(mounted: MountedPopover, id: string): HTMLElement {
   return mounted.container.querySelector<HTMLElement>(`#${id}`)!;
@@ -1332,9 +1320,7 @@ export const popoverConformance = defineConformance<PopoverProps, PopoverState>(
         'stays shown and exiting until its exit animation ends, then hides and restores focus',
         async ({ mount, pointer, keyboard }) => {
           const mounted = await mount({
-            template: size({
-              head: [exitAnimation('.sc-pop[data-exiting]')],
-            }),
+            template: size({ head: [HELD_EXIT] }),
           });
           const popover = root(mounted);
           const trigger = mounted.part('trigger');
@@ -1347,12 +1333,13 @@ export const popoverConformance = defineConformance<PopoverProps, PopoverState>(
             isOpen: false,
             isExiting: true,
           });
-          await pause(EXIT / 2);
+          await pause(200);
           expect(isInTopLayer(popover)).toBe(true);
           expect(isHiddenFromAssistiveTechnology(byId(mounted, 'page'))).toBe(
             false,
           );
 
+          await endAnimations(popover);
           await closed(popover);
           expectOnEveryPart(mounted, 'data-exiting', false);
           expect(mounted.state().isExiting).toBe(false);
@@ -1365,9 +1352,7 @@ export const popoverConformance = defineConformance<PopoverProps, PopoverState>(
         'a press on the trigger while it exits opens it again',
         async ({ mount, pointer, keyboard }) => {
           const mounted = await mount({
-            template: size({
-              head: [exitAnimation('.sc-pop[data-exiting]')],
-            }),
+            template: size({ head: [HELD_EXIT] }),
             events: EVENTS,
           });
           const popover = root(mounted);
@@ -1379,7 +1364,9 @@ export const popoverConformance = defineConformance<PopoverProps, PopoverState>(
           expect(openChanges(mounted)).toEqual([true, false, true]);
           expectOnEveryPart(mounted, 'data-exiting', false);
           expectOnEveryPart(mounted, 'data-open', true);
-          await pause(EXIT + 100);
+          // The exit it cut short is over, and hides nothing.
+          await expect.poll(() => popover.getAnimations().length).toBe(0);
+          await pause(100);
           expect(isInTopLayer(popover)).toBe(true);
         },
         PHASE,

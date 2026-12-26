@@ -42,12 +42,13 @@ import type { DomItemPartProps, DomPartProps, PressEvent } from '../../dom';
 import { holdsFocus } from '../../dom/focusable';
 import { createFileDrop, followPastes } from '../../dom/file-drop';
 import type { FileDropScope } from '../../dom/file-drop';
-import { onFormReset } from '../../dom/form-reset';
+import { followForm } from '../../dom/control-form';
 import { modalityTrackerFor } from '../../dom/modality';
 import { createBaseStyle } from '../../dom/base-style';
 import { createOwnAttributes } from '../../dom/own-attributes';
 import { createPendingCommit } from '../../dom/pending-commit';
 import { followRestored } from '../../dom/restored';
+import { reportList } from '../../dom/told';
 import { canonicalLocale } from '../../collections';
 import type { ChangeOptions, ItemPartProps, PartProps } from '../../runtime';
 import { bindable, defineBehavior, event, prop } from '../../runtime';
@@ -357,8 +358,7 @@ export const fileField = defineBehavior({
       if (isNow) forgive();
     });
 
-    ctx.watch(files, (now, before) => {
-      if (isSameList(now, before)) return;
+    reportList(ctx, files, isSameList, (now, before) => {
       if (now.length < before.length) forgive();
       ctx.emit(
         'filesChange',
@@ -532,10 +532,8 @@ export const fileField = defineBehavior({
     let initial: readonly File[] | undefined;
     partEffect(ctx, 'input', (element) => {
       initial ??= files();
-      const { form } = element as HTMLInputElement;
-      if (!form) return;
       let timer: ReturnType<typeof setTimeout> | undefined;
-      const stop = onFormReset(form, (resetEvent) => {
+      const onReset = (resetEvent: Event) => {
         ctx.batch(() => {
           forgive();
           props.value.reset({
@@ -546,7 +544,8 @@ export const fileField = defineBehavior({
         });
         clearTimeout(timer);
         timer = setTimeout(() => writeInput());
-      });
+      };
+      const stop = followForm(element, { reset: onReset });
       return () => {
         stop();
         clearTimeout(timer);
