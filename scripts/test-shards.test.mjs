@@ -43,13 +43,13 @@ describe('plan', () => {
     const times = timesFor(files, (file) => (file.length * 7) % 40);
     const shards = plan(files, times);
     for (const browser of BROWSERS) {
-      const planned = of(shards, browser).flatMap((shard) => shard.files);
+      const planned = of(shards, browser).flatMap((shard) => shard.runs.flat());
       expect(planned.sort()).toEqual([...files].sort());
     }
   });
 
   it('keeps each shard within the target as the project grows, with more shards', () => {
-    const counts = [100, 200, 400].map((count) => {
+    const counts = [200, 400, 800].map((count) => {
       const { files, times } = project(count, 5);
       const shards = of(plan(files, times), 'firefox');
       for (const shard of shards) {
@@ -58,7 +58,7 @@ describe('plan', () => {
       return shards.length;
     });
     // Twice the tests, twice the jobs.
-    expect(counts).toEqual([3, 6, 11]);
+    expect(counts).toEqual([2, 4, 8]);
   });
 
   it('splits by time, not by the number of files', () => {
@@ -67,24 +67,42 @@ describe('plan', () => {
       ...Array.from({ length: 50 }, (_, index) => unit(index)),
     ];
     const times = timesFor(files, (file) => (file === files[0] ? 170 : 3));
-    const [first, second] = of(plan(files, times), 'firefox');
-    expect(first.files).toEqual([suite('slow')]);
-    expect(second.files).toHaveLength(50);
+    const [[slow, ...others]] = of(plan(files, times), 'firefox').map(
+      (shard) => shard.runs,
+    );
+    expect(slow).toEqual([suite('slow')]);
+    expect(others.map((run) => run.length)).toEqual([25, 25]);
   });
 
   it('runs the longest files of a shard first', () => {
     const files = [unit('a'), unit('b'), unit('c')];
     const times = timesFor(files, (file) => files.indexOf(file) + 1);
-    expect(of(plan(files, times), 'chromium')[0].files).toEqual(
+    expect(of(plan(files, times), 'chromium')[0].runs).toEqual([
       [...files].reverse(),
-    );
+    ]);
   });
 
-  it('counts files side by side where the browser runs them so', () => {
+  it('counts files side by side in one browser, or in several where a browser runs one at a time', () => {
     const { files, times } = project(200, 5);
     const shards = plan(files, times);
-    expect(of(shards, 'chromium')).toHaveLength(1);
-    expect(of(shards, 'firefox')).toHaveLength(6);
+    expect(of(shards, 'chromium').map((shard) => shard.runs.length)).toEqual([
+      1,
+    ]);
+    // 1,060 s of files, in two jobs with three browsers each.
+    expect(of(shards, 'firefox').map((shard) => shard.runs.length)).toEqual([
+      3, 3,
+    ]);
+    for (const shard of of(shards, 'firefox')) {
+      expect(shard.seconds).toBeLessThanOrEqual(TARGET_SECONDS * 1.1);
+    }
+  });
+
+  it('starts no browser without files', () => {
+    const files = [unit('a'), unit('b')];
+    expect(of(plan(files), 'firefox')[0].runs).toEqual([
+      [unit('a')],
+      [unit('b')],
+    ]);
   });
 
   it('guesses a new file, longer for a conformance suite', () => {
@@ -96,9 +114,8 @@ describe('plan', () => {
     const files = [suite('huge'), unit('a')];
     const times = timesFor(files, (file) => (file === files[0] ? 900 : 1));
     const shards = of(plan(files, times), 'firefox');
-    expect(shards.map((shard) => shard.files)).toEqual([
-      [suite('huge')],
-      [unit('a')],
+    expect(shards.map((shard) => shard.runs)).toEqual([
+      [[suite('huge')], [unit('a')]],
     ]);
   });
 });
@@ -140,7 +157,7 @@ describe('review', () => {
   });
 
   it('fails when the tests need more jobs than the cap', () => {
-    const { errors, next } = run(project(600, 5));
+    const { errors, next } = run(project(1200, 5));
     expect(next.length).toBeGreaterThan(MAX_JOBS);
     expect(errors).toEqual([expect.stringContaining(`cap is ${MAX_JOBS}`)]);
   });
