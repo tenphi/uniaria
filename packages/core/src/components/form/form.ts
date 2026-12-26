@@ -421,6 +421,11 @@ export const form = defineBehavior({
     // derived again.
     const recordsVersion = ctx.state(0);
     const bump = () => recordsVersion.set(recordsVersion.get() + 1);
+    // The same for a field that joins or leaves, told once for all of a render:
+    // each one would make every field ask again (#696).
+    const joins = ctx.state(0, { shouldTellLater: true });
+    /** Moves on with every change to a record, told or not. */
+    const version = () => recordsVersion.get() + joins.get();
     // Bumped on reset, so every field writes its control again: the native
     // reset put back the attributes a framework rendered once.
     const epoch = ctx.state(0);
@@ -483,31 +488,34 @@ export const form = defineBehavior({
 
     // Public state per name, each object kept while its content is the same.
     const stateCache = new Map<string, FieldState>();
+    const stateOf = (record: FieldRecord): FieldState => {
+      const value = readPath(values.get(), record.path);
+      const defaultValue = readPath(defaults.get(), record.path);
+      const next: FieldState = {
+        value,
+        defaultValue,
+        errors: record.errors,
+        status: record.status,
+        isTouched: record.isTouched,
+        isDirty: !isEqualFor(record)(value, defaultValue),
+        isActive: isActive(record),
+      };
+      const previous = stateCache.get(record.key);
+      const isSame =
+        previous !== undefined &&
+        (Object.keys(next) as (keyof FieldState)[]).every((name) =>
+          Object.is(previous[name], next[name]),
+        );
+      const state = isSame ? previous : next;
+      stateCache.set(record.key, state);
+      return state;
+    };
     const fields = ctx.memo(
-      () => [values.get(), defaults.get(), recordsVersion.get()] as const,
-      (current, defaultValues, _version) => {
+      () => [values.get(), defaults.get(), version()] as const,
+      (..._changed) => {
         const result: Record<string, FieldState> = {};
         for (const record of records.values()) {
-          const value = readPath(current, record.path);
-          const defaultValue = readPath(defaultValues, record.path);
-          const next: FieldState = {
-            value,
-            defaultValue,
-            errors: record.errors,
-            status: record.status,
-            isTouched: record.isTouched,
-            isDirty: !isEqualFor(record)(value, defaultValue),
-            isActive: isActive(record),
-          };
-          const previous = stateCache.get(record.key);
-          const isSame =
-            previous !== undefined &&
-            (Object.keys(next) as (keyof FieldState)[]).every((name) =>
-              Object.is(previous[name], next[name]),
-            );
-          const state = isSame ? previous : next;
-          stateCache.set(record.key, state);
-          result[record.key] = state;
+          result[record.key] = stateOf(record);
         }
         for (const key of stateCache.keys()) {
           if (!records.has(key)) stateCache.delete(key);
@@ -517,7 +525,7 @@ export const form = defineBehavior({
     );
 
     const activeValues = ctx.memo(
-      () => [values.get(), recordsVersion.get()] as const,
+      () => [values.get(), version()] as const,
       (current, _version) => {
         let result = EMPTY;
         for (const record of records.values()) {
@@ -550,10 +558,12 @@ export const form = defineBehavior({
 
     const views = new Map<string, FieldView>();
     const view = (key: string): FieldView => {
-      const state = fields()[key];
+      // Its own alone: every field asks as it starts (#700).
+      const record = records.get(key);
+      const state = record && stateOf(record);
       const value = readPath(values.get(), pathOf(key));
       const current = settings();
-      const cause = records.get(key)?.cause;
+      const cause = record?.cause;
       const at = epoch.get();
       const cached = views.get(key);
       if (
@@ -988,7 +998,7 @@ export const form = defineBehavior({
             );
           }
         }
-        bump();
+        joins.set(joins.get() + 1);
       });
       let isReleased = false;
       return () => {
@@ -1016,7 +1026,7 @@ export const form = defineBehavior({
               });
             }
           }
-          bump();
+          joins.set(joins.get() + 1);
         });
       };
     };
