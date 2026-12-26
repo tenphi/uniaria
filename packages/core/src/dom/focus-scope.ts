@@ -423,6 +423,10 @@ function activate(element: HTMLElement, options: FocusScopeOptions) {
       const current = focusedNow();
       // Something else took focus on purpose meanwhile.
       if (current !== document.body && !containsDeep(element, current)) return;
+      // It started again, as a custom element moved in the page does.
+      for (const { element: other } of registry.scopes) {
+        if (other === element) return;
+      }
       for (const step of path) {
         if (step.nodeToRestore?.isConnected) {
           restoreFocus(step.nodeToRestore, { preventScroll: true });

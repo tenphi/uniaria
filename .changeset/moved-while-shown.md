@@ -2,4 +2,8 @@
 '@uniaria/core': patch
 ---
 
-Popover, Dialog, Menu, Select and Drawer: one that is moved in the page while it is open, as when code sorts rows, is shown again with focus inside, where the browser had hidden it. One that leaves the page while it closes stays closed as it comes back.
+Popover, Dialog, Menu, Select, Drawer and Tooltip: one that is moved in the page while it is open, as when code sorts rows, is shown again, where the browser had hidden it.
+
+- Focus goes back to the element inside that had it, and is taken from nowhere else.
+- A dialog or popover opened later stays over it. The moved one is shown once that has closed.
+- One that leaves the page while it closes stays closed as it comes back. A dialog keeps its `returnValue`, and fires no `close` event for a move.

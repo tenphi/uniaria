@@ -255,7 +255,13 @@ and that wins over an explicit `aria-expanded` (probed in Chromium).
   reads its name first. With `shouldFocusOnOpen` off, focus stays where it
   is. `showPopover()` focuses an `autofocus` element on its
   own (probed); UniAria moves focus either way. A marked element rendered only
-  as the popover opens takes focus too, by Dialog's rule (#645).
+  as the popover opens takes focus too, by Dialog's rule (#645). Page code
+  that calls `open()` and then focuses the trigger in the same task loses that
+  focus again (#621): `shouldFocusOnOpen={false}` is the way.
+- **Moved in the page while open** (#622), as when rows are sorted: it is shown
+  again. A move takes focus from nowhere, and gives it back only to what had it
+  inside. What was opened later stays over it: the moved one waits, and is
+  shown once that has closed, before focus comes back to it.
 - **While open, modal.** Tab wraps inside. A press outside moves no focus,
   since it reaches nothing (Resolved questions 13). One that
   `shouldBlockOutsidePress` lets through and that will close the popover lets

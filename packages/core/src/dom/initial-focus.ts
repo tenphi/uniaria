@@ -9,9 +9,14 @@
  * unless the person or the page did something first: a key, a press, or focus
  * that moved on. React and Vue render in a microtask, before anything is
  * drawn. What loads later takes nothing.
+ *
+ * A Menu or a Select has no `tabindex` on its root, so the binder's write takes
+ * the focus off again. Until its list is there, the page has it.
  */
 
-import { focusedElementIn, isFocusable } from './focusable';
+import { afterFrame } from './after-frame';
+import { isFocusable } from './focusable';
+import { deepActiveElement } from './shadow';
 
 function markedIn(root: Element): HTMLElement | undefined {
   return [
@@ -19,32 +24,41 @@ function markedIn(root: Element): HTMLElement | undefined {
   ].find(isFocusable);
 }
 
-/** Gives focus its first place in `root`, which was just shown. */
-export function focusInitial(root: HTMLElement): void {
+/**
+ * Gives focus its first place in `root`, which was just shown. Returns a
+ * function that stops waiting for a marked element, for one that closes.
+ */
+export function focusInitial(root: HTMLElement): () => void {
   const marked = markedIn(root);
-  if (marked) return marked.focus();
+  if (marked) {
+    marked.focus();
+    return () => undefined;
+  }
   if (!root.hasAttribute('tabindex')) root.tabIndex = -1;
   root.focus();
 
-  const view = root.ownerDocument.defaultView;
-  if (!view) return;
+  const doc = root.ownerDocument;
+  const view = doc.defaultView;
+  if (!view) return () => undefined;
   const stop = () => {
     observer.disconnect();
-    view.cancelAnimationFrame(frame);
     view.removeEventListener('keydown', stop, true);
     view.removeEventListener('pointerdown', stop, true);
   };
   const observer = new view.MutationObserver(() => {
-    const isHere = focusedElementIn(root) === root;
+    const active = deepActiveElement(doc);
+    const isHere =
+      active === root ||
+      ((!active || active === doc.body) && !root.hasAttribute('tabindex'));
     const late = isHere && markedIn(root);
     if (isHere && !late) return;
     stop();
     if (late) late.focus();
   });
   observer.observe(root, { childList: true, subtree: true });
-  let frame = view.requestAnimationFrame(() => {
-    frame = view.requestAnimationFrame(stop);
-  });
+  // A tab in the background gets no frames, and must not wait for ever.
+  afterFrame(view, () => afterFrame(view, stop));
   view.addEventListener('keydown', stop, true);
   view.addEventListener('pointerdown', stop, true);
+  return stop;
 }

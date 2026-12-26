@@ -11,7 +11,7 @@
  * `triggerDescription`, `triggerFrame` and `triggerExtras` (items spec).
  */
 
-import { settleFocus } from '../../dom/focusable';
+import { isFocusable, settleFocus } from '../../dom/focusable';
 import { focusInitial } from '../../dom/initial-focus';
 import {
   changeOf,
@@ -29,7 +29,7 @@ import {
 import type { DomPartProps, PressEvent } from '../../dom';
 import { isKeyIn, settleEscape } from '../../dom/layers';
 import { dialogsAround } from '../../dom/modal-dialogs';
-import { watchMoved } from '../../dom/moved';
+import { keepShown, showWaiting } from '../../dom/moved';
 import { focusOrigin, noteReturn, returnFocus } from '../../dom/return-focus';
 import { containsDeep, deepActiveElement } from '../../dom/shadow';
 import type { ChangeOptions, PartProps } from '../../runtime';
@@ -316,11 +316,22 @@ export const dialog = defineBehavior({
     let isStopping = false;
     /** Shows it as a modal dialog, while it is open or exiting. */
     let show: (() => void) | null = null;
+    let stopFocus: (() => void) | undefined;
+    const takeFocus = (element: HTMLElement) => {
+      stopFocus?.();
+      stopFocus = focusInitial(element);
+    };
+    /**
+     * What had focus inside as it stopped while open, as a custom element does
+     * when its host is moved, and starts again.
+     */
+    let focusedAtStop: HTMLElement | null = null;
     // Opened again before its exit ended, and out of the top layer: it left
     // the page meanwhile (#622).
     ctx.watch(
       () => isOpen.get(),
       (isOpening) => {
+        if (!isOpening) stopFocus?.();
         if (!isOpening || !show) return;
         ctx.afterFlush(() => {
           const root = partElement(ctx, 'root');
@@ -342,25 +353,39 @@ export const dialog = defineBehavior({
         // A dialog opened from inside another returns focus there at last.
         const below = before && dialogsAround(before)[0];
         let isClosedByBrowser = false;
-        const showModal = () => {
+        const raise = () => {
           isClosedByBrowser = false;
-          // An `open` attribute in the markup opened it non-modally.
-          if (element.open && !element.matches(':modal')) element.close();
+          // An `open` attribute in the markup opened it non-modally, or a move
+          // left it so. `close()` would fire a `close` event, and it doesn't.
+          if (element.open && !element.matches(':modal')) {
+            element.removeAttribute('open');
+          }
+          if (!element.open) element.showModal();
+        };
+        const showModal = (focused?: HTMLElement | null) => {
           settleFocus(document, () => {
-            if (!element.open) element.showModal();
-            focusInitial(element);
+            raise();
+            if (focused && focused !== element && isFocusable(focused)) {
+              focused.focus({ preventScroll: true });
+            } else takeFocus(element);
           });
         };
+        const kept = keepShown(element, {
+          isOpen: () => isOpen.get(),
+          isOnTop: () => element.matches(':modal'),
+          show: raise,
+          // It would show in the page, in no top layer, until its exit ends.
+          hide: () => {
+            if (element.open) element.close(returnValue);
+          },
+          focus: () => takeFocus(element),
+        });
+        const resumed = focusedAtStop;
+        focusedAtStop = null;
         // Still exiting as it comes back to the page (#622): it isn't shown
         // again, so nothing plays, and it ends in a frame.
-        if (isOpen.get()) showModal();
+        if (isOpen.get()) showModal(resumed);
         show = showModal;
-        const stopWatching = watchMoved(element, () => {
-          if (element.matches(':modal')) return;
-          if (isOpen.get()) showModal();
-          // It would show in the page, in no top layer, until its exit ends.
-          else if (element.open) element.close();
-        });
         // A custom element may get its title after its root: check later.
         const nameCheck = isDevelopmentMode
           ? setTimeout(() => checkNames(element))
@@ -417,7 +442,9 @@ export const dialog = defineBehavior({
         document.addEventListener('submit', onSubmit);
 
         return () => {
-          stopWatching();
+          const focused = kept.stop();
+          if (isStopping && isOpen.get()) focusedAtStop = focused;
+          stopFocus?.();
           show = null;
           clearTimeout(nameCheck);
           view?.removeEventListener('keydown', onKeyDown);
@@ -439,6 +466,8 @@ export const dialog = defineBehavior({
             !containsDeep(triggerElement, active) &&
             !(isClosedByBrowser && active === before);
           if (element.open) element.close(returnValue);
+          // One it was opened from may have been moved, and takes focus back.
+          showWaiting(view);
           keyOrigin = undefined;
           // The trigger, else where focus was, else the dialog below
           // (Resolved questions 6).

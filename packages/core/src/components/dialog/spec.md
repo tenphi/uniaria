@@ -224,6 +224,8 @@ ignored; probed), as React Aria and UI Kit also leave it off.
   sets the focus itself right after `showModal()`. Focus is visible when
   the dialog was opened from the keyboard, following the modality tracker.
 
+- **Moved in the page while open** (#622): shown again by Popover's rules, with
+  no native `close` event.
 - **While open.** Focus stays in the dialog: Tab wraps (Keyboard), and the
   page is inert. A press on the backdrop moves focus to the dialog element
   (native; probed), which keeps it inside.

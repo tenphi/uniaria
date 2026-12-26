@@ -39,6 +39,7 @@ import {
   watchLeavingView,
 } from '../../dom';
 import type { DomPartProps, PositionArea } from '../../dom';
+import { keepShown } from '../../dom/moved';
 import type { ChangeReason } from '../../runtime';
 import { bindable, defineBehavior, prop } from '../../runtime';
 import type {
@@ -540,7 +541,13 @@ export const tooltip = defineBehavior({
         const checks = isDevelopmentMode
           ? setTimeout(() => checkOpen(root))
           : undefined;
+        const kept = keepShown(root, {
+          isOpen: () => isOpen.get(),
+          isOnTop: () => !isNative || root.matches(':popover-open'),
+          show: () => root.showPopover(),
+        });
         return () => {
+          kept.stop();
           clearTimeout(checks);
           if (isNative && root.matches(':popover-open')) root.hidePopover();
         };

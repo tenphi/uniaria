@@ -231,6 +231,7 @@ describe.each(PLACES)('in %s', (place) => {
         await pause();
         await keyboard.press('Escape');
         await expect.poll(() => over.isOpen).toBe(false);
+        await expect.poll(focused).toBe('over-trigger');
         await pause();
       }
     },
