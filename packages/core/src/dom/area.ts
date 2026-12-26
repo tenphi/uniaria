@@ -47,8 +47,8 @@ import { decimalsOf } from './decimals';
 import { createDrag } from './drag';
 import { focusFromPress } from './focusable';
 import { isRtl } from './locale';
-import { onFormReset } from './form-reset';
 import { createAsked } from './asked';
+import { followForm } from './control-form';
 import { isAndroid, isIOS } from './platform';
 import type { DomPartProps, InteractionContext } from './types';
 import { mergeHandlers, partEffect, partElement } from './types';
@@ -367,10 +367,8 @@ export function createArea(
   // A native reset runs after its event and gives the inputs the middle of
   // their range (#641): the next swipe would start there.
   partEffect(ctx, options.xInput, (element) => {
-    const { form } = element as HTMLInputElement;
-    if (!form) return undefined;
     let timer: ReturnType<typeof setTimeout> | undefined;
-    const stopReset = onFormReset(form, () => {
+    const onReset = () => {
       clearTimeout(timer);
       timer = setTimeout(() => {
         const value = options.value();
@@ -379,7 +377,8 @@ export function createArea(
           if (each) each.value = String(value[axis]);
         }
       });
-    });
+    };
+    const stopReset = followForm(element, { reset: onReset });
     return () => {
       stopReset();
       clearTimeout(timer);

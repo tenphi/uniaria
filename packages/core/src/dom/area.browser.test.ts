@@ -573,6 +573,18 @@ describe('createArea, one axis at a time (#641)', () => {
     // Nothing for the browser to put back after Back.
     expect(xInput.autocomplete).toBe('off');
   });
+
+  it('also of a form that comes later (#666)', async () => {
+    const { xInput, yInput } = mount({ value, options });
+    xInput.setAttribute('form', 'late');
+    yInput.setAttribute('form', 'late');
+    const form = document.createElement('form');
+    form.id = 'late';
+    document.body.append(form);
+    form.reset();
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    expect([xInput.value, yInput.value]).toEqual(['67', '89']);
+  });
 });
 
 it('createArea takes a press back while its owner has not answered (#646)', async () => {

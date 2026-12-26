@@ -39,7 +39,7 @@ import type { DomPartProps } from '../../dom';
 import { isEdited } from '../../dom/edited';
 import { holdsFocus } from '../../dom/focusable';
 import { followRestored, runEarly } from '../../dom/restored';
-import { onFormReset } from '../../dom/form-reset';
+import { followForm } from '../../dom/control-form';
 import type { ChangeOptions } from '../../runtime';
 import { bindable, defineBehavior, event, prop } from '../../runtime';
 import { answeredBy, isAlike } from './answer';
@@ -424,8 +424,6 @@ export const textInput = defineBehavior({
     let initial: string | undefined;
     partEffect(ctx, 'root', (element) => {
       initial ??= props.value.get();
-      const form = (element as HTMLInputElement).form;
-      if (!form) return;
       let timer: ReturnType<typeof setTimeout> | undefined;
       const onReset = (resetEvent: Event) => {
         ctx.batch(() => {
@@ -440,7 +438,7 @@ export const textInput = defineBehavior({
         clearTimeout(timer);
         timer = setTimeout(writeAgain);
       };
-      const stopReset = onFormReset(form, onReset);
+      const stopReset = followForm(element, { reset: onReset });
       return () => {
         stopReset();
         clearTimeout(timer);

@@ -8,7 +8,7 @@
  */
 
 import { changeOf, elementEffect } from '../../dom';
-import { onFormReset } from '../../dom/form-reset';
+import { followForm as followControlForm } from '../../dom/control-form';
 import type { ChangeOptions } from '../../runtime';
 
 /** What it needs of a composed DateInput or TimeInput. */
@@ -46,10 +46,8 @@ export function followForm<Value>(
     () => (ctx.itemElement('segment', '0') as HTMLElement | null) ?? null,
     (element) => {
       const initial = (first ??= { value: value() }).value;
-      const { form } = element as HTMLInputElement;
-      if (!form) return;
       let timer: ReturnType<typeof setTimeout> | undefined;
-      const stop = onFormReset(form, (event) => {
+      const onReset = (event: Event) => {
         ctx.batch(() => {
           each((api) => api.forget());
           reset(changeOf('reset', event), initial);
@@ -59,14 +57,16 @@ export function followForm<Value>(
         // attributes, so the segments are written again after it.
         clearTimeout(timer);
         timer = setTimeout(writeAgain);
-      });
+      };
       // A submit that leaves focus in a segment, such as code's: before
       // anything on the form reads the value.
       const settle = (event: Event) => each((api) => api.settle(event));
-      form.addEventListener('submit', settle, true);
+      const stop = followControlForm(element, {
+        reset: onReset,
+        submit: settle,
+      });
       return () => {
         stop();
-        form.removeEventListener('submit', settle, true);
         clearTimeout(timer);
       };
     },

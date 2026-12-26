@@ -137,6 +137,8 @@ export type { Presence, PresenceOptions } from './presence';
 export { isRestoringFocus, restoreFocus } from './restore-focus';
 export { keepFocus } from './keep-focus';
 export { changeOf, sourceOf } from './change';
+export { followForm } from './control-form';
+export type { FormListeners } from './control-form';
 export { onFormReset } from './form-reset';
 export type { FormResetOptions } from './form-reset';
 export { createItemPress, createPress, isVirtualClick } from './press';
