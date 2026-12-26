@@ -151,6 +151,12 @@ export interface FormLinkApi {
   adoptDefault(path: Path, value: unknown): void;
   /** Focus left the field registered under `key`. */
   blurred(key: string): void;
+  /**
+   * The field under `key` was changed and left before the page's scripts ran:
+   * as a blur, but nothing announces an error, since several fields can have
+   * one.
+   */
+  leftEarly(key: string): void;
   /** What the field under `key` follows, stable until it changes. */
   view(key: string): FieldView;
   /**

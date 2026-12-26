@@ -969,3 +969,118 @@ it('a radio that joins checked takes nothing from the one that came back', async
   expect(page.host.value).toBe('pro');
   expect(page.submitted()).toEqual(['pro']);
 });
+
+describe('an element that moves before the values are read', () => {
+  const OWN: [string, string, (page: ParentNode) => void, unknown][] = [
+    [
+      'a text field',
+      text(),
+      (page) => (page.querySelector('input')!.value = 'hello'),
+      'hello',
+    ],
+    [
+      'a checkbox',
+      checkbox(),
+      (page) => (page.querySelector('input')!.checked = true),
+      true,
+    ],
+    [
+      'a radio group',
+      radios('free'),
+      (page) => (page.querySelectorAll('input')[1]!.checked = true),
+      'pro',
+    ],
+    [
+      'a checkbox group',
+      group(),
+      (page) => (page.querySelectorAll('input')[1]!.checked = true),
+      ['sms'],
+    ],
+    [
+      'a select',
+      select(),
+      (page) =>
+        (page.querySelector<HTMLSelectElement>('select')!.value = 'banana'),
+      ['banana'],
+    ],
+    [
+      'a slider',
+      slider('40'),
+      (page) => (page.querySelector('input')!.value = '45'),
+      45,
+    ],
+    [
+      'a native control',
+      `<uni-field name="field"><div data-uni="field">
+        <input data-element="Control" /></div></uni-field>`,
+      (page) => (page.querySelector('input')!.value = 'hello'),
+      'hello',
+    ],
+  ];
+  const valueOf = (host: Host) =>
+    host.localName === 'uni-checkbox' ? host.isSelected : host.value;
+  const MOVES: [string, (host: Host) => unknown][] = [
+    [
+      'out of the page while they are',
+      async (host) => {
+        const parent = host.parentElement!;
+        host.remove();
+        await new Promise((resolve) => setTimeout(resolve, 20));
+        parent.append(host);
+      },
+    ],
+    ['at once', (host) => host.parentElement!.append(host)],
+    [
+      'a microtask later',
+      async (host) => {
+        const parent = host.parentElement!;
+        host.remove();
+        await Promise.resolve();
+        parent.append(host);
+      },
+    ],
+    [
+      'after another write',
+      async (host) => {
+        host.setAttribute('invalid', '');
+        await Promise.resolve();
+        host.parentElement!.append(host);
+      },
+    ],
+  ];
+  for (const [how, move] of MOVES) {
+    it.each(OWN)(`%s, ${how}`, async (_name, html, write, value) => {
+      const page = await loadingPage(html);
+      await page.restore(
+        () => write(page.host),
+        () => void move(page.host),
+      );
+      expect(valueOf(page.host)).toEqual(value);
+      expect(page.changes).toHaveLength(1);
+      // Once: a later move asks for nothing.
+      page.host.remove();
+      document.querySelector('form')!.append(page.host);
+      await settle();
+      expect(valueOf(page.host)).toEqual(value);
+      expect(page.changes).toHaveLength(1);
+    });
+  }
+
+  it('one whose owner set another value meanwhile keeps that', async () => {
+    const page = await loadingPage(text());
+    await page.restore(
+      () => (page.control('input').value = 'hello'),
+      () => {
+        const { host } = page;
+        host.remove();
+        setTimeout(() => {
+          host.value = 'mine';
+          document.querySelector('form')!.append(host);
+        }, 20);
+      },
+    );
+    expect(page.host.value).toBe('mine');
+    expect(page.control('input').value).toBe('mine');
+    expect(page.changes).toEqual([]);
+  });
+});

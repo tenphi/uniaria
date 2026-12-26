@@ -37,7 +37,8 @@ import {
 } from '../../dom';
 import type { DomPartProps } from '../../dom';
 import { isEdited } from '../../dom/edited';
-import { followRestored } from '../../dom/restored';
+import { holdsFocus } from '../../dom/focusable';
+import { followRestored, runEarly } from '../../dom/restored';
 import { onFormReset } from '../../dom/form-reset';
 import type { ChangeOptions } from '../../runtime';
 import { bindable, defineBehavior, event, prop } from '../../runtime';
@@ -217,20 +218,29 @@ export const textInput = defineBehavior({
       const typed = element.value;
       // It stays on screen, with its caret, until its turn.
       draft.set(typed);
+      const hasLeft = () => !holdsFocus(element);
       let isLater = false;
-      askInTurn(element, () => {
-        // A composer compares with the text from before the change.
-        draft.set(undefined);
-        apply(typed, changeOf('input', undefined, element), true);
-        isLeft = element.ownerDocument.activeElement !== element;
-        // The composer's own effect has run already.
-        if (isLater && isLeft) {
-          isLeft = false;
-          settleLeft?.();
-        }
-      });
+      askInTurn(
+        element,
+        () => {
+          // A composer compares with the text from before the change.
+          draft.set(undefined);
+          apply(typed, changeOf('input', undefined, element), true);
+          isLeft = hasLeft();
+          // The composer's own effect has run already.
+          if (isLater && isLeft) {
+            isLeft = false;
+            settleLeft?.();
+          }
+        },
+        // The owner had the time to answer, and no blur will come (#623).
+        () => {
+          if (hasLeft()) drop();
+        },
+      );
       isLater = true;
     });
+    let isForgetful = false;
     let hasOwner: () => boolean = props.value.isControlled;
     /** A composer tells whether its own value has one, or a form holds it. */
     const ownedBy = (read: () => boolean) => {
@@ -247,7 +257,7 @@ export const textInput = defineBehavior({
       ctx.effect(() => {
         if (!isLeft) return;
         isLeft = false;
-        settle();
+        runEarly(settle);
       });
     };
     // Put back by the browser after the start (#583).
@@ -262,6 +272,7 @@ export const textInput = defineBehavior({
         const element = inputElement();
         // One on screen already was asked for, or is the owner's.
         if (
+          isForgetful ||
           !element ||
           isDisabled() ||
           props.isReadOnly() ||
@@ -269,7 +280,7 @@ export const textInput = defineBehavior({
         ) {
           return writeAgain();
         }
-        const isFocused = element.ownerDocument.activeElement === element;
+        const isFocused = holdsFocus(element);
         const change = changeOf('input', undefined, element);
         const outcome = apply(restored, change, isFocused);
         if (outcome === 'taken' && !isFocused) settleLeft?.();
@@ -428,6 +439,10 @@ export const textInput = defineBehavior({
       changeText,
       onLeft,
       ownedBy,
+      /** Has it take no text that the browser puts back (a one-time code). */
+      forgetRestored: () => {
+        isForgetful = true;
+      },
       /**
        * Sets the text as typing does: it shows at once, while an owner that
        * holds the value answers late (CommandPalette starting over).

@@ -199,6 +199,10 @@ Fieldset:
   - Vue writes the page's own `v-model` as it hydrates, as a person would. Where it
     differs from the server's HTML, Field can't tell it from a person's and reports it.
   - A controlled field shows a person's value until its owner has answered.
+  - In a form it is reported too, and the form has it (#623).
+  - Radios of one name can each have a controlled field. The one its owner holds
+    writes itself as checked only after a picked one has asked (#623): the browser
+    would uncheck that one.
   - A file input reports a file picked early too. Field writes no path to one, which
     the browser refuses: only an empty value, which takes the file away.
 - **A hidden error is unlinked.** Screen readers read content an

@@ -8,6 +8,7 @@
 import { changeOf, createFocusWithin } from '../../dom';
 import type { DomPartProps } from '../../dom';
 import type { AskInTurn } from '../../dom/restored';
+import { isPickedEarly, pickedBeside } from '../../dom/edited';
 import type { PartProps } from '../../runtime';
 import { bindable, defineBehavior, event, prop } from '../../runtime';
 import { memberItems } from '../agent';
@@ -90,21 +91,11 @@ export const radioGroup = defineBehavior({
       input: HTMLInputElement,
       options: { readonly canAsk: boolean; readonly askInTurn: AskInTurn },
     ) => {
-      const isPicked = (radio: HTMLInputElement) =>
-        radio.checked && !radio.defaultChecked;
-      if (isPicked(input)) early = { input };
+      if (isPickedEarly(input)) early = { input };
       else if (!early && !input.checked && value() === item) {
-        const around =
-          input.closest('[data-uni="radio-group"]') ??
-          (input.getRootNode() as Document | ShadowRoot);
-        const picked = Array.from(
-          around.querySelectorAll<HTMLInputElement>('input[type="radio"]'),
-        ).find(
-          (radio) =>
-            isPicked(radio) &&
-            input.name !== '' &&
-            radio.name === input.name &&
-            radio.form === input.form,
+        const picked = pickedBeside(
+          input,
+          input.closest('[data-uni="radio-group"]') ?? undefined,
         );
         if (picked) early = { input: picked };
       }

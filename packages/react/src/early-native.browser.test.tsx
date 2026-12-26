@@ -618,3 +618,107 @@ it('a field that its own answer hides follows its owner once it is back', async 
   await wait();
   expect(control().value).toBe('c');
 });
+
+describe.each([false, true])(
+  'radios of one name, each in its own Field (Strict Mode: %s)',
+  (isStrict) => {
+    const calls: string[] = [];
+    interface Props {
+      readonly plan: string;
+      readonly start: string | null;
+      readonly isRefused?: boolean;
+    }
+    function Radio({
+      plan,
+      isHeld,
+      onPick,
+    }: {
+      readonly plan: string;
+      readonly isHeld: boolean;
+      onPick(): void;
+    }) {
+      const { parts } = useField({
+        value: isHeld,
+        onValueChange: (isOn: unknown) => {
+          calls.push(`${plan} ${isOn}`);
+          if (isOn) onPick();
+        },
+      });
+      return (
+        <label {...parts.label}>
+          <input {...parts.control} type="radio" name="plan" value={plan} />
+          {plan}
+        </label>
+      );
+    }
+    function Own({ start, isRefused }: Omit<Props, 'plan'>) {
+      const [held, setHeld] = useState(start);
+      return ['a', 'b', 'c'].map((plan) => (
+        <Radio
+          key={plan}
+          plan={plan}
+          isHeld={held === plan}
+          onPick={() => {
+            if (!isRefused) setHeld(plan);
+          }}
+        />
+      ));
+    }
+    const shown = () =>
+      container.querySelector<HTMLInputElement>('input:checked')?.value;
+    const open = (page: ReactElement, picked?: string) => {
+      calls.length = 0;
+      return hydrate(
+        isStrict ? <StrictMode>{page}</StrictMode> : page,
+        (html) =>
+          picked &&
+          html.querySelector<HTMLInputElement>(`[value="${picked}"]`)!.click(),
+      );
+    };
+
+    it.each([
+      ['a', 'b'],
+      ['a', 'c'],
+      ['c', 'a'],
+      [null, 'b'],
+    ])('one picked while the owner holds %s: %s', async (start, picked) => {
+      await open(<Own start={start} />, picked);
+      expect(shown()).toBe(picked);
+      expect(calls).toEqual([`${picked} true`]);
+    });
+
+    it.each([
+      ['a', 'b'],
+      ['c', 'a'],
+    ])(
+      'a refused one gives way to the owner’s %s: %s',
+      async (start, picked) => {
+        await open(<Own start={start} isRefused />, picked);
+        expect(shown()).toBe(start);
+        expect(calls).toEqual([`${picked} true`]);
+      },
+    );
+
+    it('all of them look for a picked one together', async () => {
+      const look = vi.spyOn(Document.prototype, 'querySelectorAll');
+      const forms = Array.from({ length: 20 }, (_, key) => (
+        <form key={key}>
+          <Own start="c" />
+        </form>
+      ));
+      await open(<>{forms}</>, 'a');
+      expect(container.querySelectorAll('input:checked')).toHaveLength(20);
+      expect(shown()).toBe('a');
+      // React hydrates once, and in Strict Mode nothing is new the second time.
+      expect(
+        look.mock.calls.filter(([selector]) => selector.includes('radio')),
+      ).toHaveLength(1);
+    });
+
+    it('nobody picked one: the owner’s is checked', async () => {
+      await open(<Own start="b" />);
+      expect(shown()).toBe('b');
+      expect(calls).toEqual([]);
+    });
+  },
+);
