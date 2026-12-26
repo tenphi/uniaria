@@ -37,6 +37,12 @@ import '@uniaria/elements/meter';
 import '@uniaria/elements/file-field';
 import '@uniaria/elements/one-time-code-field';
 import '@uniaria/elements/progress';
+import '@uniaria/elements/color-area';
+import '@uniaria/elements/color-channel-field';
+import '@uniaria/elements/color-field';
+import '@uniaria/elements/color-picker';
+import '@uniaria/elements/color-slider';
+import '@uniaria/elements/color-swatch-group';
 import '@uniaria/elements/rating';
 import '@uniaria/elements/slider';
 import '@uniaria/elements/splitter';
@@ -958,6 +964,95 @@ const gauge = (name: 'progress' | 'meter', label: string, value?: number) => `
     </div>
   </uni-${name}>`;
 
+const colorArea = (attributes = '') => `
+  <uni-color-area${attributes}>
+    <div data-uni="color-area" style="min-inline-size: 200px">
+      <div data-element="Thumb">
+        <input data-element="XInput" type="range" />
+        <input data-element="YInput" type="range" />
+      </div>
+    </div>
+  </uni-color-area>`;
+
+const colorSlider = (label: string, attributes = '') => `
+  <uni-color-slider${attributes}>
+    <div data-uni="color-slider"${
+      attributes.includes('vertical') ? '' : ' style="min-inline-size: 200px"'
+    }>
+      <span data-element="Label">${label}</span>
+      <output data-element="Output"></output>
+      <div data-element="Track">
+        <div data-element="Thumb"><input data-element="Input" type="range" /></div>
+      </div>
+    </div>
+  </uni-color-slider>`;
+
+const colorField = (
+  label: string,
+  attributes = '',
+  hint = 'Hex, rgb() or hsl().',
+) => `
+  <uni-color-field${attributes}>
+    <div data-uni="color-field">
+      <label data-element="Label">${label}</label>
+      <div data-element="Wrapper"><input data-element="Input" /></div>
+      ${description(hint)}
+      <p data-element="Error">Give a color.</p>
+    </div>
+  </uni-color-field>`;
+
+const colorChannelField = (label: string, attributes = '') => `
+  <uni-color-channel-field${attributes}>
+    <div data-uni="color-channel-field">
+      <label data-element="Label">${label}</label>
+      <div data-element="Wrapper">
+        <input data-element="Input" />
+        <button data-element="Decrement" type="button">−</button>
+        <button data-element="Increment" type="button">+</button>
+      </div>
+      <p data-element="Error">Give a number.</p>
+    </div>
+  </uni-color-channel-field>`;
+
+// White, black, a color between them, a see-through one, and the page's own.
+const SWATCHES = ['#ffffff', '#000000', '#808080', '#d9302580', '#7a4dbf'];
+
+const colorSwatchGroup = (label: string, attributes = '') => `
+  <uni-color-swatch-group has-alpha${attributes}>
+    <div data-uni="color-swatch-group">
+      <span data-element="Label">${label}</span>
+      <div>${SWATCHES.map(
+        (color) =>
+          `<span data-element="Swatch" data-key="${color}"><input data-element="Input" data-key="${color}" type="radio" /></span>`,
+      ).join('')}</div>
+      <p data-element="Description">Of the brand.</p>
+      <p data-element="Error">Choose one.</p>
+    </div>
+  </uni-color-swatch-group>`;
+
+const colorPicker = (
+  label: string,
+  { attributes = '', popover = '' }: { attributes?: string; popover?: string },
+) => `
+  <uni-color-picker has-alpha${attributes}>
+    <div data-uni="color-picker">
+      <span data-element="Label">${label}</span>
+      <button data-element="Trigger" type="button"><span data-element="Value"></span></button>
+      <div data-element="Popover">${popover}</div>
+      ${popover ? '' : description('For buttons and links.')}
+      <p data-element="Error">Choose a color.</p>
+    </div>
+  </uni-color-picker>`;
+
+// Without the field's description, to fit in the page's height.
+const COLOR_PIECES = `
+  ${colorArea()}
+  ${colorSlider('Hue', ' channel="hue"')}
+  ${colorSlider('Opacity', ' channel="alpha"')}
+  ${colorField('Color', '', '')}
+  <button data-element="Clear" type="button">Clear</button>
+  <button data-element="Close" type="button">Close</button>`;
+
 const rating = (label: string, attributes = '', isHalf = false) => `
   <uni-rating${attributes}${isHalf ? ' step="0.5"' : ''}>
     <div data-uni="rating">
@@ -1701,6 +1796,112 @@ const GALLERIES: readonly Gallery[] = [
       gauge('meter', 'Memory', 8),
       gauge('meter', 'Trash', 0),
     ].join(''),
+  },
+  {
+    name: 'color-area',
+    html: [
+      colorArea(' default-value="#7a4dbf"'),
+      colorArea(' default-value="#ffffff"'),
+      colorArea(' default-value="#000000"'),
+      colorArea(' default-value="#0b8043" disabled'),
+      `<div dir="rtl">${colorArea(' default-value="#7a4dbf"')}</div>`,
+    ].join(''),
+    columns: 3,
+    isFocused: true,
+  },
+  {
+    name: 'color-slider',
+    html: [
+      colorSlider('Hue', ' channel="hue" default-value="#7a4dbf"'),
+      colorSlider('Red', ' channel="red" default-value="#ffffff"'),
+      colorSlider(
+        'Opacity',
+        ' channel="alpha" has-alpha default-value="#7a4dbf40"',
+      ),
+      colorSlider(
+        'Disabled',
+        ' channel="hue" default-value="#0b8043" disabled',
+      ),
+      `<div dir="rtl">${colorSlider('Right to left', ' channel="saturation" default-value="#0b8043"')}</div>`,
+      colorSlider(
+        'Vertical',
+        ' channel="lightness" default-value="#7a4dbf" orientation="vertical"',
+      ),
+    ].join(''),
+    columns: 3,
+    isFocused: true,
+  },
+  {
+    name: 'color-field',
+    html: [
+      colorField('Focused', ' default-value="#7a4dbf"'),
+      colorField('Empty'),
+      colorField('Invalid', ' invalid'),
+      colorField('Disabled', ' default-value="#7a4dbf" disabled'),
+      colorField('Read-only', ' default-value="#7a4dbf" readonly'),
+    ].join(''),
+    columns: 3,
+    isFocused: true,
+  },
+  {
+    name: 'color-channel-field',
+    html: [
+      colorChannelField('Red', ' channel="red" default-value="#7a4dbf"'),
+      colorChannelField('Hue', ' channel="hue" default-value="#7a4dbf"'),
+      colorChannelField('Invalid', ' channel="red" invalid'),
+      colorChannelField(
+        'Disabled',
+        ' channel="red" default-value="#7a4dbf" disabled',
+      ),
+    ].join(''),
+    columns: 2,
+    isFocused: true,
+  },
+  {
+    name: 'color-swatch-group',
+    html: [
+      colorSwatchGroup('Focused', ' default-value="#ffffff"'),
+      colorSwatchGroup('Black', ' default-value="#000000"'),
+      colorSwatchGroup('See-through', ' default-value="#d9302580"'),
+      colorSwatchGroup('Invalid', ' invalid default-value="#808080"'),
+      colorSwatchGroup('Disabled', ' default-value="#7a4dbf" disabled'),
+      `<div dir="rtl">${colorSwatchGroup('Right to left', ' default-value="#7a4dbf"')}</div>`,
+    ].join(''),
+    columns: 3,
+    isFocused: true,
+  },
+  {
+    name: 'color-picker',
+    html: [
+      colorPicker('Focused', { attributes: ' default-value="#7a4dbf"' }),
+      colorPicker('See-through', { attributes: ' default-value="#d9302580"' }),
+      colorPicker('Empty', {}),
+      colorPicker('Invalid', { attributes: ' invalid' }),
+      colorPicker('Disabled', {
+        attributes: ' default-value="#7a4dbf" disabled',
+      }),
+      `<div dir="rtl">${colorPicker('Right to left', { attributes: ' default-value="#7a4dbf"' })}</div>`,
+    ].join(''),
+    columns: 3,
+    isFocused: true,
+  },
+  {
+    name: 'color-picker-inline',
+    html: `
+      <uni-color-picker has-alpha default-value="#7a4dbfc0">
+        <div data-uni="color-picker">
+          <span data-element="Label">Accent color</span>
+          ${COLOR_PIECES}
+        </div>
+      </uni-color-picker>`,
+  },
+  {
+    name: 'color-picker-open',
+    html: colorPicker('Accent color', {
+      attributes: ' default-value="#7a4dbf" default-open',
+      popover: `${colorArea()}${colorSlider('Hue', ' channel="hue"')}`,
+    }),
+    layout: 'popup',
   },
   {
     name: 'rating',
