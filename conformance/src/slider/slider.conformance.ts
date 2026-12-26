@@ -9,6 +9,7 @@
  * thumbs (owner, 2026-12-08, #362): the indexed thumbs and inputs, keyed by
  * index, their names, bounds, positions, output, keys, presses on stacked
  * thumbs, forms, render counts and spoken output, which are phase 29.
+ * What it commits for an owner that answers late (#671) is phase 77.
  */
 
 import { defineConformance, h, partSelector } from '@uniaria/testing';
@@ -23,6 +24,8 @@ const PHASE = { phase: 11 } as const;
 const TOUCH = { phase: 11, needs: ['touch'] } as const;
 /** Any number of thumbs (owner, 2026-12-08, #362). */
 const THUMBS = { phase: 29 } as const;
+/** An owner that answers after the gesture has ended (#671). */
+const LATE = { phase: 77 } as const;
 
 const EVENTS = ['valueChange', 'valueCommit'];
 
@@ -1936,6 +1939,170 @@ export const sliderConformance = defineConformance<SliderProps, SliderState>(
           expect(percent(mounted.part('thumb'), '--slider-position')).toBe(25);
         },
         PHASE,
+      );
+
+      scenario(
+        'a press and a key commit once their value arrives, after their end',
+        async ({ mount, keyboard, pointer }) => {
+          const mounted = await mount({
+            template: page(),
+            props: { value: 20 },
+            events: EVENTS,
+          });
+          await pointer.down(markAt(mounted, 75));
+          await pointer.up();
+          expect(commits(mounted)).toEqual([]);
+          await mounted.setProps({ value: 75 });
+          expect(commits(mounted)).toEqual([75]);
+
+          inputOf(mounted).focus();
+          await keyboard.press('ArrowRight');
+          expect(commits(mounted)).toEqual([75]);
+          await mounted.setProps({ value: 76 });
+          expect(commits(mounted)).toEqual([75, 76]);
+          // Set by the owner on its own: no change of a person's.
+          await mounted.setProps({ value: 75 });
+          await mounted.setProps({ value: 76 });
+          expect(commits(mounted)).toEqual([75, 76]);
+        },
+        LATE,
+      );
+
+      scenario(
+        'a drag whose steps arrive one by one after its end commits the last',
+        async ({ mount, pointer }) => {
+          const mounted = await mount({
+            template: page(),
+            props: { value: 0 },
+            events: EVENTS,
+          });
+          await pointer.down(markAt(mounted, 25));
+          await pointer.move(markAt(mounted, 50));
+          await pointer.move(markAt(mounted, 75));
+          await pointer.up();
+          const steps = changes(mounted);
+          expect(steps[0]).toBe(25);
+          expect(lastOf(steps)).toBe(75);
+          expect(steps.length).toBeGreaterThan(2);
+          for (const step of steps) {
+            expect(commits(mounted)).toEqual([]);
+            await mounted.setProps({ value: step as number });
+          }
+          expect(commits(mounted)).toEqual([75]);
+        },
+        LATE,
+      );
+
+      scenario(
+        'a drag commits what it reached at its end, then its last value',
+        async ({ mount, pointer }) => {
+          const mounted = await mount({
+            template: page(),
+            props: { value: 0 },
+            events: EVENTS,
+          });
+          await pointer.down(markAt(mounted, 25));
+          await pointer.move(markAt(mounted, 50));
+          await mounted.setProps({ value: 50 });
+          await pointer.move(markAt(mounted, 75));
+          await pointer.up();
+          // An owner with a limit of its own stays here.
+          expect(commits(mounted)).toEqual([50]);
+          await mounted.setProps({ value: 75 });
+          expect(commits(mounted)).toEqual([50, 75]);
+        },
+        LATE,
+      );
+
+      scenario(
+        'after Escape in a next gesture, what shows is what was committed last',
+        async ({ mount, keyboard, pointer }) => {
+          const mounted = await mount({
+            template: page(),
+            props: { value: 0 },
+            events: EVENTS,
+          });
+          await pointer.down(markAt(mounted, 75));
+          await pointer.up();
+          // Its answer comes after the next press, and before that one moves.
+          await pointer.down(mounted.part('thumb'));
+          await mounted.setProps({ value: 75 });
+          expect(commits(mounted)).toEqual([75]);
+          await pointer.move(markAt(mounted, 25));
+          await mounted.setProps({ value: lastOf(changes(mounted)) as number });
+          await keyboard.press('Escape');
+          await pointer.up();
+          expect(lastOf(changes(mounted))).toBe(75);
+          await mounted.setProps({ value: 75 });
+          expect(commits(mounted)).toEqual([75]);
+
+          // Nothing was asked for, so there is nothing to put back.
+          await pointer.down(markAt(mounted, 50));
+          await pointer.up();
+          await pointer.down(mounted.part('thumb'));
+          await keyboard.press('Escape');
+          await pointer.up();
+          expect(lastOf(changes(mounted))).toBe(50);
+          await mounted.setProps({ value: 50 });
+          expect(commits(mounted)).toEqual([75, 50]);
+
+          // The first change isn't there yet, and the next one goes back.
+          await pointer.down(markAt(mounted, 75));
+          await pointer.up();
+          await pointer.down(markAt(mounted, 25));
+          await keyboard.press('Escape');
+          await pointer.up();
+          expect(lastOf(changes(mounted))).toBe(50);
+          for (const value of [75, 25, 50]) await mounted.setProps({ value });
+          expect(commits(mounted)).toEqual([75, 50]);
+        },
+        LATE,
+      );
+
+      scenario(
+        'a value that the owner replaces by another is not committed',
+        async ({ mount, pointer }) => {
+          const mounted = await mount({
+            template: page(),
+            props: { value: 20 },
+            events: EVENTS,
+          });
+          await pointer.down(markAt(mounted, 75));
+          await pointer.up();
+          await mounted.setProps({ value: 40 });
+          await mounted.setProps({ value: 75 });
+          expect(commits(mounted)).toEqual([]);
+        },
+        LATE,
+      );
+
+      scenario(
+        'a new change takes the place of one that waits, a mere press does not',
+        async ({ mount, pointer }) => {
+          const mounted = await mount({
+            template: page(),
+            props: { value: 0 },
+            events: EVENTS,
+          });
+          await pointer.down(markAt(mounted, 75));
+          await pointer.up();
+          // Asks for nothing.
+          await pointer.down(mounted.part('thumb'));
+          await pointer.up();
+          expect(changes(mounted)).toEqual([75]);
+          await mounted.setProps({ value: 75 });
+          expect(commits(mounted)).toEqual([75]);
+
+          await pointer.down(markAt(mounted, 25));
+          await pointer.up();
+          await pointer.down(markAt(mounted, 50));
+          await pointer.up();
+          await mounted.setProps({ value: 25 });
+          expect(commits(mounted)).toEqual([75]);
+          await mounted.setProps({ value: 50 });
+          expect(commits(mounted)).toEqual([75, 50]);
+        },
+        LATE,
       );
 
       scenario(
