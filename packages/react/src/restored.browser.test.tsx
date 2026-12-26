@@ -4,7 +4,7 @@
  * event. `packages/elements/src/restored.browser.test.ts` covers the fields.
  */
 
-import { StrictMode, useLayoutEffect, useState } from 'react';
+import { Activity, StrictMode, useLayoutEffect, useState } from 'react';
 import type { ReactElement } from 'react';
 import { flushSync } from 'react-dom';
 import { hydrateRoot } from 'react-dom/client';
@@ -184,6 +184,34 @@ it('a text field takes the text, and reports it once', async () => {
   expect(text).toBe('hello');
   expect(details.reason).toBe('input');
   expect(details.event).toBeUndefined();
+});
+
+it('a reset while the field is hidden wins over the text that came back', async () => {
+  const onValueChange = vi.fn();
+  let show!: (isShown: boolean) => void;
+  function Page() {
+    const [isShown, setShown] = useState(true);
+    show = (next) => flushSync(() => setShown(next));
+    return (
+      <form>
+        <Activity mode={isShown ? 'visible' : 'hidden'}>
+          <Name onValueChange={onValueChange} />
+        </Activity>
+      </form>
+    );
+  }
+  const page = await hydrateEarly(<Page />);
+  const [input] = page.inputs;
+  await page.restore(
+    () => (input!.value = 'hello'),
+    () => {
+      show(false);
+      input!.form!.reset();
+      show(true);
+    },
+  );
+  expect(input!.value).toBe('');
+  expect(onValueChange).not.toHaveBeenCalled();
 });
 
 it('a text its owner refuses goes back', async () => {

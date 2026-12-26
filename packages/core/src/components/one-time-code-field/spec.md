@@ -283,17 +283,20 @@ about them comes from the sources it names, and from UI SDK's code.
   coordinating session, delegated by @tenphi on 2026-12-26): a code is spent once it is
   sent, and every browser puts it back, since the input can't have `autocomplete="off"`.
   - Dropped is what the input holds as the field starts, where the page was loaded by
-    Back and its values are still on their way, or nobody has touched the page yet; and
+    Back and its values are still on their way, or nobody has typed in it yet; and
     what the browser puts there after the start.
   - Nothing is reported, completed or submitted for it. A default and a controlled
     value stay.
-  - A code typed on such a page before the scripts run can be lost: accepted.
+  - A code typed on such a page before the scripts run can be lost: accepted. The other
+    way round, typing in another field before a late script keeps the old code.
+  - A code that the page's own script writes into the input before the start can't be
+    told from one put back, and is dropped too.
   - A page from the back/forward cache keeps the code, as it keeps everything.
   - `autocomplete="off"` as the page is left helps only in Chromium: in Firefox and
     WebKit it comes too late (measured on CI, #648).
 - **A custom element's default** is its markup's `value`, and not the text its input
   holds as it upgrades (#647). A code typed before that is a change, reported once as
-  `valuechange`, as in React and Vue.
+  `valuechange`, as in React and Vue. A read-only or disabled field drops it.
 - **Server HTML:** the input lies over empty slots and shows its own text; the slots
   take it over once the page is interactive. In React and Vue the HTML has the layout,
   with `color: inherit`, and the hints (`autocomplete`, `inputmode`, `dir` and the like).

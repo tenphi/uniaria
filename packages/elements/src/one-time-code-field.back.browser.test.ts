@@ -14,17 +14,27 @@ import './one-time-code-field';
 afterEach(() => {
   vi.restoreAllMocks();
   document.body.replaceChildren();
+  Reflect.deleteProperty(performance, 'eventCounts');
 });
 
 type Host = HTMLElement & { value: string };
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 50));
 
-/** Whether a person has touched the page, as the browser tells it. */
-const touched = (hasBeenActive: boolean) =>
-  vi
-    .spyOn(navigator, 'userActivation', 'get')
-    .mockReturnValue({ hasBeenActive, isActive: false } as UserActivation);
+/**
+ * How often a person has typed, as the browser tells it. An older one tells
+ * only whether anybody has touched the page.
+ */
+const typed = (times: number | undefined, hasBeenActive: boolean) => {
+  Object.defineProperty(performance, 'eventCounts', {
+    configurable: true,
+    value: times === undefined ? undefined : new Map([['input', times]]),
+  });
+  vi.spyOn(navigator, 'userActivation', 'get').mockReturnValue({
+    hasBeenActive,
+    isActive: false,
+  } as UserActivation);
+};
 
 /** A page whose field is upgraded once its input holds `held`. */
 async function page(held?: string, attributes = '', value = '') {
@@ -121,11 +131,19 @@ describe('in a page after Back', () => {
     vi.spyOn(performance, 'getEntriesByType').mockReturnValue([
       { type: 'back_forward', loadEventEnd: 1 } as unknown as PerformanceEntry,
     ]);
-    touched(true);
-    expect((await page('1234')).state()).toEqual(['1234', '1234']);
-    // And nobody typed where nobody has touched the page.
-    touched(false);
-    expect((await page('1234')).state()).toEqual(['', '']);
+    for (const count of [1, undefined]) {
+      typed(count, true);
+      expect((await page('1234')).state()).toEqual(['1234', '1234']);
+    }
+    // And nobody typed where nobody has touched the page. A Back link of a page
+    // that was touched counts as a touch of this one.
+    for (const [count, isTouched] of [
+      [0, true],
+      [undefined, false],
+    ] as const) {
+      typed(count, isTouched);
+      expect((await page('1234')).state()).toEqual(['', '']);
+    }
   });
 });
 
