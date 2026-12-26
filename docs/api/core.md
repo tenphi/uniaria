@@ -263,7 +263,7 @@ and the few members the definition lists as [actions](#actions). Everything
 | `props`                            | One reader per prop: a function for a `prop()`, a [`Bindable`](#bindables-in-setup) for a `bindable()`. Read props here every time; never copy them.                                             |
 | `ids`                              | Each part's id now: the id its element carries, else its `idOf` prop, else `<instance id>-<part>`. Read it where you use it.                                                                     |
 | `env`                              | Host objects from the adapter. `env.document` is the element's document in the custom-element adapter; React passes none.                                                                        |
-| `state(initial)`                   | A `Cell<T>` of internal state: `get()` and `set(value)`. Setting a different value (`Object.is`) notifies.                                                                                       |
+| `state(initial, options?)`         | A `Cell<T>` of internal state: `get()` and `set(value)`. Setting a different value (`Object.is`) notifies, or later with `shouldTellLater` (below).                                              |
 | `memo(deps, compute)`              | A getter that calls `compute(...deps())` again only when a dependency changes (`Object.is`).                                                                                                     |
 | `effect(fn)`                       | Runs `fn` when the instance starts, and the cleanup it returns when it stops. Never on the server.                                                                                               |
 | `watch(read, callback)`            | After each flush, calls `callback(value, previous)` when `read()` changed (`Object.is`). Only while started.                                                                                     |
@@ -278,6 +278,13 @@ and the few members the definition lists as [actions](#actions). Everything
 | `use(definition, props, options?)` | Composes another definition into this instance. See [composition](#composition).                                                                                                                 |
 | `owner(definition)`                | The owner instance, or `undefined`. See [owners and links](#owners-and-links).                                                                                                                   |
 | `link(key, select?)`               | The linked instance, or `undefined`. See [owners and links](#owners-and-links).                                                                                                                  |
+
+`ctx.state(initial, { shouldTellLater: true })` is for state that many changes
+in a row build up, such as the members that join a group one by one. The value,
+`getState()` and `connect()` are current at once. Whoever follows the instance
+is told once, in a microtask, or with the next other change. Until then a
+follower may still show its old answer. A bindable, its change event and a
+controlled value never wait.
 
 ### Bindables in setup
 

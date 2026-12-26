@@ -170,7 +170,9 @@ export const checkboxGroup = defineBehavior({
     // Until the first change, an uncontrolled group with no default takes
     // the values of the checkboxes that were checked when they linked: the
     // element's markup `checked`, or a click before upgrade.
-    const adopted = ctx.state<readonly string[]>([]);
+    // Each one that joins checked adds its value, and every checkbox follows
+    // the group: they are told once, for all of them (#633).
+    const adopted = ctx.state<readonly string[]>([], { shouldTellLater: true });
     let isPristine = true;
     /** What a person did in the page before its scripts ran, by value. */
     const early = new Map<string, boolean>();
