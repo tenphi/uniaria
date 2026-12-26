@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
+import { userEvent } from 'vitest/browser';
 
 import { sourceOf } from './change';
 import { modalityTrackerFor } from './modality';
@@ -60,6 +61,42 @@ describe('sourceOf', () => {
     document.dispatchEvent(key);
     clickWithoutPointer(target);
     expect(sourceOf(new Event('input'), target)).toBe('keyboard');
+  });
+
+  it.each(['keydown', 'keyup'])(
+    'takes the click of a %s for the key’s, however long the page takes for the key (#660)',
+    async (type) => {
+      const button = document.createElement('button');
+      document.body.append(button);
+      button.focus();
+      const sources: string[] = [];
+      button.addEventListener('click', (event) => {
+        sources.push(sourceOf(undefined, event.target));
+      });
+      // The page's own work on every key.
+      const onKey = () => {
+        const start = performance.now();
+        while (performance.now() - start < 80);
+      };
+      window.addEventListener(type, onKey);
+      await userEvent.keyboard(type === 'keydown' ? '{Enter}' : ' ');
+      window.removeEventListener(type, onKey);
+      button.remove();
+      expect(sources).toEqual(['keyboard']);
+    },
+  );
+
+  it('takes a click long after a key for a screen reader’s', async () => {
+    const target = document.body.appendChild(document.createElement('button'));
+    keyUp(' ');
+    await new Promise((resolve) => setTimeout(resolve, 120));
+    let source = '';
+    target.addEventListener('click', () => {
+      source = sourceOf(undefined, target);
+    });
+    target.click();
+    target.remove();
+    expect(source).toBe('virtual');
   });
 
   it('takes an input event a pointer set off for the pointer’s, however soon after a key', () => {

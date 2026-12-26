@@ -190,18 +190,23 @@ export const checkbox = defineBehavior({
     }
 
     // A checkbox checked when it joins a group (the element's markup, or a
-    // click before upgrade) adds its value to the group's default.
-    const joinChecked = () => {
+    // click before upgrade) adds its value to the group's default. Of an input
+    // that comes later only the attribute still tells, as in Radio (#638).
+    const joinChecked = (isLate = false) => {
       const input = partElement(ctx, 'input') as HTMLInputElement | null;
       const owner = group();
       if (props.isParent()) return;
-      if (input?.checked && owner && !owner.api.isSelected(props.value()!)) {
+      if (!input?.checked && !(isLate && input?.defaultChecked)) return;
+      if (owner && !owner.api.isSelected(props.value()!)) {
         owner.api.adopt(props.value()!);
       }
     };
     // Read as it attaches, before the binder writes the group's state to it.
-    ctx.effect(joinChecked);
-    ctx.watch(() => partElement(ctx, 'input'), joinChecked);
+    ctx.effect(() => joinChecked());
+    ctx.watch(
+      () => partElement(ctx, 'input'),
+      () => joinChecked(true),
+    );
     ctx.watch(
       () => group()?.instance,
       () => {

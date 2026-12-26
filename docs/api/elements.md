@@ -42,6 +42,7 @@ a `<uni-number-field>` without a label part is the number input.
 | `@uniaria/elements/field`               | `<uni-field>`               | `UniField`            |
 | `@uniaria/elements/text-field`          | `<uni-text-field>`          | `UniTextField`        |
 | `@uniaria/elements/number-field`        | `<uni-number-field>`        | `UniNumberField`      |
+| `@uniaria/elements/file-field`          | `<uni-file-field>`          | `UniFileField`        |
 | `@uniaria/elements/one-time-code-field` | `<uni-one-time-code-field>` | `UniOneTimeCodeField` |
 | `@uniaria/elements/checkbox`            | `<uni-checkbox>`            | `UniCheckbox`         |
 | `@uniaria/elements/checkbox-group`      | `<uni-checkbox-group>`      | `UniCheckboxGroup`    |

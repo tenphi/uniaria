@@ -137,6 +137,11 @@ export interface FormLinkApi {
   read(path: Path): unknown;
   /** A user's change from a field. */
   write(path: Path, value: unknown): void;
+  /**
+   * A value the browser chose, as the options of a `<select>` changed: the
+   * name isn't touched, and `valuesChange` reports it as the program's.
+   */
+  follow(path: Path, value: unknown): void;
   /** Registers a field; returns the function that releases it. */
   register(field: FieldRegistration): () => void;
   /**

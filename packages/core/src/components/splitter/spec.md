@@ -381,6 +381,11 @@ Disabling the handle being dragged ends the drag, as finished, as
 disabling the splitter does; a held key commits. `isDisabled` still
 disables every handle at once, with `data-disabled` on every part.
 
+So does a panel that comes or goes, and the handle itself going away (#630).
+The panels that are left take the layout carried over, reported with `resize`
+as always, and `layoutCommit` follows once if the drag or the key had moved
+anything.
+
 ## Hit area and cursor
 
 Added on 2026-12-08 (owner, #362; Resolved questions 8 to 11), as UI SDK's
