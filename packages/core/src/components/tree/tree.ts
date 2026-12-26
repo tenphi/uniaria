@@ -407,7 +407,7 @@ export const tree = defineBehavior({
       hasPreview: () => true,
     });
     // A move shows every row at its draft place and level.
-    ctx.watch(rowsOf, () => ctx.invalidateItems());
+    ctx.watchItems(rowsOf);
 
     // Expansion (Expansion): every change is a request through the bindable.
     const setExpandedKeys = (
@@ -826,18 +826,15 @@ export const tree = defineBehavior({
     });
 
     // Every row follows it, from a prop or a fieldset.
-    ctx.watch(isDisabled, () => ctx.invalidateItems());
-    ctx.watch(focusWithin.isFocusVisible, () => {
-      const key = roving.focusedKey();
-      if (key !== null) ctx.invalidateItems([key]);
-    });
+    ctx.watchItems(isDisabled);
+    followItems(ctx, () =>
+      focusWithin.isFocusVisible() ? roving.focusedKey() : null,
+    );
     // Opening and closing shows and hides rows.
-    ctx.watch(expanded, () => ctx.invalidateItems());
+    ctx.watchItems(expanded);
     followItems(ctx, value);
     // A check cascades to the rows above and under it.
-    ctx.watch(value, () => {
-      if (props.isCheckable()) ctx.invalidateItems();
-    });
+    ctx.watchItems(() => (props.isCheckable() ? value() : null));
 
     // The empty part describes the tree while it is empty, once rendered.
     const hasEmpty = ctx.state(false);

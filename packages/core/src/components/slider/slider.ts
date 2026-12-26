@@ -1055,10 +1055,7 @@ export const slider = defineBehavior({
       },
       (...state) => state,
     );
-    ctx.watch(
-      () => (indexedParts.size === 0 ? null : itemState()),
-      () => ctx.invalidateItems(),
-    );
+    ctx.watchItems(() => (indexedParts.size === 0 ? null : itemState()));
 
     // Three thumbs or more without names read alike, as the label alone
     // (Resolved questions 8).

@@ -59,6 +59,8 @@ isEqual?)` reads one selected value through `useSyncExternalStore` and
 - Every handler returned by `connect()` runs inside `store.batch()`, so one
   action notifies once.
 - `ctx.watch(read, cb)` compares with `Object.is` after each flush.
+  `ctx.watchItems(read, keys?)` has items written again the same way, and
+  also for what changed while the instance was stopped.
   `ctx.memo(deps, compute)` caches by explicit dependencies.
 - `ctx.effect()` and `ctx.watch()` run only between `start()` and `stop()`,
   never on the server. `start()` and `stop()` are idempotent and restartable
