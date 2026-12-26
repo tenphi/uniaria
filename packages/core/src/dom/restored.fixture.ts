@@ -83,7 +83,14 @@ export async function goBackTo(
 ): Promise<Trip> {
   for (let trips = 0; trips < TRIPS; trips++) {
     const trip = await travel(html, leave);
-    if (await isRestored(trip.page)) return trip;
+    const isBack = await isRestored(trip.page);
+    const { plain } = trip.page.forms[0]?.elements as unknown as {
+      plain?: HTMLInputElement;
+    };
+    PROBE.push(
+      `${Number(isBack)}${plain ? Number(plain.value !== '') : '-'}@${Math.round(performance.now())} vis=${document.visibilityState} focus=${document.hasFocus()} len=${history.length} n=${[...trip.page.querySelectorAll('input')].map((each) => each.value).join('/')}`,
+    );
+    if (isBack) return trip;
     await trip.finishLoading();
     trip.frame.remove();
   }
@@ -93,6 +100,7 @@ export async function goBackTo(
 }
 
 const TRIPS = 5;
+export const PROBE: string[] = [];
 const PROOF = 'put back';
 const proofIn = (page: Document) =>
   page.querySelector<HTMLInputElement>('#proof')!;
