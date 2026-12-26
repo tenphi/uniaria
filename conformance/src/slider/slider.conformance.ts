@@ -2089,16 +2089,29 @@ export const sliderConformance = defineConformance<SliderProps, SliderState>(
       scenario(
         'Escape goes back to a change that is unanswered, for a second',
         async ({ mount, keyboard, pointer }) => {
-          for (const isLater of [false, true]) {
+          /** A key, and a press that drags; `null` once that took too long. */
+          const act = async (isLater: boolean) => {
             const mounted = await mount({
               template: page(),
               props: { value: 20 },
               events: EVENTS,
             });
             inputOf(mounted).focus();
+            const from = performance.now();
             await keyboard.press('ArrowRight');
             if (isLater) await wait(1100);
             await pointer.down(markAt(mounted, 75));
+            if (isLater || performance.now() - from < 900) return mounted;
+            await pointer.up();
+            return null;
+          };
+          for (const isLater of [false, true]) {
+            let mounted: MountedSlider | null = null;
+            // A page can stall, and the second is over: then once more.
+            for (let tries = 0; !mounted && tries < 5; tries += 1) {
+              mounted = await act(isLater);
+            }
+            if (!mounted) throw new Error('No key and press within 900 ms.');
             await keyboard.press('Escape');
             await pointer.up();
             // The person took back the drag, and not the key before it. Later,
