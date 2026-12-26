@@ -33,6 +33,8 @@ export type ChangeReason =
   | 'typing'
   | 'reset'
   | 'drag'
+  | 'drop'
+  | 'paste'
   | 'collapse'
   | 'resize'
   | 'submit'

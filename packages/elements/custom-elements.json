@@ -8520,7 +8520,7 @@
         {
           "kind": "class",
           "name": "UniFileField",
-          "description": "Files that a person chooses, checked, listed and submitted with the form, over the browser's own file input.",
+          "description": "Files that a person chooses, drops or pastes, checked, listed and submitted with the form, over the browser's own file input.",
           "customElement": true,
           "tagName": "uni-file-field",
           "superclass": { "name": "HTMLElement" },
@@ -8551,6 +8551,13 @@
               "type": { "text": "number" },
               "default": "Infinity",
               "fieldName": "maxSize"
+            },
+            {
+              "name": "file-scope",
+              "description": "Where files can be dropped and pasted.",
+              "type": { "text": "'field' | 'page'" },
+              "default": "\"field\"",
+              "fieldName": "fileScope"
             },
             {
               "name": "remove-label",
@@ -8713,6 +8720,14 @@
                 "text": "(file, { files }) => boolean | string | null | undefined"
               },
               "description": "A check of your own. `false` or a text refuses the file."
+            },
+            {
+              "kind": "field",
+              "name": "fileScope",
+              "type": { "text": "'field' | 'page'" },
+              "description": "Where files can be dropped and pasted.",
+              "default": "\"field\"",
+              "attribute": "file-scope"
             },
             {
               "kind": "field",

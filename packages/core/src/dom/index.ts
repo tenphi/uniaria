@@ -156,6 +156,13 @@ export { createPending } from './pending';
 export type { Pending, PendingOptions } from './pending';
 export { createStickToBottom } from './stick-to-bottom';
 export type { StickToBottom, StickToBottomOptions } from './stick-to-bottom';
+export { createFileDrop, readPastedFiles } from './file-drop';
+export type {
+  FileDrop,
+  FileDropDetails,
+  FileDropOptions,
+  FileDropScope,
+} from './file-drop';
 export { createDrag } from './drag';
 export type { Drag, DragDetail, DragEndCause, DragOptions } from './drag';
 export { cellRangeMessage, createCellRange } from './cell-range';

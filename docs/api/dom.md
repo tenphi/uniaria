@@ -839,6 +839,59 @@ setup(ctx) {
 To reorder items, use [`createReorder`](#createreorder), which is built on
 it.
 
+### createFileDrop
+
+```ts
+createFileDrop(ctx, options: FileDropOptions): FileDrop
+```
+
+Takes files that are dropped on a part from outside the page: a tree's folder, a
+canvas, an editor. [FileField](../components/file-field.mdx) is built on it, so try
+that first for a form.
+
+| Option             | Type                                  | Default   | What it does                                                                                                                  |
+| ------------------ | ------------------------------------- | --------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `part`             | `string \| () => HTMLElement \| null` | —         | The part files are dropped on, or its element.                                                                                |
+| `onDrop(details)`  |                                       | —         | Files were dropped: `{ files, folders, target, event }`. A folder can't be read as a file, so check `folders`.                |
+| `accept()`         | `string`                              | —         | As an `<input>`'s. Only for `isRejecting()`: check the files in `onDrop`.                                                     |
+| `maxFiles()`       | `number`                              | —         | How many there is room for. Only for `isRejecting()`.                                                                         |
+| `scope()`          | `'field' \| 'page'`                   | `'field'` | `'page'` takes files anywhere on the page, except where a smaller area is.                                                    |
+| `isDisabled()`     | `boolean`                             | `false`   | Takes nothing. An area around it may.                                                                                         |
+| `getTarget(event)` | `string \| null`                      | —         | The place inside the part, such as a row's key. `null` is a place that takes nothing.                                         |
+| `input()`          | `HTMLElement \| null`                 | —         | The native file input the drop is for. The browser then gives it no files by itself. Any other file input keeps its own drop. |
+
+It returns:
+
+| Member               | What it is                                                                                        |
+| -------------------- | ------------------------------------------------------------------------------------------------- |
+| `handlers`           | For the part.                                                                                     |
+| `isDropTarget()`     | Files are where they would be taken.                                                              |
+| `isRejecting()`      | Some of them surely won't be. A drag tells only the number of files and their types, if anything. |
+| `isFileDragActive()` | Files are over the page, wherever.                                                                |
+| `target()`           | The place they are over, from `getTarget`.                                                        |
+
+- **The innermost area that can take files gets them,** across React, Vue and custom
+  elements.
+- **While there is an area,** a file dropped beside it does nothing, where the browser
+  would open it.
+- **It isn't [`createDrag`](#createdrag):** that one follows a pointer in the page.
+- **A drop is a shortcut for a mouse.** Offer the same files another way.
+
+```ts
+const drop = createFileDrop(ctx, {
+  part: 'root',
+  getTarget: (event) => folderKeyAt(event.target as Element),
+  onDrop: ({ files, target }) => upload(files, target),
+});
+followItems(ctx, drop.target);
+// In connect(): on: api.drop.handlers
+// In connectItem(): 'data-drop-target': api.drop.target() === key ? '' : undefined
+```
+
+`readPastedFiles(event)` gives the files of a `paste` event, such as a screenshot. In a
+text entry it gives none where the clipboard has text with a picture of itself, such as
+cells.
+
 ### createReorder
 
 ```ts
