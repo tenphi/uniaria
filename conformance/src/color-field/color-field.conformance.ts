@@ -380,7 +380,8 @@ export const colorFieldConformance = defineConformance<
       await screenReader.press('Tab');
       const heard = await screenReader.spoken();
       expect.soft(heard).toMatch(/Accent color/);
-      expect.soft(heard).toMatch(/7a4dbf/i);
+      // NVDA reads the digits as a number: "7a 4dbf".
+      expect.soft(heard).toMatch(/7a ?4dbf/i);
     },
     READER,
   );
