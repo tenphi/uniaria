@@ -19,7 +19,7 @@ import {
 } from '../../dom';
 import type { DomPartProps } from '../../dom';
 import { followForm } from '../../dom/control-form';
-import { isTickedEarly, noteServed, wasChecked } from '../../dom/edited';
+import { isTickedEarly, wasChecked } from '../../dom/edited';
 import { followRestored } from '../../dom/restored';
 import type {
   BindableSpec,
@@ -96,7 +96,6 @@ export interface ToggleOptions {
 }
 
 export function createToggle(ctx: ToggleContext, options: ToggleOptions = {}) {
-  noteServed(ctx, (page) => [page.getElementById(ctx.ids.input)]);
   const { props } = ctx;
   const external = options.external ?? (() => undefined);
   // A controlled `null` is a value, read as not selected.

@@ -25,7 +25,7 @@ import type {
   DomPartProps,
 } from '../../dom';
 import { focusFromPress } from '../../dom/focusable';
-import { isPickedEarly, noteServed } from '../../dom/edited';
+import { isPickedEarly } from '../../dom/edited';
 import { followRestored } from '../../dom/restored';
 import type { ChangeOptions, PartProps } from '../../runtime';
 import { bindable, defineBehavior, event, prop } from '../../runtime';
@@ -221,8 +221,6 @@ export const rating = defineBehavior({
       // The star checked in markup gives the form its default.
       markupDefault: group.markupDefault,
     });
-    // The stars have no ids: their name finds them.
-    noteServed(ctx, (page) => page.getElementsByName(radios.name()));
 
     // The preview: the star under the mouse, until a key takes over.
     const isRadioKey = (key: string) =>

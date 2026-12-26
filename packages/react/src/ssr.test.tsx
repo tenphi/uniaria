@@ -16,6 +16,7 @@ import {
 import type { ValueStorage } from '@uniaria/core/preferences';
 import { radio } from '@uniaria/core/radio';
 import { radioGroup } from '@uniaria/core/radio-group';
+import { rating } from '@uniaria/core/rating';
 import { select } from '@uniaria/core/select';
 import { slider } from '@uniaria/core/slider';
 import { splitter } from '@uniaria/core/splitter';
@@ -23,7 +24,7 @@ import { toggleSwitch } from '@uniaria/core/switch';
 import { tabs } from '@uniaria/core/tabs';
 import { textField } from '@uniaria/core/text-field';
 import { renderToString } from 'react-dom/server';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { OwnerProvider } from './owner';
 import { useBehavior, useBehaviorState } from './use-behavior';
@@ -705,5 +706,25 @@ describe('item parts on the server', () => {
     expect(first).not.toContain('checked');
     expect(second).toContain('value="value-b"');
     expect(second).toContain('checked');
+  });
+});
+
+describe('a document that a library gives the server', () => {
+  it('with next to nothing in it breaks no component', () => {
+    function Page() {
+      const stars = useBehavior(rating, { value: 4 });
+      const one = useBehavior(radio, { value: 'a' });
+      return (
+        <>
+          <div {...stars.parts.root} />
+          <input {...one.parts.input} />
+        </>
+      );
+    }
+    const html = renderToString(<Page />);
+    // As linkedom's, which has no `getElementsByName()`.
+    vi.stubGlobal('document', { getElementById: () => null });
+    expect(renderToString(<Page />)).toBe(html);
+    vi.unstubAllGlobals();
   });
 });

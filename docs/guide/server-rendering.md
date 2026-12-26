@@ -91,8 +91,9 @@ change callback once, as if they had done it after hydration. In a
 - what a person picked or typed in a native control in a [Field](../components/field.mdx).
 
 A value that your app sets by then, such as a draft it puts into a Form while a
-`<Suspense>` part still hydrates, isn't taken for a person's change. In a shadow root,
-a checkbox, a radio or a star of the server's still wins over it.
+`<Suspense>` part still hydrates, or a saved one that differs from the server's, isn't
+taken for a person's change. In a shadow root, or in an iframe that a page hydrates from
+outside, a checkbox, a radio or a star of the server's still wins over it.
 
 If focus has already left a number field, a combo box or a tag field, its text
 is committed right away, as on blur. A Form checks a field that focus has left, too,

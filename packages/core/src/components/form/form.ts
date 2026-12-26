@@ -191,8 +191,6 @@ interface FieldRecord {
    * gone would keep all values of its last question.
    */
   derivedFrom?: readonly unknown[] | undefined;
-  /** What its field was given last, while there is one. */
-  view?: FieldView | undefined;
 }
 
 interface CheckOutcome {
@@ -567,6 +565,8 @@ export const form = defineBehavior({
       }),
     );
 
+    // What each name was given last, also one without a field.
+    const views = new Map<string, FieldView>();
     const view = (key: string): FieldView => {
       // Its own alone: every field asks as it starts (#700).
       const record = records.get(key);
@@ -575,7 +575,7 @@ export const form = defineBehavior({
       const current = settings();
       const cause = record?.cause;
       const at = epoch.get();
-      const cached = record?.view;
+      const cached = views.get(key);
       if (
         cached &&
         cached.state === state &&
@@ -593,7 +593,7 @@ export const form = defineBehavior({
         cause,
         epoch: at,
       };
-      if (record && isActive(record)) record.view = next;
+      views.set(key, next);
       return next;
     };
 
@@ -1018,7 +1018,8 @@ export const form = defineBehavior({
           const index = record.registrations.indexOf(registration);
           if (index !== -1) record.registrations.splice(index, 1);
           if (record.registrations.length === 0) {
-            record.derivedFrom = record.view = undefined;
+            record.derivedFrom = undefined;
+            views.delete(record.key);
             abortCheck(record);
             // `shouldPreserve: false` drops the value a microtask later,
             // unless the name registers again first, as in UI Kit.

@@ -31,7 +31,9 @@ import {
   cleanedDefaultOf,
   isEdited,
   isTickedEarly,
+  noteServed,
   pickedBeside,
+  wasChecked,
 } from '../../dom/edited';
 import { followRestored, isTakenEarly } from '../../dom/restored';
 import { createLeave, holdsFocus, passingFocus } from '../../dom/focusable';
@@ -159,7 +161,7 @@ function nativeDefaultOf(element: HTMLElement, kind: NativeKind): unknown {
   if (element.localName === 'select') {
     return readNative(element.cloneNode(true) as HTMLElement, kind);
   }
-  if (kind === 'checked') return (element as HTMLInputElement).defaultChecked;
+  if (kind === 'checked') return wasChecked(element as HTMLInputElement);
   if (kind === 'file') return '';
   return cleanedDefaultOf(element as HTMLInputElement);
 }
@@ -698,6 +700,7 @@ export const field = defineBehavior({
       if (value === undefined) return;
       bound()?.api.adoptDefault(pathOf(registered!.key), toForm(value));
     };
+    noteServed(ctx);
     // Changed before the page's scripts ran (#518, #595): read once, before
     // the binder writes the value over it. Only where this control or its label
     // was in the page before the field: Vue sets a value the way a person does.
