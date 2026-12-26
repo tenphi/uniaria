@@ -74,8 +74,10 @@ function within<T>(what: string, promise: Promise<T>): Promise<T> {
  * engines they are there before the first script, or never, and in Firefox a
  * wait never ends with such a frame (seen on CI, #585).
  *
- * Now and then WebKit puts nothing back. An input of the fixture's own tells,
- * and then the whole trip is made again in a new frame, `leave` included.
+ * On the first trip of a test file, WebKit often puts nothing back, in no input
+ * and not later either; the next ones work (seen on CI, #698). An input of the
+ * fixture's own tells, and then the whole trip is made again in a new frame,
+ * `leave` included.
  */
 export async function goBackTo(
   html: string,
@@ -83,14 +85,7 @@ export async function goBackTo(
 ): Promise<Trip> {
   for (let trips = 0; trips < TRIPS; trips++) {
     const trip = await travel(html, leave);
-    const isBack = await isRestored(trip.page);
-    const { plain } = trip.page.forms[0]?.elements as unknown as {
-      plain?: HTMLInputElement;
-    };
-    PROBE.push(
-      `${Number(isBack)}${plain ? Number(plain.value !== '') : '-'}@${Math.round(performance.now())} vis=${document.visibilityState} focus=${document.hasFocus()} len=${history.length} n=${[...trip.page.querySelectorAll('input')].map((each) => each.value).join('/')}`,
-    );
-    if (isBack) return trip;
+    if (await isRestored(trip.page)) return trip;
     await trip.finishLoading();
     trip.frame.remove();
   }
@@ -100,7 +95,6 @@ export async function goBackTo(
 }
 
 const TRIPS = 5;
-export const PROBE: string[] = [];
 const PROOF = 'put back';
 const proofIn = (page: Document) =>
   page.querySelector<HTMLInputElement>('#proof')!;

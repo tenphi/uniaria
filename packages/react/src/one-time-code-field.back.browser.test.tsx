@@ -8,9 +8,8 @@ import { hydrateRoot } from 'react-dom/client';
 import type { Root } from 'react-dom/client';
 import { renderToString } from 'react-dom/server';
 import { afterEach, expect, it, vi } from 'vitest';
-import { server } from 'vitest/browser';
 
-import { goBackTo, PROBE } from '../../core/src/dom/restored.fixture';
+import { goBackTo } from '../../core/src/dom/restored.fixture';
 
 import { useOneTimeCodeField } from './one-time-code-field';
 
@@ -104,8 +103,4 @@ it.each<[string, string, string | undefined]>([
   expect(code.value).toBe(start ?? '');
   expect(reported).not.toHaveBeenCalled();
   expect(submitted).not.toHaveBeenCalled();
-});
-
-it('says it', () => {
-  throw new Error(`PROBE ${server.browser} ${PROBE.join(' | ')}`);
 });
