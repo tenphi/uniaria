@@ -13,12 +13,14 @@ import {
   releaseInput,
   touch,
 } from '@uniaria/testing/browser';
+import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 import type { Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
+import { useButton } from './button';
 import { useListbox } from './listbox';
 import { useMenu } from './menu';
 import { mergeProps } from './merge-props';
@@ -101,6 +103,39 @@ function Menus({
     </>
   );
 }
+
+describe('a menu whose item gets another element as the mouse rests on it', () => {
+  const row = (text: string) =>
+    [...container.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(
+      (each) => each.textContent === text,
+    )!;
+  const hover = async () => {
+    await show(<Menus round={0} />);
+    find('file').focus();
+    await keyboard.press('Enter');
+    await pointer.move(row('new'));
+    await pointer.move(row('share'));
+    await pause(60);
+    expect(told.join()).not.toContain('share true');
+    const old = find('share');
+    flushSync(() => root.render(<Menus round={1} />));
+    expect(find('share')).not.toBe(old);
+  };
+
+  it('opens its submenu all the same', async () => {
+    await hover();
+    await expect
+      .poll(() => told, { timeout: 1500 })
+      .toContain('share true hover');
+  });
+
+  it('opens none once the mouse has left', async () => {
+    await hover();
+    await pointer.move(find('file'));
+    await pause(600);
+    expect(told.join()).not.toContain('share true');
+  });
+});
 
 describe('a menu whose item with an open submenu gets another element', () => {
   it('keeps the submenu open, beside the new one, and focus in it', async () => {
@@ -489,3 +524,30 @@ it.each([
     expect(wrong).toEqual([]);
   },
 );
+
+it('a button that gets another element as the pointer goes down is pressed', async () => {
+  function Go() {
+    const [round, setRound] = useState(0);
+    const { parts } = useButton({ onPress: () => void told.push('press') });
+    const own = {
+      onPointerDown: () =>
+        queueMicrotask(() => flushSync(() => setRound((last) => last + 1))),
+    };
+    return (
+      <button
+        key={round}
+        id="go"
+        {...(mergeProps(parts.root as never, own) as object)}
+      >
+        Go
+      </button>
+    );
+  }
+  await show(<Go />);
+  const old = find('go');
+  await pointer.down(old);
+  await pause(50);
+  expect(find('go')).not.toBe(old);
+  await pointer.up();
+  await expect.poll(() => told).toEqual(['press']);
+});
