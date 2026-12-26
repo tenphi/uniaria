@@ -16,6 +16,7 @@ import { useField } from './field';
 import type { FormHandle } from './form';
 import { useForm } from './form';
 import { useOneTimeCodeField } from './one-time-code-field';
+import { countStarts, hydrated } from './hydration.fixture';
 import { OwnerProvider } from './owner';
 import { useRadio } from './radio';
 import { useRadioGroup } from './radio-group';
@@ -38,11 +39,13 @@ async function hydrate(
   before: (page: HTMLElement) => unknown = () => undefined,
 ): Promise<HTMLElement> {
   root?.unmount();
+  const page = countStarts(app);
   container = document.createElement('main');
-  container.innerHTML = renderToString(app);
+  container.innerHTML = renderToString(page);
   document.body.replaceChildren(container);
   before(container);
-  root = hydrateRoot(container, app);
+  root = hydrateRoot(container, page);
+  await hydrated(page);
   await wait();
   return container;
 }
