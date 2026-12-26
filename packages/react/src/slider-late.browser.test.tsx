@@ -163,6 +163,77 @@ it('an owner that answers with another value has answered', async () => {
   expect(asked).toEqual([21]);
 });
 
+describe.each([
+  ['none', undefined],
+  // From an attribute: no number.
+  ['a text', '20' as unknown as SliderValue],
+])('a slider with this default: %s', (_name, defaultValue) => {
+  const takeBack: [string, () => Promise<void>][] = [
+    ['Escape', () => keyboard.press('Escape')],
+    [
+      'the window losing focus',
+      async () => {
+        window.dispatchEvent(new Event('blur'));
+        await wait(10);
+      },
+    ],
+  ];
+  it.each(takeBack)('%s takes a press on the track back', async (_by, act) => {
+    asked.length = 0;
+    function Own() {
+      const { parts } = useSlider({
+        defaultValue,
+        onValueChange: (next) => asked.push(next),
+      });
+      return (
+        <div {...parts.root}>
+          <div
+            {...parts.track}
+            style={{ position: 'relative', width: 200, height: 20 }}
+          >
+            <div {...parts.thumb}>
+              <input {...parts.input} aria-label="Volume" />
+            </div>
+            <i
+              style={{ position: 'absolute', left: 149, width: 2, height: 20 }}
+              data-at="75"
+            />
+          </div>
+        </div>
+      );
+    }
+    flushSync(() => root.render(<Own />));
+    const before = input().value;
+    await pointer.down(at75());
+    expect(input().value).toBe('75');
+    await act();
+    await pointer.up();
+    expect(input().value).toBe(before);
+    expect(asked).toEqual([75, Number(before)]);
+  });
+});
+
+it('getValueText is asked for the thumbs there are', () => {
+  const stops = [{ name: 'Start' }, { name: 'End' }];
+  function Stops({ value }: { readonly value: SliderValue }) {
+    const { parts } = useSlider({
+      value,
+      getValueText: (_value, { index }) =>
+        stops.slice(0, [value].flat().length)[index]!.name,
+    });
+    return (
+      <div {...parts.root}>
+        <input {...parts.input} aria-label="Stop" />
+      </div>
+    );
+  }
+  const text = () => input().getAttribute('aria-valuetext');
+  flushSync(() => root.render(<Stops value={[20, 80]} />));
+  expect(text()).toBe('Start');
+  flushSync(() => root.render(<Stops value={20} />));
+  expect(text()).toBe('Start');
+});
+
 it('getValueText writes the value text and the output', async () => {
   function Hue({ value }: { readonly value: SliderValue }) {
     const { parts } = useSlider({

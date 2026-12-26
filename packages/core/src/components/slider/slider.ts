@@ -271,7 +271,9 @@ export const slider = defineBehavior({
     });
     const format = (value: number, index: number): string => {
       const formatted = formatter().format(value);
-      return props.getValueText()?.(value, { formatted, index }) ?? formatted;
+      // The end input's props are made for one thumb too.
+      const write = index < values().length ? props.getValueText() : undefined;
+      return write?.(value, { formatted, index }) ?? formatted;
     };
     /**
      * The output's text: the value, a pair as one range ("$20 – $80"), or
@@ -594,6 +596,8 @@ export const slider = defineBehavior({
       if (pressed === null) return false;
       const current = values();
       const given: unknown = props.value.get();
+      // Read now: the press may move an uncontrolled value.
+      const before = reported();
       const pressedThumb = thumbAt(event.target);
       let index: number | null;
       let stack: number[];
@@ -634,7 +638,7 @@ export const slider = defineBehavior({
         stack,
         offset,
         start: current,
-        given: isSliderValue(given) ? given : reported(),
+        given: isSliderValue(given) ? given : before,
         key: keyOf(given),
         reason: pressedThumb === null ? 'press' : 'drag',
         pointerId: event.pointerId,

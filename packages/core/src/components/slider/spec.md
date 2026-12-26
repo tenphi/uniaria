@@ -150,11 +150,13 @@ The change details' reasons (change details spec): `drag` for a thumb drag,
 `press` for a track press and the drag that follows it, `step` for a key,
 `input` for a phone screen reader's adjustment, `reset` and `action`. A
 canceled drag (Escape) reports the value it started from, with `drag`, as it was
-given: also one off its step (#640).
+given: also one off its step (#640). A second drag that begins before the first
+one's answer goes back to the value that showed as it began.
 
 An owner that answers late still hears of a change back to the value it holds,
 since the change before it is on its way (#646). It hears of it once, so an owner
-that refuses isn't asked again and again.
+that refuses isn't asked again and again. A value that it holds and that nothing waits
+for isn't reported at all.
 
 A key counts from the value the slider shows. So with a late owner, Arrow Right and then
 Arrow Left can end one step off: an owner that refuses would else hear numbers that
