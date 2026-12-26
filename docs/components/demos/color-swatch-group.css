@@ -1,4 +1,4 @@
-/* The page's own look. @uniaria/styles gives these no default yet. */
+/* The page's layout. The look of the swatches is @uniaria/styles' default. */
 :root {
   font:
     1rem/1.5 system-ui,
@@ -12,29 +12,8 @@ body {
   background: var(--uni-surface-color);
   color: var(--uni-text-color);
 }
-.swatches {
+/* The box around the swatches: a line break between two of them is a gap. */
+[data-uni='color-swatch-group'] > div {
   display: flex;
   flex-wrap: wrap;
-  gap: 14px;
-  padding: 8px 4px;
-}
-[data-uni='color-swatch-group'] [data-element='Swatch'] {
-  width: 32px;
-  height: 32px;
-  border-radius: 50%;
-  background: var(--swatch-color);
-  /* Forced colors drop backgrounds. */
-  forced-color-adjust: none;
-}
-[data-uni='color-swatch-group'] [data-element='Swatch'][data-selected] {
-  box-shadow:
-    0 0 0 2px var(--uni-surface-color, #fff),
-    0 0 0 4px var(--swatch-color);
-}
-[data-uni='color-swatch-group'] [data-element='Swatch'][data-focus-visible] {
-  outline: 2px solid var(--uni-focus-ring-color, Highlight);
-  outline-offset: 5px;
-}
-[data-uni='color-swatch-group'] [data-element='Swatch'][data-disabled] {
-  opacity: 0.4;
 }

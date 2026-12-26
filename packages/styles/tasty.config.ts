@@ -31,6 +31,14 @@ export default {
     '$slider-start',
     '$slider-end',
     '$slider-position',
+    // A color and its places, which UniAria writes on the color components.
+    '$color-value',
+    '$color-hue',
+    '$color-stops',
+    '$area-x',
+    '$area-y',
+    '#thumb',
+    '#swatch',
     // How full a progress bar and a meter are, which UniAria writes on them.
     '$progress-value',
     '$meter-value',

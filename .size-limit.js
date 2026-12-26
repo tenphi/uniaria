@@ -188,15 +188,7 @@ const elements = [
 ];
 
 /** Components `@uniaria/styles` has no file for yet. */
-const UNSTYLED = new Set([
-  'form',
-  'color-area',
-  'color-channel-field',
-  'color-field',
-  'color-picker',
-  'color-slider',
-  'color-swatch-group',
-]);
+const UNSTYLED = new Set(['form']);
 
 /**
  * The prebuilt CSS as shipped (not minified), brotlied.
