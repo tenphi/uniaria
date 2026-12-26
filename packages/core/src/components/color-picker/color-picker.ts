@@ -6,10 +6,17 @@
  *
  * It writes the color to CSS variables on its root and its popover, so a drag
  * renders nothing. With a trigger the pieces are in a popover, Popover's own;
- * without one the picker is inline. The eye dropper and `clear` come next.
+ * without one the picker is inline. It takes a color from the
+ * screen too (`./eye-dropper.ts`), and has a button that takes the color away.
  */
 
-import { createDescription, createFocusWithin, partElement } from '../../dom';
+import {
+  announce,
+  changeOf,
+  createDescription,
+  createFocusWithin,
+  partElement,
+} from '../../dom';
 import type { DomPartProps, PositionArea } from '../../dom';
 import { focusableWalker } from '../../dom/focusable';
 import { localeOf } from '../../dom/locale';
@@ -17,6 +24,7 @@ import { isIOS } from '../../dom/platform';
 import { formatColor } from '../../collections/colors/text';
 import type { ChangeDetails, ChangeOptions, PartProps } from '../../runtime';
 import { bindable, defineBehavior, prop } from '../../runtime';
+import { NO_ITEM_PARTS, button } from '../button/button';
 import { formFieldProps, readFormProps } from '../field/binding';
 import {
   labelControl,
@@ -29,6 +37,7 @@ import type { Name } from '../form/values';
 import { passProps } from '../pass-props';
 import { popover } from '../popover/popover';
 import { cssColor } from './channels';
+import { createEyeDropper } from './eye-dropper';
 import { followColorForm, formOf, submitForm } from './form';
 import { colorEvents, colorProps, createColorHolder } from './holder';
 import { colorPickerLink } from './link';
@@ -50,6 +59,8 @@ export const colorPicker = defineBehavior({
     'popover',
     'arrow',
     'close',
+    'eyeDropper',
+    'clear',
     'hiddenInput',
     'description',
     'error',
@@ -63,6 +74,8 @@ export const colorPicker = defineBehavior({
     buttonLabel: prop<string>(TEXTS.buttonLabel),
     requiredDescription: prop<string>(TEXTS.requiredDescription),
     shouldCloseOnSelect: prop(false),
+    eyeDropperLabel: prop<string>(TEXTS.eyeDropperLabel),
+    clearLabel: prop<string>(TEXTS.clearLabel),
     // Popover's.
     positionArea: prop<PositionArea>('block-end span-inline-end'),
     positionTryFallbacks: prop('flip-block, flip-inline'),
@@ -207,6 +220,57 @@ export const colorPicker = defineBehavior({
 
     followColorForm(ctx, { value: props.value, writeHidden, settle });
 
+    /** A disabled or read-only picker keeps its color. */
+    const isLocked = () => isDisabled() || isReadOnly();
+    const isEmpty = () => holder.view().color === null;
+
+    // Says that the color is gone, once it is: an owner may take the change
+    // later. The request lasts until the color changes, as Rating's.
+    let isClearing = false;
+    ctx.watch(isEmpty, (isNowEmpty) => {
+      const isAsked = isClearing;
+      isClearing = false;
+      const document = partElement(ctx, 'root')?.ownerDocument;
+      if (!isNowEmpty || !isAsked || !document) return;
+      announce(props.emptyLabel(), { politeness: 'polite', document });
+    });
+    const clearColor = (change: ChangeOptions): boolean => {
+      if (isLocked()) return false;
+      isClearing = !isEmpty();
+      const isSet = holder.setValue(null, change);
+      // Cancelled: nothing is asked for any more. An owner may still take it.
+      if (!isEmpty() && !props.value.isControlled()) isClearing = false;
+      return isSet;
+    };
+    const clear = ctx.use(
+      button,
+      () => ({
+        isDisabled: isLocked(),
+        onPress(pressEvent: unknown) {
+          const popup = partElement(ctx, 'popover');
+          // The button goes away, so focus moves on: what it was pressed in.
+          const isInside = popup?.contains(partElement(ctx, 'clear')) ?? false;
+          clearColor(changeOf('clear', pressEvent));
+          ctx.afterFlush(() => (isInside ? popup : focusTarget())?.focus());
+        },
+      }),
+      { parts: { root: 'clear', ...NO_ITEM_PARTS } },
+    );
+
+    const dropper = createEyeDropper(ctx, {
+      isDisabled: isLocked,
+      onPick: (text, change) => void holder.setValue(text, change),
+    });
+    const eyeDropper = ctx.use(
+      button,
+      () => ({
+        isDisabled: isLocked(),
+        onPress: (pressEvent: unknown) =>
+          void dropper.pick(changeOf('option', pressEvent)),
+      }),
+      { parts: { root: 'eyeDropper', ...NO_ITEM_PARTS } },
+    );
+
     // The pieces hear of the error too.
     const snapshot = ctx.memo(
       () =>
@@ -276,10 +340,16 @@ export const colorPicker = defineBehavior({
           if (!isDisabled()) focusTarget()?.focus();
         },
       },
-      clear: () => holder.setValue(null, { reason: 'action' }),
+      isLocked,
+      clearButton: clear,
+      clearColor,
+      eyeDropperButton: eyeDropper,
+      hasEyeDropper: dropper.isSupported,
+      clear: () => clearColor({ reason: 'action' }),
+      pickFromScreen: () => dropper.pick({ reason: 'option' }),
     };
   },
-  actions: ['open', 'close', 'clear'],
+  actions: ['open', 'close', 'clear', 'pickFromScreen'],
   expose({ props, api }) {
     const field = api.field.api;
     return {
@@ -287,6 +357,7 @@ export const colorPicker = defineBehavior({
       isOpen: props.isOpen.get(),
       isExiting: api.layer.api.isExiting(),
       isEmpty: api.view().color === null,
+      hasEyeDropper: api.hasEyeDropper(),
       isDisabled: field.isDisabled(),
       isReadOnly: field.isReadOnly(),
       isRequired: props.isRequired(),
@@ -317,6 +388,21 @@ export const colorPicker = defineBehavior({
       ...part,
       attrs: { ...part.attrs, ...state },
     });
+    /** A button of the picker's own, with its name. */
+    const action = (part: PartProps, name: string, isHidden: boolean) =>
+      nativelyDisabled(
+        {
+          ...part,
+          attrs: {
+            ...part.attrs,
+            ...open,
+            ...isEmpty,
+            'aria-label': name,
+            hidden: flag(isHidden),
+          },
+        },
+        field.isNativelyDisabled() || field.isReadOnly(),
+      );
     const css = (alpha: number) =>
       color ? cssColor({ ...color, alpha }, api.gamut()) : undefined;
     const style = {
@@ -359,6 +445,16 @@ export const colorPicker = defineBehavior({
       },
       arrow: layer.arrow,
       close: layer.close,
+      eyeDropper: action(
+        api.eyeDropperButton.connect().root,
+        props.eyeDropperLabel(),
+        !api.hasEyeDropper(),
+      ),
+      clear: action(
+        api.clearButton.connect().root,
+        props.clearLabel(),
+        color === null || api.isLocked(),
+      ),
       label: {
         attrs: { ...parts.label.attrs, ...state, for: undefined },
         on: api.labelHandlers,
@@ -385,7 +481,7 @@ export const colorPicker = defineBehavior({
         args: ['text'],
         run: (api, [value]) => api.setValue(value, { reason: 'action' }),
       },
-      clear: { run: (api) => api.setValue(null, { reason: 'clear' }) },
+      clear: { run: (api) => api.clearColor({ reason: 'clear' }) },
       setOpen: {
         args: ['boolean'],
         run: (api, [isOn]) => (isOn ? api.open() : api.close()),
