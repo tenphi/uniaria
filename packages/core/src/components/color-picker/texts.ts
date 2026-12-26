@@ -1,6 +1,6 @@
 /**
  * Every text the color components say or show (ColorPicker spec, What a screen
- * reader should say), in one place: the screen reader probe may change them.
+ * reader should say), in one place, as VoiceOver and NVDA were heard with them.
  */
 
 import type { ColorChannel } from '../../collections/colors/types';
