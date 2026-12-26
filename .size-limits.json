@@ -10,14 +10,14 @@
   "@uniaria/core/motion: springEasing": 1.5,
   "@uniaria/react/button": 18,
   "@uniaria/react/toggle-button": 18.5,
-  "@uniaria/react/field": 17.5,
+  "@uniaria/react/field": 20.5,
   "@uniaria/react/fieldset": 10.5,
-  "@uniaria/react/text-field": 26,
+  "@uniaria/react/text-field": 30,
   "@uniaria/react/number-field": 36,
-  "@uniaria/react/checkbox": 23,
-  "@uniaria/react/checkbox-group": 20,
-  "@uniaria/react/switch": 20.5,
-  "@uniaria/react/radio": 22.5,
+  "@uniaria/react/checkbox": 26.5,
+  "@uniaria/react/checkbox-group": 23.5,
+  "@uniaria/react/switch": 24,
+  "@uniaria/react/radio": 26.5,
   "@uniaria/react/radio-group": 23.5,
   "@uniaria/react/dialog": 27,
   "@uniaria/react/popover": 31,
@@ -54,5 +54,5 @@
   "@uniaria/react/meter": 13.5,
   "@uniaria/react/one-time-code-field": 29.5,
   "@uniaria/react/file-field": 36.5,
-  "@uniaria/react/rating": 29
+  "@uniaria/react/rating": 33.5
 }

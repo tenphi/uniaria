@@ -37,13 +37,18 @@ import {
 } from '../../dom';
 import type { DomPartProps } from '../../dom';
 import { isEdited } from '../../dom/edited';
-import { followRestored } from '../../dom/restored';
-import { onFormReset } from '../../dom/form-reset';
+import { holdsFocus } from '../../dom/focusable';
+import { followRestored, runEarly } from '../../dom/restored';
+import { followForm } from '../../dom/control-form';
 import type { ChangeOptions } from '../../runtime';
 import { bindable, defineBehavior, event, prop } from '../../runtime';
+import { answeredBy, isAlike } from './answer';
 import { caretAfter } from './caret';
 
 const flag = (isOn: boolean): string | undefined => (isOn ? '' : undefined);
+
+/** How many reported texts may wait for their answer. */
+const MOST_PENDING = 100;
 
 /** The keys that submit a `<textarea>` (TextField spec, Submit shortcut). */
 export type SubmitShortcut = 'enter' | 'mod+enter';
@@ -99,15 +104,21 @@ export const textInput = defineBehavior({
       draft.set(undefined);
     };
 
-    // An echo of a reported value keeps the draft until the latest one
-    // arrives; any other value (a transform, a value from outside) wins.
+    // An answer to a reported value keeps the draft until the one to the latest
+    // arrives; any other value, from outside, wins. Also mid-composition, where
+    // nothing is written: a phone's keyboard composes nearly every word.
     ctx.watch(
       () => props.value.get(),
       (value) => {
-        const index = pending.indexOf(value);
+        const index = answeredBy(pending, value);
         if (index === -1) return drop();
+        // An owner that echoes a "C" says nothing of a "c" typed since.
+        const isSame = pending[index] === value ? Object.is : isAlike;
         pending = pending.slice(index + 1);
         if (pending.length === 0) draft.set(undefined);
+        // An older answer, and the newest text is that one again (a letter
+        // typed and deleted): it shows, since no other may come.
+        else if (isSame(pending.at(-1)!, value)) draft.set(value);
       },
     );
 
@@ -143,7 +154,11 @@ export const textInput = defineBehavior({
       // The owner hasn't answered yet: typed back, the text it still holds is a
       // change all the same (#604).
       const hasPending = pending.length > 0 && typed !== text();
-      if (isDrafted) pending.push(typed);
+      if (isDrafted) {
+        pending.push(typed);
+        // An owner that refuses them all.
+        if (pending.length > MOST_PENDING) pending.shift();
+      }
       // A cancelled edit, here or by a composer the change passed on to,
       // puts the text from before it back in the element, a draft the
       // owner hasn't answered included (Filtering keystrokes). A
@@ -217,20 +232,29 @@ export const textInput = defineBehavior({
       const typed = element.value;
       // It stays on screen, with its caret, until its turn.
       draft.set(typed);
+      const hasLeft = () => !holdsFocus(element);
       let isLater = false;
-      askInTurn(element, () => {
-        // A composer compares with the text from before the change.
-        draft.set(undefined);
-        apply(typed, changeOf('input', undefined, element), true);
-        isLeft = element.ownerDocument.activeElement !== element;
-        // The composer's own effect has run already.
-        if (isLater && isLeft) {
-          isLeft = false;
-          settleLeft?.();
-        }
-      });
+      askInTurn(
+        element,
+        () => {
+          // A composer compares with the text from before the change.
+          draft.set(undefined);
+          apply(typed, changeOf('input', undefined, element), true);
+          isLeft = hasLeft();
+          // The composer's own effect has run already.
+          if (isLater && isLeft) {
+            isLeft = false;
+            settleLeft?.();
+          }
+        },
+        // The owner had the time to answer, and no blur will come (#623).
+        () => {
+          if (hasLeft()) drop();
+        },
+      );
       isLater = true;
     });
+    let isForgetful = false;
     let hasOwner: () => boolean = props.value.isControlled;
     /** A composer tells whether its own value has one, or a form holds it. */
     const ownedBy = (read: () => boolean) => {
@@ -247,7 +271,7 @@ export const textInput = defineBehavior({
       ctx.effect(() => {
         if (!isLeft) return;
         isLeft = false;
-        settle();
+        runEarly(settle);
       });
     };
     // Put back by the browser after the start (#583).
@@ -262,6 +286,7 @@ export const textInput = defineBehavior({
         const element = inputElement();
         // One on screen already was asked for, or is the owner's.
         if (
+          isForgetful ||
           !element ||
           isDisabled() ||
           props.isReadOnly() ||
@@ -269,7 +294,7 @@ export const textInput = defineBehavior({
         ) {
           return writeAgain();
         }
-        const isFocused = element.ownerDocument.activeElement === element;
+        const isFocused = holdsFocus(element);
         const change = changeOf('input', undefined, element);
         const outcome = apply(restored, change, isFocused);
         if (outcome === 'taken' && !isFocused) settleLeft?.();
@@ -399,8 +424,6 @@ export const textInput = defineBehavior({
     let initial: string | undefined;
     partEffect(ctx, 'root', (element) => {
       initial ??= props.value.get();
-      const form = (element as HTMLInputElement).form;
-      if (!form) return;
       let timer: ReturnType<typeof setTimeout> | undefined;
       const onReset = (resetEvent: Event) => {
         ctx.batch(() => {
@@ -415,7 +438,7 @@ export const textInput = defineBehavior({
         clearTimeout(timer);
         timer = setTimeout(writeAgain);
       };
-      const stopReset = onFormReset(form, onReset);
+      const stopReset = followForm(element, { reset: onReset });
       return () => {
         stopReset();
         clearTimeout(timer);
@@ -428,6 +451,10 @@ export const textInput = defineBehavior({
       changeText,
       onLeft,
       ownedBy,
+      /** Has it take no text that the browser puts back (a one-time code). */
+      forgetRestored: () => {
+        isForgetful = true;
+      },
       /**
        * Sets the text as typing does: it shows at once, while an owner that
        * holds the value answers late (CommandPalette starting over).

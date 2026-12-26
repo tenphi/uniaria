@@ -23,7 +23,8 @@ import {
   warn,
 } from '../../dom';
 import type { DomItemPartProps, DomPartProps } from '../../dom';
-import { onFormReset } from '../../dom/form-reset';
+import { followForm } from '../../dom/control-form';
+import { isPutBack } from '../../dom/restored';
 import { createOwnAttributes } from '../../dom/own-attributes';
 import type { ChangeDetails, PartProps } from '../../runtime';
 import { bindable, defineBehavior, event, prop } from '../../runtime';
@@ -78,8 +79,9 @@ export const oneTimeCodeField = defineBehavior({
   itemParts: ['slot'],
   links: [formLink],
   props: {
-    // The element adopts the input's current text, as TextField's.
-    value: bindable('', { adopt: { part: 'input', property: 'value' } }),
+    // The markup's code, and not the input's current text as TextField's: the
+    // browser may have put a spent code back (#647).
+    value: bindable('', { adopt: { part: 'input', property: 'defaultValue' } }),
     length: prop(6),
     characters: prop<CodeCharacters>('digits', { type: 'string' }),
     shouldSubmitOnComplete: prop(false, { attribute: 'submit-on-complete' }),
@@ -120,6 +122,18 @@ export const oneTimeCodeField = defineBehavior({
       () => [props.value.get(), characters(), length()] as const,
       (raw, _characters, _length): string => clean(raw),
     );
+
+    // A code is spent once it is sent: one that the browser puts back after
+    // Back is dropped (#647). Before anything reads the input.
+    let isFirst = true;
+    ctx.effect(() => {
+      const input = inputOf();
+      if (!isFirst || !input) return;
+      isFirst = false;
+      const { value, defaultValue } = input;
+      if (value !== defaultValue && isPutBack(input))
+        input.value = defaultValue;
+    });
 
     const labelling = labelControl(ctx, {
       control: 'input',
@@ -294,6 +308,7 @@ export const oneTimeCodeField = defineBehavior({
     // In a form, the form holds the value (Form spec, Field binds), and a
     // code that isn't full is too short.
     text.api.ownedBy(() => labelling.api.hasOwner());
+    text.api.forgetRestored();
     labelling.api.bindValue({
       value: props.value,
       link: (select) => ctx.link(formLink, select),
@@ -339,48 +354,26 @@ export const oneTimeCodeField = defineBehavior({
           { readonly isSubmitting?: boolean } | undefined
       )?.isSubmitting === true;
 
-    // The input's form, whose submits and resets are heard. One named by the
-    // input's `form` attribute may render later, or be replaced, and the
-    // browser tells nobody: it is looked up again where it matters.
     let initial: string | undefined;
-    let heard: { form: HTMLFormElement; stop: () => void } | undefined;
-    const followForm = () => {
-      const form = inputOf()?.form;
-      if (form === heard?.form) return;
-      heard?.stop();
-      heard = undefined;
-      if (!form) return;
-      const onSubmit = () => {
-        if (shown().length === length() && !isSubmitting()) {
-          sentCodes.add(shown());
-        }
-      };
-      form.addEventListener('submit', onSubmit, true);
-      // Form reset goes back to the default, as TextField's does.
-      const stopReset = onFormReset(form, (resetEvent) => {
-        sent = undefined;
-        sentCodes.clear();
-        props.value.reset({
-          readDefault: clean,
-          fallback: initial,
-          change: changeOf('reset', resetEvent),
-        });
-      });
-      heard = {
-        form,
-        stop: () => {
-          form.removeEventListener('submit', onSubmit, true);
-          stopReset();
-        },
-      };
-    };
-    partEffect(ctx, 'input', () => {
+    partEffect(ctx, 'input', (element) => {
       initial ??= props.value.get();
-      followForm();
-      return () => {
-        heard?.stop();
-        heard = undefined;
-      };
+      return followForm(element, {
+        submit() {
+          if (shown().length === length() && !isSubmitting()) {
+            sentCodes.add(shown());
+          }
+        },
+        // Form reset goes back to the default, as TextField's does.
+        reset(resetEvent) {
+          sent = undefined;
+          sentCodes.clear();
+          props.value.reset({
+            readDefault: clean,
+            fallback: initial,
+            change: changeOf('reset', resetEvent),
+          });
+        },
+      });
     });
     /**
      * Submits as Enter does: a click on the form's first submit button, or
@@ -397,7 +390,6 @@ export const oneTimeCodeField = defineBehavior({
       const view = input?.ownerDocument.defaultView;
       const current = shown();
       if (!form || !view || current.length !== length()) return;
-      followForm();
       if (sentCodes.has(current)) return;
       if (labelling.api.isDisabled() || labelling.api.isReadOnly()) return;
       const button = defaultButton(form);
@@ -451,7 +443,6 @@ export const oneTimeCodeField = defineBehavior({
       isEditing = isWhole = false;
       if (!done) return;
       if (composition) composition.isReported = true;
-      followForm();
       const isHeld = code() === done.value;
       ctx.emit('valueComplete', done.value, done.details);
       // Emptied by the one who heard it, before TextInput showed the value.

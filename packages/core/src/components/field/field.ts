@@ -27,8 +27,8 @@ import {
   warn,
 } from '../../dom';
 import type { DomPartProps } from '../../dom';
-import { cleanedDefaultOf, isEdited } from '../../dom/edited';
-import { followRestored } from '../../dom/restored';
+import { cleanedDefaultOf, isEdited, pickedBeside } from '../../dom/edited';
+import { followRestored, isTakenEarly } from '../../dom/restored';
 import { createLeave, holdsFocus, passingFocus } from '../../dom/focusable';
 import type { Bindable, Linked } from '../../runtime';
 import { bindable, defineBehavior, prop } from '../../runtime';
@@ -252,6 +252,24 @@ export const field = defineBehavior({
       handed ? handed.props() : readFormProps(props);
     const key = () => keyFor(formProps().name);
 
+    /**
+     * A change from before the start whose field focus has left by then: no
+     * blur will come, so the form hears of one, for the fields it checks on
+     * blur (#623).
+     */
+    let isTellingLeft = false;
+    const tellLeft = (form: FormLinkApi, name: string) => {
+      if (isTellingLeft) return;
+      isTellingLeft = true;
+      ctx.afterFlush(() => {
+        isTellingLeft = false;
+        const control = partElement(ctx, 'control');
+        const isIn =
+          isFocusWithin() || (handed?.holdsFocus?.() ?? holdsFocus(control));
+        if (registered && !isIn) form.leftEarly(name);
+      });
+    };
+
     /** The form this field is bound to now, following only its own name. */
     const bound = (): Linked<FormLinkApi> | undefined => {
       if (handed?.isBindable && !handed.isBindable()) return undefined;
@@ -277,10 +295,15 @@ export const field = defineBehavior({
         const path = pathOf(current);
         return {
           get: () => toField(form.api.read(path)),
-          set: (value) => form.api.write(path, toForm(value)),
+          set: (value) => {
+            form.api.write(path, toForm(value));
+            if (isTakenEarly()) tellLeft(form.api, current);
+          },
         };
       });
     bindTo(props.value);
+    /** Whether the field was made with a default of its own. */
+    let hasOwnDefault = props.value.getDefault() !== undefined;
 
     /** Whether the page's code holds the value, and not the form. */
     const hasOwner = () => valueOf().isControlled() && !bound();
@@ -533,6 +556,35 @@ export const field = defineBehavior({
       const ownDefault = untouchedOf(control, kind);
       return Object.is(value, ownDefault) ? undefined : { value, ownDefault };
     };
+    /**
+     * Whether `held` is the field's default, taken from the control: that of an
+     * element, whose markup gives it later. React and Vue have theirs from the
+     * start, and what they show can be the form's instead.
+     */
+    const isAdopted = (held: unknown): boolean => {
+      const own = valueOf().getDefault();
+      return (
+        !hasOwnDefault &&
+        own !== undefined &&
+        Object.is(toForm(held), toForm(own))
+      );
+    };
+    /** Whether the instance starts for the first time. */
+    let isStarting = false;
+    /**
+     * Whether the field takes what a person did before the start, `held`, as
+     * their change itself, as outside a form: it reports it, and the form gets
+     * it with that (#623). An element has it as its default, and says nothing.
+     */
+    const willReport = (held: unknown): boolean => {
+      const control = partElement(ctx, 'control');
+      if (!isStarting || !control || isDisabled() || isReadOnly()) return false;
+      if (!handed) return isChangedEarly(control);
+      return (
+        !isAdopted(held) &&
+        (handed.kind === 'checkbox' || isEdited(control as HTMLInputElement))
+      );
+    };
     const register = () => {
       const form = bound();
       const current = key();
@@ -552,7 +604,7 @@ export const field = defineBehavior({
       hasBound = true;
       // Compared as the form holds them: an adopted default can be text.
       const fallback = valueOf().getDefault();
-      if (held && Object.is(toForm(held.value), toForm(fallback))) {
+      if (held && isAdopted(held.value)) {
         adoptedOver = { held: fallback, own: held.ownDefault };
       }
       registered = {
@@ -561,7 +613,7 @@ export const field = defineBehavior({
         release: form.api.register(registrationFor(path)),
       };
       if (held && !Object.is(toForm(held.value), form.api.read(path))) {
-        form.api.write(path, toForm(held.value));
+        if (!willReport(held.value)) form.api.write(path, toForm(held.value));
       }
       adoptMarkupDefault();
     };
@@ -589,34 +641,62 @@ export const field = defineBehavior({
       if (value === undefined) return;
       bound()?.api.adoptDefault(pathOf(registered!.key), toForm(value));
     };
-    ctx.effect(() => {
-      register();
-      return release;
-    });
     // Changed before the page's scripts ran (#518, #595): read once, before
-    // the binder writes the value over it, and after the form took it. Only
-    // where this control or its label was in the page before the field: Vue
-    // sets a value the way a person does.
+    // the binder writes the value over it. Only where this control or its label
+    // was in the page before the field: Vue sets a value the way a person does.
     const page = (ctx.env.document ?? globalThis.document) as
       Document | undefined;
     const served = [ctx.ids.label, ctx.ids.control].map(
       (id) => page?.getElementById?.(id) ?? null,
     );
-    let isNew = served.some(Boolean);
-    ctx.effect(() => {
-      if (!isNew) return;
-      isNew = false;
-      const control = partElement(ctx, 'control');
+    /** Whether a person changed Field alone's native control in that page. */
+    const isChangedEarly = (control: HTMLElement): boolean => {
       const kind = nativeKindOf(control);
-      if (handed || !control || !kind || isDisabled() || isReadOnly()) return;
+      if (!kind) return false;
       if (!served.includes(control)) {
         const label = partElement(ctx, 'label');
-        if (!label || !served.includes(label)) return;
+        if (!label || !served.includes(label)) return false;
       }
+      return (
+        JSON.stringify(readNative(control, kind)) !==
+        JSON.stringify(untouchedOf(control, kind))
+      );
+    };
+    let isNew = true;
+    ctx.effect(() => {
+      isStarting = isNew;
+      register();
+      isStarting = isNew = false;
+      return release;
+    });
+    let hasServed = served.some(Boolean);
+    ctx.effect(() => {
+      if (!hasServed) return;
+      hasServed = false;
+      const control = partElement(ctx, 'control');
+      if (handed || !control) return;
+      // Another radio of its native group was picked: writing this one as
+      // checked would uncheck that one, so it waits until all have asked.
+      const input = control as HTMLInputElement;
+      if (
+        input.type === 'radio' &&
+        !input.checked &&
+        hasOwner() &&
+        props.value.get() === true &&
+        pickedBeside(input)
+      ) {
+        early.set({ value: false });
+        const inTurn = (onDone: () => void) =>
+          askInTurn(control, () => undefined, onDone);
+        // The others start in this task, and stand in line by its own turn.
+        inTurn(() => inTurn(() => early.set(null)));
+        return;
+      }
+      if (isDisabled() || isReadOnly() || !isChangedEarly(control)) return;
+      const kind = nativeKindOf(control)!;
       const value = readNative(control, kind);
       const isSame = (other: unknown) =>
         JSON.stringify(value) === JSON.stringify(other);
-      if (isSame(untouchedOf(control, kind))) return;
       if (props.value.isControlled()) {
         const held = props.value.get();
         if (
@@ -888,6 +968,7 @@ export const field = defineBehavior({
         props.value.bind(() => null);
         handed = binding as FieldBinding<unknown>;
         bindTo(handed.value);
+        hasOwnDefault = handed.value.getDefault() !== undefined;
       },
       /** A user's change from a custom control (Form spec, Actions). */
       setValue: (value: unknown) => valueOf().set(value),

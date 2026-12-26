@@ -689,7 +689,8 @@ export function createRovingFocus(
     stopWaiting();
     const element = options.element(key);
     if (element && canFocus(key) && focusOn(element, key)) return;
-    wait(key, element ? focusPlaceOf(element) : focusPlace());
+    // One that left the page has no place: another one attaches in a moment.
+    wait(key, element?.isConnected ? focusPlaceOf(element) : focusPlace());
     // A virtualized list scrolls to an item before it renders, so the
     // rows around it render with it.
     const layout = element ? undefined : options.layout?.();

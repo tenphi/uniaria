@@ -12,6 +12,7 @@ import { commands, server } from 'vitest/browser';
 import {
   deliverKeyDown,
   isTouchSupported,
+  keyboard,
   pointer,
   releaseInput,
   touch,
@@ -56,6 +57,49 @@ test('pointer finds its element when a live region goes before it meanwhile', as
   document.body.prepend(document.createElement('div'));
   await click;
   expect(clicked).toEqual(['Second']);
+});
+
+test('pointer.move resolves once the mouse is there, also from a place next to it', async () => {
+  // The mouse goes in two steps. Taken for the last one, the first let the
+  // next input go before the second.
+  const spots = [100, 103, 104, 112, 180].map((left) => {
+    const spot = document.createElement('div');
+    spot.style.cssText = `position:fixed;top:50px;left:${left}px;width:20px;height:20px`;
+    document.body.append(spot);
+    return spot;
+  });
+  let last = 0;
+  const hear = (event: PointerEvent) => {
+    last = event.clientX;
+  };
+  window.addEventListener('pointermove', hear);
+  try {
+    for (const index of [0, 1, 2, 3, 4, 3, 2, 1, 0, 1, 0]) {
+      await pointer.move(spots[index]!);
+      const { left, width } = spots[index]!.getBoundingClientRect();
+      expect(last).toBe(left + width / 2);
+    }
+  } finally {
+    window.removeEventListener('pointermove', hear);
+  }
+});
+
+test('keyboard.type presses a key for each character', async () => {
+  document.body.innerHTML = '<input />';
+  const input = document.querySelector('input')!;
+  const keys: string[] = [];
+  for (const type of ['keydown', 'keyup'] as const) {
+    input.addEventListener(type, ({ code }) => keys.push(`${type} ${code}`));
+  }
+  input.focus();
+  await keyboard.type('a 1');
+  expect(input.value).toBe('a 1');
+  expect(keys).toEqual(
+    ['KeyA', 'Space', 'Digit1'].flatMap((code) => [
+      `keydown ${code}`,
+      `keyup ${code}`,
+    ]),
+  );
 });
 
 test('pointer.wheel resolves in a task after its event, once every listener has it', async () => {

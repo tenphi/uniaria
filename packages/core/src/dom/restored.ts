@@ -132,14 +132,17 @@ function runLine(view: Window): void {
   next();
 }
 
+/** How the window's page was loaded. A window without a layout (jsdom) can't tell. */
+const navigationOf = (view: Window) =>
+  view.performance?.getEntriesByType?.('navigation')[0] as
+    PerformanceNavigationTiming | undefined;
+
 /** The window's followers, while the browser may still restore its values. */
 function followersOf(view: Window): Set<Follower> | null {
   const shared = sharedOf(view);
   if (shared.followers !== undefined) return shared.followers;
   shared.followers = null;
-  // A window without a layout (jsdom) has no such method.
-  const [navigation] = (view.performance?.getEntriesByType?.('navigation') ??
-    []) as PerformanceNavigationTiming[];
+  const navigation = navigationOf(view);
   if (navigation?.type !== 'back_forward' || navigation.loadEventEnd > 0) {
     return null;
   }
@@ -208,6 +211,35 @@ export function seeRestored(control: Element): void {
 }
 
 /**
+ * Whether nobody has typed in the page yet. Not told by the activation where the
+ * browser counts events: a page of the same origin that a person used hands its
+ * activation on, as with a Back link of the page's own. `eventCounts` is in
+ * Chrome 85, Firefox 89 and Safari 26.2; the activation stands in for it until
+ * that Safari is widely available. Where neither tells, somebody may have typed.
+ */
+function isUntyped(view: Window): boolean {
+  const counts = view.performance.eventCounts as
+    ReadonlyMap<string, number> | undefined;
+  if (counts?.has('input')) return counts.get('input') === 0;
+  return view.navigator.userActivation?.hasBeenActive === false;
+}
+
+/**
+ * Whether text that a control holds as its component starts is what the browser
+ * put back: the page was loaded by Back, and its values are still on their way,
+ * or nobody has typed in it yet. The second is for scripts that start once
+ * the page has loaded, as React's do.
+ */
+export function isPutBack(control: Element): boolean {
+  const view = control.ownerDocument.defaultView;
+  return (
+    view !== null &&
+    navigationOf(view)?.type === 'back_forward' &&
+    (followersOf(view) !== null || isUntyped(view))
+  );
+}
+
+/**
  * Whether what the browser put back is being taken now: a form announces no
  * error it finds then, since several fields can have one.
  */
@@ -224,6 +256,26 @@ export type AskInTurn = (
   ask: () => void,
   onDone?: () => void,
 ) => void;
+
+let isEarly = false;
+/** Runs `run` as the part of a component that takes such a change. */
+export function runEarly(run: () => void): void {
+  const before = isEarly;
+  isEarly = true;
+  try {
+    run();
+  } finally {
+    isEarly = before;
+  }
+}
+/** Whether what happens now is a change from before the component started. */
+export const isTakenEarly = (): boolean => isEarly;
+
+const rawOf = (control: HTMLElement): string => {
+  const { value, checked, selectedIndex } = control as HTMLInputElement &
+    HTMLSelectElement;
+  return [value, checked, selectedIndex].join();
+};
 
 /**
  * Follows the control `element()` returns until the browser has put its
@@ -248,10 +300,15 @@ export function followRestored<Held>(
   }: RestoredOptions<Held>,
 ): AskInTurn {
   let isGone = false;
+  /** What the control itself held as its component stopped. */
+  let left: string | undefined;
   /** What it was about to ask as it stopped: it may start again. */
   const missed: (() => unknown)[] = [];
   ctx.effect(() => {
     isGone = false;
+    // A reset or the page's code changed it while it was away: that's newer.
+    // Read before the binder writes.
+    if (seen && noted && rawOf(noted) !== left) seen = undefined;
     for (const ask of missed.splice(0)) ask();
     return () => {
       isGone = true;
@@ -261,13 +318,13 @@ export function followRestored<Held>(
     const view = control.ownerDocument.defaultView;
     const at = element();
     if (!view || !hasOwner()) {
-      attempt(() => ctx.batch(ask));
+      attempt(() => runEarly(() => ctx.batch(ask)));
       onDone?.();
       return;
     }
     const { line } = sharedOf(view);
     line.push(() => {
-      if (!isGone) ctx.batch(ask);
+      if (!isGone) runEarly(() => ctx.batch(ask));
       // A boundary that suspends again keeps its elements.
       else
         missed.push(() => element() === at && askInTurn(control, ask, onDone));
@@ -295,7 +352,9 @@ export function followRestored<Held>(
   elementEffect(ctx, element, (control) => {
     const view = control.ownerDocument.defaultView;
     const followers = view && followersOf(view);
-    if (!followers) return;
+    // Out of the page while the others were read, and back with what it held.
+    const wasAway = !followers && seen !== undefined && noted === control;
+    if (!view || (!followers && !wasAway)) return;
     const shared = sharedOf(view);
     if (noted !== control) written = seen = undefined;
     noted = control;
@@ -314,6 +373,7 @@ export function followRestored<Held>(
         following = undefined;
         if (!seen) return;
         const now = seen.held;
+        seen = undefined;
         if (JSON.stringify(value()) !== before || touched.some(owns)) {
           ctx.batch(write);
           return;
@@ -328,6 +388,14 @@ export function followRestored<Held>(
         });
       },
     };
+    if (!followers) {
+      // Once React and its form have given this start their values: one that
+      // is newer than what came back stays.
+      queueMicrotask(() => {
+        if (!isGone) attempt(() => follower.read([]));
+      });
+      return;
+    }
     // Once the binder has written the value.
     ctx.afterFlush(() => attempt(follower.note));
     // And once its form, which starts later in React, holds the value too.
@@ -338,6 +406,9 @@ export function followRestored<Held>(
     following = shared;
     return () => {
       seeAll(shared);
+      // A person's change after it came back is newer too.
+      if (shared.touched?.some(owns)) seen = undefined;
+      if (seen) left = rawOf(control);
       following = undefined;
       followers.delete(follower);
     };

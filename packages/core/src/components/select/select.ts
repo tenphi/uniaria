@@ -41,7 +41,7 @@ import type {
   PositionArea,
 } from '../../dom';
 import { focusedElementIn, holdsFocus } from '../../dom/focusable';
-import { onFormReset } from '../../dom/form-reset';
+import { followForm } from '../../dom/control-form';
 import { tabFrom } from '../../dom/focus-scope';
 import { followRestored } from '../../dom/restored';
 import type {
@@ -820,7 +820,6 @@ export const select = defineBehavior({
       // defaultValue when uncontrolled, even one set after mount, and for a
       // controlled select without one, the value it mounted with, reported
       // as `setValue()` does.
-      const form = element.form;
       const onReset = (resetEvent: Event) => {
         if (initial === undefined) return;
         ctx.batch(() => {
@@ -837,13 +836,13 @@ export const select = defineBehavior({
       element.addEventListener('input', onChange);
       element.addEventListener('invalid', onInvalid);
       element.addEventListener('focus', onFocus);
-      const stopReset = form ? onFormReset(form, onReset) : undefined;
+      const stopReset = followForm(element, { reset: onReset });
       return () => {
         element.removeEventListener('change', onChange);
         element.removeEventListener('input', onChange);
         element.removeEventListener('invalid', onInvalid);
         element.removeEventListener('focus', onFocus);
-        stopReset?.();
+        stopReset();
         clearTimeout(handOff);
         for (const name of Object.keys(VISUALLY_HIDDEN)) {
           style.removeProperty(name);

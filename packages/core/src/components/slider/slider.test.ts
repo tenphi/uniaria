@@ -188,9 +188,20 @@ describe('the agent', () => {
     expect(commitReasons).toEqual(['action']);
   });
 
-  it('commits nothing for a controlled value refused, or answered with another', () => {
+  it('commits the value that a consumer with a limit sets at once', () => {
+    const { instance, commits, commitReasons, rerender } = start({ value: 50 });
+    instance.batch(() => instance.api.setFromAgent(70));
+    rerender({ value: 60 });
+    rerender({ value: 70 });
+    expect(commits).toEqual([60]);
+    expect(commitReasons).toEqual(['action']);
+  });
+
+  it('commits nothing for a controlled value refused, and set later', async () => {
     const { instance, commits, rerender } = start({ value: 50 });
     instance.batch(() => instance.api.setFromAgent(70));
+    rerender({ value: 50 });
+    await new Promise((resolve) => setTimeout(resolve, 150));
     rerender({ value: 60 });
     rerender({ value: 70 });
     expect(commits).toEqual([]);

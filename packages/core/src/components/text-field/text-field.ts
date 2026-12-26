@@ -22,7 +22,8 @@ import {
   partElement,
 } from '../../dom';
 import type { DomPartProps } from '../../dom';
-import { onFormReset } from '../../dom/form-reset';
+import { holdsFocus } from '../../dom/focusable';
+import { followForm } from '../../dom/control-form';
 import type { ChangeDetails, ChangeOptions, PartProps } from '../../runtime';
 import { bindable, defineBehavior, event, prop } from '../../runtime';
 import { clearPress } from '../clear-press';
@@ -163,15 +164,13 @@ export const textField = defineBehavior({
     let initial: string | undefined;
     partEffect(ctx, 'input', (element) => {
       initial ??= props.value.get();
-      const form = (element as HTMLInputElement).form;
-      if (!form) return;
       const onReset = (event: Event) => {
         props.value.reset({
           fallback: initial,
           change: changeOf('reset', event),
         });
       };
-      return onFormReset(form, onReset);
+      return followForm(element, { reset: onReset });
     });
 
     // The wrapper draws the box around the input, so a press on it outside
@@ -203,7 +202,7 @@ export const textField = defineBehavior({
       isFilled() && !labelling.api.isDisabled() && !labelling.api.isReadOnly();
     const focusField = () => {
       const input = partElement(ctx, 'input');
-      if (input && input.ownerDocument.activeElement !== input) input.focus();
+      if (input && !holdsFocus(input)) input.focus();
     };
     /**
      * Empties the value as typing would, so the consumer may cancel it.

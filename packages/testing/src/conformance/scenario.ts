@@ -16,7 +16,11 @@ import type { MountOptions, Mounted } from './contract';
 
 export type MouseButton = 'left' | 'right' | 'middle';
 
-/** Real mouse input through Playwright, at the target's centre. */
+/**
+ * Real mouse input through Playwright, at the target's centre. Mouse and
+ * keyboard input resolves in a task after its event, as soon as the page has
+ * it: a scenario can look at what lasts only a moment.
+ */
 export interface PointerInput {
   /** Moves to the target and presses a button (left by default). */
   down(target: Element, options?: { button?: MouseButton }): Promise<void>;
@@ -46,8 +50,10 @@ export interface KeyboardInput {
   /** Presses and holds a key. Calling it again while held sends a repeat. */
   down(key: string): Promise<void>;
   up(key: string): Promise<void>;
-  /** `down`, then `up`. */
+  /** `down`, then `up`, sent together. */
   press(key: string): Promise<void>;
+  /** Presses a key for each character, sent together: for a typeahead. */
+  type(text: string): Promise<void>;
   /** Moves focus with Tab, or Shift+Tab with `isBackward`. */
   tab(options?: { isBackward?: boolean }): Promise<void>;
 }

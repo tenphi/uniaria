@@ -64,8 +64,14 @@ import type {
   DragDetail,
   PressEvent,
 } from '../../dom';
-import { createLeave, focusFromPress, holdsFocus } from '../../dom/focusable';
-import { onFormReset } from '../../dom/form-reset';
+import {
+  createLeave,
+  focusedElementIn,
+  focusFromPress,
+  holdsFocus,
+} from '../../dom/focusable';
+import { followForm } from '../../dom/control-form';
+import { isTakenEarly } from '../../dom/restored';
 import type { ChangeOptions } from '../../runtime';
 import { bindable, defineBehavior, event, prop } from '../../runtime';
 import { NO_ITEM_PARTS, button } from '../button/button';
@@ -246,12 +252,17 @@ export const numberInput = defineBehavior({
     // server formats for `en-US` and writes the keyboard Android would get.
     const inherited = ctx.state('en-US');
     const platform = ctx.state<Platform | undefined>(undefined);
+    const readLanguage = () => {
+      const input = partElement(ctx, 'input');
+      if (input) inherited.set(localeOf(input) ?? 'en-US');
+    };
+    // At once too: a number typed before the start is parsed with it.
+    ctx.effect(readLanguage);
     partEffect(ctx, 'input', (input) => {
       const view = input.ownerDocument.defaultView;
-      const read = () => inherited.set(localeOf(input) ?? 'en-US');
-      read();
+      readLanguage();
       const stopWatching = watchLanguage(input.ownerDocument, () =>
-        ctx.batch(read),
+        ctx.batch(readLanguage),
       );
       if (!view) return stopWatching;
       platform.set(
@@ -332,9 +343,20 @@ export const numberInput = defineBehavior({
     // committed value. A new value, locale or format shows it again.
     const draft = ctx.state<string | undefined>(undefined);
     const text = () => draft.get() ?? format(committed());
-    ctx.watch(committed, () => draft.set(undefined));
-    ctx.watch(options, () => draft.set(undefined));
+    /**
+     * The text typed before the start. While it is the draft, nothing but a
+     * commit takes it away: apps set the language, the format and their form's
+     * defaults just then.
+     */
+    let early: string | undefined;
+    const isKept = () => early !== undefined && draft.get() === early;
+    const forget = () => {
+      if (!isKept()) draft.set(undefined);
+    };
+    ctx.watch(committed, forget);
+    ctx.watch(options, forget);
     ctx.watch(locale, () => {
+      if (isKept()) return;
       ctx.batch(() => {
         draft.set(undefined);
         typedSystem.set(undefined);
@@ -521,6 +543,7 @@ export const numberInput = defineBehavior({
     let beforeComposition:
       { value: string; start: number | null; end: number | null } | undefined;
     const type = (value: string) => {
+      early = isTakenEarly() ? value : undefined;
       ctx.batch(() => {
         draft.set(value);
         if (value.trim()) {
@@ -607,7 +630,7 @@ export const numberInput = defineBehavior({
     });
 
     const isFocusWithin = (input: HTMLElement) => {
-      const active = input.ownerDocument.activeElement;
+      const active = focusedElementIn(input);
       return (
         active !== null &&
         (active === input ||
@@ -653,7 +676,7 @@ export const numberInput = defineBehavior({
     // release, so one that turns into a scroll leaves focus alone.
     const focusOnPress = (event: PressEvent) => {
       const input = partElement(ctx, 'input');
-      if (!input || input.ownerDocument.activeElement === input) return;
+      if (!input || holdsFocus(input)) return;
       const stepper = event.target as HTMLElement;
       if (event.pointerType === 'mouse') input.focus();
       else if (event.pointerType === 'virtual') stepper.focus();
@@ -701,8 +724,6 @@ export const numberInput = defineBehavior({
     let initial: number | null | undefined;
     partEffect(ctx, 'input', (element) => {
       if (initial === undefined) initial = committed();
-      const form = (element as HTMLInputElement).form;
-      if (!form) return;
       let resyncTimer: ReturnType<typeof setTimeout> | undefined;
       const onReset = (event: Event) => {
         ctx.batch(() => {
@@ -719,14 +740,15 @@ export const numberInput = defineBehavior({
         clearTimeout(resyncTimer);
         resyncTimer = setTimeout(writeAgain);
       };
-      const stopReset = onFormReset(form, onReset);
       // A submit that leaves focus in the input, such as code's: before
       // anything on the form reads the value.
       const onSubmit = (event: Event) => ctx.batch(() => commitDraft(event));
-      form.addEventListener('submit', onSubmit, true);
+      const stopForm = followForm(element, {
+        reset: onReset,
+        submit: onSubmit,
+      });
       return () => {
-        stopReset();
-        form.removeEventListener('submit', onSubmit, true);
+        stopForm();
         clearTimeout(resyncTimer);
       };
     });
@@ -964,6 +986,7 @@ export const numberInput = defineBehavior({
       increment,
       decrement,
       ownedBy: editing.api.ownedBy,
+      readLanguage,
       /**
        * Sets the number as a commit does, snapped and rounded as the field
        * shows it: the agent bridge's path (agent bridge spec, Runtime

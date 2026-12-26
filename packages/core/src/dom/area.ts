@@ -37,7 +37,7 @@
  * - **Commits.** `onCommit` reports the value once a press or drag ends,
  *   once held keys are let go, and after each swipe, as Slider's
  *   `valueCommit` does, and only when it changed. A swipe on a controlled
- *   value commits once the value arrives as asked (`./pending-commit.ts`).
+ *   value commits once the value arrives as asked (`./asked.ts`).
  */
 
 import type { ChangeDetails, ChangeOptions } from '../runtime';
@@ -47,9 +47,8 @@ import { decimalsOf } from './decimals';
 import { createDrag } from './drag';
 import { focusFromPress } from './focusable';
 import { isRtl } from './locale';
-import { onFormReset } from './form-reset';
 import { createAsked } from './asked';
-import { createPendingCommit } from './pending-commit';
+import { followForm } from './control-form';
 import { isAndroid, isIOS } from './platform';
 import type { DomPartProps, InteractionContext } from './types';
 import { mergeHandlers, partEffect, partElement } from './types';
@@ -212,29 +211,19 @@ export function createArea(
   });
   const isSame = (a: AreaValue, b: AreaValue) => a.x === b.x && a.y === b.y;
 
-  // Read as text, so a `value()` that builds a new object each time reads as
-  // the same.
-  const keyOf = (value: AreaValue) => `${value.x} ${value.y}`;
-  const waiting = createAsked(ctx, () => keyOf(options.value()));
+  const waiting = createAsked(ctx, options.value, isSame);
   /** Asks for `next` as it is; whether it was a change, and not cancelled. */
   const change = (next: AreaValue, details: ChangeOptions) => {
-    const key = keyOf(next);
-    if (isSame(next, options.value()) && !waiting.isOther(key)) return false;
-    return waiting.ask(key, (hasPending) =>
+    if (isSame(next, options.value()) && !waiting.isOther(next)) return false;
+    return waiting.ask(next, (hasPending) =>
       requestChange({ ...details, hasPending }, (each) =>
         options.onChange(next, each),
       ),
     );
   };
-  const commit = (start: AreaValue, details: ChangeOptions) => {
-    const now = options.value();
-    if (!isSame(start, now)) options.onCommit?.(now, details);
-  };
-  // A swipe's commit waits for a controlled value to arrive.
-  const pending = createPendingCommit(ctx, {
-    read: () => keyOf(options.value()),
-    isSame: (a, b) => a === b,
-  });
+  /** Commits a gesture: what it reached, then its last value. */
+  const commit = (details: ChangeOptions) =>
+    waiting.end(() => options.onCommit?.(options.value(), details));
 
   /** What a screen reader hears for one axis. */
   const textOf = (value: AreaValue, axis: AreaAxisName) => {
@@ -257,19 +246,17 @@ export function createArea(
     else element.focus({ preventScroll: true });
   };
 
-  // Keys held down: the value they started from, committed on release.
-  let keys: { readonly start: AreaValue } | null = null;
+  /** Whether keys are held down, which commit on release. */
+  let hasKeys = false;
   const endKeys = (event?: Event) => {
-    const held = keys;
-    if (!held) return;
-    keys = null;
+    if (!hasKeys) return;
+    hasKeys = false;
     isDragging.set(false);
-    commit(held.start, changeOf('step', event));
+    commit(changeOf('step', event));
   };
 
   // The pointer: a press moves the thumb under it, and a drag follows.
   let gesture: {
-    readonly start: AreaValue;
     reason: 'press' | 'drag';
     stop(): void;
   } | null = null;
@@ -299,21 +286,23 @@ export function createArea(
     isDragging.set(false);
     if (isCanceled) {
       // As it was, even off the step grid, like a color's saturation.
-      change(current.start, changeOf('drag', event));
+      const details = changeOf('drag', event);
+      waiting.back(
+        (start) => change(start, details),
+        () => options.onCommit?.(options.value(), details),
+      );
       return;
     }
-    commit(current.start, changeOf(current.reason, event));
+    commit(changeOf(current.reason, event));
   };
 
   const begin = (event: PointerEvent): boolean => {
     if (isLocked()) return false;
-    pending.clear();
     // A press that missed its release, which no drag ends, ends here.
     if (gesture) finish(false);
     endKeys();
     const pressed = valueAt(event.clientX, event.clientY);
     if (!pressed) return false;
-    const start = options.value();
     change(snap(pressed), changeOf('press', event));
     // A release or the window losing focus before any move never reaches
     // the drag's end.
@@ -331,7 +320,6 @@ export function createArea(
     doc.addEventListener('pointercancel', onRelease);
     view?.addEventListener('blur', onBlur);
     gesture = {
-      start,
       reason: 'press',
       stop() {
         doc.removeEventListener('pointerup', onRelease);
@@ -379,10 +367,8 @@ export function createArea(
   // A native reset runs after its event and gives the inputs the middle of
   // their range (#641): the next swipe would start there.
   partEffect(ctx, options.xInput, (element) => {
-    const { form } = element as HTMLInputElement;
-    if (!form) return undefined;
     let timer: ReturnType<typeof setTimeout> | undefined;
-    const stopReset = onFormReset(form, () => {
+    const onReset = () => {
       clearTimeout(timer);
       timer = setTimeout(() => {
         const value = options.value();
@@ -391,7 +377,8 @@ export function createArea(
           if (each) each.value = String(value[axis]);
         }
       });
-    });
+    };
+    const stopReset = followForm(element, { reset: onReset });
     return () => {
       stopReset();
       clearTimeout(timer);
@@ -435,8 +422,7 @@ export function createArea(
     // The native range would step too.
     event.preventDefault();
     if (isReadOnly() || gesture) return;
-    pending.clear();
-    keys ??= { start: current };
+    hasKeys = true;
     isDragging.set(true);
     hasKeyChange.set(true);
     change(snap(next, axis), changeOf('step', event));
@@ -453,18 +439,12 @@ export function createArea(
     if (!isLocked() && Number.isFinite(raw)) {
       const details = changeOf('input', event, element);
       const asked = snap({ ...current, [axis]: raw }, axis);
-      pending.clear();
-      const isAsked = change(asked, details);
-      if (!isSame(asked, current)) {
-        // The value heard next is this axis's alone, as after a key.
-        hasKeyChange.set(true);
-        // Uncontrolled, the value took inside the request; controlled, it
-        // arrives with the consumer's next render. A cancelled one never does.
-        const hasChanged = !isSame(options.value(), current);
-        pending.after(keyOf(asked), hasChanged, isAsked && !hasChanged, () =>
-          options.onCommit?.(options.value(), details),
-        );
-      }
+      // The value heard next is this axis's alone, as after a key.
+      if (!isSame(asked, current)) hasKeyChange.set(true);
+      waiting.once(
+        () => change(asked, details),
+        () => options.onCommit?.(options.value(), details),
+      );
     }
     // What didn't take goes back on the element.
     const now = String(options.value()[axis]);
@@ -550,7 +530,11 @@ export function createArea(
     },
     isDragging: () => isDragging.get(),
     fractions,
+    // Not a gesture's, so it commits nothing.
     set: (value, details = { reason: 'action' }) =>
-      change(snap(value), details),
+      waiting.once(
+        () => change(snap(value), details),
+        () => undefined,
+      ),
   };
 }

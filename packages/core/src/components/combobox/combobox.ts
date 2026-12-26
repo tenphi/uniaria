@@ -24,7 +24,7 @@ import {
 } from '../../dom';
 import type { DomHandlers, DomPartProps, PositionArea } from '../../dom';
 import { createLeave, holdsFocus, passingFocus } from '../../dom/focusable';
-import { onFormReset } from '../../dom/form-reset';
+import { followForm } from '../../dom/control-form';
 import type { ChangeDetails, ChangeOptions, PartProps } from '../../runtime';
 import { bindable, defineBehavior, event, prop } from '../../runtime';
 import { autocomplete } from '../autocomplete/autocomplete';
@@ -518,8 +518,6 @@ export const combobox = defineBehavior({
     };
     partEffect(ctx, 'input', (element) => {
       initial ??= value.get();
-      const form = (element as HTMLInputElement).form;
-      if (!form) return;
       let timer: ReturnType<typeof setTimeout> | undefined;
       const onReset = (resetEvent: Event) => {
         if (initial === undefined) return;
@@ -541,7 +539,7 @@ export const combobox = defineBehavior({
         clearTimeout(timer);
         timer = setTimeout(() => resync.set(resync.get() + 1));
       };
-      const stopReset = onFormReset(form, onReset);
+      const stopReset = followForm(element, { reset: onReset });
       return () => {
         stopReset();
         clearTimeout(timer);

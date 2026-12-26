@@ -20,7 +20,9 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { useCheckbox } from './checkbox';
 import { useCheckboxGroup } from './checkbox-group';
 import { useField } from './field';
+import { useForm } from './form';
 import { useNumberField } from './number-field';
+import { useOneTimeCodeField } from './one-time-code-field';
 import { useRadio } from './radio';
 import { useRadioGroup } from './radio-group';
 import { useSlider } from './slider';
@@ -28,7 +30,9 @@ import { useTextField } from './text-field';
 
 let app: App | undefined;
 
+const pageLanguage = document.documentElement.lang;
 afterEach(async () => {
+  document.documentElement.lang = pageLanguage;
   await releaseInput();
   app?.unmount();
   app = undefined;
@@ -306,4 +310,155 @@ describe('a native control in a Field', () => {
     expect(input.value).toBe('Ben');
     expect(changes).toEqual(['Ben']);
   });
+});
+
+describe('in a Form', () => {
+  const changes: unknown[] = [];
+  const onValueChange = (value: unknown) => changes.push(value);
+  type Setup = () => () => VNode;
+  const typeAndLeave = (text: string) => (input: HTMLInputElement) => {
+    type(text)(input);
+    input.blur();
+  };
+
+  it.each<[string, Setup, (input: HTMLInputElement) => void, unknown]>([
+    [
+      'a text',
+      () => {
+        const { parts } = useTextField({ name: 'field', onValueChange });
+        return () => h('div', parts.root, [h('input', parts.input)]);
+      },
+      type('Ann'),
+      'Ann',
+    ],
+    [
+      'a code',
+      () => {
+        const { parts } = useOneTimeCodeField({ name: 'field', onValueChange });
+        return () => h('div', parts.root, [h('input', parts.input)]);
+      },
+      type('123456'),
+      '123456',
+    ],
+    [
+      'a tick',
+      () => {
+        const { parts } = useCheckbox({
+          name: 'field',
+          onSelectedChange: onValueChange,
+        });
+        return () => h('label', parts.root, [h('input', parts.input)]);
+      },
+      (input) => input.click(),
+      true,
+    ],
+    [
+      'a number',
+      () => {
+        const { parts } = useNumberField({
+          name: 'field',
+          locale: 'en-US',
+          onValueChange,
+        });
+        return () => h('div', parts.root, [h('input', parts.input)]);
+      },
+      typeAndLeave('1234'),
+      1234,
+    ],
+    [
+      'a native text',
+      () => {
+        const { parts } = useField({ name: 'field', onValueChange });
+        return () =>
+          h('div', parts.root, [
+            h('label', parts.label, 'Native'),
+            h('input', parts.control),
+          ]);
+      },
+      type('Ann'),
+      'Ann',
+    ],
+  ])('%s is reported once (#623)', async (_name, setup, before, value) => {
+    changes.length = 0;
+    let form!: ReturnType<typeof useForm>;
+    const Field = defineComponent({ setup });
+    await hydrate(() => {
+      form = useForm({ validationTrigger: 'change' });
+      return () => h('form', form.parts.root, [h(Field)]);
+    }, before);
+    expect(changes).toEqual([value]);
+    const { values, fields } = form.instance.getState();
+    expect(values).toEqual({ field: value });
+    expect(fields.field).toMatchObject({ isTouched: true, status: 'valid' });
+  });
+});
+
+it.each<[string, string, Record<string, unknown>, string, string, number]>([
+  ['a page in English', 'en', {}, '1234', '1,234', 1234],
+  ['a default', 'en-US', { defaultValue: 5 }, '1234', '1,234', 1234],
+  ['a page in German', 'de', {}, '0,5', '0,5', 0.5],
+])(
+  'a number that has focus stays in a Form, and is taken on blur: %s (#623)',
+  async (_name, language, own, typed, shown, value) => {
+    document.documentElement.lang = language;
+    const changes: unknown[] = [];
+    let form!: ReturnType<typeof useForm>;
+    const Field = defineComponent({
+      setup() {
+        const { parts } = useNumberField({
+          name: 'field',
+          ...own,
+          onValueChange: (next) => changes.push(next),
+        });
+        return () => h('div', parts.root, [h('input', parts.input)]);
+      },
+    });
+    const input = await hydrate(() => {
+      form = useForm();
+      return () => h('form', form.parts.root, [h(Field)]);
+    }, type(typed));
+    expect(input.value).toBe(typed);
+    input.blur();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(input.value).toBe(shown);
+    expect(form.instance.getState().values).toEqual({ field: value });
+    expect(changes).toEqual([value]);
+  },
+);
+
+it('a radio picked beside the owner’s, each in its own Field, stays (#623)', async () => {
+  const held = ref('a');
+  const changes: string[] = [];
+  const Radio = defineComponent({
+    props: { plan: { type: String, required: true } },
+    setup: ({ plan }) => {
+      const { parts } = useField(() => ({
+        value: held.value === plan,
+        onValueChange: (isOn) => {
+          changes.push(`${plan} ${isOn}`);
+          if (isOn) held.value = plan;
+        },
+      }));
+      return () =>
+        h('label', parts.label, [
+          h('input', {
+            ...parts.control,
+            type: 'radio',
+            name: 'plan',
+            value: plan,
+          }),
+        ]);
+    },
+  });
+  const radios = () => [...document.querySelectorAll('input')];
+  await hydrate(
+    () => () =>
+      h(
+        'div',
+        ['a', 'b', 'c'].map((plan) => h(Radio, { plan })),
+      ),
+    () => radios()[1]!.click(),
+  );
+  expect(radios().map((radio) => radio.checked)).toEqual([false, true, false]);
+  expect(changes).toEqual(['b true']);
 });
