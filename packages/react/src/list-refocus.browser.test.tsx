@@ -1,0 +1,191 @@
+/**
+ * The focused item of a list whose row a render replaces, moves, hides or
+ * shows again (#692): focus stays with the item, and only the item that has it
+ * says so.
+ */
+
+import type { AnyDefinition } from '@uniaria/core';
+import { listbox } from '@uniaria/core/listbox';
+import { menuList } from '@uniaria/core/menu-list';
+import { tabs } from '@uniaria/core/tabs';
+import { tagGroup } from '@uniaria/core/tag-group';
+import { tree } from '@uniaria/core/tree';
+import { keyboard, releaseInput } from '@uniaria/testing/browser';
+import { useState } from 'react';
+import { flushSync } from 'react-dom';
+import { createRoot } from 'react-dom/client';
+import type { Root } from 'react-dom/client';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import type { BehaviorHandle } from './use-behavior';
+import { useBehavior } from './use-behavior';
+
+const LISTS = [
+  ['tabs', tabs, 'tab', 'ArrowRight'],
+  ['listbox', listbox, 'option', 'ArrowDown'],
+  ['menu-list', menuList, 'item', 'ArrowDown'],
+  ['tag-group', tagGroup, 'tag', 'ArrowRight'],
+  ['tree', tree, 'item', 'ArrowDown'],
+] as const satisfies readonly (readonly [
+  string,
+  AnyDefinition,
+  string,
+  string,
+])[];
+
+interface Shown {
+  readonly keys: readonly string[];
+  /** The rows whose element is made anew. */
+  readonly anew?: readonly string[];
+  readonly isHidden?: boolean;
+  /** A field that takes focus as it comes. */
+  readonly hasField?: boolean;
+}
+
+let root: Root | undefined;
+let set!: (shown: Shown) => void;
+const onFocusChange = vi.fn<(isFocusWithin: boolean) => void>();
+const told = () => onFocusChange.mock.calls.map(([value]) => value);
+
+afterEach(async () => {
+  await releaseInput();
+  root?.unmount();
+  root = undefined;
+  document.body.replaceChildren();
+});
+
+const settle = () => new Promise((resolve) => setTimeout(resolve, 40));
+
+function List({
+  definition,
+  part,
+}: {
+  readonly definition: AnyDefinition;
+  readonly part: string;
+}) {
+  const [{ keys, anew = [], isHidden, hasField }, setShown] = useState<Shown>({
+    keys: ['a', 'b', 'c'],
+  });
+  set = (shown) => flushSync(() => setShown(shown));
+  const list = useBehavior(definition, {
+    items: keys.map((key) => ({ key, textValue: key })),
+    onFocusChange: (value: unknown) => onFocusChange(value as boolean),
+  }) as unknown as BehaviorHandle<typeof tabs>;
+  const { root: own, list: inner } = list.parts as unknown as Record<
+    string,
+    object
+  >;
+  const rows = isHidden
+    ? null
+    : keys.map((key) => (
+        <div
+          key={anew.includes(key) ? `${key}-anew` : key}
+          {...list.getItemProps(part as 'tab', key)}
+          data-t={key}
+        >
+          {key}
+        </div>
+      ));
+  return (
+    <>
+      <div {...own} aria-label="L">
+        {inner ? (
+          <div {...inner} aria-label="L">
+            {rows}
+          </div>
+        ) : (
+          rows
+        )}
+      </div>
+      <button data-t="other">Other</button>
+      {hasField ? <input data-t="field" autoFocus /> : null}
+    </>
+  );
+}
+
+describe.each(LISTS)('%s', (_name, definition, part, next) => {
+  describe.each(['the page', 'a shadow root'])('in %s', (where) => {
+    const show = async () => {
+      onFocusChange.mockClear();
+      const host = document.body.appendChild(document.createElement('div'));
+      const at =
+        where === 'the page' ? host : host.attachShadow({ mode: 'open' });
+      root = createRoot(at);
+      flushSync(() =>
+        root!.render(<List definition={definition} part={part} />),
+      );
+      await settle();
+      const tree = (where === 'the page' ? document : at) as ShadowRoot;
+      const row = (key: string) =>
+        at.querySelector<HTMLElement>(`[data-t="${key}"]`)!;
+      await keyboard.press('F2');
+      row('b').focus();
+      await settle();
+      const state = () => ({
+        focus: (tree.activeElement as HTMLElement | null)?.dataset.t ?? null,
+        marked: [...at.querySelectorAll<HTMLElement>('[data-focused]')].map(
+          (each) => each.dataset.t,
+        ),
+      });
+      expect(state()).toEqual({ focus: 'b', marked: ['b'] });
+      return { row, state };
+    };
+
+    it('a focused row with a new element keeps focus, and the keys go on', async () => {
+      const { state } = await show();
+      set({ keys: ['a', 'b', 'c'], anew: ['b'] });
+      await settle();
+      expect(state()).toEqual({ focus: 'b', marked: ['b'] });
+      // Of the lists that tell of focus: nothing after the first.
+      expect(told().slice(1)).toEqual([]);
+      await keyboard.press(next);
+      await settle();
+      expect(state()).toEqual({ focus: 'c', marked: ['c'] });
+    });
+
+    it('a focused row that moves keeps focus', async () => {
+      const { state } = await show();
+      for (const keys of [
+        ['b', 'c', 'a'],
+        ['c', 'a', 'b'],
+        ['a', 'b', 'c'],
+      ]) {
+        set({ keys });
+        await settle();
+        expect(state()).toEqual({ focus: 'b', marked: ['b'] });
+      }
+      // Of the lists that tell of focus: nothing after the first.
+      expect(told().slice(1)).toEqual([]);
+    });
+
+    it.each([
+      ['replaces', { keys: ['a', 'b', 'c'], anew: ['b'] }],
+      ['moves', { keys: ['b', 'c', 'a'] }],
+    ])(
+      'focus that the app takes as it %s the row stays there',
+      async (_how, shown) => {
+        const { state } = await show();
+        set({ ...shown, hasField: true });
+        await settle();
+        expect(state()).toEqual({ focus: 'field', marked: [] });
+      },
+    );
+
+    it.each(['elsewhere', 'nowhere'])(
+      'a row that was gone comes back without focus, which is %s',
+      async (at) => {
+        const { row, state } = await show();
+        set({ keys: ['a', 'b', 'c'], isHidden: true });
+        await settle();
+        if (at === 'elsewhere') row('other').focus();
+        await settle();
+        set({ keys: ['a', 'b', 'c'] });
+        await settle();
+        expect(state()).toEqual({
+          focus: at === 'elsewhere' ? 'other' : null,
+          marked: [],
+        });
+      },
+    );
+  });
+});
