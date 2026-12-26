@@ -21,6 +21,7 @@ import { createAgent } from '@uniaria/core/agent';
 import { defineConformance, h, nested } from '@uniaria/testing';
 import { expect } from 'vitest';
 
+import { HOLD, endAnimations } from '../exit';
 import {
   SIZE,
   HELD,
@@ -170,7 +171,7 @@ export const drawerConformance = defineConformance<DrawerProps, DrawerState>(
         async ({ mount, pointer }) => {
           const mounted = await mount({
             template: page({
-              css: 'transition: opacity 600ms linear',
+              css: `transition: opacity ${HOLD}ms linear`,
               rules: '.sc-drawer[data-exiting] { opacity: 0 }',
             }),
             props: { spring: null },
@@ -190,12 +191,15 @@ export const drawerConformance = defineConformance<DrawerProps, DrawerState>(
           const left = shift(drawer).y;
           await letGo(pointer);
           const places = new Set<number>();
-          await expect
-            .poll(() => {
-              if (drawer.open) places.add(Math.round(shift(drawer).y));
-              return drawer.open;
-            }, GLIDE)
-            .toBe(false);
+          const watch = () => {
+            if (!drawer.open) return;
+            places.add(Math.round(shift(drawer).y));
+            requestAnimationFrame(watch);
+          };
+          watch();
+          await pause(200);
+          await endAnimations(drawer);
+          await closed(drawer);
           expect([...places]).toEqual([Math.round(left)]);
           expect(dismissals(mounted)).toEqual([
             { reason: 'drag', returnValue: '' },
@@ -209,7 +213,7 @@ export const drawerConformance = defineConformance<DrawerProps, DrawerState>(
         async ({ mount, pointer }) => {
           const mounted = await mount({
             template: page({
-              css: 'transition: opacity 600ms linear',
+              css: `transition: opacity ${HOLD}ms linear`,
               rules: '.sc-drawer[data-exiting] { opacity: 0 }',
             }),
             props: { spring: null },
@@ -218,11 +222,12 @@ export const drawerConformance = defineConformance<DrawerProps, DrawerState>(
           const drawer = root(mounted);
           await expect.poll(() => drawer.open).toBe(true);
           await pointer.click(mounted.part('close'));
-          await expect
-            .poll(() => Number(getComputedStyle(drawer).opacity))
-            .toBeLessThan(0.9);
+          await pause(200);
+          expect(drawer.open).toBe(true);
           expect(drawer.hasAttribute('data-exiting')).toBe(true);
           expectShift(drawer, 0, 0);
+          // Its transition, which is what keeps it open.
+          await endAnimations(drawer);
           await closed(drawer);
         },
         PHASE,

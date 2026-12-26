@@ -24,6 +24,7 @@ import { defineConformance, h, nested } from '@uniaria/testing';
 import type { Mounted, TemplateNode } from '@uniaria/testing';
 import { expect } from 'vitest';
 
+import { endAnimations, heldExit } from '../exit';
 import type { PopoverDismissEvent, PopoverProps, PopoverState } from './types';
 
 type MountedPopover = Mounted<PopoverProps, PopoverState>;
@@ -64,9 +65,6 @@ const PLACING_STYLES = [
   '--available-height',
 ];
 
-/** An exit animation long enough to see a closing phase if one ran. */
-const EXIT = 400;
-
 /**
  * Fixed places: the drawer 200px wide along the left edge, its `::backdrop`
  * dimming the rest; the toggle and the page's button `#below` to its right.
@@ -76,8 +74,6 @@ const LAYOUT = h(
   null,
   `.sc-drawer { position: fixed; inset: 0 auto 0 0; width: 200px; height: 100vh; margin: 0; padding: 0; border: 0; box-sizing: border-box }
    .sc-drawer::backdrop { background: rgb(0 0 0 / 0.3) }
-   @keyframes sc-inline-fade { to { opacity: 0 } }
-   .sc-drawer[data-exiting] { animation: sc-inline-fade ${EXIT}ms linear forwards }
    .sc-toggle { position: fixed; left: 300px; top: 20px; width: 100px; height: 30px; margin: 0 }
    .sc-below { position: fixed; left: 300px; top: 100px; width: 120px; height: 40px; margin: 0 }
    .sc-menu { width: 120px; margin: 0; padding: 0; border: 0 }`,
@@ -88,6 +84,8 @@ interface DrawerOptions {
   readonly hasTrigger?: boolean;
   /** More content at the end of the drawer. */
   readonly content?: readonly TemplateNode[];
+  /** A closing phase lasts until the scenario ends it, if one runs. */
+  readonly isExitHeld?: boolean;
 }
 
 /**
@@ -95,9 +93,14 @@ interface DrawerOptions {
  * two more buttons, then the page's button "Below". The plain buttons have a
  * tabindex: WebKit tabs to a button only with one, as macOS.
  */
-function drawer({ hasTrigger = true, content = [] }: DrawerOptions = {}) {
+function drawer({
+  hasTrigger = true,
+  content = [],
+  isExitHeld = false,
+}: DrawerOptions = {}) {
   return [
     LAYOUT,
+    ...(isExitHeld ? [heldExit('.sc-drawer[data-exiting]')] : []),
     hasTrigger
       ? h('button', { part: 'trigger', class: 'sc-toggle' }, 'Menu')
       : h(
@@ -322,7 +325,10 @@ export const popoverInlineConformance = defineConformance<
     scenario(
       'turning it on while open closes it at once: openChange(false), no dismiss, no closing phase; the root stays and focus stays inside',
       async ({ mount, pointer, keyboard }) => {
-        const mounted = await mount({ template: drawer(), events: EVENTS });
+        const mounted = await mount({
+          template: drawer({ isExitHeld: true }),
+          events: EVENTS,
+        });
         const popover = root(mounted);
         await pointer.click(mounted.part('trigger'));
         await expect.poll(() => isInTopLayer(popover)).toBe(true);
@@ -348,7 +354,7 @@ export const popoverInlineConformance = defineConformance<
       'controlled, turning it on while open reports openChange(false); left open by the consumer, it opens again when it leaves the inline state',
       async ({ mount }) => {
         const mounted = await mount({
-          template: drawer(),
+          template: drawer({ isExitHeld: true }),
           props: { isOpen: true },
           events: EVENTS,
         });
@@ -364,6 +370,7 @@ export const popoverInlineConformance = defineConformance<
         await mounted.setProps({ isInline: false });
         await expect.poll(() => isInTopLayer(popover)).toBe(true);
         await mounted.setProps({ isOpen: false });
+        await endAnimations(popover);
         await closed(popover);
       },
       PHASE,

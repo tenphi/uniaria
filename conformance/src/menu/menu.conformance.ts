@@ -48,7 +48,6 @@ import {
   itemPart,
   pause,
   referencedText,
-  typeText,
   watchKeys,
   watchLinkClicks,
 } from './fixtures';
@@ -1079,7 +1078,7 @@ export const menuConformance = defineConformance<MenuProps, MenuState>(
           expect(focused(mounted)).toBe('delete');
           await keyboard.press('Home');
           expect(focused(mounted)).toBe('rename');
-          await typeText(keyboard, 'ar');
+          await keyboard.type('ar');
           expect(focused(mounted)).toBe('archive');
           expect(isOpen(mounted)).toBe(true);
           expect(mounted.eventNames()).toEqual(['openChange']);
