@@ -79,10 +79,18 @@ export const colorArea = defineBehavior({
       onChange({ x, y }, change) {
         const shown = value();
         const to: Record<string, number> = { saturation: x, brightness: y };
+        if (change.reason === 'step' || change.reason === 'input') {
+          // Both move one axis: the other stays where it was asked to go. Where
+          // neither moves, a swipe's input tells which. Home and End are x's.
+          const isY =
+            y !== shown.y ||
+            (x === shown.x &&
+              change.reason === 'input' &&
+              (change.event as Event | undefined)?.target ===
+                partElement(ctx, 'yInput'));
+          delete to[isY ? 'saturation' : 'brightness'];
+        }
         if (change.reason === 'step') {
-          // A key moves one axis: the other stays where it was asked to go.
-          if (x !== shown.x) delete to.brightness;
-          else if (y !== shown.y) delete to.saturation;
           holder().step(
             hsb,
             to,

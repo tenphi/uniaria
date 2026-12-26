@@ -3,6 +3,7 @@
  * color of its own: the same as Slider and `createArea` do (#671).
  */
 
+import { parseColor } from '@uniaria/core/colors';
 import { keyboard, pointer, releaseInput } from '@uniaria/testing/browser';
 import { useState } from 'react';
 import { flushSync } from 'react-dom';
@@ -53,8 +54,16 @@ const useApp = ({ first, isLate, answer = (value) => value }: AppProps) => {
   };
 };
 
-function Red(props: AppProps) {
-  const { parts } = useColorSlider({ ...useApp(props), channel: 'red' });
+interface SliderProps extends AppProps {
+  readonly channel?: string;
+  readonly format?: 'hsl';
+}
+function Red({ channel = 'red', format, ...app }: SliderProps) {
+  const { parts } = useColorSlider({
+    ...useApp(app),
+    channel,
+    ...(format && { format }),
+  });
   return (
     <div {...parts.root}>
       <div
@@ -158,4 +167,61 @@ it('Escape goes back to a color on its way, which is committed then', async () =
   expect(asked[2]).toBe('#ff0000');
   await answer();
   expect(commits).toEqual(['#ff0000']);
+});
+
+/** What a phone's screen reader does with a swipe. */
+const swipe = (input: HTMLInputElement, value: string) => {
+  input.value = value;
+  input.dispatchEvent(new Event('input', { bubbles: true }));
+};
+
+it('an answer in another format is the answer, though it is rounded', async () => {
+  // 50.5% is asked for, and `rgb(255 3 3)` reads as 50.6%.
+  show(
+    <Red
+      first="#ff0000"
+      isLate
+      channel="lightness"
+      format="hsl"
+      answer={(value) => {
+        const [red, green, blue] = parseColor(value!)!.rgb.map((each) =>
+          Math.round(each * 255),
+        );
+        return `rgb(${red} ${green} ${blue})`;
+      }}
+    />,
+  );
+  for (const key of ['ArrowUp', 'ArrowUp', 'ArrowUp'] as const) {
+    await keyboard.down(key);
+  }
+  await keyboard.up('ArrowUp');
+  await answer();
+  expect(commits).toHaveLength(1);
+  expect(commits[0]).toBe('rgb(255 15 15)');
+});
+
+it('a swipe on one axis leaves what was asked for on the other', async () => {
+  show(<Area first="#ff0000" isLate />);
+  const [x, y] = container.querySelectorAll('input');
+  swipe(x!, '50');
+  swipe(y!, '50');
+  // Saturation 50 and brightness 50, not saturation 100 again.
+  expect(asked).toEqual(['#ff8080', '#804040']);
+  swipe(x!, '100');
+  // The axis shows it already, and it is still asked for.
+  expect(asked[2]).toBe('#800000');
+});
+
+it('an arrow key steps on from the last color, though an end shows', async () => {
+  show(<Red first="#ff0000" isLate />);
+  await pointer.down(container.querySelector('[data-element="Track"]')!);
+  await pointer.up();
+  const before = Number.parseInt(asked[0]!.slice(1, 3), 16);
+  container.querySelector('input')!.focus();
+  // The thumb is still at 255.
+  await keyboard.press('ArrowLeft');
+  await keyboard.press('ArrowRight');
+  const reds = asked.map((each) => Number.parseInt(each!.slice(1, 3), 16));
+  expect(reds.slice(0, 2)).toEqual([before, before - 1]);
+  expect(reds).not.toContain(255);
 });

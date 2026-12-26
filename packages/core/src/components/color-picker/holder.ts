@@ -136,11 +136,6 @@ export function createColorHolder(
   /** Texts that write the same color commit alike. */
   const keyOf = (text: string | null) =>
     text === null ? null : formatColor(text, format()) || text;
-  const asked = createAsked(
-    ctx,
-    value.get,
-    (a, b) => a === b || keyOf(a) === keyOf(b),
-  );
   /** The change under way, for what the kept color asks for. */
   let current: ChangeOptions = { reason: 'action' };
   const kept = createKeptColor({
@@ -163,6 +158,13 @@ export function createColorHolder(
     },
   });
 
+  // An owner may write the answer another way, with less room: it is still the
+  // answer to what was asked for.
+  const asked = createAsked(
+    ctx,
+    () => kept.at(value.get()).asked,
+    (a, b) => a === b || keyOf(a) === keyOf(b),
+  );
   // What is kept isn't state, so this tells that it changed.
   const version = ctx.state(0);
   const changed = () => version.set(version.get() + 1);
@@ -287,10 +289,12 @@ export function createColorHolder(
         snap(at) === changes[key] ? at : changes[key],
       ),
     step: (space, changes, shown, change) =>
-      moveTo(space, changes, change, (key, at, { min, max, snap }) => {
+      moveTo(space, changes, change, (key, at, { snap }) => {
         const to = changes[key]!;
-        // At an end, wherever it came from: Home and End go there.
-        if (to === min || to === max) return to;
+        // Home and End go there, wherever it came from. An arrow that shows an
+        // end may only pass by it, while an owner is late.
+        const { key: pressed } = (change.event ?? {}) as Partial<KeyboardEvent>;
+        if (pressed === 'Home' || pressed === 'End') return to;
         const by = to - shown[key]!;
         return by === 0 ? undefined : snap(snap(at) + by);
       }),

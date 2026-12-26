@@ -15,7 +15,11 @@ const stops = (
 ) => {
   const known = findChannel(key, space)!;
   return stopsOf(known, {
-    view: () => ({ color, channels: (each) => each.fromRgb(color.rgb) }),
+    view: () => ({
+      color,
+      asked: null,
+      channels: (each) => each.fromRgb(color.rgb),
+    }),
     gamut: () => gamut,
     maxOf: (each, index) => {
       const { max } = each.channels[index]!;
