@@ -91,8 +91,10 @@ function expectFilled(host: UniSplitterElement, keys: readonly string[]) {
   const widths = keys.map(
     (key) => find('Panel', key).getBoundingClientRect().width,
   );
+  // Within .05 px: WebKit lays each panel out in 64ths of a pixel.
   expect(widths.reduce((total, width) => total + width, 0)).toBeCloseTo(
     600 - 4 * document.querySelectorAll('[data-element="Handle"][role]').length,
+    1,
   );
 }
 
