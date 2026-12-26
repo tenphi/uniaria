@@ -120,3 +120,84 @@ it('a submit in the same task sends them', async () => {
   for (const each of sent) expect(each).toEqual(['a', 'b']);
   expect(now().form).toEqual(['a', 'b']);
 });
+
+/**
+ * Nothing chosen is a value too: the markup's checks don't come back over it.
+ * What the form holds, what shows and what a native submit sends.
+ */
+describe('a form that holds an empty list', () => {
+  const said = () => {
+    const form = document.querySelector<UniFormElement>('uni-form')!;
+    return {
+      held: form.instance.getState().values.plans,
+      group: document
+        .querySelector<UniCheckboxGroupElement>('uni-checkbox-group')!
+        .instance.getState().value,
+      shown: [...form.querySelectorAll('input')]
+        .filter((each) => each.checked)
+        .map((each) => each.id),
+      sent: new FormData(form.querySelector('form')!).getAll('plans'),
+    };
+  };
+  const NOTHING = { held: [], group: [], shown: [], sent: [] };
+
+  /** A form without the group, which comes later. */
+  function mountForm() {
+    document.body.innerHTML =
+      '<uni-form><form data-uni="form"><div id="step"></div></form></uni-form>';
+    return document.querySelector<UniFormElement>('uni-form')!;
+  }
+  const step = (html: string) => {
+    document.querySelector('#step')!.innerHTML = html;
+  };
+
+  it('by its defaults', async () => {
+    mountForm().defaultValues = { plans: [] };
+    step(group(PLANS));
+    expect(said()).toEqual(NOTHING);
+    await settle();
+    expect(said()).toEqual(NOTHING);
+  });
+
+  it('set before the checkboxes are there, or right after', async () => {
+    const form = mountForm();
+    form.setValue('plans', []);
+    step(group(PLANS));
+    await settle();
+    expect(said()).toEqual(NOTHING);
+    step('');
+    await settle();
+    step(group(PLANS));
+    form.setValue('plans', []);
+    await settle();
+    expect(said()).toEqual(NOTHING);
+    // One more joins checked: the person's nothing stays.
+    document
+      .querySelector('[data-uni="checkbox-group"]')!
+      .insertAdjacentHTML('beforeend', box('d', 'checked'));
+    await settle();
+    expect(said()).toEqual(NOTHING);
+    input('c').click();
+    await settle();
+    expect(said()).toEqual({
+      held: ['c'],
+      group: ['c'],
+      shown: ['c'],
+      sent: ['c'],
+    });
+  });
+
+  it('since the person unticked it all, and went on and back', async () => {
+    mountForm();
+    step(group(box('news', 'checked')));
+    await settle();
+    expect(said().sent).toEqual(['news']);
+    input('news').click();
+    await settle();
+    step('<p>Step 2</p>');
+    await settle();
+    step(group(box('news', 'checked')));
+    await settle();
+    expect(said()).toEqual(NOTHING);
+  });
+});

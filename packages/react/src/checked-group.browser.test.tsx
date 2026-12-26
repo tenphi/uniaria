@@ -6,10 +6,10 @@
 import { renderToString } from 'react-dom/server';
 import { createRoot, hydrateRoot } from 'react-dom/client';
 import type { Root } from 'react-dom/client';
-import { StrictMode, useState } from 'react';
+import { StrictMode, useLayoutEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { flushSync } from 'react-dom';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { useCheckbox } from './checkbox';
 import { useCheckboxGroup, useCheckboxGroupState } from './checkbox-group';
@@ -146,3 +146,97 @@ it.each([false, true])(
     expect(data.getAll('plans')).toEqual(['c', 'd']);
   },
 );
+
+/**
+ * Nothing chosen is a value too: the markup's checks don't come back over it.
+ */
+describe('a form that holds an empty list', () => {
+  interface StepsProps {
+    readonly defaultValues?: Record<string, unknown>;
+    readonly defaultValue?: readonly string[];
+    readonly setAt?: 'before' | 'layout';
+  }
+  let form!: ReturnType<typeof useForm>;
+  let go!: (step: number) => void;
+
+  function News({
+    defaultValue,
+  }: {
+    readonly defaultValue?: readonly string[];
+  }) {
+    const group = useCheckboxGroup({ name: 'plans', defaultValue });
+    return (
+      <OwnerProvider owner={group}>
+        <div {...group.parts.root} aria-label="Plans">
+          <Plan value="c" />
+          <Plan value="d" />
+        </div>
+      </OwnerProvider>
+    );
+  }
+  function Steps({ defaultValues, defaultValue, setAt }: StepsProps) {
+    form = useForm({ defaultValues });
+    const [step, setStep] = useState(setAt === 'before' ? 2 : 1);
+    go = setStep;
+    useLayoutEffect(() => {
+      if (setAt === 'layout') form.actions.setValue('plans', []);
+    }, [setAt]);
+    return (
+      <OwnerProvider owner={form}>
+        <form {...form.parts.root}>
+          {step === 1 ? <News defaultValue={defaultValue} /> : <p>Step 2</p>}
+        </form>
+      </OwnerProvider>
+    );
+  }
+  const wait = () => new Promise((resolve) => setTimeout(resolve, 30));
+  const box = (id: string) =>
+    document.querySelector<HTMLInputElement>(`#${id}`)!;
+  const said = () => ({
+    held: form.instance.getState().values.plans,
+    shown: ['c', 'd'].filter((id) => box(id).checked),
+    sent: new FormData(document.querySelector('form')!).getAll('plans'),
+  });
+  const NOTHING = { held: [], shown: [], sent: [] };
+
+  async function mount(props: StepsProps) {
+    const container = document.createElement('div');
+    document.body.append(container);
+    root = createRoot(container);
+    flushSync(() => root!.render(<Steps {...props} />));
+    await wait();
+  }
+
+  it.each<[string, StepsProps]>([
+    ['by the form’s defaults', { defaultValues: { plans: [] } }],
+    ['by the group’s default', { defaultValue: [] }],
+    ['set in a layout effect', { setAt: 'layout' }],
+  ])('%s', async (_name, props) => {
+    await mount(props);
+    expect(said()).toEqual(NOTHING);
+    box('c').click();
+    await wait();
+    expect(said()).toEqual({ held: ['c'], shown: ['c'], sent: ['c'] });
+  });
+
+  it('set before the checkboxes are there', async () => {
+    await mount({ setAt: 'before' });
+    form.actions.setValue('plans', []);
+    go(1);
+    await wait();
+    expect(said()).toEqual(NOTHING);
+  });
+
+  it('since the person unticked it all, and went on and back', async () => {
+    await mount({});
+    expect(said()).toEqual({ held: ['d'], shown: ['d'], sent: ['d'] });
+    box('d').click();
+    await wait();
+    expect(said()).toEqual(NOTHING);
+    go(2);
+    await wait();
+    go(1);
+    await wait();
+    expect(said()).toEqual(NOTHING);
+  });
+});

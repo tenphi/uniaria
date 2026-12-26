@@ -144,13 +144,17 @@ export const checkboxGroup = defineBehavior({
         ) ?? [],
       ).filter((checkbox) => !parents.has(checkbox));
     };
+    /** Whether the form has no value for it, not even an empty one. */
+    let isUnset = false;
     // In a form, the form holds the value (Form spec, Field binds).
     labelling.api.bindValue({
       value: props.value,
       link: (select) => ctx.link(formLink, select),
       props: () => readFormProps(props),
-      toField: (value) =>
-        Array.isArray(value) ? (value as readonly string[]) : [],
+      toField: (value) => {
+        isUnset = value === undefined;
+        return Array.isArray(value) ? (value as readonly string[]) : [];
+      },
       kind: 'checkbox',
       defaultTrigger: 'change',
       settle: () => tellForm(),
@@ -191,10 +195,11 @@ export const checkboxGroup = defineBehavior({
     const early = new Map<string, boolean>();
     const value = (): readonly string[] => {
       const current = keysOf(props.value.get());
-      // A form's is still empty while it hasn't been told of them.
+      // A form that hasn't been told of them has no value yet. An empty one is
+      // somebody's choice, and stays.
       return isPristine &&
         current.length === 0 &&
-        (isUntold || !props.value.isControlled())
+        ((isUntold && isUnset) || !props.value.isControlled())
         ? adopted.get()
         : current;
     };
