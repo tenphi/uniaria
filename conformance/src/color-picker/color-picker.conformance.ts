@@ -619,7 +619,11 @@ export const colorPickerConformance = defineConformance<
         expect.soft(await screenReader.spoken()).toMatch(/Accent color/);
         await screenReader.press('Tab');
         expect.soft(await screenReader.spoken()).toMatch(/Hue/);
+        // NVDA takes the first Escape for itself: it leaves the focus mode that
+        // it entered on the slider.
+        if (screenReader.name === 'nvda') await screenReader.press('Escape');
         await screenReader.press('Escape');
+        await expect.poll(() => mounted.state().isOpen).toBe(false);
         // NVDA reads the page again when the popover closes, as after
         // Popover's; its focus report names the trigger.
         expect
