@@ -3,6 +3,8 @@
 import '../calendar';
 import '../checkbox';
 import '../checkbox-group';
+import '../color-picker';
+import '../color-slider';
 import '../date-field';
 import '../time-field';
 import '../date-picker';

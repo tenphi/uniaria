@@ -106,6 +106,7 @@ and links the group's error to each.
 | RadioGroup       | The selected radio's value, under the group's `name`, which UniAria writes to every radio.                               |
 | Rating           | The number of stars (`4`, `3.5`), under its `name`, which UniAria writes to every radio. Read-only, nothing.             |
 | Slider           | Each thumb's value, under the slider's `name`, which UniAria writes to every thumb's range input.                        |
+| ColorPicker      | The color, `#7a4dbf`, or an empty text without one, from an optional `hiddenInput` part that carries your `name`.        |
 | Calendar         | Nothing natively. In UniAria's [Form](../components/form.mdx), its date, its list or its range, under its `name`.        |
 | DateField        | The date, `2026-12-23`, or `2026-12-23T14:30` with a time, from an optional `hiddenInput` part that carries your `name`. |
 | TimeField        | The time, `14:30`, from an optional `hiddenInput` part that carries your `name`.                                         |

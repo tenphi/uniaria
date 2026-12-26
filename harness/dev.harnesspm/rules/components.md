@@ -128,6 +128,10 @@ the button, with `createFileDrop` for what is dropped and pasted.
 Rating joined on 2026-12-24 (owner, its spec), a field with its element
 `<uni-rating>`: stars as radios, in whole or half steps, or one image of an
 average. Its radios are item parts, not Radio instances.
+ColorPicker joined on 2026-12-24 (coordinating session, delegated by the owner; its
+spec), a field with its element `<uni-color-picker>`: a color that the pieces inside
+share through the `picker` link. ColorArea and ColorSlider are controls with elements of
+their own, and work alone too. Its popover, text fields and swatches come in later steps.
 
 Button also covers navigation (link mode with `href`); there is no separate
 Link component. Field plus a control is `<Name>Field` (TextField,

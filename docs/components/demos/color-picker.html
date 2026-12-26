@@ -1,0 +1,38 @@
+<uni-color-picker name="accent" has-alpha default-value="#7a4dbf">
+  <div data-uni="color-picker">
+    <span data-element="Label">Accent color</span>
+    <div class="swatch"></div>
+    <uni-color-area>
+      <div data-uni="color-area">
+        <div data-element="Thumb">
+          <input data-element="XInput" type="range" />
+          <input data-element="YInput" type="range" />
+        </div>
+      </div>
+    </uni-color-area>
+    <uni-color-slider channel="hue">
+      <div data-uni="color-slider">
+        <span data-element="Label">Hue</span>
+        <output data-element="Output"></output>
+        <div data-element="Track">
+          <div data-element="Thumb">
+            <input data-element="Input" type="range" />
+          </div>
+        </div>
+      </div>
+    </uni-color-slider>
+    <uni-color-slider channel="alpha">
+      <div data-uni="color-slider">
+        <span data-element="Label">Opacity</span>
+        <output data-element="Output"></output>
+        <div data-element="Track">
+          <div data-element="Thumb">
+            <input data-element="Input" type="range" />
+          </div>
+        </div>
+      </div>
+    </uni-color-slider>
+    <input data-element="HiddenInput" type="hidden" />
+  </div>
+</uni-color-picker>
+<output id="log">Change the color.</output>

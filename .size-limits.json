@@ -49,10 +49,13 @@
   "@uniaria/react/command-list": 39,
   "@uniaria/react/date-picker": 68,
   "@uniaria/react/drawer": 37,
-  "@uniaria/react/command-palette": 45,
+  "@uniaria/react/command-palette": 52,
   "@uniaria/react/progress": 13.5,
   "@uniaria/react/meter": 13.5,
   "@uniaria/react/one-time-code-field": 29.5,
   "@uniaria/react/file-field": 36.5,
-  "@uniaria/react/rating": 33.5
+  "@uniaria/react/rating": 33.5,
+  "@uniaria/react/color-area": 27,
+  "@uniaria/react/color-picker": 27,
+  "@uniaria/react/color-slider": 37
 }

@@ -196,8 +196,16 @@ export const elementsAdapter: ConformanceAdapter = {
       assertRegistered(node.component);
       const element = document.createElement(`uni-${node.component}`);
       const ownEvents = eventsByCallback(element);
+      const { links = [] } = (element as UniElement<AnyDefinition>).instance
+        .definition;
       for (const [key, value] of Object.entries(node.props)) {
         if (ownEvents.has(key)) continue;
+        const link = links.find(({ name }) => name === key);
+        // No link on purpose: an element says so with an empty attribute.
+        if (link && value === null) {
+          element.setAttribute(link.attribute ?? link.name, '');
+          continue;
+        }
         (element as unknown as Record<string, unknown>)[key] = value;
       }
       callHandlers(element, new Map(Object.entries(node.props)));
@@ -282,7 +290,7 @@ export const elementsAdapter: ConformanceAdapter = {
       if (keys.length > 0) parts.push(nestedHost);
       for (const key of keys) {
         if (!key.isAttributeOnly) continue;
-        if (key.name in nestedProps && nestedProps[key.name] === undefined) {
+        if (key.name in nestedProps && nestedProps[key.name] == null) {
           continue;
         }
         host.id ||= `${component}-${(hostIds += 1)}`;

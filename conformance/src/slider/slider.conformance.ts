@@ -2155,6 +2155,71 @@ export const sliderConformance = defineConformance<SliderProps, SliderState>(
         },
         PHASE,
       );
+
+      // #640: the value a drag starts from needn't be on a step.
+      for (const { value, step } of [
+        { value: 37.5, step: 1 },
+        { value: 33, step: 10 },
+      ]) {
+        scenario(
+          `Escape during a drag asks for ${value} again, with a step of ${step}`,
+          async ({ mount, pointer, keyboard }) => {
+            const mounted = await mount({
+              template: page(),
+              props: { value, step },
+              events: EVENTS,
+            });
+            await pointer.down(mounted.part('thumb'));
+            await pointer.move(markAt(mounted, 70));
+            await mounted.setProps({ value: 70 });
+            await keyboard.press('Escape');
+            await pointer.up();
+            expect(lastOf(changes(mounted))).toBe(value);
+            expect(commits(mounted)).toEqual([]);
+          },
+          PHASE,
+        );
+      }
+
+      scenario(
+        'Escape takes a press back while the consumer has not answered it',
+        async ({ mount, pointer, keyboard }) => {
+          const mounted = await mount({
+            template: page(),
+            props: { value: 20 },
+            events: EVENTS,
+          });
+          await pointer.down(markAt(mounted, 75));
+          await keyboard.press('Escape');
+          await keyboard.press('Escape');
+          await pointer.up();
+          expect(changes(mounted)).toEqual([75, 20]);
+          expect(commits(mounted)).toEqual([]);
+
+          await mounted.setProps({ value: 75 });
+          await mounted.setProps({ value: 20 });
+          expect(inputOf(mounted).value).toBe('20');
+        },
+        PHASE,
+      );
+
+      scenario(
+        'a key back to the value is reported while the consumer has not answered',
+        async ({ mount, keyboard }) => {
+          const mounted = await mount({
+            template: page(),
+            props: { value: 0 },
+            events: EVENTS,
+          });
+          inputOf(mounted).focus();
+          await keyboard.press('Home');
+          expect(changes(mounted)).toEqual([]);
+          await keyboard.press('End');
+          await keyboard.press('Home');
+          expect(changes(mounted)).toEqual([100, 0]);
+        },
+        PHASE,
+      );
     });
 
     group('render counts', () => {

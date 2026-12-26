@@ -88,6 +88,13 @@ import { popoverInlineConformance } from './popover/inline.conformance';
 import { popoverNativeConformance } from './popover/native.conformance';
 import { popoverItemsConformance } from './popover/items.conformance';
 import { radioGroupConformance } from './radio-group/radio-group.conformance';
+import { colorAreaConformance } from './color-area/color-area.conformance';
+import { colorChannelFieldConformance } from './color-channel-field/color-channel-field.conformance';
+import { colorFieldConformance } from './color-field/color-field.conformance';
+import { colorPickerConformance } from './color-picker/color-picker.conformance';
+import { colorPickerFormConformance } from './color-picker/form.conformance';
+import { colorSliderConformance } from './color-slider/color-slider.conformance';
+import { colorSwatchGroupConformance } from './color-swatch-group/color-swatch-group.conformance';
 import { ratingConformance } from './rating/rating.conformance';
 import { selectConformance } from './select/select.conformance';
 import { selectItemsConformance } from './select/items.conformance';
@@ -454,6 +461,17 @@ export const suites = [
   oneTimeCodeFieldFormConformance,
   // The Rating spec (phase 60).
   ratingConformance,
+  // The ColorPicker spec, step 1 (phase 71).
+  colorAreaConformance,
+  colorPickerConformance,
+  colorSliderConformance,
+  // Step 2: ColorField (phase 73).
+  colorFieldConformance,
+  // ColorSwatchGroup (phase 74).
+  colorSwatchGroupConformance,
+  // ColorChannelField (phase 76).
+  colorChannelFieldConformance,
+  colorPickerFormConformance,
   // The FileField spec, step 1: choosing files (phase 61), and in a Form.
   fileFieldConformance,
   fileFieldFormConformance,
