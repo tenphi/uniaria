@@ -246,6 +246,97 @@ export const colorChannelFieldConformance = defineConformance<
     );
   });
 
+  scenario(
+    'read-only, disabled or without its channel nothing changes it',
+    async ({ mount, keyboard, pointer }) => {
+      const mounted = await mount({
+        template: page(),
+        props: { defaultValue: PURPLE, channel: 'red', isReadOnly: true },
+        events: EVENTS,
+      });
+      const input = inputOf(mounted);
+      expect(input.readOnly).toBe(true);
+      input.focus();
+      await keyboard.press('ArrowUp');
+      await pointer.click(mounted.part('increment'));
+      await mounted.setProps({ isReadOnly: false, isDisabled: true });
+      expect(input.disabled).toBe(true);
+      await pointer.click(mounted.part('increment'));
+      expect(mounted.eventNames()).toEqual([]);
+      const isDisabled = async (props: Partial<ColorChannelFieldProps>) => {
+        await mounted.setProps(props);
+        expect(input.disabled).toBe(mounted.state().isDisabled);
+        return mounted.state().isDisabled;
+      };
+      expect(await isDisabled({ isDisabled: false })).toBe(false);
+      expect(await isDisabled({ space: 'hsl' })).toBe(true);
+      expect(await isDisabled({ space: undefined, channel: 'alpha' })).toBe(
+        true,
+      );
+      expect(await isDisabled({ hasAlpha: true })).toBe(false);
+    },
+    PHASE,
+  );
+
+  scenario(
+    'Enter and a submit by code send the color that is typed, and a reset drops it',
+    async ({ mount, keyboard }) => {
+      const mounted = await mount({
+        // No other text field: with one, Enter would submit nothing.
+        template: [LAYOUT, h('form', { id: 'form' }, field())],
+        props: { name: 'accent', defaultValue: PURPLE, channel: 'red' },
+        events: EVENTS,
+      });
+      const form = mounted.container.querySelector<HTMLFormElement>('#form')!;
+      const sent: unknown[] = [];
+      form.addEventListener('submit', (event) => {
+        event.preventDefault();
+        sent.push(Object.fromEntries(new FormData(form)));
+      });
+      type(mounted, '200');
+      await keyboard.press('Enter');
+      expect(sent).toEqual([{ accent: '#c84dbf' }]);
+      type(mounted, '255');
+      form.requestSubmit();
+      expect(sent.at(-1)).toEqual({ accent: '#ff4dbf' });
+      mounted.clearEvents();
+      type(mounted, '12');
+      form.reset();
+      await expect.poll(() => inputOf(mounted).value).toBe('122');
+      expect(mounted.state().value).toBe(PURPLE);
+      expect(commits(mounted)).toEqual([]);
+    },
+    PHASE,
+  );
+
+  scenario(
+    'each change says why it happened, and renders nothing',
+    async ({ mount, keyboard, pointer }) => {
+      const said: string[] = [];
+      const mounted = await mount({
+        template: page(),
+        props: {
+          defaultValue: PURPLE,
+          channel: 'red',
+          onValueChange: (_, { reason }) => void said.push(`change ${reason}`),
+          onValueCommit: (_, { reason }) => void said.push(`commit ${reason}`),
+        },
+      });
+      const renders = mounted.renderCount();
+      inputOf(mounted).focus();
+      await keyboard.press('ArrowUp');
+      expect(said.splice(0)).toEqual(['change step', 'commit step']);
+      await pointer.click(mounted.part('increment'));
+      expect(said.splice(0)).toEqual(['change step', 'commit step']);
+      type(mounted, '200');
+      await keyboard.press('Enter');
+      expect(said).toEqual(['change commit', 'commit commit']);
+      expect(mounted.state().channelValue).toBe(200);
+      expect(mounted.renderCount()).toBe(renders);
+    },
+    PHASE,
+  );
+
   group('no color', () => {
     scenario(
       'is empty, and a typed number changes that channel of red',
