@@ -260,7 +260,7 @@ export type AskInTurn = (
 const rawOf = (control: HTMLElement): string => {
   const { value, checked, selectedIndex } = control as HTMLInputElement &
     HTMLSelectElement;
-  return JSON.stringify([value, checked, selectedIndex]);
+  return [value, checked, selectedIndex].join();
 };
 
 /**
@@ -385,7 +385,7 @@ export function followRestored<Held>(
     following = shared;
     return () => {
       seeAll(shared);
-      if (seen) left = attempt(() => rawOf(control));
+      if (seen) left = rawOf(control);
       following = undefined;
       followers.delete(follower);
     };

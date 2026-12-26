@@ -7,6 +7,26 @@
 /** What the browser cleans a value by, besides the type. */
 const CLEANED_BY = ['multiple', 'min', 'max', 'step'];
 
+type TextControl = HTMLInputElement | HTMLTextAreaElement;
+
+/** What a new control like this one shows for its default. */
+function shownDefault(control: TextControl, isDefaultFirst = false): string {
+  const { defaultValue, localName, type, ownerDocument } = control;
+  const copy = ownerDocument.createElement(localName) as TextControl;
+  copy.setAttribute('type', type);
+  if (isDefaultFirst) copy.defaultValue = defaultValue;
+  for (const name of CLEANED_BY) {
+    const set = control.getAttribute(name);
+    if (set !== null) copy.setAttribute(name, set);
+  }
+  if (!isDefaultFirst) copy.defaultValue = defaultValue;
+  return copy.value;
+}
+
+/** What the control holds after a reset: its default, as the browser cleans it. */
+export const cleanedDefaultOf = (control: TextControl): string =>
+  shownDefault(control);
+
 /**
  * Whether the control's value isn't its default any more. The browser cleans
  * a default (line breaks, the spaces around an email address, a number out
@@ -15,20 +35,10 @@ const CLEANED_BY = ['multiple', 'min', 'max', 'step'];
  * bounds it has at that moment, which come before or after it (Vue sets the
  * default first), so either order counts as untouched.
  */
-export function isEdited(
-  control: HTMLInputElement | HTMLTextAreaElement,
-): boolean {
-  const { value, defaultValue, localName, type, ownerDocument } = control;
-  if (value === defaultValue) return false;
-  const untouched = ownerDocument.createElement(localName) as typeof control;
-  untouched.setAttribute('type', type);
-  untouched.defaultValue = defaultValue;
-  for (const name of CLEANED_BY) {
-    const set = control.getAttribute(name);
-    if (set !== null) untouched.setAttribute(name, set);
-  }
-  return value !== untouched.value && value !== cleanedDefaultOf(control);
-}
+export const isEdited = (control: TextControl): boolean =>
+  control.value !== control.defaultValue &&
+  control.value !== shownDefault(control, true) &&
+  control.value !== shownDefault(control);
 
 /** Whether a person picked this radio in the page the server rendered. */
 export const isPickedEarly = (radio: HTMLInputElement): boolean =>
@@ -68,18 +78,3 @@ export const pickedBeside = (
           radio.name === input.name &&
           radio.form === input.form,
       );
-
-/** What the control holds after a reset: its default, as the browser cleans it. */
-export function cleanedDefaultOf(
-  control: HTMLInputElement | HTMLTextAreaElement,
-): string {
-  const { defaultValue, localName, type, ownerDocument } = control;
-  const copy = ownerDocument.createElement(localName) as typeof control;
-  copy.setAttribute('type', type);
-  for (const name of CLEANED_BY) {
-    const set = control.getAttribute(name);
-    if (set !== null) copy.setAttribute(name, set);
-  }
-  copy.defaultValue = defaultValue;
-  return copy.value;
-}
