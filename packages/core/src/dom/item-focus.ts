@@ -2,7 +2,7 @@
  * The item with DOM focus, which a list knows from its items' `focusin` and
  * `focusout`.
  *
- * Four things a list doesn't hear:
+ * Five things a list doesn't hear:
  *
  * - **Focus that left while it was stopped.** Vue's `<KeepAlive>` takes the
  *   whole list out of the page, and WebKit and Firefox report no `focusout`
@@ -16,16 +16,22 @@
  *   old one. React runs no handler for the `focusout` in its own commit, and
  *   Firefox and WebKit fire none.
  *
+ * - **The element of the item with focus comes later than the list** (#676), as
+ *   a row that hydrates after it.
+ *
  * So a list asks the page where focus is as it starts, as its root attaches,
- * as focus comes in onto nothing it knows, and as the focused item's element
- * changes. It looks for the item only while the list holds focus, and once
- * each time: a list may have thousands of items.
+ * as focus comes in onto nothing it knows, as items get their elements, and as
+ * the focused item's element changes. It looks for the item only while the
+ * list holds focus, and once each time, for all the items of a render: a list
+ * may have thousands of items.
  */
 import { focusedElementIn, holdsFocus } from './focusable';
 import type { InteractionContext, ItemInteractionContext } from './types';
 import { elementEffect, followItems } from './types';
 
 export interface FocusedItemOptions {
+  /** The item part `element()` reads. Without it, late elements go unseen. */
+  readonly part?: string | undefined;
   readonly keys: () => readonly string[];
   element(key: string): Element | null | undefined;
   /** The element around the items, where the list has one. */
@@ -50,9 +56,10 @@ export interface FocusedItemOptions {
  * unheard.
  */
 export function followFocusedItem(
-  ctx: Pick<ItemInteractionContext, 'watchItems'> & InteractionContext,
+  ctx: Pick<ItemInteractionContext, 'watchItems' | 'itemEffect'> &
+    InteractionContext,
   focused: { get(): string | null; set(key: null): void },
-  { keys, element, root, enter, isPassing, isNested }: FocusedItemOptions,
+  { part, keys, element, root, enter, isPassing, isNested }: FocusedItemOptions,
 ): void {
   followItems(ctx, focused.get);
   /**
@@ -63,8 +70,8 @@ export function followFocusedItem(
     const key = focused.get();
     return key !== null && holdsFocus(element(key));
   };
-  const look = () => {
-    if (isKnown()) return;
+  const look = (isNewElement = false) => {
+    if (!isNewElement && isKnown()) return;
     const rendered = () => {
       for (const key of keys()) if (element(key)) return element(key);
       return null;
@@ -93,7 +100,7 @@ export function followFocusedItem(
     // Once all has started: what the items are can still change with it, such
     // as a calendar's week in the page's language.
     ctx.afterFlush(() => {
-      if (isLive) ctx.batch(look);
+      if (isLive) ctx.batch(() => look());
     });
     return () => {
       isLive = false;
@@ -114,7 +121,8 @@ export function followFocusedItem(
       ctx.afterFlush(() => {
         if (!isLive) return;
         ctx.batch(() => {
-          look();
+          // Also where it has focus: the list has to know the new element.
+          look(focused.get() === previous);
           // An item without an element is one that left: recovery's.
           if (focused.get() === previous && element(previous) && !isKnown()) {
             focused.set(null);
@@ -131,9 +139,21 @@ export function followFocusedItem(
   const lookLater = () =>
     queueMicrotask(() =>
       queueMicrotask(() => {
-        if (isLive) ctx.batch(look);
+        if (isLive) ctx.batch(() => look());
       }),
     );
+  if (part) {
+    let isQueued = false;
+    ctx.itemEffect(part, () => {
+      // Once for all the items of a render.
+      if (isQueued) return;
+      isQueued = true;
+      ctx.afterFlush(() => {
+        isQueued = false;
+        lookLater();
+      });
+    });
+  }
   elementEffect(
     ctx,
     () => root() ?? null,

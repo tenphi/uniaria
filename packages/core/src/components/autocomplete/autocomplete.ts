@@ -279,6 +279,7 @@ export const autocomplete = defineBehavior({
     const focusWithin = createFocusWithin(ctx, {
       part: ['root', 'input', 'button', 'popup', 'list'],
       isDisabled,
+      onChange: (isIn, hasStopped) => onFocusChange(isIn, hasStopped),
     });
 
     const list = ctx.use(
@@ -710,10 +711,13 @@ export const autocomplete = defineBehavior({
     // (Focus).
     const leave = createLeave(ctx);
     let hadFocus = false;
-    ctx.watch(focusWithin.isFocusWithin, (isFocusWithin) => {
-      hadFocus = isFocusWithin;
+    /** Whether the last report came after a stop: a composer settles nothing. */
+    let hasStopped = false;
+    const onFocusChange = (isFocusWithin: boolean, isAfterStop: boolean) => {
+      hasStopped = isAfterStop;
+      if (!isAfterStop) hadFocus = isFocusWithin;
       ctx.emit('focusChange', isFocusWithin);
-      if (isFocusWithin) return;
+      if (isFocusWithin || isAfterStop) return;
       const input = inputElement();
       leave(
         input,
@@ -723,7 +727,7 @@ export const autocomplete = defineBehavior({
           else highlight(null, false);
         },
       );
-    });
+    };
 
     // One that starts again may have lost focus without hearing of it: Vue's
     // `<KeepAlive>` takes the whole list out of the page. A popup that opened
@@ -815,6 +819,8 @@ export const autocomplete = defineBehavior({
       isFocusWithin: focusWithin.isFocusWithin,
       holdsFocus: focusWithin.holdsFocus,
       isFocusVisible: focusWithin.isFocusVisible,
+      /** Whether the last `focusChange` came after a stop. */
+      hasStopped: () => hasStopped,
       inputHandlers: {
         input: onInput,
         keydown: onInputKeyDown,

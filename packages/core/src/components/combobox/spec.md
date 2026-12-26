@@ -364,6 +364,9 @@ it. React Aria and UI Kit write it only while open.
   closes the list and settles the text (Selection), before the press that
   moved it acts (UI Kit's composite blur). Focus returning nowhere (the page
   hidden, the window losing focus) settles nothing.
+- **Moved or removed with focus in it** (#679), it reports `focusChange(false)`
+  and settles nothing: the text stays in the input, as TagField's (decided by
+  the coordinating session, delegated by @tenphi on 2026-12-24).
 - **A form submitted without a required value**: the input is the invalid
   element, so the browser focuses it and shows its message (Resolved questions
   13).

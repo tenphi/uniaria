@@ -6,6 +6,7 @@ import { createRoot } from 'react-dom/client';
 import type { Root } from 'react-dom/client';
 import { afterEach, describe, expect, it } from 'vitest';
 import { useTagField } from './tag-field';
+import { useTextField } from './text-field';
 
 let root: Root | undefined;
 afterEach(async () => {
@@ -81,5 +82,37 @@ describe('a TagField that unmounts with focus reports nothing', () => {
     flushSync(() => root!.render(null));
     await settle();
     expect(log).toEqual(['focus true']);
+  });
+});
+
+describe('a field that its own handler takes away', () => {
+  it.each(['unmounts', 'moves'])('%s', async (how) => {
+    const log: string[] = [];
+    const section = document.createElement('section');
+    function Text() {
+      const { parts } = useTextField({
+        onFocusChange: (isIn) => log.push(`focus ${isIn}`),
+        onValueChange: () => {
+          if (how === 'unmounts') flushSync(() => root!.render(null));
+          else section.append(document.querySelector('[data-t="field"]')!);
+        },
+      });
+      return (
+        <div {...parts.root} data-t="field">
+          <input {...parts.input} aria-label="Text" />
+        </div>
+      );
+    }
+    const main = document.body.appendChild(document.createElement('main'));
+    document.body.append(section);
+    root = createRoot(main);
+    flushSync(() => root!.render(<Text />));
+    await settle();
+    document.querySelector('input')!.focus();
+    await keyboard.press('x');
+    await settle();
+    // Within its own event, it is asked once the element has left.
+    expect(log).toEqual(['focus true', 'focus false']);
+    if (how === 'moves') main.append(section.firstChild!);
   });
 });

@@ -178,9 +178,8 @@ export const button = defineBehavior({
         part: () => (isRendered('frame') ? 'frame' : 'root'),
         isDisabled,
       });
-      const focus = createFocus(ctx, 'root');
-      ctx.watch(focus.isFocused, (isFocused) => {
-        ctx.emit('focusChange', isFocused);
+      const focus = createFocus(ctx, 'root', {
+        onChange: (isFocused) => ctx.emit('focusChange', isFocused),
       });
       return {
         press,

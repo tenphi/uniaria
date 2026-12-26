@@ -78,7 +78,16 @@ export const textInput = defineBehavior({
     );
     const isDisabled = () => props.isDisabled() || isInDisabledFieldset();
     const hover = createHover(ctx, { part: 'root', isDisabled });
-    const focus = createFocus(ctx, 'root');
+    const focus = createFocus(ctx, 'root', {
+      onChange: (isFocused, hasStopped) => {
+        // A value the consumer never accepted goes back on blur.
+        if (!isFocused && !hasStopped) {
+          isAnswering = false;
+          drop();
+        }
+        ctx.emit('focusChange', isFocused);
+      },
+    });
 
     // Cube UI Kit's buffered value: while a controlled consumer hasn't
     // answered, the input keeps the typed text (the draft). The values
@@ -110,15 +119,6 @@ export const textInput = defineBehavior({
         if (pending.length === 0) draft.set(undefined);
       },
     );
-
-    // A value the consumer never accepted goes back on blur.
-    ctx.watch(focus.isFocused, (isFocused) => {
-      if (!isFocused) {
-        isAnswering = false;
-        drop();
-      }
-      ctx.emit('focusChange', isFocused);
-    });
 
     // Writing the value mid-composition breaks the IME, so it waits.
     const isComposing = ctx.state(false);

@@ -248,10 +248,9 @@ export const fileField = defineBehavior({
     // In a form, the form holds the file, or the list of them.
     let fromForm: unknown;
     let asFiles: readonly File[] = NONE;
-    const focus = createFocus(ctx, 'input');
-    ctx.watch(focus.isFocused, (isFocused) =>
-      ctx.emit('focusChange', isFocused),
-    );
+    const focus = createFocus(ctx, 'input', {
+      onChange: (isFocused) => ctx.emit('focusChange', isFocused),
+    });
     labelling.api.bindValue<readonly File[]>({
       value: props.value,
       link: (select) => ctx.link(formLink, select),

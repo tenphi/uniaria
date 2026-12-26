@@ -344,6 +344,7 @@ export const listbox = defineBehavior({
       markRecoverable(element);
     };
     followFocusedItem(ctx, focusedKey, {
+      part: 'option',
       keys: () => collection().keys,
       element: optionElement,
       root: () => partElement(ctx, 'list'),
