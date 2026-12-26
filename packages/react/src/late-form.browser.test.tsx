@@ -314,3 +314,60 @@ it('in a Form that holds its value, goes back to what the form has', async () =>
   expect(form.instance.getState()).toMatchObject({ values: { name: 'Ada' } });
   expect(seen.length).toBeLessThanOrEqual(1);
 });
+
+describe.each<[string, () => Node]>([
+  ['the same place', () => document.body],
+  [
+    'a shadow root',
+    () =>
+      document.body
+        .appendChild(document.createElement('div'))
+        .attachShadow({ mode: 'open' }),
+  ],
+  [
+    'another document',
+    () =>
+      document.body.appendChild(document.createElement('iframe'))
+        .contentDocument!.body,
+  ],
+])('a form that moves to %s with its fields', (_, placeOf) => {
+  it('resets them, and sends what is being typed', async () => {
+    const seen: unknown[] = [];
+    const numbers: unknown[] = [];
+    function App() {
+      const text = useTextField({
+        defaultValue: 'start',
+        onValueChange: (value, { reason }) => seen.push([value, reason]),
+      });
+      const number = useNumberField({
+        onValueChange: (value) => numbers.push(value),
+      });
+      return (
+        <form onSubmit={(event) => event.preventDefault()}>
+          <input {...text.parts.input} aria-label="a" />
+          <input {...number.parts.input} aria-label="b" />
+        </form>
+      );
+    }
+    flushSync(() => root.render(<App />));
+    await settle();
+    // React keeps the fields as they are, and tells them nothing.
+    placeOf().appendChild(container);
+    await settle();
+    const form = container.querySelector('form')!;
+    const [text, number] = form.querySelectorAll('input');
+    const type = (input: HTMLInputElement, value: string) => {
+      input.value = value;
+      input.dispatchEvent(new InputEvent('input', { bubbles: true }));
+    };
+    type(text!, 'typed');
+    await settle();
+    form.reset();
+    await settle();
+    expect(text!.value).toBe('start');
+    expect(seen.at(-1)).toEqual(['start', 'reset']);
+    type(number!, '42');
+    form.requestSubmit();
+    expect(numbers).toEqual([42]);
+  });
+});

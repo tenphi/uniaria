@@ -1,6 +1,6 @@
 /** `followForm()`: the events of whichever form a control has (#666). */
 
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { followForm } from './control-form';
 
@@ -88,6 +88,47 @@ it.each([
   },
 );
 
+const PLACES: Record<string, () => Node> = {
+  'the same place': () => document.body,
+  'a shadow root': () =>
+    document.body
+      .appendChild(document.createElement('div'))
+      .attachShadow({ mode: 'open' }),
+  'another document': () =>
+    document.body.appendChild(document.createElement('iframe')).contentDocument!
+      .body,
+};
+
+describe.each(Object.entries(PLACES))('moved to %s', (_, placeOf) => {
+  it('with its form, hears it on', () => {
+    const form = element<HTMLFormElement>('<form><input></form>');
+    document.body.append(form);
+    const { log } = follow(form.querySelector('input')!);
+    placeOf().appendChild(form);
+    sendAll(form);
+    expect(log).toEqual(['submit', 'formdata', 'reset']);
+  });
+
+  it.each(['focused', 'clicked'])(
+    'with a form that came later, hears it once %s there',
+    (how) => {
+      const box = document.createElement('div');
+      const input = element<HTMLInputElement>('<input type="checkbox">');
+      input.setAttribute('form', 'a');
+      box.append(input);
+      document.body.append(box);
+      const { log } = follow(input);
+      const form = formOf('a');
+      box.append(form);
+      placeOf().appendChild(box);
+      if (how === 'clicked') input.click();
+      else input.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+      sendAll(form);
+      expect(log).toEqual(['submit', 'formdata', 'reset']);
+    },
+  );
+});
+
 it('hears a reset once every listener had its say, before the browser resets', () => {
   const form = element<HTMLFormElement>('<form><input value="a"></form>');
   document.body.append(form);
@@ -135,6 +176,11 @@ it('stopped, it hears nothing more, a reset on its way neither', async () => {
   form.reset();
   stop();
   await nextTask();
+  // Nor does it look for its form again.
+  form.querySelector('input')!.click();
+  form
+    .querySelector('input')!
+    .dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
   sendAll(form);
   expect(log).toEqual([]);
 });
@@ -197,13 +243,14 @@ it('hears what the browser resets, whatever became of the forms', async () => {
     const input = element<HTMLInputElement>('<input value="first">');
     const log: string[] = [];
     const steps: string[] = [];
+    const places = [root, ...Object.values(PLACES).map((placeOf) => placeOf())];
     const pick = () => forms[next(forms.length)]!;
     root.append(input);
     const { stop } = follow(input, log);
     for (let step = 0; step < 25; step++) {
       const form = pick();
       const name = ['a', 'b', 'c', ''][next(4)]!;
-      switch (next(7)) {
+      switch (next(9)) {
         case 0:
           steps.push('a form comes, or goes to another place');
           root.insertBefore(form, root.childNodes[next(2)] ?? null);
@@ -226,8 +273,14 @@ it('hears what the browser resets, whatever became of the forms', async () => {
           if (form.isConnected) form.append(input);
           else root.append(input);
           break;
+        case 5: {
+          steps.push('a form moves to another root with all it has');
+          places[next(places.length)]!.appendChild(form);
+          break;
+        }
         default: {
-          steps.push('a reset');
+          steps.push('a person goes to the input, and a reset');
+          input.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
           input.value = 'changed';
           log.length = 0;
           const isStopped = next(4) === 0;
@@ -243,6 +296,6 @@ it('hears what the browser resets, whatever became of the forms', async () => {
       }
     }
     stop();
-    box.remove();
+    document.body.replaceChildren();
   }
 });

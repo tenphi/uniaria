@@ -178,6 +178,22 @@ const WAYS: Record<
     field.name(null);
     return { field, form };
   },
+  async 'that moves to a shadow root with it'(kind) {
+    const form = formNamed('b');
+    document.body.append(form);
+    const field = await mount(kind, undefined, form);
+    const host = document.body.appendChild(document.createElement('div'));
+    host.attachShadow({ mode: 'open' }).append(form);
+    return { field, form };
+  },
+  async 'that moves to another document with it'(kind) {
+    const form = formNamed('b');
+    document.body.append(form);
+    const field = await mount(kind, undefined, form);
+    const frame = document.body.appendChild(document.createElement('iframe'));
+    frame.contentDocument!.body.append(form);
+    return { field, form };
+  },
   async 'that it moves into'(kind) {
     const form = formNamed('b');
     document.body.append(formNamed('a'), form);
