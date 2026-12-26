@@ -125,7 +125,7 @@ describe('a dialog a menu item opened returns focus to the menu’s trigger', ()
   ])('while the menu still fades out: %s', async (_name, isMounted, wait) => {
     render(
       <>
-        <style>{`[data-uni='menu'] { transition: opacity 400ms }
+        <style>{`[data-uni='menu'] { transition: opacity 60s }
           [data-uni='menu'][data-exiting] { opacity: 0 }`}</style>
         <FileMenu isMounted={isMounted} />
       </>,
@@ -143,6 +143,8 @@ describe('a dialog a menu item opened returns focus to the menu’s trigger', ()
       await keyboard.press('Escape');
       await expect.poll(isModal).toBe(false);
       await expect.poll(focused).toBe('File');
+      // It fades until here, however long the keys take.
+      for (const animation of menu.getAnimations()) animation.finish();
       await expect.poll(() => menu.matches(':popover-open')).toBe(false);
       expect(focused()).toBe('File');
     }
