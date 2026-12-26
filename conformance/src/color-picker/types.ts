@@ -11,6 +11,8 @@ export interface ColorPickerProps extends ColorProps {
   isOpen: boolean;
   defaultOpen: boolean;
   buttonLabel: string;
+  clearLabel: string;
+  eyeDropperLabel: string;
   requiredDescription: string;
   shouldCloseOnSelect: boolean;
   isRequired: boolean;

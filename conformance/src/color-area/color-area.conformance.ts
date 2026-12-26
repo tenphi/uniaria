@@ -239,23 +239,28 @@ export const colorAreaConformance = defineConformance<
     );
 
     scenario(
-      'a window that loses focus during a drag puts it back too',
+      'a window that loses focus gives back the color as it was, also none and before a move',
       async ({ mount, pointer }) => {
-        const given = 'rgb(122 77 191)';
-        const mounted = await mount({
-          template: page(),
-          props: { defaultValue: given },
-          events: EVENTS,
-        });
-        await pointer.down(spotAt(mounted.container, '50-50'));
-        await pointer.move(spotAt(mounted.container, '25-75'));
-        expect(mounted.part().hasAttribute('data-dragging')).toBe(true);
-        window.dispatchEvent(new Event('blur'));
-        expect(mounted.part().hasAttribute('data-dragging')).toBe(false);
-        await pointer.up();
-        expect(mounted.state().value).toBe(given);
-        expect(numbers(mounted)).toEqual([60, 75]);
-        expect(commits(mounted)).toEqual([]);
+        for (const given of ['rgb(122 77 191)', null]) {
+          const mounted = await mount({
+            template: page(),
+            props: { defaultValue: given },
+            events: EVENTS,
+          });
+          const { container } = mounted;
+          const before = numbers(mounted);
+          for (const shouldMove of [true, false]) {
+            await pointer.down(spotAt(container, '50-50'));
+            if (shouldMove) await pointer.move(spotAt(container, '25-75'));
+            expect(mounted.state().value).not.toBe(given);
+            window.dispatchEvent(new Event('blur'));
+            await pointer.up();
+            expect(mounted.state().value).toBe(given);
+            expect(changes(mounted).at(-1)).toBe(given);
+            expect(numbers(mounted)).toEqual(before);
+          }
+          expect(commits(mounted)).toEqual([]);
+        }
       },
       PHASE,
     );
@@ -352,9 +357,10 @@ export const colorAreaConformance = defineConformance<
   );
 
   scenario(
-    'Tab stops at it once',
-    async ({ mount, keyboard }) => {
+    'Tab stops at it once, and it is dragging only while it is dragged',
+    async ({ mount, keyboard, pointer }) => {
       const mounted = await mount({
+        // Text fields: WebKit's Tab skips buttons.
         template: [
           h('input', { id: 'before', 'aria-label': 'Before' }),
           ...page(),
@@ -362,19 +368,45 @@ export const colorAreaConformance = defineConformance<
         ],
         props: { defaultValue: PURPLE },
       });
-      // Text fields, since WebKit's Tab skips buttons.
       const field = (id: string) =>
         mounted.container.querySelector<HTMLElement>(`#${id}`)!;
+      const isInside = () => mounted.part().contains(document.activeElement);
       field('before').focus();
       await keyboard.tab();
-      expect(mounted.part().contains(document.activeElement)).toBe(true);
+      expect(isInside()).toBe(true);
       await keyboard.tab();
       expect(document.activeElement).toBe(field('after'));
       await keyboard.tab({ isBackward: true });
-      expect(mounted.part().contains(document.activeElement)).toBe(true);
+      expect(isInside()).toBe(true);
       await keyboard.press('ArrowUp');
       await keyboard.tab({ isBackward: true });
       expect(document.activeElement).toBe(field('before'));
+      const isDragging = () => mounted.part().hasAttribute('data-dragging');
+      await pointer.down(spotAt(mounted.container, '50-50'));
+      await pointer.move(spotAt(mounted.container, '25-75'));
+      expect(isDragging()).toBe(true);
+      await pointer.up();
+      expect(isDragging()).toBe(false);
+    },
+    PHASE,
+  );
+
+  scenario(
+    'both ranges are a 2D slider and say that they are read-only',
+    async ({ mount }) => {
+      const mounted = await mount({
+        template: page(),
+        props: { defaultValue: PURPLE, isReadOnly: true },
+      });
+      for (const input of [x(mounted), y(mounted)]) {
+        expect(input.getAttribute('aria-roledescription')).toBe('2D slider');
+        expect(input.getAttribute('aria-readonly')).toBe('true');
+      }
+      for (const part of ['root', 'thumb']) {
+        expect(mounted.part(part).hasAttribute('data-readonly'), part).toBe(
+          true,
+        );
+      }
     },
     PHASE,
   );
@@ -392,6 +424,55 @@ export const colorAreaConformance = defineConformance<
       await expect.poll(() => mounted.state().isDisabled).toBe(true);
       await pointer.click(spotAt(mounted.container, '50-50'));
       expect(mounted.eventNames()).toEqual([]);
+    },
+    PHASE,
+  );
+
+  scenario(
+    'a phone’s screen reader sets an axis, and it is committed at once',
+    async ({ mount }) => {
+      const mounted = await mount({
+        template: page(),
+        props: { defaultValue: '#ff0000', locale: 'en-US' },
+        events: EVENTS,
+      });
+      /** A swipe of a phone's screen reader. */
+      const swipe = (input: HTMLInputElement, value: string) => {
+        input.value = value;
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+      };
+      swipe(x(mounted), '50');
+      expect(changes(mounted)).toEqual(['#ff8080']);
+      expect(commits(mounted)).toEqual(['#ff8080']);
+      expect(textOf(x(mounted))).toMatch(/^Saturation 50%, /);
+      swipe(y(mounted), '0');
+      expect(commits(mounted)).toEqual(['#ff8080', '#000000']);
+      expect(numbers(mounted)).toEqual([50, 0]);
+      await mounted.setProps({ isReadOnly: true });
+      swipe(y(mounted), '100');
+      // The range moved by itself, and is put back.
+      await expect.poll(() => numbers(mounted)).toEqual([50, 0]);
+      expect(changes(mounted)).toHaveLength(2);
+      expect(commits(mounted)).toHaveLength(2);
+    },
+    PHASE,
+  );
+
+  scenario(
+    'once focus left, a step counts from the value',
+    async ({ mount, keyboard }) => {
+      const mounted = await mount({
+        template: [h('button', { id: 'before' }, 'Before'), ...page()],
+        props: { value: '#ff0000' },
+        events: EVENTS,
+      });
+      x(mounted).focus();
+      await keyboard.press('ArrowLeft');
+      await keyboard.press('ArrowLeft');
+      mounted.container.querySelector<HTMLElement>('#before')!.focus();
+      x(mounted).focus();
+      await keyboard.press('ArrowLeft');
+      expect(changes(mounted)).toEqual(['#ff0303', '#ff0505', '#ff0303']);
     },
     PHASE,
   );

@@ -24,6 +24,7 @@ import {
   SWATCHES,
   swatchesRoot,
 } from '../color-swatch-group/markup';
+import type { ColorTextSpace } from '../color-slider/types';
 import type { ColorPickerProps, ColorPickerState } from './types';
 
 type Picker = Mounted<ColorPickerProps, ColorPickerState>;
@@ -222,30 +223,6 @@ export const colorPickerConformance = defineConformance<
         expect(rangeOf(mounted, 'hue').getAttribute('aria-readonly')).toBe(
           'true',
         );
-      },
-      PHASE,
-    );
-
-    scenario(
-      'has the words for them',
-      async ({ mount }) => {
-        const mounted = await mount({
-          template: page(
-            sliderIn('hue', {
-              channel: 'hue',
-              channelLabels: { hue: 'Not this one' },
-              getColorName: () => 'nor this',
-            }),
-          ),
-          props: {
-            defaultValue: PURPLE,
-            channelLabels: { hue: 'Farbton' },
-            getColorName: () => 'lila',
-          },
-        });
-        const input = rangeOf(mounted, 'hue');
-        expect(input.getAttribute('aria-label')).toBe('Farbton');
-        expect(input.getAttribute('aria-valuetext')).toBe('264°, lila');
       },
       PHASE,
     );
@@ -1391,10 +1368,8 @@ export const colorPickerConformance = defineConformance<
             events: EVENTS,
           });
           await pointer.click(mounted.part('eyeDropper'));
-          for (const { pick } of opened) pick('#ff0000');
-          const picked = mounted.call('pickFromScreen');
-          for (const { pick } of opened) pick('#ff0000');
-          await picked;
+          expect(await mounted.call('pickFromScreen')).toBe(false);
+          expect(opened).toHaveLength(0);
           expect(mounted.eventNames()).toEqual([]);
           expect(mounted.state().value).toBe(PURPLE);
         });
@@ -1583,4 +1558,441 @@ export const colorPickerConformance = defineConformance<
     },
     PHASE,
   );
+
+  group('a piece of every kind', () => {
+    const AREA = h('div', null, nested('color-area', {}, areaRoot()));
+    const textField = (props: Record<string, unknown> = {}) =>
+      h(
+        'div',
+        { class: 'text' },
+        nested(
+          'color-field',
+          props,
+          h('div', { part: 'root' }, h('input', { part: 'input' })),
+        ),
+      );
+    const numberField = (channel: string) =>
+      h(
+        'div',
+        { class: channel },
+        nested(
+          'color-channel-field',
+          { channel },
+          h('div', { part: 'root' }, h('input', { part: 'input' })),
+        ),
+      );
+    const swatches = nested(
+      'color-swatch-group',
+      { items: SWATCHES },
+      swatchesRoot(),
+    );
+    const LAYOUTS = [AREA_LAYOUT, SWATCH_LAYOUT];
+    const PIECES = [HUE, AREA, textField(), numberField('red'), swatches];
+    const area = (mounted: Picker) =>
+      find<HTMLInputElement>(
+        mounted,
+        '[data-uni="color-area"] [data-element="XInput"]',
+      );
+    /** Types over what is there. */
+    const paste = (input: HTMLInputElement, text: string) => {
+      input.focus();
+      input.select();
+      document.execCommand('insertText', false, text);
+    };
+
+    scenario(
+      'a piece of any kind is disabled and read-only with it',
+      async ({ mount, pointer, keyboard }) => {
+        const mounted = await mount({
+          template: [...LAYOUTS, ...page(...PIECES)],
+          props: { defaultValue: PURPLE, isReadOnly: true },
+          events: EVENTS,
+        });
+        const { container } = mounted;
+        const text = find<HTMLInputElement>(mounted, '.text input');
+        const red = find<HTMLInputElement>(mounted, '.red input');
+        const inputs = [
+          rangeOf(mounted, 'hue'),
+          area(mounted),
+          text,
+          red,
+          radioOf(container, '#7a4dbf'),
+        ];
+        const press = async () => {
+          await pointer.click(markAt(container, 50, '.hue'));
+          await pointer.click(spotAt(container, '50-50'));
+          await pointer.click(radioOf(container, '#ff0000'));
+        };
+        for (const input of inputs) {
+          input.focus();
+          for (const key of ['ArrowRight', 'ArrowUp', 'Enter']) {
+            await keyboard.press(key);
+          }
+        }
+        await press();
+        expect([text.readOnly, red.readOnly]).toEqual([true, true]);
+        expect(mounted.eventNames()).toEqual([]);
+        await mounted.setProps({ isReadOnly: false, isDisabled: true });
+        expect(inputs.map(({ disabled }) => disabled)).toEqual(
+          inputs.map(() => true),
+        );
+        // The track and the area are no native controls.
+        await press();
+        expect(mounted.eventNames()).toEqual([]);
+        expect(mounted.state().value).toBe(PURPLE);
+      },
+      NUMBER,
+    );
+
+    scenario(
+      'one piece alone can be read-only',
+      async ({ mount, keyboard }) => {
+        const mounted = await mount({
+          template: page(
+            HUE,
+            sliderIn('saturation', { channel: 'saturation', isReadOnly: true }),
+          ),
+          props: { defaultValue: PURPLE },
+          events: EVENTS,
+        });
+        rangeOf(mounted, 'saturation').focus();
+        await keyboard.press('Home');
+        expect(mounted.eventNames()).toEqual([]);
+        expect(
+          ['hue', 'saturation'].map((name) =>
+            rangeOf(mounted, name).getAttribute('aria-readonly'),
+          ),
+        ).toEqual([null, 'true']);
+      },
+      PHASE,
+    );
+
+    scenario(
+      'read-only it submits and keeps its color, disabled it submits nothing',
+      async ({ mount }) => {
+        const mounted = await mount({
+          template: formPage(),
+          props: { name: 'accent', defaultValue: PURPLE, isReadOnly: true },
+          events: EVENTS,
+        });
+        await mounted.call('clear');
+        expect(mounted.eventNames()).toEqual([]);
+        expect(submitted(mounted)).toEqual({ accent: PURPLE });
+        await mounted.setProps({ isReadOnly: false, isDisabled: true });
+        expect(submitted(mounted)).toEqual({});
+      },
+      PHASE,
+    );
+
+    scenario(
+      'without `hasAlpha` an alpha doesn’t show, and with it another channel keeps it',
+      async ({ mount, keyboard }) => {
+        const mounted = await mount({
+          template: popoverPage(),
+          props: { defaultValue: '#7a4dbf00', defaultOpen: true },
+          events: EVENTS,
+        });
+        const shown = () => [
+          mounted.part('trigger').getAttribute('aria-label'),
+          mounted.part('value').textContent,
+          variable(mounted, '--color-value'),
+        ];
+        expect(shown()).toEqual([
+          'Choose color, dark vibrant purple',
+          PURPLE,
+          'rgb(122 77 191)',
+        ]);
+        await mounted.setProps({ hasAlpha: true });
+        expect(shown()).toEqual([
+          'Choose color, transparent',
+          '#7a4dbf00',
+          'rgb(122 77 191 / 0)',
+        ]);
+        await expect
+          .poll(() => mounted.part('popover').matches(':popover-open'))
+          .toBe(true);
+        rangeOf(mounted, 'hue').focus();
+        await keyboard.press('Home');
+        expect(changes(mounted)).toEqual(['#bf4d4d00']);
+        await mounted.setProps({ hasAlpha: false });
+        // It stays as it was written until a person changes it.
+        expect(mounted.state().value).toBe('#bf4d4d00');
+        await keyboard.press('ArrowRight');
+        expect(changes(mounted)).toEqual(['#bf4d4d00', '#bf4f4d']);
+      },
+      POPOVER,
+    );
+
+    scenario(
+      'a cancelled change moves nothing, in no piece',
+      async ({ mount, pointer, keyboard }) => {
+        const asked: unknown[] = [];
+        const mounted = await mount({
+          template: [...LAYOUTS, ...page(...PIECES)],
+          props: {
+            defaultValue: PURPLE,
+            onValueChange(value, change) {
+              asked.push(value);
+              change.cancel();
+            },
+          },
+          events: ['valueCommit'],
+        });
+        const { container } = mounted;
+        const text = find<HTMLInputElement>(mounted, '.text input');
+        const red = find<HTMLInputElement>(mounted, '.red input');
+        const shown = () => [
+          rangeOf(mounted, 'hue').value,
+          area(mounted).value,
+          text.value,
+          red.value,
+          radioOf(container, '#7a4dbf').checked,
+          mounted.state().value,
+        ];
+        const before = shown();
+        rangeOf(mounted, 'hue').focus();
+        await keyboard.press('Home');
+        await expect.poll(shown).toEqual(before);
+        await pointer.click(spotAt(container, '50-50'));
+        await expect.poll(shown).toEqual(before);
+        paste(text, '#123456');
+        await keyboard.press('Enter');
+        await expect.poll(shown).toEqual(before);
+        paste(red, '200');
+        await keyboard.press('Enter');
+        await expect.poll(shown).toEqual(before);
+        await pointer.click(radioOf(container, '#ff0000'));
+        await expect.poll(shown).toEqual(before);
+        await mounted.call('clear');
+        expect(shown()).toEqual(before);
+        // Each counts from the color that is there.
+        expect(asked).toEqual([
+          '#bf4d4d',
+          expect.any(String),
+          '#123456',
+          '#c84dbf',
+          '#ff0000',
+          null,
+        ]);
+        expect(mounted.eventNames()).toEqual([]);
+      },
+      NUMBER,
+    );
+
+    scenario(
+      'its language and its words are those of the pieces',
+      async ({ mount }) => {
+        const locales = new Set<unknown>();
+        const mounted = await mount({
+          template: [AREA_LAYOUT, ...page(HUE, AREA)],
+          props: {
+            defaultValue: PURPLE,
+            locale: 'de',
+            channelLabels: { hue: 'Farbton', saturation: 'Sättigung' },
+            getColorName: (_color, details) => {
+              locales.add((details as { locale: string }).locale);
+              return 'lila';
+            },
+          },
+        });
+        const textOf = (input: HTMLInputElement) =>
+          input.getAttribute('aria-valuetext');
+        const hue = rangeOf(mounted, 'hue');
+        expect(hue.getAttribute('aria-label')).toBe('Farbton');
+        expect(textOf(hue)).toMatch(/, lila$/);
+        // German puts a space before the sign.
+        expect(textOf(area(mounted))).toMatch(/^Sättigung 60\s%, .*, lila$/);
+        expect([...locales]).toEqual(['de']);
+        await mounted.setProps({ value: null, emptyLabel: 'Keine Farbe' });
+        expect(textOf(hue)).toBe('Keine Farbe');
+        expect(textOf(area(mounted))).toBe('Keine Farbe');
+        await mounted.setProps({
+          value: PURPLE,
+          channelLabels: { hue: 'Ton' },
+        });
+        expect(hue.getAttribute('aria-label')).toBe('Ton');
+        expect(textOf(area(mounted))).toMatch(/^Saturation .*, lila$/);
+      },
+      PHASE,
+    );
+
+    scenario(
+      'its buttons have the names you give them',
+      async ({ mount }) => {
+        const mounted = await mount({
+          template: page(
+            HUE,
+            h('button', { part: 'clear', type: 'button' }, 'x'),
+            h('button', { part: 'eyeDropper', type: 'button' }, 'o'),
+          ),
+          props: {
+            defaultValue: PURPLE,
+            clearLabel: 'Leeren',
+            eyeDropperLabel: 'Pipette',
+          },
+        });
+        const names = () =>
+          ['clear', 'eyeDropper'].map((part) =>
+            mounted.part(part).getAttribute('aria-label'),
+          );
+        expect(names()).toEqual(['Leeren', 'Pipette']);
+      },
+      BUTTONS,
+    );
+
+    scenario(
+      'a number field has the picker’s error and says that it is required',
+      async ({ mount }) => {
+        const mounted = await mount({
+          template: page(numberField('red')),
+          props: { isInvalid: true, isRequired: true },
+        });
+        const red = find<HTMLInputElement>(mounted, '.red input');
+        expect(red.getAttribute('aria-invalid')).toBe('true');
+        expect(red.getAttribute('aria-required')).toBe('true');
+        expect(red.getAttribute('aria-describedby')).toBe(
+          mounted.part('error').id,
+        );
+        await mounted.setProps({
+          isInvalid: false,
+          isRequired: false,
+          value: '#ff0000',
+          locale: 'ar-EG',
+        });
+        expect(red.hasAttribute('aria-required')).toBe(false);
+        expect(red.hasAttribute('aria-describedby')).toBe(false);
+        // The number is in the picker's language.
+        expect(red.value).toBe('٢٥٥');
+      },
+      NUMBER,
+    );
+
+    scenario(
+      'a submit by code takes the number that is typed, and no piece belongs to the form',
+      async ({ mount }) => {
+        const mounted = await mount({
+          template: [...LAYOUTS, ...formPage(...PIECES)],
+          props: { name: 'accent', defaultValue: PURPLE },
+        });
+        const form = find<HTMLFormElement>(mounted, '#form');
+        const own = form.querySelectorAll('input:not([type="hidden"])');
+        // A hue, two axes, a text, a number and three swatches.
+        expect(own).toHaveLength(8);
+        for (const input of own) {
+          expect(input.getAttribute('form')).toBe('');
+          expect(input.getAttribute('autocomplete')).toBe('off');
+        }
+        const sent: unknown[] = [];
+        form.addEventListener('submit', (event) => {
+          event.preventDefault();
+          sent.push(submitted(mounted));
+        });
+        paste(find(mounted, '.red input'), '255');
+        form.requestSubmit();
+        expect(sent).toEqual([{ accent: '#ff4dbf' }]);
+      },
+      NUMBER,
+    );
+
+    scenario(
+      'a piece shows the color as it is, not as its text has it',
+      async ({ mount, keyboard }) => {
+        const mounted = await mount({
+          template: page(
+            SATURATION,
+            sliderIn('hsl', { channel: 'saturation', space: 'hsl' }),
+            sliderIn('red', { channel: 'red' }),
+          ),
+          props: { defaultValue: '#0d0c0d' },
+          events: EVENTS,
+        });
+        rangeOf(mounted, 'saturation').focus();
+        for (let step = 0; step < 4; step++) await keyboard.press('ArrowRight');
+        expect(changes(mounted)).toEqual(['#0d0b0d']);
+        // 12% there is 6% here. The text alone would say 8%.
+        expect(numbers(mounted, 'saturation', 'hsl')).toEqual([12, 6]);
+        await mounted.setProps({ value: '#00ff00' });
+        const track = find(mounted, '.red [data-element="Track"]');
+        expect(track.style.getPropertyValue('--color-stops').trim()).toMatch(
+          /^rgb\(0 255 0\), .*rgb\(255 255 0\)$/,
+        );
+      },
+      PHASE,
+    );
+
+    scenario(
+      'a gray that is typed or chosen keeps the hue',
+      async ({ mount, keyboard, pointer }) => {
+        const mounted = await mount({
+          template: [
+            SWATCH_LAYOUT,
+            ...page(
+              HUE,
+              textField(),
+              nested(
+                'color-swatch-group',
+                { items: [{ key: '#808080' }] },
+                swatchesRoot(['#808080']),
+              ),
+            ),
+          ],
+          props: { defaultValue: PURPLE },
+          events: EVENTS,
+        });
+        paste(find(mounted, '.text input'), '#404040');
+        await keyboard.press('Enter');
+        expect(numbers(mounted, 'hue')).toEqual([264]);
+        await pointer.click(radioOf(mounted.container, '#808080'));
+        expect(numbers(mounted, 'hue')).toEqual([264]);
+        expect(commits(mounted)).toEqual(['#404040', '#808080']);
+      },
+      GROUP,
+    );
+
+    scenario(
+      'a text field with another `format` reads the picker’s own space too',
+      async ({ mount, keyboard }) => {
+        const gray: ColorTextSpace = {
+          name: 'gray',
+          channels: [{ key: 'tone', label: 'Tone', min: 0, max: 100, step: 1 }],
+          toRgb: ([tone = 0]) => [tone / 100, tone / 100, tone / 100],
+          fromRgb: ([red]) => [red * 100],
+          parse(text) {
+            const found = /^gray\((\d+)\)$/.exec(text);
+            return found && { channels: [Number(found[1])], alpha: 1 };
+          },
+          format: ([tone = 0]) => `gray(${Math.round(tone)})`,
+        };
+        const mounted = await mount({
+          template: page(textField({ format: 'hex' })),
+          props: { defaultValue: 'gray(40)', format: gray },
+          events: EVENTS,
+        });
+        const text = find<HTMLInputElement>(mounted, '.text input');
+        expect(text.value).toBe('#666666');
+        paste(text, 'gray(20)');
+        await keyboard.press('Enter');
+        expect(commits(mounted)).toEqual(['gray(20)']);
+        expect(text.value).toBe('#333333');
+        paste(text, '#ffffff');
+        await keyboard.press('Enter');
+        expect(commits(mounted)).toEqual(['gray(20)', 'gray(100)']);
+      },
+      FIELD,
+    );
+
+    scenario(
+      'no color is marked on every part',
+      async ({ mount }) => {
+        const mounted = await mount({ template: popoverPage() });
+        const parts = ['root', 'label', 'trigger', 'value', 'popover'];
+        const marked = () =>
+          parts.filter((part) => mounted.part(part).hasAttribute('data-empty'));
+        expect(marked()).toEqual(parts);
+        await mounted.setProps({ value: PURPLE });
+        expect(marked()).toEqual([]);
+      },
+      POPOVER,
+    );
+  });
 });
