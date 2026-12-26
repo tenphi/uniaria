@@ -158,10 +158,17 @@ an element, so a layout with them is known only in the browser (SSR).
 
 ## Events
 
-| Event        | Detail                             | When                                                                                                                                                                                                             |
-| ------------ | ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| layoutChange | the layout, and its change details | Every change: each move of a drag, each key, a collapse, an action, and the space changing under panels with pixel bounds.                                                                                       |
-| layoutCommit | the layout, and its change details | Once the change is done: a drag ends, a key is released (a held key commits once, on release, when focus leaves or when the splitter stops; settled in #266), a collapse, an action. Not for the space changing. |
+| Event        | Detail                             | When                                                                                                                                                                                                                                                                                  |
+| ------------ | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| layoutChange | the layout, and its change details | Every change: each move of a drag, each key, a collapse, an action, and the space changing under panels with pixel bounds.                                                                                                                                                            |
+| layoutCommit | the layout, and its change details | Once the change is done: a drag ends, a key is released (a held key commits once, on release, when focus leaves or when the splitter stops; settled in #266), a collapse, an action. Not for the space changing. An owner that answers late can get two (An owner that answers late). |
+
+**An owner that answers late** gets what Slider's does (Slider spec, Events;
+#671): the layout a drag or a held key has reached at its end, then the last one
+it asked for, once the owner sets that. Only another layout is an answer. The
+same one in a new object says nothing, since an app may render for another
+reason; so after a real refusal, an app that later sets exactly the layout asked
+for gets one commit of what shows.
 
 `layoutCommit` is UI SDK's `onLayoutCommit` and UI Kit's `onSizeChange`: it
 is what a consumer that saves the layout listens to, and what `storageKey`

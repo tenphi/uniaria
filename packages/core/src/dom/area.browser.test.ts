@@ -483,12 +483,16 @@ describe('createArea for screen readers', () => {
     expect(refused.commits).toEqual([]);
 
     const refusing = mount({
+      controlled: {},
       options: { onChange: (_value, change) => change.cancel() },
     });
     refusing.yInput.value = '0.6';
     refusing.yInput.dispatchEvent(new Event('input', { bubbles: true }));
     await Promise.resolve();
     expect(refusing.value()).toEqual({ x: 0.5, y: 0.5 });
+    // The app sets it itself, later.
+    refusing.instance.setProps({ value: { x: 0.5, y: 0.6 } });
+    refusing.instance.sync();
     expect(refusing.commits).toEqual([]);
   });
 
@@ -587,4 +591,51 @@ it('createArea takes a press back while its owner has not answered (#646)', asyn
   ]);
   expect(value()).toEqual({ x: 0.5, y: 0.5 });
   expect(commits).toEqual([]);
+});
+
+describe('createArea whose owner answers after the end (#671)', () => {
+  const answers = async () => {
+    for (let times = 0; times < 3; times++) await Promise.resolve();
+  };
+
+  it('commits a press and a key once their value arrives', async () => {
+    const { root, xInput, at, commits } = mount({ controlled: {} });
+    pointer('pointerdown', at(0.25, 0.25), root);
+    pointer('pointerup', at(0.25, 0.25));
+    expect(commits).toEqual([]);
+    await answers();
+    expect(commits.map((each) => each.value)).toEqual([{ x: 0.25, y: 0.75 }]);
+    expect(commits[0]!.change.reason).toBe('press');
+    key(xInput, 'ArrowRight');
+    keyUp(xInput, 'ArrowRight');
+    await answers();
+    expect(commits.map((each) => each.value).slice(1)).toEqual([
+      { x: 0.26, y: 0.75 },
+    ]);
+  });
+
+  it('commits no value that `set()` gave, nor in the press after it', () => {
+    const { instance, root, at, commits, value } = mount();
+    expect(instance.api.set({ x: 0.75, y: 0.75 })).toBe(true);
+    expect(commits).toEqual([]);
+    pointer('pointerdown', at(0.75, 0.25), root);
+    pointer('pointerup', at(0.75, 0.25));
+    expect(value()).toEqual({ x: 0.75, y: 0.75 });
+    expect(commits).toEqual([]);
+  });
+
+  it('commits what a drag reached where the owner has a limit', async () => {
+    const { root, at, commits } = mount({
+      controlled: { accept: (next) => ({ ...next, x: Math.min(next.x, 0.6) }) },
+    });
+    pointer('pointerdown', at(0.25, 0.25), root);
+    await answers();
+    pointer('pointermove', at(0.6, 0.25));
+    await answers();
+    pointer('pointermove', at(0.9, 0.25));
+    await answers();
+    pointer('pointerup', at(0.9, 0.25));
+    await answers();
+    expect(commits.map((each) => each.value)).toEqual([{ x: 0.6, y: 0.75 }]);
+  });
 });

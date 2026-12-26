@@ -9,7 +9,8 @@
  * thumbs (owner, 2026-12-08, #362): the indexed thumbs and inputs, keyed by
  * index, their names, bounds, positions, output, keys, presses on stacked
  * thumbs, forms, render counts and spoken output, which are phase 29.
- * What it commits for an owner that answers late (#671) is phase 77.
+ * What it commits for an owner that answers late (#671) is phase 77,
+ * and for one that limits an adjustment phase 78.
  */
 
 import { defineConformance, h, partSelector } from '@uniaria/testing';
@@ -26,6 +27,8 @@ const TOUCH = { phase: 11, needs: ['touch'] } as const;
 const THUMBS = { phase: 29 } as const;
 /** An owner that answers after the gesture has ended (#671). */
 const LATE = { phase: 77 } as const;
+/** An owner that answers an adjustment at once, with its own value. */
+const AT_ONCE = { phase: 78 } as const;
 
 const EVENTS = ['valueChange', 'valueCommit'];
 
@@ -1638,6 +1641,37 @@ export const sliderConformance = defineConformance<SliderProps, SliderState>(
           expect(endInputOf(mounted).getAttribute('aria-valuetext')).toBe('90');
         },
         PHASE,
+      );
+
+      scenario(
+        "a screen reader's adjustment past a limit of the owner commits what the owner sets",
+        async ({ mount }) => {
+          const mounted = await mount({
+            template: page(),
+            props: { value: 50 },
+            events: EVENTS,
+          });
+          adjust(inputOf(mounted), '82');
+          // Right after, as an app that sets its state in the event.
+          await mounted.setProps({ value: 55 });
+          await settle();
+          expect(changes(mounted)).toEqual([82]);
+          expect(commits(mounted)).toEqual([55]);
+
+          adjust(inputOf(mounted), '52');
+          await mounted.setProps({ value: 52 });
+          await settle();
+          expect(commits(mounted)).toEqual([55, 52]);
+
+          // Refused: the owner keeps its value, and later sets another.
+          adjust(inputOf(mounted), '90');
+          await mounted.setProps({ value: 52 });
+          await new Promise((resolve) => setTimeout(resolve, 300));
+          await mounted.setProps({ value: 30 });
+          await settle();
+          expect(commits(mounted)).toEqual([55, 52]);
+        },
+        AT_ONCE,
       );
 
       scenario(
