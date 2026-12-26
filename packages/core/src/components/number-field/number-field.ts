@@ -132,6 +132,8 @@ export const numberField = defineBehavior({
       focus: 'input',
       textFallback: null,
     });
+    // Field reads such a number in the page's language.
+    ctx.effect(() => input.api.readLanguage());
     const labelling = labelControl(ctx, {
       control: 'input',
       controlId: props.inputId,

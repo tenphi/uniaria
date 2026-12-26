@@ -12,8 +12,10 @@ import './form';
 import './number-field';
 import './text-field';
 
+const pageLanguage = document.documentElement.lang;
 afterEach(() => {
   document.body.replaceChildren();
+  document.documentElement.lang = pageLanguage;
 });
 
 it.each([
@@ -172,5 +174,37 @@ it.each([
       expect(changes, `in a form: ${isInForm}`).toEqual(reported);
       expect(page.querySelector('input')!.value).toBe(typed);
     }
+  },
+);
+
+it.each([
+  ['a page in English', 'en', '', '1234', '1,234', 1234],
+  ['a default', 'en-US', 'default-value="5"', '1234', '1,234', 1234],
+  ['a page in German', 'de', '', '0,5', '0,5', 0.5],
+])(
+  'a number that has focus stays in a form, and is taken on blur: %s',
+  async (_name, language, attribute, typed, shown, value) => {
+    document.documentElement.lang = language;
+    const tag = `early-${crypto.randomUUID()}-field`;
+    const page = document.createElement('main');
+    page.innerHTML = `<uni-form><form data-uni="form">
+      <${tag} name="field" ${attribute}><div data-uni="number-field">
+        <input data-element="Input" /></div></${tag}></form></uni-form>`;
+    document.body.append(page);
+    const input = page.querySelector('input')!;
+    input.focus();
+    input.value = typed;
+    const Field = customElements.get('uni-number-field')!;
+    customElements.define(tag, class extends Field {});
+    const wait = () => new Promise((resolve) => setTimeout(resolve, 50));
+    await wait();
+    // The element may have it as its start, which it shows formatted.
+    expect([typed, shown]).toContain(input.value);
+    input.blur();
+    await wait();
+    expect(input.value).toBe(shown);
+    expect(page.querySelector('uni-form')!.instance.getState().values).toEqual({
+      field: value,
+    });
   },
 );

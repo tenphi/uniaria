@@ -24,7 +24,9 @@ import { useTextField } from './text-field';
 let root: Root | undefined;
 let container: HTMLElement;
 
+const pageLanguage = document.documentElement.lang;
 afterEach(() => {
+  document.documentElement.lang = pageLanguage;
   root?.unmount();
   root = undefined;
   document.body.replaceChildren();
@@ -298,6 +300,85 @@ it('a number that has focus is taken by a submit, as one typed later', async () 
   await settle();
   expect(sent.mock.calls[0]![0]).toEqual({ field: 1234 });
   expect(onChange.mock.calls.map(([value]) => value)).toEqual([1234]);
+});
+
+describe.each([false, true])('a number (Strict Mode: %s)', (isStrict) => {
+  const wrap = (page: ReactElement) =>
+    isStrict ? <StrictMode>{page}</StrictMode> : page;
+
+  // The page's language is read, and the form takes the field's default, while
+  // the field starts: neither may take the text from the person.
+  it.each<[string, string, Record<string, unknown>, Record<string, unknown>]>([
+    ['a page in English', 'en', { locale: undefined }, {}],
+    ['a default of the form', 'en', { locale: undefined }, { field: 5 }],
+    ['a default of its own', 'en-US', { defaultValue: 5 }, {}],
+    ['both', 'en', { locale: undefined, defaultValue: 5 }, {}],
+  ])(
+    'that has focus stays, and is taken on blur: %s',
+    async (_name, language, own, defaultValues) => {
+      document.documentElement.lang = language;
+      const onChange = vi.fn();
+      const input = await hydrate(
+        wrap(
+          <Page defaultValues={defaultValues}>
+            <Amount onChange={onChange} own={own} />
+          </Page>,
+        ),
+        type('1234'),
+      );
+      expect(input.value).toBe('1234');
+      expect(onChange).not.toHaveBeenCalled();
+      input.blur();
+      await settle();
+      expect(input.value).toBe('1,234');
+      expect(form.instance.getState().values).toEqual({ field: 1234 });
+      expect(onChange.mock.calls.map(([value]) => value)).toEqual([1234]);
+    },
+  );
+
+  it.each([
+    ['0,5', 0.5],
+    ['1.234,5', 1234.5],
+  ])('is read in the language of the page: %s', async (text, value) => {
+    document.documentElement.lang = 'de';
+    for (const early of [type(text), typeAndLeave(text)]) {
+      const onChange = vi.fn();
+      const input = await hydrate(
+        wrap(
+          <Page>
+            <Amount onChange={onChange} own={{ locale: undefined }} />
+          </Page>,
+        ),
+        early,
+      );
+      input.blur();
+      await settle();
+      expect(input.value).toBe(text);
+      expect(form.instance.getState().values).toEqual({ field: value });
+      expect(onChange.mock.calls.map(([each]) => each)).toEqual([value]);
+      root!.unmount();
+      document.body.replaceChildren();
+    }
+  });
+});
+
+it('text taken out is reported, though only the form has a default', async () => {
+  for (const [Field, start] of [
+    [Text, 'Ann'],
+    [Code, '123456'],
+  ] as const) {
+    const onChange = vi.fn();
+    await hydrate(
+      <Page defaultValues={{ field: start }}>
+        <Field onChange={onChange} />
+      </Page>,
+      type(''),
+    );
+    expect(onChange.mock.calls.map(([value]) => value)).toEqual(['']);
+    expect(form.instance.getState().values).toEqual({ field: '' });
+    root!.unmount();
+    document.body.replaceChildren();
+  }
 });
 
 it('a disabled or read-only text goes to the form without a report', async () => {

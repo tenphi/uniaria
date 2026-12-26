@@ -30,7 +30,9 @@ import { useTextField } from './text-field';
 
 let app: App | undefined;
 
+const pageLanguage = document.documentElement.lang;
 afterEach(async () => {
+  document.documentElement.lang = pageLanguage;
   await releaseInput();
   app?.unmount();
   app = undefined;
@@ -390,6 +392,39 @@ describe('in a Form', () => {
     expect(fields.field).toMatchObject({ isTouched: true, status: 'valid' });
   });
 });
+
+it.each<[string, string, Record<string, unknown>, string, string, number]>([
+  ['a page in English', 'en', {}, '1234', '1,234', 1234],
+  ['a default', 'en-US', { defaultValue: 5 }, '1234', '1,234', 1234],
+  ['a page in German', 'de', {}, '0,5', '0,5', 0.5],
+])(
+  'a number that has focus stays in a Form, and is taken on blur: %s (#623)',
+  async (_name, language, own, typed, shown, value) => {
+    document.documentElement.lang = language;
+    const changes: unknown[] = [];
+    let form!: ReturnType<typeof useForm>;
+    const Field = defineComponent({
+      setup() {
+        const { parts } = useNumberField({
+          name: 'field',
+          ...own,
+          onValueChange: (next) => changes.push(next),
+        });
+        return () => h('div', parts.root, [h('input', parts.input)]);
+      },
+    });
+    const input = await hydrate(() => {
+      form = useForm();
+      return () => h('form', form.parts.root, [h(Field)]);
+    }, type(typed));
+    expect(input.value).toBe(typed);
+    input.blur();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(input.value).toBe(shown);
+    expect(form.instance.getState().values).toEqual({ field: value });
+    expect(changes).toEqual([value]);
+  },
+);
 
 it('a radio picked beside the owner’s, each in its own Field, stays (#623)', async () => {
   const held = ref('a');

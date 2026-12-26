@@ -12,6 +12,7 @@ import { createRoot, hydrateRoot } from 'react-dom/client';
 import type { Root } from 'react-dom/client';
 import { renderToString } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { userEvent } from 'vitest/browser';
 
 import { useAutocomplete } from './autocomplete';
 import { useCheckbox } from './checkbox';
@@ -222,6 +223,39 @@ function Amount(props: { onValueChange(value: number | null): void }) {
     </div>
   );
 }
+
+it('text in a shadow root stays while a person types on, until a late owner answers', async () => {
+  const answers: (() => void)[] = [];
+  function Late() {
+    const [value, setValue] = useState('Ann');
+    return (
+      <Name
+        value={value}
+        onValueChange={(next) => answers.push(() => setValue(next))}
+      />
+    );
+  }
+  const page = countStarts(<Late />);
+  const host = document.createElement('div');
+  document.body.append(host);
+  container = document.createElement('div');
+  container.innerHTML = renderToString(page);
+  host.attachShadow({ mode: 'open' }).append(container);
+  const input = container.querySelector('input')!;
+  type('Bob')(input);
+  root = hydrateRoot(container, page);
+  await hydrated(page);
+  // Later than an owner is given to answer.
+  await settle();
+  expect(input.value).toBe('Bob');
+  await userEvent.keyboard('x');
+  expect(input.value).toBe('Bobx');
+  for (const answer of answers) flushSync(answer);
+  expect(input.value).toBe('Bobx');
+  input.blur();
+  await settle();
+  expect(input.value).toBe('Bobx');
+});
 
 describe('a number', () => {
   it('is committed when focus leaves, as if typed after', async () => {

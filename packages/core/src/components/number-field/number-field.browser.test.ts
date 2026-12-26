@@ -114,6 +114,18 @@ it('leaves a pinch zoom (Ctrl+wheel) alone', () => {
   expect(instance.getState().value).toBe(6);
 });
 
+it('steps with the wheel in a shadow root too', () => {
+  const { input, instance } = start({ defaultValue: 5, locale: 'en-US' });
+  const host = document.createElement('div');
+  document.body.append(host);
+  host.attachShadow({ mode: 'open' }).append(input);
+  input.focus();
+  input.dispatchEvent(
+    new WheelEvent('wheel', { deltaY: -100, cancelable: true }),
+  );
+  expect(instance.getState().value).toBe(6);
+});
+
 it('on an iPhone, picks a keyboard with what can be typed and drops the role description', () => {
   fakeNavigator('platform', 'iPhone');
   const negative = start({ locale: 'en-US' });

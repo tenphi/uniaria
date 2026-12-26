@@ -93,13 +93,19 @@ change callback once, as if they had done it after hydration. In a
 If focus has already left a number field, a combo box or a tag field, its text
 is committed right away, as on blur. A Form checks a field that focus has left, too,
 if it checks on blur. A controlled value asks your component as
-usual, so you can still refuse the change. A checkbox group gets all ticks in one
-change.
+usual, so you can still refuse the change. If your component answers later and focus
+has left the field, your old value shows for a moment before the new one. A checkbox
+group gets all ticks in one change.
 
 Controlled fields ask one after another, and your component renders each answer before
 the next one asks. So fields that share one state object (`setForm({ ...form, name })`)
 all keep what a person did. All of it happens as the page hydrates: a press on Submit
 right after sends every value.
+
+**Pass `locale` to a number field** on a page that isn't in English. The server can't
+read the page's language and formats numbers as in the United States, while an early
+number is read in the language of the page: on a German page, someone who edits the
+server's "1,234.5" gets 1.235.
 
 Three things to know when you control the values:
 

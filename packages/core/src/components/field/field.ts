@@ -544,8 +544,11 @@ export const field = defineBehavior({
       const control = partElement(ctx, 'control');
       if (!isStarting || !control || isDisabled() || isReadOnly()) return false;
       if (!handed) return isChangedEarly(control);
+      // Without a default of its own, text taken out is a change too: the form
+      // may have one.
+      const own = valueOf().getDefault();
       return (
-        !Object.is(toForm(held), toForm(valueOf().getDefault())) &&
+        (own === undefined || !Object.is(toForm(held), toForm(own))) &&
         (handed.kind === 'checkbox' || isEdited(control as HTMLInputElement))
       );
     };

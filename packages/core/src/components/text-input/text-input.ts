@@ -37,6 +37,7 @@ import {
 } from '../../dom';
 import type { DomPartProps } from '../../dom';
 import { isEdited } from '../../dom/edited';
+import { holdsFocus } from '../../dom/focusable';
 import { followRestored } from '../../dom/restored';
 import { onFormReset } from '../../dom/form-reset';
 import type { ChangeOptions } from '../../runtime';
@@ -217,7 +218,7 @@ export const textInput = defineBehavior({
       const typed = element.value;
       // It stays on screen, with its caret, until its turn.
       draft.set(typed);
-      const hasLeft = () => element.ownerDocument.activeElement !== element;
+      const hasLeft = () => !holdsFocus(element);
       let isLater = false;
       askInTurn(
         element,
@@ -279,7 +280,7 @@ export const textInput = defineBehavior({
         ) {
           return writeAgain();
         }
-        const isFocused = element.ownerDocument.activeElement === element;
+        const isFocused = holdsFocus(element);
         const change = changeOf('input', undefined, element);
         const outcome = apply(restored, change, isFocused);
         if (outcome === 'taken' && !isFocused) settleLeft?.();

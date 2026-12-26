@@ -22,6 +22,7 @@ import {
   partElement,
 } from '../../dom';
 import type { DomPartProps } from '../../dom';
+import { holdsFocus } from '../../dom/focusable';
 import { onFormReset } from '../../dom/form-reset';
 import type { ChangeDetails, ChangeOptions, PartProps } from '../../runtime';
 import { bindable, defineBehavior, event, prop } from '../../runtime';
@@ -203,7 +204,7 @@ export const textField = defineBehavior({
       isFilled() && !labelling.api.isDisabled() && !labelling.api.isReadOnly();
     const focusField = () => {
       const input = partElement(ctx, 'input');
-      if (input && input.ownerDocument.activeElement !== input) input.focus();
+      if (input && !holdsFocus(input)) input.focus();
     };
     /**
      * Empties the value as typing would, so the consumer may cancel it.
