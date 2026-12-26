@@ -448,7 +448,7 @@ describe('collapse and expand', () => {
     expect(log).toEqual(['change action 0/100']);
   });
 
-  it('a refused change commits nothing when the app makes the same change itself later', () => {
+  it('an app that renders the layout it has, before it answers, still gets the commit', () => {
     const { log, props } = recorder();
     const render = (layout: SplitterLayout) => {
       instance.setProps({ panels: COLLAPSIBLE, layout, ...props } as never);
@@ -461,11 +461,11 @@ describe('collapse and expand', () => {
     });
     instance.start();
     instance.actions.collapse('files');
-    // Refused: the app renders the layout it has, in a new object.
+    // For something else, with the same layout in a new object.
     render({ files: 50, editor: 50 });
-    // Later, the app's own "hide files" button.
-    render({ files: 0, editor: 100 });
     expect(log).toEqual(['change action 0/100']);
+    render({ files: 0, editor: 100 });
+    expect(log).toEqual(['change action 0/100', 'commit action 0/100']);
   });
 
   it('a cancelled change commits nothing: an action, a key', () => {
@@ -495,6 +495,26 @@ describe('collapse and expand', () => {
     key('keydown');
     key('keyup');
     expect(instance.getState().layout).toEqual({ files: 40, editor: 60 });
+    expect(log).toEqual([]);
+  });
+
+  it('a cancelled change commits nothing, also once the app makes it', () => {
+    const log: string[] = [];
+    const given = {
+      panels: COLLAPSIBLE,
+      onLayoutChange: (_: SplitterLayout, details: ChangeDetails) =>
+        details.cancel(),
+      onLayoutCommit: (layout: SplitterLayout) =>
+        log.push(Object.values(layout).join('/')),
+    };
+    const instance = install({
+      ...given,
+      layout: { files: 50, editor: 50 },
+    });
+    instance.start();
+    instance.actions.collapse('files');
+    instance.setProps({ ...given, layout: { files: 0, editor: 100 } } as never);
+    instance.sync();
     expect(log).toEqual([]);
   });
 
@@ -563,7 +583,7 @@ describe('the keys', () => {
     expect(log).toEqual(['change step 60/40', 'commit step 60/40']);
   });
 
-  it('a held key released before a controlled layout catches up commits, and saves, the last layout it asked for', () => {
+  it('a held key released before a controlled layout catches up commits, and saves, what it reached, then the last layout it asked for', () => {
     const { log, props } = recorder();
     const { storage, texts } = memory();
     const given = { storageKey: 'ide', storage, ...props };
@@ -582,10 +602,10 @@ describe('the keys', () => {
       'change step 51/49',
       'change step 52/48',
       'change step 52/48',
+      'commit step 51/49',
     ]);
-    expect(texts.has('ide')).toBe(false);
     render({ files: 52, editor: 48 });
-    expect(log.slice(3)).toEqual(['commit step 52/48']);
+    expect(log.slice(4)).toEqual(['commit step 52/48']);
     expect(JSON.parse(texts.get('ide')!)).toEqual({
       'files,editor': { files: 52, editor: 48 },
     });
@@ -605,9 +625,13 @@ describe('the keys', () => {
     keyOn(instance, 'keyup', 'ArrowRight');
     // A render of its own, with the layout it has, in a new object.
     render({ files: 51, editor: 49 });
-    expect(log).toEqual(['change step 51/49', 'change step 52/48']);
+    expect(log).toEqual([
+      'change step 51/49',
+      'change step 52/48',
+      'commit step 51/49',
+    ]);
     render({ files: 52, editor: 48 });
-    expect(log.slice(2)).toEqual(['commit step 52/48']);
+    expect(log.slice(3)).toEqual(['commit step 52/48']);
   });
 
   it('disabling the handle a held key moves commits what it moved', () => {

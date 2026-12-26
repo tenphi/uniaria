@@ -314,6 +314,11 @@ ends at once (a screen reader, an action) commits only a value that
 took: controlled, once you pass back the value it asked for. A change you
 cancel, or answer with another value, commits nothing.
 
+**If your app answers late,** as one that waits for a store or a server, a drag
+can commit twice: the value it had reached when it ended, then the last value
+it asked for, once you pass that back. The last commit is the right one, so
+saving each is safe.
+
 Escape during a drag puts the value back as it was, also one off its step, and reports
 it with the reason `drag`, without a commit. So does the window losing focus
 mid-drag (another window, a system dialog). A drag the browser cancels (a
