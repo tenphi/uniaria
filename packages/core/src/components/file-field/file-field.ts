@@ -48,6 +48,7 @@ import { createBaseStyle } from '../../dom/base-style';
 import { createOwnAttributes } from '../../dom/own-attributes';
 import { createPendingCommit } from '../../dom/pending-commit';
 import { followRestored } from '../../dom/restored';
+import { reportList } from '../../dom/told';
 import { canonicalLocale } from '../../collections';
 import type { ChangeOptions, ItemPartProps, PartProps } from '../../runtime';
 import { bindable, defineBehavior, event, prop } from '../../runtime';
@@ -358,8 +359,7 @@ export const fileField = defineBehavior({
       if (isNow) forgive();
     });
 
-    ctx.watch(files, (now, before) => {
-      if (isSameList(now, before)) return;
+    reportList(ctx, files, isSameList, (now, before) => {
       if (now.length < before.length) forgive();
       ctx.emit(
         'filesChange',

@@ -450,10 +450,12 @@ export function useInstance<D extends AnyDefinition>(
     internal.owners?.start();
     instance.sync();
     stop = () => {
-      internal.owners?.stop();
       internal.isStarted = false;
       binder.stop();
       instance.stop();
+      // After the stop: a field that still runs would report what it shows
+      // without its form (#678).
+      internal.owners?.stop();
     };
   };
   const end = () => {
