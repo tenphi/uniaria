@@ -44,6 +44,8 @@ interface Shown {
 
 let root: Root | undefined;
 let set!: (shown: Shown) => void;
+/** Without `flushSync`: React renders in a microtask of its own. */
+let setLater!: (shown: Shown) => void;
 const onFocusChange = vi.fn<(isFocusWithin: boolean) => void>();
 const told = () => onFocusChange.mock.calls.map(([value]) => value);
 
@@ -67,6 +69,7 @@ function List({
     keys: ['a', 'b', 'c'],
   });
   set = (shown) => flushSync(() => setShown(shown));
+  setLater = setShown;
   const list = useBehavior(definition, {
     items: keys.map((key) => ({ key, textValue: key })),
     onFocusChange: (value: unknown) => onFocusChange(value as boolean),
@@ -144,7 +147,12 @@ describe.each(LISTS)('%s', (_name, definition, part, next) => {
     });
 
     it('a focused row that moves keeps focus', async () => {
-      const { state } = await show();
+      const { row, state } = await show();
+      // Left once on purpose, and focused again.
+      row('b').blur();
+      row('b').focus();
+      await settle();
+      onFocusChange.mockClear();
       for (const keys of [
         ['b', 'c', 'a'],
         ['c', 'a', 'b'],
@@ -154,8 +162,7 @@ describe.each(LISTS)('%s', (_name, definition, part, next) => {
         await settle();
         expect(state()).toEqual({ focus: 'b', marked: ['b'] });
       }
-      // Of the lists that tell of focus: nothing after the first.
-      expect(told().slice(1)).toEqual([]);
+      expect(told()).toEqual([]);
     });
 
     it.each([
@@ -168,6 +175,43 @@ describe.each(LISTS)('%s', (_name, definition, part, next) => {
         set({ ...shown, hasField: true });
         await settle();
         expect(state()).toEqual({ focus: 'field', marked: [] });
+      },
+    );
+
+    it.each([
+      ['moves', { keys: ['c', 'b', 'a'] }],
+      ['replaces', { keys: ['a', 'b', 'c'], anew: ['b'] }],
+    ])(
+      'a row that the app blurs as it %s it stays without focus',
+      async (how, shown) => {
+        // Tabs has a rule of its own: the tab shown takes focus then.
+        if (definition === tabs && how === 'replaces') return;
+        const { row, state } = await show();
+        // In an event, as an app does: React renders as it ends.
+        const other = row('other');
+        for (const order of ['blur first', 'blur last', 'at once']) {
+          row('b').focus();
+          await settle();
+          other.addEventListener(
+            'click',
+            () => {
+              if (order === 'blur last') setLater(shown);
+              row('b').blur();
+              if (order === 'blur first') setLater(shown);
+              if (order === 'at once') set(shown);
+            },
+            { once: true },
+          );
+          other.click();
+          await settle();
+          expect({ order, ...state() }).toEqual({
+            order,
+            focus: null,
+            marked: [],
+          });
+          set({ keys: ['a', 'b', 'c'] });
+          await settle();
+        }
       },
     );
 

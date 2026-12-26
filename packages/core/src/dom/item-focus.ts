@@ -23,7 +23,10 @@
  *   is elsewhere by then, or nowhere on purpose, and stays there.
  *
  * An item that a render moved, or gave a new element, takes focus again,
- * unless the render or the app gave it to something else.
+ * unless the app gave it to something else, or took it away. Where that can't
+ * be told, the item takes nothing: Vue reports the focus of an element it
+ * replaces just as it does a `blur()`, and so it is for an element that the
+ * page moves by hand in a custom element.
  *
  * So a list asks the page where focus is as it starts, as its root attaches,
  * as focus comes in onto nothing it knows, as items get their elements, and as
@@ -60,14 +63,14 @@ export interface FocusedItemOptions {
 /**
  * Has the item with focus written again as focus moves, forgets one that no
  * longer holds it once the list starts again, and finds one that got focus
- * unheard.
+ * unheard. Returns what to call as an item's `focusout` runs.
  */
 export function followFocusedItem(
   ctx: Pick<ItemInteractionContext, 'watchItems' | 'itemEffect'> &
     InteractionContext,
   focused: { get(): string | null; set(key: null): void },
   { part, keys, element, root, enter, isPassing, isNested }: FocusedItemOptions,
-): void {
+): (key: string) => void {
   followItems(ctx, focused.get);
   /**
    * Whether the list has an item that holds focus. One that lost it unheard
@@ -86,25 +89,19 @@ export function followFocusedItem(
     const now = key === null ? null : element(key);
     // An item without an element is one that left: recovery's.
     if (!now || isKnown()) return;
-    if (isFocusLost(now.ownerDocument, null)) {
+    if (key !== gone && isFocusLost(now.ownerDocument, null)) {
       (now as HTMLElement).focus({ preventScroll: true });
     }
     if (!isKnown()) focused.set(null);
   };
-  /**
-   * The item whose focus left for nowhere a moment ago, and its element: Vue
-   * reports the focus that its render takes away, so the list has forgotten
-   * the item by the time the render is over.
-   */
-  let left: readonly [key: string, element: Element | null] | null = null;
-  ctx.watch(focused.get, (now, before) => {
-    if (now !== null || before === null) return;
-    const own = (left = [before, element(before) ?? null]);
-    queueMicrotask(() =>
-      queueMicrotask(() => {
-        if (left === own) left = null;
-      }),
-    );
+  /** The keys as of the last flush. */
+  let shown: readonly string[] = [];
+  /** The item that a render under way took focus from, until it is over. */
+  let taken: string | null = null;
+  /** The item that focus left before any render: it doesn't get it back. */
+  let gone: string | null = null;
+  ctx.watch(focused.get, (now) => {
+    if (now !== null) gone = null;
   });
   const look = (isNewElement = false) => {
     if (!isNewElement && isKnown()) return;
@@ -171,8 +168,9 @@ export function followFocusedItem(
   );
   // The items in another order: the element is the same, so nobody tells.
   // Asked once the render is over, since it can give focus to something else.
-  ctx.watch(keys, () => {
-    const key = focused.get() ?? left?.[0] ?? null;
+  ctx.watch(keys, (now) => {
+    shown = now;
+    const key = focused.get() ?? taken;
     if (key === null) return;
     queueMicrotask(() => {
       if (isLive) ctx.batch(() => regain(key));
@@ -197,13 +195,6 @@ export function followFocusedItem(
       isQueued = true;
       ctx.afterFlush(() => {
         isQueued = false;
-        const own = left;
-        // The item that lost focus has another element already.
-        if (own && !own[1]?.isConnected) {
-          queueMicrotask(() => {
-            if (isLive) ctx.batch(() => regain(own[0]));
-          });
-        }
         lookLater();
       });
     });
@@ -214,6 +205,7 @@ export function followFocusedItem(
     (around) => {
       let top: EventTarget | null = null;
       const onFocusIn = () => {
+        gone = null;
         if (isKnown() || isPassing?.()) return;
         // The items' own handlers come first, and may sit above the list, as
         // React's do. The browser runs microtasks between two listeners, so
@@ -234,4 +226,18 @@ export function followFocusedItem(
       };
     },
   );
+  ctx.effect(() => {
+    shown = keys();
+  });
+  // An app may take focus from an item on purpose, with `blur()`, and render in
+  // the same moment. Vue's render reports the focus it takes too, but the keys
+  // are new by then. React reports none.
+  return (key) => {
+    if (keys().join() === shown.join()) {
+      gone = key;
+      return;
+    }
+    taken = key;
+    queueMicrotask(() => queueMicrotask(() => (taken = null)));
+  };
 }

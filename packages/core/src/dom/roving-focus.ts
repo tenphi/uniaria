@@ -942,7 +942,7 @@ export function createRovingFocus(
     });
 
   // An item may show that it has focus.
-  followFocusedItem(ctx, focused, {
+  const noteLeft = followFocusedItem(ctx, focused, {
     part: given.part,
     keys: () => options.collection().keys,
     element: options.element,
@@ -970,6 +970,7 @@ export function createRovingFocus(
       enter(key);
     },
     focusout(_event, key) {
+      noteLeft(key);
       if (focused.get() === key) focused.set(null);
     },
     keydown: (event, key) => onKeyDown(key, event),

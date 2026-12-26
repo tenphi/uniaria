@@ -1,7 +1,9 @@
 /**
- * The focused item of a list whose row a render replaces, moves, hides or
- * shows again (#692). React's test of the same name has every list; Vue
- * reports the focus a render takes away, which React doesn't.
+ * The focused item of a list whose row a render moves, hides or shows
+ * again (#692). React's test of the same name has every list; Vue
+ * reports the focus a render takes away, which React doesn't. So a row with a new
+ * element, whose keys stay the same, looks like one that the app blurs, and its
+ * focus stays lost.
  */
 
 import { keyboard, releaseInput } from '@uniaria/testing/browser';
@@ -93,12 +95,6 @@ describe.each(['listbox', 'tag-group'])('%s', (name) => {
       return { row, state, set };
     };
 
-    it('a focused row with a new element keeps focus', async () => {
-      const { state, set } = await show();
-      await set({ keys: ['a', 'b', 'c'], anew: 'b' });
-      expect(state()).toEqual({ focus: 'b', marked: ['b'] });
-    });
-
     it('a focused row that moves keeps focus', async () => {
       const { state, set } = await show();
       for (const keys of [
@@ -130,6 +126,29 @@ describe.each(['listbox', 'tag-group'])('%s', (name) => {
       await isDone;
       expect(state()).toEqual({ focus: 'other', marked: [] });
     });
+
+    it.each([
+      ['moves', { keys: ['c', 'b', 'a'] }],
+      ['replaces', { keys: ['a', 'b', 'c'], anew: 'b' }],
+    ])(
+      'a row that the app blurs as it %s it stays without focus',
+      async (_how, shown) => {
+        for (const isBlurFirst of [true, false]) {
+          const { row, state, set } = await show();
+          if (isBlurFirst) row('b').blur();
+          const isDone = set(shown);
+          if (!isBlurFirst) row('b').blur();
+          await isDone;
+          expect({ isBlurFirst, ...state() }).toEqual({
+            isBlurFirst,
+            focus: null,
+            marked: [],
+          });
+          app!.unmount();
+          document.body.replaceChildren();
+        }
+      },
+    );
 
     it.each(['elsewhere', 'nowhere'])(
       'a row that was gone comes back without focus, which is %s',

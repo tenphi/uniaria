@@ -392,7 +392,7 @@ export const tabs = defineBehavior({
       // Focus moves to the tab now shown once it leaves (Focus).
       markRecoverable(element);
     };
-    followFocusedItem(ctx, focusedKey, {
+    const noteLeft = followFocusedItem(ctx, focusedKey, {
       part: 'tab',
       keys: () => collection().keys,
       element: tabElement,
@@ -519,6 +519,7 @@ export const tabs = defineBehavior({
         focusout(focusEvent, key) {
           const element = tabElement(key);
           if (focusEvent.target !== element) return;
+          noteLeft(key);
           if (focusedKey.get() === key) focusedKey.set(null);
           // Chromium reports a focused tab's removal as focus leaving for
           // nowhere while the tab is still connected, so the watchers
