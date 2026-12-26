@@ -620,7 +620,11 @@ export const colorPickerConformance = defineConformance<
         await screenReader.press('Tab');
         expect.soft(await screenReader.spoken()).toMatch(/Hue/);
         await screenReader.press('Escape');
-        expect.soft(await screenReader.spoken()).toMatch(/Choose color/);
+        // NVDA reads the page again when the popover closes, as after
+        // Popover's; its focus report names the trigger.
+        expect
+          .soft(await screenReader.readFocus())
+          .toMatch(/Choose color, dark vibrant purple/);
       },
       POPOVER_READER,
     );

@@ -366,13 +366,18 @@ export const colorAreaConformance = defineConformance<
         mounted.container.querySelector<HTMLElement>('#before')!,
       );
       await screenReader.press('Tab');
+      // NVDA says "60 percent".
       expect
         .soft(await screenReader.spoken())
-        .toMatch(/Saturation 60%.*Brightness 75%/);
+        .toMatch(/Saturation 60( percent|%).*Brightness 75( percent|%)/);
       await screenReader.press('ArrowRight');
-      expect.soft(await screenReader.spoken()).toMatch(/Saturation 61%/);
+      expect
+        .soft(await screenReader.spoken())
+        .toMatch(/Saturation 61( percent|%)/);
       await screenReader.press('ArrowUp');
-      expect.soft(await screenReader.spoken()).toMatch(/Brightness 76%/);
+      expect
+        .soft(await screenReader.spoken())
+        .toMatch(/Brightness 76( percent|%)/);
     },
     READER,
   );
