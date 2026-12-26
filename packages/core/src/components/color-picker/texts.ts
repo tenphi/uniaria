@@ -9,6 +9,7 @@ import type { ColorChannel } from '../../collections/colors/types';
 export const TEXTS = {
   emptyLabel: 'No color',
   buttonLabel: 'Choose color',
+  requiredDescription: 'Required',
   areaLabel: 'Color',
   areaRoleDescription: '2D slider',
 } as const;

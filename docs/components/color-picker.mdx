@@ -184,6 +184,7 @@ the picker stands in the page.
 
 - **The button is named** by `buttonLabel` and the color: "Choose color, dark vibrant purple". If it
   shows a text of yours, pass that text as `buttonLabel`.
+- **Its description** has the picker's description, the shown error, and "Required" for a required color.
 - **It is a [Popover](./popover.mdx),** placed and closed as one. Focus goes to the popover, or to an element
   inside with `data-autofocus`, and back to the button.
 - **Read-only,** it opens to show the color.
@@ -290,6 +291,7 @@ hue. A hue slider asks with `isHueOnly`, and says "purple" for a gray too.
 | `value` / `defaultValue`                                                                          | `default-value`; the `value` property makes it controlled | `string \| null`                            | `null`                        | The color, as [any text UniAria reads](../api/colors.md#what-is-read). |
 | `isOpen` / `defaultOpen`                                                                          | `default-open`; the `isOpen` property makes it controlled | `boolean`                                   | `false`                       | Whether the popover is open.                                           |
 | `buttonLabel`                                                                                     | `button-label`                                            | `string`                                    | `'Choose color'`              | The button's name. The color follows it.                               |
+| `requiredDescription`                                                                             | `required-description`                                    | `string`                                    | `'Required'`                  | What the button says when `isRequired`. `''` says nothing.             |
 | `positionArea`, `positionTryFallbacks`, `shouldCloseOnInteractOutside`, `shouldBlockOutsidePress` | as [Popover](./popover.mdx#props)'s                       |                                             | `'block-end span-inline-end'` | Where the popover goes, and which presses close it.                    |
 | `format`                                                                                          | `format`                                                  | `'hex' \| 'rgb' \| 'hsl' \| ColorTextSpace` | `'hex'`                       | What a changed color is written in.                                    |
 | `hasAlpha`                                                                                        | `has-alpha`                                               | `boolean`                                   | `false`                       | Colors may be transparent.                                             |
@@ -375,7 +377,7 @@ and [ColorSlider](./color-slider.mdx#keyboard).
 
 - **The label names the group,** so a screen reader says "Accent color" on the way in.
 - **Colors have names:** "264°, purple". See [In another language](#in-another-language).
-- **The error** belongs to the group. A [ColorField](./color-field.mdx) inside has it too, with `aria-invalid`. A form that finds one puts focus on the first control inside.
+- **The error** belongs to the button, or to the group if there is none. A [ColorField](./color-field.mdx) inside has it too, with `aria-invalid`. A form that finds one puts focus on the first control inside.
 - **Whether two colors go together** is for you to check, with
   [`contrastRatio()`](../api/colors.md).
 - **Agents.** The [agent bridge](../guide/agents.md#components) lists it as `color-picker`, with

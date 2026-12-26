@@ -9,7 +9,7 @@
  * without one the picker is inline. The eye dropper and `clear` come next.
  */
 
-import { createFocusWithin, partElement } from '../../dom';
+import { createDescription, createFocusWithin, partElement } from '../../dom';
 import type { DomPartProps, PositionArea } from '../../dom';
 import { focusableWalker } from '../../dom/focusable';
 import { localeOf } from '../../dom/locale';
@@ -61,6 +61,7 @@ export const colorPicker = defineBehavior({
     ...colorProps,
     isOpen: bindable(false),
     buttonLabel: prop<string>(TEXTS.buttonLabel),
+    requiredDescription: prop<string>(TEXTS.requiredDescription),
     // Popover's.
     positionArea: prop<PositionArea>('block-end span-inline-end'),
     positionTryFallbacks: prop('flip-block, flip-inline'),
@@ -83,8 +84,14 @@ export const colorPicker = defineBehavior({
   events: colorEvents,
   setup(ctx) {
     const { props } = ctx;
+    // A button takes no `aria-required`, so its description says it.
+    const required = createDescription(ctx, {
+      part: 'trigger',
+      text: () => (props.isRequired() ? props.requiredDescription() : ''),
+    });
     const labelling = labelControl(ctx, {
       control: 'root',
+      describedBy: () => [required.id()],
       // A group takes neither `aria-invalid` nor `aria-required`.
       hasValidityAttributes: false,
     });
@@ -228,6 +235,7 @@ export const colorPicker = defineBehavior({
       },
       field: labelling,
       layer,
+      hasTrigger: () => partElement(ctx, 'trigger') !== null,
       /** What the trigger does, and the color there is. */
       triggerLabel() {
         const { color } = holder.view();
@@ -283,6 +291,7 @@ export const colorPicker = defineBehavior({
   connect({ api, props, ids }) {
     const field = api.field.api;
     const { root, control, ...parts } = api.field.connect();
+    const describedBy = control.attrs['aria-describedby'];
     const { color } = api.view();
     const layer = api.layer.connect();
     const open = {
@@ -310,7 +319,14 @@ export const colorPicker = defineBehavior({
     };
     return {
       root: {
-        attrs: { ...control.attrs, role: 'group', ...state },
+        attrs: {
+          ...control.attrs,
+          // The trigger has it: VoiceOver says it with both, NVDA never with a
+          // group.
+          'aria-describedby': api.hasTrigger() ? undefined : describedBy,
+          role: 'group',
+          ...state,
+        },
         style,
       } satisfies DomPartProps,
       trigger: nativelyDisabled(
@@ -321,6 +337,7 @@ export const colorPicker = defineBehavior({
             'aria-haspopup': 'dialog',
             'aria-label': api.triggerLabel(),
             'aria-labelledby': api.triggerLabelledBy(),
+            'aria-describedby': describedBy,
             'data-readonly': flag(field.isReadOnly()),
             ...open,
             ...isEmpty,

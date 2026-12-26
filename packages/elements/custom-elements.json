@@ -13710,6 +13710,13 @@
               "fieldName": "buttonLabel"
             },
             {
+              "name": "required-description",
+              "description": "What the button says when `isRequired`. `''` says nothing.",
+              "type": { "text": "string" },
+              "default": "\"Required\"",
+              "fieldName": "requiredDescription"
+            },
+            {
               "name": "position-area",
               "description": "Where the popover goes, and which presses close it.",
               "type": { "text": "string" },
@@ -13888,6 +13895,14 @@
               "description": "The button's name. The color follows it.",
               "default": "\"Choose color\"",
               "attribute": "button-label"
+            },
+            {
+              "kind": "field",
+              "name": "requiredDescription",
+              "type": { "text": "string" },
+              "description": "What the button says when `isRequired`. `''` says nothing.",
+              "default": "\"Required\"",
+              "attribute": "required-description"
             },
             {
               "kind": "field",
