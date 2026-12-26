@@ -33,7 +33,7 @@ the items marked for a real device or screen reader stay open.
 | 6. Interact outside     | Built                                                  | `dom/interact-outside.ts`, layer tests                                                                  |
 | 7. Dismissable layers   | Built, with blocked presses and persistent layers      | `dom/layers.ts`, `dom/persistent-layer.ts`; Dialog and Popover conformance                              |
 | 8. Scroll lock          | Built; iOS unverified on a device                      | `dom/scroll-lock.ts`, its tests                                                                         |
-| 9. aria-hidden outside  | Built, except shadow DOM                               | `dom/hide-outside.ts`, `hide-outside.browser.test.ts`                                                   |
+| 9. aria-hidden outside  | Built                                                  | `dom/hide-outside.ts`, `hide-outside.browser.test.ts`                                                   |
 | 10. Live announcer      | Built                                                  | `dom/announcer.ts`, `announcer.browser.test.ts`                                                         |
 | 11. Typeahead           | Built, wired by Listbox and Select                     | `collections/typeahead.ts`; Listbox and Select conformance                                              |
 | 12. Focus recovery      | Built, wired by roving focus                           | `dom/focus-recovery.ts`; `roving-focus.browser.test.ts`                                                 |
@@ -102,8 +102,8 @@ release. `createItemPress` cancels a press whose item becomes disabled, as
 `pointerup` and `keyup` by composed path, focus within and `createFocus`
 read focus from the part's own root, and the modality tracker finds a text
 field in a shadow root, since the document sees all of them as the host.
-A pressable in a closed shadow root still can't tell a release on it from
-one elsewhere in that root.
+In a closed shadow root a press listens at its own root first, which sees
+the whole path, and a layer asks its root what is under the pointer (#620).
 
 Fixed on 2026-12-22: a press can start before UniAria does, as on a
 Cookbook site, where the press loads it. The part never saw the
@@ -544,6 +544,19 @@ Kit have no wheel picker: their date and time fields are spinbutton
 segments. Touch and momentum are the browser's own scrolling, unverified
 on a device.
 
+Files from outside (FileField spec, step 2) are `createFileDrop` in
+`dom/file-drop.ts`, with `readPastedFiles` and `followPastes`. UI SDK's
+`file-drop.ts` gave the tracking of page drags, the guard and the rule about a
+paste's text. Where it differs: one tracker per window works out who gets the files
+in the capture phase, before any area's own handler, so the innermost area wins
+whichever framework it is in; each area takes them in its part's handler, so an event
+that the page prevented there stays with the page; and what ends a drag is the
+`dragleave` of the last entered element, not a set of entered ones. An element that is
+removed sends none (measured), so after a second without any event the drag is over.
+A closed shadow root enters and leaves as its host, which is counted. With real drags in
+Chromium (DevTools' `Input.dispatchDragEvent`): a file dropped beside the area opened a
+new tab without it, and nothing happens with it.
+
 Drag (issue #111) is React Aria's `useMove`, which Cube UI Kit's resizable
 panels and column resizers use, with UI SDK's `bindDrag` additions. From
 React Aria: the press's default is prevented (no text selection, no native
@@ -952,7 +965,7 @@ readers get is React Aria's `useColorArea` rather than UI SDK's single
 `role="slider"` thumb, since a lone slider can't tell a phone's screen
 reader about the second axis: two native range inputs inside the thumb,
 `aria-roledescription` "2D slider", the one last used the only Tab stop and
-the other `aria-hidden` until a key changes the value, Up and Down moving
+the other `aria-hidden` until a key or a swipe changes the value, Up and Down moving
 focus to the y input, each input saying its axis first and then the other,
 and both reachable on iOS and Android, where a swipe sets one. Where it
 differs from React Aria: Home and End go to x's ends, as UI SDK's and a
@@ -1236,9 +1249,9 @@ and on, which measures over it (a stop and start keeps it); turning the
 prop off removes only what it wrote. The fallback is tested by forcing it
 (`Symbol.for('@uniaria/fallbacks/v1')`, `{ fieldSizing: false }`).
 
-Hide outside (`hideOutside`, `keepVisible`), still to build: shadow DOM
-(§9.20). Containment and the observer stop at shadow boundaries, so a target
-inside a shadow root gets its host hidden. It keeps the live announcer
+Hide outside (`hideOutside`, `keepVisible`) works across shadow roots
+(§9.20, #620): it hides what is beside a target in each root around it, and
+watches those roots. It keeps the live announcer
 (`[data-uni-live-announcer]`) and persistent layers exposed (§9.9-10; see
 Where UniAria differs). §9.16 and §9.21 still need a real screen
 reader.

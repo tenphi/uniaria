@@ -2330,6 +2330,22 @@ export const comboboxConformance = defineConformance<
     );
 
     scenario(
+      'the form keeps the changed value when the app renders again with the same props',
+      async ({ mount }) => {
+        const mounted = await mount({
+          template: fruit({ inForm: true }),
+          props: { items: FRUIT, value: ['banana'] },
+        });
+        const sent = () => new FormData(form(mounted)).get('fruit');
+        await mounted.setProps({ value: ['cherry'] });
+        expect(sent()).toBe('cherry');
+        await mounted.setProps({});
+        expect(sent()).toBe('cherry');
+      },
+      PHASE,
+    );
+
+    scenario(
       'a form reset restores the default value and its text',
       async ({ mount, keyboard }) => {
         const mounted = await mount({

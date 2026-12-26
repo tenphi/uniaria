@@ -13,7 +13,7 @@
  * And what a group's members cost together (#612). Every member follows its
  * group, so a change to the group's state as each one joins runs all of them
  * again: 300 radios took seconds. The group collects what joins, and tells
- * its members once.
+ * its members once, also of those checked in their markup (#633).
  */
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -111,17 +111,20 @@ const GROUPS: readonly (readonly [
   options: {
     readonly defaultValue?: unknown;
     readonly hasParent?: boolean;
+    /** Every member is checked in its markup, so the group takes them all. */
+    readonly isChecked?: boolean;
   },
 ])[] = [
   ['radios', radioGroup, radio, {}],
   ['radios with a value', radioGroup, radio, { defaultValue: '30' }],
   ['checkboxes', checkboxGroup, checkbox, {}],
   ['checkboxes with a parent', checkboxGroup, checkbox, { hasParent: true }],
+  ['checked checkboxes', checkboxGroup, checkbox, { isChecked: true }],
 ];
 
 describe.each(GROUPS)(
   '%s',
-  (_name, group, member, { defaultValue, hasParent }) => {
+  (_name, group, member, { defaultValue, hasParent, isChecked = false }) => {
     /** Members start before their group in React and Vue, after it as elements. */
     it.each(['before', 'after'] as const)(
       `mounting ${MEMBERS} of them, started %s their group, and taking them away runs each a few times`,
@@ -143,6 +146,7 @@ describe.each(GROUPS)(
         const join = (props: object) => {
           const input = document.createElement('input');
           input.type = member === radio ? 'radio' : 'checkbox';
+          input.defaultChecked = isChecked;
           root.append(input);
           const instance = createInstance(member, { props });
           instance.link(owner);
