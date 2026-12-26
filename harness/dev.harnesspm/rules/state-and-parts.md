@@ -72,8 +72,8 @@ isEqual?)` reads one selected value through `useSyncExternalStore` and
 type PartProps = {
   attrs: Record<string, string | undefined>; // ARIA values as strings; undefined removes
   on?: Partial<Record<keyof HTMLElementEventMap, (event: Event) => void>>; // DOM event names
-  style?: Record<string, string | undefined>; // CSS custom properties, and layout a definition owns (virtual rows)
-  yieldedStyle?: Record<string, string>; // what `style` left to the consumer's
+  style?: Record<string, string | undefined>; // what changes: CSS custom properties, layout a definition owns (virtual rows)
+  baseStyle?: BaseStyle; // constant, under the consumer's inline style
   properties?: Record<string, string | number | boolean | undefined>; // live DOM properties
 };
 ```
@@ -96,13 +96,18 @@ handler with its event.
   `tabindex` → `tabIndex`). The Vue adapter passes the native event and keeps
   DOM names, events as `on` and the capitalized name (`onKeydown`,
   `onFocusin`).
-- `yieldedStyle` holds each property a definition left to the consumer's
-  inline style, with the value its element was rendered with (Splitter's
-  `inline-styles.ts`). React and Vue render `{ ...yieldedStyle, ...style }`,
-  under the consumer's: one that left the rendered style would be cleared,
-  and what overlaps it too, as `flex-grow` does the consumer's `flex`. The
-  binder ignores it. A name left out of `style` alone is taken away (#589;
-  decided by the coordinating session, delegated by @tenphi on 2026-12-24).
+- Styles go into two fields. **`style`** has what changes and is always ours: a
+  custom property, a virtual row's `translate`. **`baseStyle`** has what never
+  changes and lies under the consumer's inline style: one
+  `createBaseStyle()` per part, with `var(--…)` for a value that changes, whose variable is in `style`
+  (Splitter's `flex: var(--splitter-panel-flex)`). Never read an element to
+  find out whose a value is: a guess from a value was wrong in every version
+  (#589, #601). React and Vue render its `styles` before `style`, and the
+  binder lays what an element lacks of it, in front of what it holds, on each
+  write and after a framework's render (`layBases()`): a page or React may take
+  a part of it away at any time. Register a variable that changes often with
+  `createOwnProperty()`, or each write restyles all that is inside the part.
+  Decided by the coordinating session, delegated by @tenphi on 2026-12-24.
 - Every part carries its part markers (below) and its state attributes
   (`data-state`, `data-disabled`, …).
 - A part with a focus, hover or press of its own (an option, a row) puts its

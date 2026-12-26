@@ -75,7 +75,10 @@ export type CreateHostEvents = (
 export interface Binder {
   /** Registers (or with `null`, removes) a part's element; the ref target. */
   attach(part: string, element: Element | null): void;
-  /** Registers (or with `null`, removes) the element of an item part. */
+  /**
+   * Registers (or with `null`, removes) the element of an item part. Call it
+   * in the instance's `batch()`.
+   */
   attachItem(part: string, key: string, element: Element | null): void;
   /** The item part and key an element is attached for. */
   itemOf(element: Element): ItemTarget | undefined;
@@ -91,6 +94,11 @@ export interface Binder {
    * blurs as React removes its `tabindex`).
    */
   rewriteItem(part: string, key: string): void;
+  /**
+   * Lays again what the elements lack of their base styles: a framework that
+   * clears a consumer's `flex-grow` breaks the `flex` under it.
+   */
+  layBases(): void;
 }
 
 export interface ItemTarget {
@@ -106,6 +114,8 @@ interface Bound {
   attrs: ReadonlySet<string>;
   /** The same for styles. */
   style: ReadonlySet<string>;
+  /** The part's constant styles, as last laid. */
+  base?: PartProps['baseStyle'];
   /** Each live property as the binder last wrote or found it. */
   properties?: Map<string, unknown>;
   /** Attributes the binder set on the element, with the value it set. */
@@ -173,7 +183,10 @@ function release(entry: Bound): void {
   unregister(entry);
   const others = boundOn.get(element);
   const isClaimed = (name: string, kind: 'attrs' | 'style') => {
-    for (const other of others ?? []) if (other[kind].has(name)) return true;
+    for (const other of others ?? []) {
+      if (other[kind].has(name)) return true;
+      if (kind === 'style' && other.base?.has(name)) return true;
+    }
     return false;
   };
   for (const [name, value] of entry.written ?? []) {
@@ -188,6 +201,7 @@ function release(entry: Bound): void {
       style.removeProperty(name);
     }
   }
+  entry.base?.lift(element, (name) => isClaimed(name, 'style'));
   entry.written = undefined;
   entry.writtenStyle = undefined;
 }
@@ -263,6 +277,13 @@ export function createBinder<D extends AnyDefinition>(
   let itemsByKey: Map<string, Set<BoundItem>> | undefined;
   /** Items, and a host's parts: nobody asks for another component's part. */
   let targets: Map<Element, Target> | undefined;
+  /** Whether a part has a base style: in most components, none has. */
+  let hasBase = false;
+  /** Calls `use` for every part and item. */
+  const forEach = (use: (entry: Bound) => void): void => {
+    bound.forEach(use);
+    items?.forEach(use);
+  };
   const host = createHostEvents?.((element) => targets?.get(element));
   let unsubscribe: (() => void) | undefined;
   let unsubscribeItems: (() => void) | undefined;
@@ -334,6 +355,19 @@ export function createBinder<D extends AnyDefinition>(
     }
     const style = (element as HTMLElement).style as
       CSSStyleDeclaration | undefined;
+    if (props.baseStyle !== entry.base) {
+      if (isDevelopmentMode && props.baseStyle && !props.baseStyle.lay) {
+        throw new Error(
+          `[uniaria] ${instance.definition.name}: make a part's baseStyle ` +
+            'with createBaseStyle(), once, outside the definition.',
+        );
+      }
+      // None any more, as for an input past a slider's last value.
+      if (!props.baseStyle) entry.base!.lift(element);
+      entry.base = props.baseStyle;
+      hasBase = true;
+    }
+    entry.base?.lay(element);
     if (style) {
       if (props.style) entry.style = namesOf(entry.style, props.style);
       for (const name of entry.style) {
@@ -436,6 +470,13 @@ export function createBinder<D extends AnyDefinition>(
     attachItem(part, key, element) {
       const current = items?.get(itemEntryId(part, key));
       if (current?.element === element) return;
+      // The item that has the element until now: under index keys, rows that
+      // change order pass theirs on.
+      const holder = element ? targets?.get(element) : undefined;
+      const other =
+        typeof holder === 'object' && holder.part === part
+          ? items?.get(itemEntryId(part, holder.key))
+          : undefined;
       if (current) detachItem(current);
       if (element) {
         const entry: BoundItem = {
@@ -458,6 +499,14 @@ export function createBinder<D extends AnyDefinition>(
       // its tabindex).
       const entry = items?.get(itemEntryId(part, key));
       if (unsubscribe && entry) writeItem(entry);
+      // It lets go before the instance hears of the element, or its effects
+      // would undo there what the new item's have just done. After the write,
+      // which leaves alone what both have: a focused row without its tabindex
+      // loses focus.
+      if (other?.element === element) {
+        detachItem(other!);
+        instance.attachItem(part as never, other!.key, null);
+      }
       // Invalidates the key, so its other parts are written on the flush.
       instance.attachItem(part as never, key, element);
     },
@@ -466,6 +515,9 @@ export function createBinder<D extends AnyDefinition>(
       if (!unsubscribe || !entry) return;
       entry.last = undefined;
       writeItem(entry);
+    },
+    layBases() {
+      if (hasBase) forEach(({ base, element }) => base?.lay(element));
     },
     itemOf(element) {
       const target = targets?.get(element);
@@ -481,11 +533,8 @@ export function createBinder<D extends AnyDefinition>(
         else for (const key of keys) pending.add(key);
       });
       unsubscribe = instance.subscribe(apply);
-      for (const entry of bound.values()) {
-        register(entry);
-        observeId(entry.element);
-      }
-      for (const entry of items?.values() ?? []) register(entry);
+      forEach(register);
+      for (const { element } of bound.values()) observeId(element);
       apply();
       // On the page once it has an element (agent bridge spec, Runtime
       // changes 2); a custom element's parts can attach later.
@@ -493,8 +542,7 @@ export function createBinder<D extends AnyDefinition>(
     },
     stop() {
       pageInstances().delete(onPage);
-      for (const entry of bound.values()) unregister(entry);
-      for (const entry of items?.values() ?? []) unregister(entry);
+      forEach(unregister);
       unsubscribe?.();
       unsubscribe = undefined;
       unsubscribeItems?.();

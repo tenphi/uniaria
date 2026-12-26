@@ -210,17 +210,23 @@ describe('part props', () => {
         { key: 'editor' },
       ],
     });
-    expect(instance.connect().root.style).toEqual({
+    const { root } = instance.connect();
+    expect(root.style).toEqual({ '--splitter-direction': 'row' });
+    expect(root.baseStyle?.styles).toEqual({
       display: 'flex',
-      'flex-direction': 'row',
+      'flex-direction': 'var(--splitter-direction)',
     });
-    expect(instance.connectItem('panel', 'files').style).toEqual({
-      'flex-grow': '25',
-      'flex-shrink': '1',
-      'flex-basis': '0px',
+    const files = instance.connectItem('panel', 'files');
+    expect(files.style).toEqual({ '--splitter-panel-flex': '25 1 0px' });
+    expect(files.baseStyle?.styles).toEqual({
+      flex: 'var(--splitter-panel-flex)',
       'min-width': '0px',
       'min-height': '0px',
     });
+    // One for every panel, whatever its size.
+    expect(instance.connectItem('panel', 'editor').baseStyle).toBe(
+      files.baseStyle,
+    );
     const handle = instance.connectItem('handle', 'files');
     expect(handle.attrs).toMatchObject({
       role: 'slider',
@@ -232,7 +238,7 @@ describe('part props', () => {
       'aria-valuemax': '100',
       'aria-valuetext': '25%',
     });
-    expect(handle.style).toEqual({ 'touch-action': 'none' });
+    expect(handle.baseStyle?.styles).toEqual({ 'touch-action': 'none' });
   });
 
   it('makes panel ids from the root’s id and the encoded key', () => {
@@ -263,16 +269,13 @@ describe('part props', () => {
       ],
     });
     expect(instance.connectItem('panel', 'files').style).toMatchObject({
-      'flex-grow': '0',
-      'flex-shrink': '0',
-      'flex-basis': '240px',
+      '--splitter-panel-flex': '0 0 240px',
     });
     expect(instance.connectItem('panel', 'editor').style).toMatchObject({
-      'flex-grow': '70',
-      'flex-basis': '0px',
+      '--splitter-panel-flex': '70 1 0px',
     });
     expect(instance.connectItem('panel', 'preview').style).toMatchObject({
-      'flex-grow': '30',
+      '--splitter-panel-flex': '30 1 0px',
     });
     const handle = instance.connectItem('handle', 'files').attrs;
     expect(handle.role).toBe('slider');
@@ -298,21 +301,17 @@ describe('part props', () => {
       defaultLayout: { files: 30, editor: 70 },
     });
     expect(saved.connectItem('panel', 'files').style).toMatchObject({
-      'flex-grow': String(saved.getState().layout.files),
-      'flex-shrink': '1',
-      'flex-basis': '0px',
+      '--splitter-panel-flex': `${saved.getState().layout.files} 1 0px`,
     });
     expect(saved.connectItem('panel', 'editor').style).toMatchObject({
-      'flex-grow': String(saved.getState().layout.editor),
-      'flex-basis': '0px',
+      '--splitter-panel-flex': `${saved.getState().layout.editor} 1 0px`,
     });
     expect(
       saved.getState().layout.files! / saved.getState().layout.editor!,
     ).toBeCloseTo(30 / 70, 6);
     // A panel the saved layout doesn't have starts at its default size.
     expect(saved.connectItem('panel', 'preview').style).toMatchObject({
-      'flex-grow': '0',
-      'flex-basis': '200px',
+      '--splitter-panel-flex': '0 0 200px',
     });
     // A controlled layout too.
     const controlled = install({
@@ -320,8 +319,7 @@ describe('part props', () => {
       layout: { files: 35, editor: 65 },
     });
     expect(controlled.connectItem('panel', 'files').style).toMatchObject({
-      'flex-grow': '35',
-      'flex-basis': '0px',
+      '--splitter-panel-flex': '35 1 0px',
     });
   });
 
@@ -340,13 +338,10 @@ describe('part props', () => {
       storage,
     });
     expect(instance.connectItem('panel', 'files').style).toMatchObject({
-      'flex-grow': '60',
-      'flex-shrink': '1',
-      'flex-basis': '0px',
+      '--splitter-panel-flex': '60 1 0px',
     });
     expect(instance.connectItem('panel', 'editor').style).toMatchObject({
-      'flex-grow': '40',
-      'flex-basis': '0px',
+      '--splitter-panel-flex': '40 1 0px',
     });
   });
 
@@ -375,7 +370,9 @@ describe('part props', () => {
 
   it("a vertical splitter stacks, and its handles don't say they are vertical (#530)", () => {
     const instance = install({ orientation: 'vertical' });
-    expect(instance.connect().root.style?.['flex-direction']).toBe('column');
+    expect(instance.connect().root.style?.['--splitter-direction']).toBe(
+      'column',
+    );
     const { attrs } = instance.connectItem('handle', 'files');
     expect(attrs['aria-orientation']).toBeUndefined();
     expect(attrs['data-orientation']).toBe('vertical');

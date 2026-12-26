@@ -318,9 +318,9 @@ export function toReactAttrs(
     const prop = reactPropName(name);
     result[prop] = reactPropValue(prop, value);
   }
-  if (props.style || props.yieldedStyle) {
+  if (props.style || props.baseStyle) {
     const style: Record<string, string> = {};
-    const all = { ...props.yieldedStyle, ...props.style };
+    const all = { ...props.baseStyle?.styles, ...props.style };
     for (const [name, value] of Object.entries(all)) {
       if (value !== undefined) style[reactStyleName(name)] = value;
     }
@@ -493,6 +493,7 @@ export function useInstance<D extends AnyDefinition>(
     internal.provision?.update();
     instance.sync();
     if (flushed) items!.rewriteStaleItems(any, flushed);
+    binder.layBases();
   });
 
   const connected = instance.connect();

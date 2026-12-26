@@ -92,7 +92,11 @@ it('keeps a style of the page on a radio through later renders', async () => {
   for (let render = 0; render < 3; render++) {
     await act(async () => root.render(<Stars zIndex={3} />));
     const { zIndex, position, width } = container.querySelector('input')!.style;
-    expect([zIndex, position, width]).toEqual(['3', 'absolute', '50%']);
+    expect([zIndex, position, width]).toEqual([
+      '3',
+      'absolute',
+      'var(--rating-input-width)',
+    ]);
   }
   await act(async () => root.unmount());
   container.remove();

@@ -177,7 +177,7 @@ Vue's `v-bind` takes DOM names, so the conversion is smaller than React's:
 | Attributes (`aria-*`, `data-*`, `role`, `for`, `tabindex`, `readonly`, …) | Unchanged: names and string values. Vue turns `''` on a boolean DOM property into `true`.                                         |
 | An attribute that is `undefined`                                          | Left out                                                                                                                          |
 | Events: `click`, `keydown`, `focusin`, `pointerdown`, `dblclick`, …       | `on` and the name capitalized: `onClick`, `onKeydown`, `onFocusin`, `onPointerdown`. Vue listens to the same lowercase DOM event. |
-| `style`                                                                   | The object as it is, over `yieldedStyle`: custom properties and kebab-case names                                                  |
+| `style`                                                                   | The object as it is, over `baseStyle`: custom properties and kebab-case names                                                     |
 | `properties.value`, `properties.checked`                                  | `.defaultValue` (`value` on the server), `^checked` (Vue's attribute-only binding), from the first render only                    |
 | (none)                                                                    | `ref`: a stable function that hands the element to UniAria                                                                        |
 

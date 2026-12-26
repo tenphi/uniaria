@@ -1,21 +1,33 @@
 /**
- * The styles of the code's input over its slots (spec, Hiding the text), part
- * props that yield to the consumer's inline styles
- * (`../../dom/inline-styles.ts`). The input stays the one the person types in,
- * so the browser draws its text, its caret, its selection, an input method's
- * mark and the color of an autofilled field.
+ * The styles of the code's input over its slots (spec, Hiding the text),
+ * inline and under the consumer's own (`PartProps.baseStyle`). The input stays
+ * the one the person types in, so the browser draws its text, its caret, its
+ * selection, an input method's mark and the color of an autofilled field.
  *
- * - **In the first HTML** goes `LAYOUT`: the input lies over the slots and shows
+ * They never change, so nothing writes them over the consumer's. What does is
+ * in the variables of `COVERED`:
+ *
+ * - **In the first HTML** none is set: the input lies over the slots and shows
  *   its own text, so nothing moves once the page is interactive, and a code
  *   typed before that can be seen.
- * - **Once live** comes `COVER`: a mask that lets nothing of it through, whatever
- *   the page's `::selection` or the browser's `!important` autofill color says.
- *   The transparent colors under it are for a browser without `mask`.
+ * - **Once live** they cover it: a mask that lets nothing of it through,
+ *   whatever the page's `::selection` or the browser's `!important` autofill
+ *   color says. The transparent colors under it are for a browser without
+ *   `mask`.
  *
  * Not `opacity: 0`: iOS then offers no paste menu, says `input-otp`'s source.
  */
 
-export const LAYOUT: Readonly<Record<string, string>> = {
+import { createBaseStyle } from '../../dom/base-style';
+
+const INK = '--one-time-code-ink';
+const MASK = '--one-time-code-mask';
+const OUTLINE = '--one-time-code-outline';
+
+/** Without it the input would cover the page, and take every press. */
+export const WRAPPER_BASE = createBaseStyle({ position: 'relative' });
+
+export const INPUT_BASE = createBaseStyle({
   position: 'absolute',
   inset: '0px',
   // Whatever a page says of every input.
@@ -33,15 +45,18 @@ export const LAYOUT: Readonly<Record<string, string>> = {
   appearance: 'none',
   background: 'transparent',
   // The page's: an input's own is black, on a dark page too.
-  color: 'inherit',
+  color: `var(${INK}, inherit)`,
+  '-webkit-text-fill-color': `var(${INK}, currentcolor)`,
+  'caret-color': `var(${INK}, auto)`,
+  'mask-image': `var(${MASK}, none)`,
+  // Until it is covered, what the page's own CSS says.
+  outline: `var(${OUTLINE}, revert-layer)`,
   // iOS zooms into a field with smaller text.
   'font-size': '16px',
-};
+});
 
-export const COVER: Readonly<Record<string, string>> = {
-  'mask-image': 'linear-gradient(transparent, transparent)',
-  color: 'transparent',
-  '-webkit-text-fill-color': 'transparent',
-  'caret-color': 'transparent',
-  outline: 'none',
+export const COVERED: Readonly<Record<string, string>> = {
+  [INK]: 'transparent',
+  [MASK]: 'linear-gradient(transparent, transparent)',
+  [OUTLINE]: 'none',
 };
