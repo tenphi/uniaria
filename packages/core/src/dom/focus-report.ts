@@ -30,32 +30,30 @@ export function reportFocus(
   isFocused: () => boolean,
   onChange: FocusChangeHandler | undefined,
 ): (elements: Iterable<Element>) => void {
-  if (!onChange) return () => {};
   /** What `onChange` heard last. */
   let told = false;
-  /** The elements watched as the component began to stop, until it has. */
-  let stopping: readonly Element[] | null = null;
+  /** From when the component began to stop until it has. */
+  let isStopping = false;
   const tell = (hasStopped: boolean) => {
-    const isIn = isFocused();
-    if (isIn === told) return;
-    told = isIn;
-    onChange(isIn, hasStopped);
+    if (isFocused() === told) return;
+    told = !told;
+    onChange?.(told, hasStopped);
   };
   ctx.watch(isFocused, () => tell(false));
   // One that moves as it reports something stops and starts within that batch:
   // what the stop has to tell comes after this.
   ctx.effect(() => {
-    if (!stopping) told = isFocused();
+    if (!isStopping) told = isFocused();
   });
   // Called as a part goes, which can be the first of all of them: reports once
   // the last one is gone, and asks them together. A handler may put the element
   // back, which starts the component again.
   return (elements) => {
-    if (!told || stopping) return;
-    stopping = [...elements];
+    if (!told || isStopping) return;
+    isStopping = true;
+    const watched = [...elements];
     ctx.afterFlush(() => {
-      const watched = stopping!;
-      stopping = null;
+      isStopping = false;
       if (!watched.some(holdsFocus)) tell(true);
     });
   };
