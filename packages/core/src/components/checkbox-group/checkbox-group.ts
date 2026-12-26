@@ -109,16 +109,32 @@ export const checkboxGroup = defineBehavior({
       part: 'root',
       isDisabled: labelling.api.isDisabled,
     });
-    // The checkboxes that registered while started, children and parents;
-    // `changed` counts the changes a member reports, so the parent follows.
-    const members = ctx.state<readonly CheckboxMember[]>([]);
-    const changed = ctx.state(0);
+    // The checkboxes that registered while started, children and parents.
+    // Not state: every checkbox follows the group, so a change as each one
+    // joins or leaves would run them all each time (#612). `version` counts
+    // what they change, for who reads it now, and the group tells its members
+    // once for all that join or leave together.
+    const members = new Set<CheckboxMember>();
+    let version = 0;
+    const told = ctx.state(0);
+    let hasStarted = false;
+    let isTelling = false;
+    const tell = () => {
+      isTelling = false;
+      told.set(version);
+    };
+    /** Before the page paints, or as the group starts, after its members. */
+    const tellLater = () => {
+      version++;
+      if (isTelling) return;
+      isTelling = true;
+      if (hasStarted) queueMicrotask(tell);
+    };
     // Not a parent's: it submits nothing, and a failed submit focuses a
     // child.
     const checkboxes = () => {
       const parents = new Set(
-        members
-          .get()
+        [...members]
           .filter((member) => member.isParent())
           .map((member) => member.input()),
       );
@@ -253,20 +269,25 @@ export const checkboxGroup = defineBehavior({
 
     /** A checkbox joins while started; the returned function takes it out. */
     const register = (member: CheckboxMember) => {
-      members.set([...members.get(), member]);
+      members.add(member);
+      tellLater();
       return () => {
-        members.set(members.get().filter((each) => each !== member));
+        members.delete(member);
+        tellLater();
       };
     };
     /** A member's value, lock or input changed. */
-    const refresh = () => changed.set(changed.get() + 1);
+    const refresh = () => {
+      version++;
+      told.set(version);
+    };
 
     // The registered children, in document order.
     const children = ctx.memo(
-      () => [members.get(), changed.get()] as const,
-      (list, _version) =>
+      () => [version] as const,
+      (_version) =>
         inDocumentOrder(
-          list.filter(
+          [...members].filter(
             (member) => !member.isParent() && member.value() !== undefined,
           ),
         ),
@@ -292,7 +313,7 @@ export const checkboxGroup = defineBehavior({
       write: () => undefined,
       // A parent counts, and no other field that the group holds.
       owns: (changed) =>
-        members.get().some((member) => member.input() === changed),
+        [...members].some((member) => member.input() === changed),
     });
     /** Asks for one change for all of them, after a parent's for `all`. */
     const takeTicks = (
@@ -319,7 +340,6 @@ export const checkboxGroup = defineBehavior({
     // before their group does, each before its state is written over it.
     let earlyInput: HTMLInputElement | null = null;
     let earlyAll: boolean | undefined;
-    let hasStarted = false;
     const askEarly = () => {
       const input = earlyInput;
       if (!input) return;
@@ -348,6 +368,7 @@ export const checkboxGroup = defineBehavior({
     };
     ctx.effect(() => {
       hasStarted = true;
+      if (isTelling) tell();
       askEarly();
       return () => {
         hasStarted = false;

@@ -4,6 +4,10 @@
 '@uniaria/vue': patch
 ---
 
-Your inline style on a Splitter's part stays through every render in React. UniAria leaves a property to you once you set it inline, and React then cleared yours with it at the next render: a panel with `flex: 0 0 120px` became 0 px wide.
+🎨 **Your inline styles win over UniAria's, and stay.** On Splitter's parts, Slider's and OneTimeCodeField's inputs, and those of `createArea`:
 
-A definition of your own can do the same: put the properties it leaves to the consumer in the part's new `yieldedStyle`, with the values their element was rendered with. React and Vue keep rendering them, under the consumer's.
+- **A pinned panel keeps its `flex`** through every render in React, on a new element, and in markup you save and put back. Take your `flex` away in React or Vue, and the panel is back in the layout.
+- **Any name works in a custom element:** `left` or `inset-inline-start`, `width` or `inline-size`. One side of yours (`padding-left`) leaves the others as they were.
+- **A panel's size is in a variable,** `--splitter-panel-flex`, and `flex` reads it. Code that read `panel.style.flexGrow` reads `getComputedStyle(panel).flexGrow` now.
+
+A definition of your own can do the same with `createBaseStyle()` and the part's new `baseStyle`: inline styles that never change and lie under the consumer's.

@@ -205,9 +205,13 @@ named with `aria-label` and the label's id.
 ## The rest
 
 - **Server HTML:** the fill of each star, the layout of the radios over their stars, and
-  the text of a read-only rating as its `aria-label`. The layout is in the part props and
-  yields to your own inline styles (decided by the coordinating session, delegated by
-  @tenphi on 2026-12-24). Custom elements have only the page's markup until they are
+  the text of a read-only rating as its `aria-label`. The layout is in the part props,
+  under your own inline styles (decided by the coordinating session, delegated by
+  @tenphi on 2026-12-24). It is constant, and the step comes in through two variables on
+  the radio, `--rating-input-width` and `--rating-input-start`. The second half of a star
+  has its place from `margin-inline-start`, so a `left` or an `inset` of yours moves both
+  halves and never lays one over the other (decided by the coordinating session,
+  delegated by @tenphi on 2026-12-25). Custom elements have only the page's markup until they are
   defined: the default styles lay the radios there, and the docs give a snippet. The reference to the label (`aria-labelledby`) comes once the page is
   interactive, as Field's. On a page without JavaScript, write the whole name yourself:
   `aria-label="Average 4.2 out of 5 stars"` on the root.

@@ -30,6 +30,7 @@ import {
   onBeforeUnmount,
   onDeactivated,
   onMounted,
+  onUpdated,
   queuePostFlushCb,
   ssrContextKey,
   useId,
@@ -278,7 +279,12 @@ export function queueAttaching<D extends AnyDefinition>(
     pending.rendered = entry.rendered;
     return;
   }
-  if (internal.attached.get(id) === entry.element) return;
+  // An item's element may have gone to another item meanwhile, under index
+  // keys, and the binder took it from this one: it knows who has it.
+  if (entry.key !== undefined && entry.element) {
+    const held = internal.binder.itemOf(entry.element);
+    if (held?.part === entry.part && held.key === entry.key) return;
+  } else if (internal.attached.get(id) === entry.element) return;
   if (internal.attaching.size === 0) queuePostFlushCb(internal.flush);
   internal.attaching.set(id, entry);
 }
@@ -450,6 +456,7 @@ export function useInstance<D extends AnyDefinition>(
     stop?.();
     stop = null;
   };
+  onUpdated(binder.layBases);
   onMounted(begin);
   onActivated(begin);
   onDeactivated(end);

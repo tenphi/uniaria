@@ -25,17 +25,18 @@
  *   checked radio is tabbable, or the first one when none is checked.
  */
 
-import { deepActiveElement } from './shadow';
+import { deepActiveElement, stepAcross } from './shadow';
 import type { InteractionContext } from './types';
 
 const FOCUSABLE = [
-  'input:not([disabled]):not([type=hidden])',
-  'select:not([disabled])',
-  'textarea:not([disabled])',
-  'button:not([disabled])',
+  'input:not([type=hidden])',
+  'select',
+  'textarea',
+  'button',
   'a[href]',
   'area[href]',
-  'summary',
+  // Only as the label of its `<details>`: any other one is plain text.
+  'details > summary:first-of-type',
   'iframe',
   'object',
   'embed',
@@ -44,17 +45,16 @@ const FOCUSABLE = [
   '[contenteditable]:not([contenteditable^="false"])',
 ];
 
-const FOCUSABLE_SELECTOR = [
-  ...FOCUSABLE.map((selector) => `${selector}:not([hidden])`),
-  '[tabindex]:not([disabled]):not([hidden])',
-].join(',');
-
-const TABBABLE_SELECTOR = [
-  ...FOCUSABLE,
-  '[tabindex]:not([tabindex="-1"]):not([disabled])',
-]
-  .map((selector) => `${selector}:not([hidden]):not([tabindex="-1"])`)
+// `:disabled` is also a control in a disabled `<fieldset>`; the attribute, a
+// custom element that is no form control.
+const FOCUSABLE_SELECTOR = [...FOCUSABLE, '[tabindex]:not([disabled])']
+  .map((selector) => `${selector}:not(:disabled):not([hidden])`)
   .join(',');
+
+const TABBABLE_SELECTOR = FOCUSABLE_SELECTOR.replaceAll(
+  ':not([hidden])',
+  ':not([hidden]):not([tabindex="-1"])',
+);
 
 export interface FocusableOptions {
   /** Only elements Tab reaches. */
@@ -130,7 +130,9 @@ function radiosInGroup(radio: HTMLInputElement): HTMLInputElement[] {
   if (!form) {
     const selector = `input[type="radio"][name="${CSS.escape(radio.name)}"]`;
     return [
-      ...radio.ownerDocument.querySelectorAll<HTMLInputElement>(selector),
+      ...(
+        radio.getRootNode() as Document | ShadowRoot
+      ).querySelectorAll<HTMLInputElement>(selector),
     ].filter((other) => !other.form);
   }
   // One radio comes back as the element itself, several as a RadioNodeList.
@@ -216,6 +218,53 @@ export function lastFocusable(
     last = node;
   }
   return last as HTMLElement | null;
+}
+
+/**
+ * Where Tab stops next in `root` after `from`, or first without one. It also
+ * looks inside open shadow roots and slots, which `focusableWalker()` doesn't
+ * enter. A radio group is one stop, as there. With `isWrapping`, it goes on
+ * from the other end, up to `from`.
+ */
+export function nextTabStop(
+  root: Element,
+  from: Element | null,
+  options: {
+    readonly isBackward?: boolean;
+    readonly isWrapping?: boolean;
+    /** `false` also takes what only a script can focus. */
+    readonly isTabbable?: boolean;
+    accept?(element: Element): boolean;
+  } = {},
+): HTMLElement | null {
+  const { isBackward = false, isWrapping = false, accept } = options;
+  const matches = options.isTabbable === false ? isFocusable : isTabbable;
+  const isStop = (element: Element) => {
+    if (accept && !accept(element)) return false;
+    // It hands focus to what is in it, which the walk visits itself.
+    if (element.shadowRoot?.delegatesFocus) return false;
+    if (matches === isFocusable || !isRadio(element)) return true;
+    // The group, not the name: another form or root can have one of that name.
+    const group = radiosInGroup(element);
+    // A checked radio that Tab can't reach leaves the group to the others.
+    return group.some((radio) => radio.checked && matches(radio))
+      ? element.checked
+      : !group.includes(from as HTMLInputElement);
+  };
+  const search = (start: Element): Element | null => {
+    let current = stepAcross(root, start, isBackward);
+    while (
+      current &&
+      current !== from &&
+      !(matches(current) && isStop(current))
+    ) {
+      current = stepAcross(root, current, isBackward);
+    }
+    return current === from ? null : current;
+  };
+  const next =
+    search(from ?? root) ?? (isWrapping && from ? search(root) : null);
+  return next as HTMLElement | null;
 }
 
 /**

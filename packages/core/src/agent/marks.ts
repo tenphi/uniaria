@@ -12,26 +12,24 @@
  * https://www.apache.org/licenses/LICENSE-2.0
  */
 
+import { hostOf } from '../dom/shadow';
+
 /** `element.closest()`, continuing past a shadow root to its host. */
 export function composedClosest(
   element: Element,
   selector: string,
 ): Element | null {
-  for (let at: Element | null = element; at;) {
+  for (let at: Element | null = element; at; at = hostOf(at)) {
     const found = at.closest(selector);
     if (found) return found;
-    const root = at.getRootNode() as Node & { host?: Element };
-    at = root.host ?? null;
   }
   return null;
 }
 
 /** Whether `inner` is `outer` or inside it, across shadow roots. */
 export function composedContains(outer: Element, inner: Element): boolean {
-  for (let at: Node | null = inner; at;) {
+  for (let at: Node | null = inner; at; at = hostOf(at)) {
     if (outer.contains(at)) return true;
-    const root = at.getRootNode() as Node & { host?: Element };
-    at = root.host ?? null;
   }
   return false;
 }

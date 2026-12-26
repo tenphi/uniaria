@@ -6,10 +6,11 @@
  */
 
 import { keyboard, releaseInput } from '@uniaria/testing/browser';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, onTestFinished } from 'vitest';
 
 import './dialog';
 import './menu';
+import './popover';
 
 afterEach(async () => {
   await releaseInput();
@@ -94,6 +95,66 @@ describe('focus after a dialog another one opened (#523)', () => {
       await keyboard.press('Enter');
       await closeSecond();
       await expect.poll(focused).toBe('Start');
+    },
+  );
+});
+
+describe('focus after what had it left the page', () => {
+  const OVERLAYS = {
+    'a dialog': `<uni-dialog id="overlay"><dialog data-uni="dialog" aria-label="Over"><button>In</button></dialog></uni-dialog>`,
+    'a non-modal popover': `<uni-popover id="overlay" non-modal><div data-uni="popover" aria-label="Over"><button>In</button></div></uni-popover>`,
+    'a popover': `<uni-popover id="overlay"><div data-uni="popover" aria-label="Over"><button>In</button></div></uni-popover>`,
+  };
+  // A link has a `host` of its own, which is no shadow root's.
+  const ROWS = {
+    link: `<a id="row" href="https://example.com/">Row</a>`,
+    button: `<button id="row">Row</button>`,
+  };
+
+  /** Opens the overlay from the row, removes that, and closes. */
+  async function closeWithoutRow(): Promise<string[]> {
+    const errors: string[] = [];
+    const onError = (event: ErrorEvent) => {
+      event.preventDefault();
+      errors.push(event.message);
+    };
+    window.addEventListener('error', onError);
+    onTestFinished(() => window.removeEventListener('error', onError));
+    byId('row').focus();
+    byId('overlay').open();
+    await expect.poll(() => byId('overlay').isOpen).toBe(true);
+    await settle();
+    byId('row').remove();
+    try {
+      byId('overlay').close();
+    } catch (error) {
+      errors.push(String(error));
+    }
+    await settle();
+    return errors;
+  }
+
+  describe.each(Object.entries(OVERLAYS))('%s', (_name, overlay) => {
+    it.each(Object.entries(ROWS))('closes without its %s', async (_, row) => {
+      document.body.innerHTML = row + overlay;
+      expect(await closeWithoutRow()).toEqual([]);
+      const part = byId('overlay').querySelector('[data-uni]')!;
+      expect(part.checkVisibility()).toBe(false);
+    });
+  });
+
+  it.each(Object.entries(ROWS))(
+    'goes to the dialog below without its %s',
+    async (_, row) => {
+      document.body.innerHTML = `
+        <uni-dialog id="below"><dialog data-uni="dialog" aria-label="Below">${row}<button>More</button></dialog></uni-dialog>
+        ${OVERLAYS['a dialog']}`;
+      byId('below').open();
+      await expect.poll(() => byId('below').isOpen).toBe(true);
+      await settle();
+      expect(await closeWithoutRow()).toEqual([]);
+      const below = byId('below').querySelector('dialog')!;
+      expect(below.contains(document.activeElement)).toBe(true);
     },
   );
 });
