@@ -26,6 +26,7 @@ import type {
 import { isDevelopmentMode, warn } from '../../dom';
 import type { ChangeOptions, EventSpec, SetupContext } from '../../runtime';
 import { bindable, event, prop } from '../../runtime';
+import { createAsked } from '../../dom/asked';
 import { snapToStep } from '../number-input/number';
 import { TEXTS } from './texts';
 
@@ -79,11 +80,6 @@ export interface ColorHolderOptions {
   onAsk?(text: string | null): void;
 }
 
-/** What a press, a drag or a held key began with. */
-export interface ColorGesture extends ColorStart {
-  readonly value: string | null;
-}
-
 export interface ColorHolder {
   isDisabled(): boolean;
   isReadOnly(): boolean;
@@ -103,7 +99,7 @@ export interface ColorHolder {
   /** `locale` is read only for a name of the consumer's: asking Intl is slow. */
   nameOf(color: Color, locale: () => string, isHueOnly?: boolean): string;
   /** A press, a drag or a held key begins. Give it back to `end()`. */
-  begin(): ColorGesture;
+  begin(): ColorStart;
   /** Sets channels, by their keys, `alpha` (0 to 100) among them. */
   move(
     space: ColorSpace,
@@ -121,7 +117,7 @@ export interface ColorHolder {
     change: ChangeOptions,
   ): void;
   /** Commits what `begin()` started, or puts the color back. */
-  end(from: ColorGesture, change: ChangeOptions, isTakenBack?: boolean): void;
+  end(from: ColorStart, change: ChangeOptions, isTakenBack?: boolean): void;
   /**
    * Sets a whole color from its text, or none, and commits it. `false` for a
    * text that is no color, and where a person can't change it either.
@@ -137,34 +133,39 @@ export function createColorHolder(
 ): ColorHolder {
   const { props } = ctx;
   const { value, format, hasAlpha } = props;
+  /** Texts that write the same color commit alike. */
+  const keyOf = (text: string | null) =>
+    text === null ? null : formatColor(text, format()) || text;
+  const asked = createAsked(
+    ctx,
+    value.get,
+    (a, b) => a === b || keyOf(a) === keyOf(b),
+  );
   /** The change under way, for what the kept color asks for. */
   let current: ChangeOptions = { reason: 'action' };
   const kept = createKeptColor({
     format,
     hasAlpha,
     ask(text, hasPending) {
-      let isCanceled = false;
-      onAsk?.(text);
-      value.set(text, {
-        ...current,
-        hasPending,
-        cancel() {
-          isCanceled = true;
-          current.cancel?.();
-        },
+      return asked.ask(text, () => {
+        let isCanceled = false;
+        onAsk?.(text);
+        value.set(text, {
+          ...current,
+          hasPending,
+          cancel() {
+            isCanceled = true;
+            current.cancel?.();
+          },
+        });
+        return !isCanceled;
       });
-      return !isCanceled;
     },
   });
 
   // What is kept isn't state, so this tells that it changed.
   const version = ctx.state(0);
   const changed = () => version.set(version.get() + 1);
-  /** Texts that write the same color commit alike. */
-  const keyOf = (text: string | null) =>
-    text === null ? null : formatColor(text, format()) || text;
-  /** A change that is done, and whose owner hasn't answered. */
-  let commit: { readonly text: string | null; report(): void } | null = null;
   /** The value the kept color has taken in. */
   let taken: string | null | undefined;
   const take = () => {
@@ -172,15 +173,6 @@ export function createColorHolder(
     taken = value.get();
     kept.arrive(taken);
     changed();
-    if (!commit) return;
-    const { text, report } = commit;
-    if (keyOf(taken) === keyOf(text)) {
-      commit = null;
-      report();
-    } else if (!kept.isWaiting(text)) {
-      // The owner has a color of its own.
-      commit = null;
-    }
   };
   ctx.effect(take);
   ctx.watch(value.get, take);
@@ -253,23 +245,13 @@ export function createColorHolder(
     }
     act(change, () => kept.move(space, next));
   };
-  const begin = (): ColorGesture => {
-    commit = null;
-    return { ...kept.start(), value: value.get() };
-  };
+  const reporter = (change: ChangeOptions) => () =>
+    ctx.emit('valueCommit', value.get(), change);
   const end: ColorHolder['end'] = (from, change, isTakenBack = false) => {
-    if (isTakenBack) {
-      act(change, () => kept.cancel(from));
-      return;
-    }
-    if (!act(change, () => kept.end(from))) return;
-    const { text } = kept.last();
-    // Back at the value that was there: only what an owner still owed is
-    // taken back, and there is nothing to save.
-    if (keyOf(text) === keyOf(from.value)) return;
-    const report = () => ctx.emit('valueCommit', value.get(), change);
-    if (value.get() === text) report();
-    else if (value.isControlled()) commit = { text, report };
+    act(change, () => (isTakenBack ? kept.cancel(from) : kept.end(from)));
+    // `kept` asked for the color to go back to: the last one asked for.
+    if (isTakenBack) asked.back(() => undefined, reporter(change));
+    else asked.end(reporter(change));
   };
   return {
     isDisabled,
@@ -297,7 +279,7 @@ export function createColorHolder(
         isHueOnly,
       });
     },
-    begin,
+    begin: kept.start,
     // A thumb that a pointer holds where it is keeps what is between two steps:
     // else a hand that shakes makes 264 of a hue of 263.7.
     move: (space, changes, change) =>
@@ -318,9 +300,16 @@ export function createColorHolder(
       const color =
         typeof text === 'string' ? parseColor(text, format()) : null;
       if (text !== null && !color) return false;
-      const from = begin();
-      act(change, () => kept.set(color));
-      end(from, change);
+      asked.once(
+        () =>
+          act(change, () => {
+            const from = kept.start();
+            const isAsked = kept.set(color);
+            kept.end(from);
+            return isAsked;
+          }),
+        reporter(change),
+      );
       return true;
     },
     leave: () => kept.leave(),

@@ -200,10 +200,10 @@ It takes `labelElementType`, `labelledBy` and `describedBy` too, as [Slider](./s
 
 ## Events
 
-| Event         | Callback prop   | Detail           | When                                                                                                                  |
-| ------------- | --------------- | ---------------- | --------------------------------------------------------------------------------------------------------------------- |
-| `valuechange` | `onValueChange` | `string \| null` | Each step of a drag, each key, a press on the track. Never for a value you set.                                       |
-| `valuecommit` | `onValueCommit` | `string \| null` | The change is done: a press or a drag ends, or a key is let go. Save here. Not if the color is the one it began with. |
+| Event         | Callback prop   | Detail           | When                                                                                                                                                                                   |
+| ------------- | --------------- | ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `valuechange` | `onValueChange` | `string \| null` | Each step of a drag, each key, a press on the track. Never for a value you set.                                                                                                        |
+| `valuecommit` | `onValueCommit` | `string \| null` | The change is done: a press or a drag ends, or a key is let go. Save here. Not if the color is the one it began with. An app that answers late can get two: the last is the right one. |
 
 Both callbacks get `(value, details)`. `details.cancel()` refuses a change, as
 `preventDefault()` on the element's `valuechange` does. The reason is `press`, `drag` (also for Escape,
