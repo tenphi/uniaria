@@ -232,8 +232,8 @@ function trackerOf(view: Window): Tracker {
   if (shared.tracker) return shared.tracker;
   const { document } = view;
   const areas = new Set<Area>();
-  /** A drag that began in the page, until it ends. */
-  let isOwnDrag = false;
+  /** The start of a drag that began in the page, until that ends. */
+  let ownStart: DragEvent | null = null;
   let isActive = false;
   /** The last element files entered, and how often in a row. */
   let last: EventTarget | undefined;
@@ -305,7 +305,9 @@ function trackerOf(view: Window): Tracker {
   /** A native file input that is no area's keeps its drop. */
   const isOthersInput = (target: EventTarget | undefined) =>
     isFileInput(target) && ![...areas].some((area) => area.ownsInput(target));
-  const isFileDrag = (event: DragEvent) => !isOwnDrag && carriesFiles(event);
+  // Asked late: a start that the page prevented is no drag, and has no end.
+  const isOwnDrag = () => ownStart !== null && !ownStart.defaultPrevented;
+  const isFileDrag = (event: DragEvent) => !isOwnDrag() && carriesFiles(event);
 
   /** What the areas' own handlers left: a page-wide one's. */
   const onDocument = (event: DragEvent) => {
@@ -348,10 +350,12 @@ function trackerOf(view: Window): Tracker {
   };
 
   const onOwnEnd = () => {
-    isOwnDrag = false;
+    ownStart = null;
   };
   const onOwnStart = (event: DragEvent) => {
-    isOwnDrag = true;
+    // One without data only ends a press, as a swiped Drawer's: no drag either.
+    if (!event.dataTransfer) return;
+    ownStart = event;
     // On the source itself: one removed meanwhile still gets it, and the
     // window doesn't.
     event.composedPath()[0]?.addEventListener('dragend', onOwnEnd, {

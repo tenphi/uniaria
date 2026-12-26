@@ -205,6 +205,37 @@ describe('a drag', () => {
   });
 });
 
+it.each([
+  [
+    'that the page prevents',
+    (picture: HTMLElement) => {
+      picture.addEventListener('dragstart', (event) => event.preventDefault());
+      send('dragstart', picture);
+    },
+  ],
+  [
+    'that only ends a press, as from a swiped Drawer',
+    (picture: HTMLElement) => {
+      picture.dispatchEvent(
+        new Event('dragstart', { bubbles: true, cancelable: true }),
+      );
+    },
+  ],
+])('files are taken after a dragstart %s', (_name, startDrag) => {
+  const { element, drops } = mount();
+  const beside = document.createElement('p');
+  document.body.append(beside);
+  // No `dragend` follows either.
+  startDrag(beside);
+  send('dragenter', beside);
+  // Guarded: the browser would open the file.
+  expect(send('dragover', beside)).toEqual({ isTaken: true, effect: 'none' });
+  send('dragenter', element);
+  expect(send('dragover', element)).toEqual({ isTaken: true, effect: 'copy' });
+  send('drop', element);
+  expect(drops).toHaveLength(1);
+});
+
 it('listens to the start of a drag alone, and to nothing without an area', () => {
   const live = new Map<string, number>();
   const count = (by: number) => (type: string) =>
