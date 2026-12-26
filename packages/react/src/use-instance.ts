@@ -84,6 +84,16 @@ export function liveDefaults(props: PartProps): Record<string, unknown> {
   return result;
 }
 
+/**
+ * A hidden input's default. The input has no value besides it, and React
+ * writes it again each time it updates the element: also from a child that
+ * renders with older props, or from a render that commits late. So it is
+ * read as React turns it into text, which is when React writes it.
+ */
+function hiddenDefault(latest: () => PartProps | undefined): object {
+  return { toString: () => String(latest()?.properties?.value ?? '') };
+}
+
 /** What a part keeps from one render to the next, once a render read it. */
 interface PartCache {
   readonly ref: (element: Element | null) => void;
@@ -352,7 +362,10 @@ function partCache<D extends AnyDefinition>(
     },
     // From the first render only: a later default would reset the value
     // attribute, which a form reset goes back to.
-    defaults: liveDefaults(internal.first![part]!),
+    defaults:
+      internal.first![part]!.attrs.type === 'hidden'
+        ? { defaultValue: hiddenDefault(latest) }
+        : liveDefaults(internal.first![part]!),
     // Calls the handler from the latest connect() with the native event.
     handler: (event) => {
       const on = latest()?.on;
