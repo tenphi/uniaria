@@ -144,6 +144,26 @@ it('typing in the middle stays there', async () => {
   expect(inputOf().selectionStart).toBe(5);
 });
 
+it('an echo of an older letter leaves the case of the newest', async () => {
+  await show(<Text change={(text) => text} />);
+  await type('C', Infinity);
+  await keyboard.press('Backspace');
+  await type('c', Infinity);
+  // The first of three is answered: "C".
+  await answer(2);
+  expect(inputOf().value).toBe('c');
+  await answer();
+  expect(inputOf().value).toBe('c');
+});
+
+it('dashes that come late for spaces lose no letter', async () => {
+  await show(<Text change={(text) => text.replace(/ /g, '-')} />);
+  await type(' 1acb');
+  expect(inputOf().value).toBe(' 1acb');
+  await answer();
+  expect(inputOf().value).toBe('-1acb');
+});
+
 it('an owner that answers only the last text is shown once it has', async () => {
   await show(<Text change={upper} isDebounced />);
   await type('hello');

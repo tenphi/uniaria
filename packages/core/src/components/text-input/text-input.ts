@@ -112,11 +112,13 @@ export const textInput = defineBehavior({
       (value) => {
         const index = answeredBy(pending, value);
         if (index === -1) return drop();
+        // An owner that echoes a "C" says nothing of a "c" typed since.
+        const isSame = pending[index] === value ? Object.is : isAlike;
         pending = pending.slice(index + 1);
         if (pending.length === 0) draft.set(undefined);
         // An older answer, and the newest text is that one again (a letter
         // typed and deleted): it shows, since no other may come.
-        else if (isAlike(pending.at(-1)!, value)) draft.set(value);
+        else if (isSame(pending.at(-1)!, value)) draft.set(value);
       },
     );
 

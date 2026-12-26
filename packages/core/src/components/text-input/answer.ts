@@ -7,7 +7,8 @@
  *
  * 1. the same text, whatever its case;
  * 2. a text with characters taken out;
- * 3. a text whose letters and digits are put together anew.
+ * 3. a text with one character in place of another, such as a dash for a space;
+ * 4. a text whose letters and digits are put together anew.
  *
  * None: the owner's own text, which replaces what was typed. So does an answer
  * that adds letters, such as "1 kg" for "1": nothing tells the two apart.
@@ -43,6 +44,9 @@ function closest(texts: readonly string[], answer: string): number {
 
 const lettersOf = (text: string) => text.replace(/[^\p{L}\p{N}]/gu, '');
 
+/** Its letters and digits in their places. */
+const shapeOf = (text: string) => text.replace(/[^\p{L}\p{N}]/gu, ' ');
+
 /** The index in `asked`, oldest first, that `value` answers, or -1. */
 export function answeredBy(asked: readonly string[], value: string): number {
   // With one waiting, whatever comes is for it: an owner that answers at once
@@ -52,10 +56,12 @@ export function answeredBy(asked: readonly string[], value: string): number {
   const answer = value.toLowerCase();
   const same = texts.indexOf(answer);
   if (same !== -1) return same;
+  const index = closest(texts, answer);
+  if (index !== -1) return index;
+  const shape = texts.map(shapeOf).indexOf(shapeOf(answer));
   // Letters alone come last: by them "a " answers "a." and "a. " alike, and a
   // space gets lost.
-  const index = closest(texts, answer);
-  return index === -1
+  return shape === -1
     ? closest(texts.map(lettersOf), lettersOf(answer))
-    : index;
+    : shape;
 }

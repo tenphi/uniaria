@@ -21,6 +21,8 @@ describe('answeredBy', () => {
     ['one report', ['ab'], 'AB', -1],
     ['one report, echoed', ['ab'], 'ab', 0],
     ['punctuation alone', ['--', '--a'], '#', -1],
+    ['dashes for spaces', [' ', ' 1', ' 1 a'], '-1', 1],
+    ['a dash alone', [' ', ' 1'], '-', 0],
   ])('%s', (_name, asked, value, index) => {
     expect(answeredBy(asked, value)).toBe(index);
   });
@@ -57,8 +59,9 @@ function type(
     if (text === value) return;
     value = text;
     const index = answeredBy(asked, text);
+    const isSame = asked[index] === text ? Object.is : isAlike;
     asked = index === -1 ? [] : asked.slice(index + 1);
-    if (asked.length > 0 && !isAlike(asked.at(-1)!, text)) return;
+    if (asked.length > 0 && !isSame(asked.at(-1)!, text)) return;
     if (letters(text) !== letters(change(draft ?? value))) isLost = true;
     draft = asked.length > 0 ? text : undefined;
   };
@@ -107,6 +110,7 @@ describe('typing for an owner that changes the text', () => {
     ['a card number', '1234567890', card],
     ['no spaces', 'abcde fg ', (text) => text.replaceAll(' ', '')],
     ['digits only', '12345a-', (text) => text.replace(/\D/g, '')],
+    ['dashes for spaces', 'abcde fg ', (text) => text.replaceAll(' ', '-')],
     ['no punctuation', 'abc.-, ', (text) => text.replace(/[^\w ]/g, '')],
   ];
   const OWNERS: Owner[] = [
@@ -138,7 +142,8 @@ describe('typing for an owner that changes the text', () => {
     for (const owner of OWNERS) {
       // Of an app that takes characters out, a late answer can fit two texts
       // then. Before, more than half of these runs lost letters.
-      const isUnclear = index > 1 && !owner.isDebounced && owner.delay > 30;
+      const isUnclear =
+        index > 1 && index !== 4 && !owner.isDebounced && owner.delay > 30;
       expect(
         lose(index, owner, 0.2) / RUNS,
         JSON.stringify(owner),

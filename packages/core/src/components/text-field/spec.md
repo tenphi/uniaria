@@ -200,8 +200,9 @@ and React never controls the input.
 - **An owner that answers late.** It may change the text too, to capitals or
   a card number in groups, so its answer is no echo. While two or more
   reports wait, it answers the one it can be made from: the same whatever its
-  case, else one with characters taken out, else one whose letters and digits
-  are put together anew. Of several it is the one with the least taken out,
+  case, else one with characters taken out, else one with a character in place of
+  another (a dash for a space), else one whose letters and digits are put
+  together anew. Of several it is the one with the least taken out,
   and then the oldest. Until the newest has its answer, the typed text stays.
   The same goes for a text that an input method composes: a phone's keyboard
   composes nearly every word (`text-input/answer.ts`; coordinating session,
@@ -212,7 +213,8 @@ and React never controls the input.
   - after Backspace, an owner that takes characters out: its answer can fit two
     texts;
   - an own text of the owner's that is part of a waiting report ("ab" for
-    "cab"): it shows on blur, or with the next answer.
+    "cab"): it shows on blur, or with the next answer. Reports wait also
+    with an owner that answers at once, when it refused the last letters.
 - **IME composition.** `valueChange` reports composition text, as React Aria,
   Lion and Cube UI Kit do. TextField never writes the value while composing,
   which would break the IME; a write that arrives then waits for
