@@ -77,7 +77,23 @@ describe('owner lookup', () => {
     const stop = provideOwner(inner, container.querySelector('#inner')!);
     const seen = track(container.querySelector('#child')!);
     stop();
-    expect(seen).toEqual([inner, undefined, outer]);
+    expect(seen).toEqual([inner, outer]);
+  });
+
+  it('tells a child that nobody answers a microtask later, not if its owner is back by then', async () => {
+    const container = tree('<div id="owner"><span id="child"></span></div>');
+    const owner = createInstance(group);
+    const element = container.querySelector('#owner')!;
+    const stop = provideOwner(owner, element);
+    const seen = track(container.querySelector('#child')!);
+    stop();
+    const stopAgain = provideOwner(owner, element);
+    await Promise.resolve();
+    expect(seen).toEqual([owner, owner]);
+    stopAgain();
+    expect(seen).toEqual([owner, owner]);
+    await Promise.resolve();
+    expect(seen).toEqual([owner, owner, undefined]);
   });
 
   it('finds an owner by id, and waits for one not there yet', () => {

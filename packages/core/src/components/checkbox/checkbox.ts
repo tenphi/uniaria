@@ -202,7 +202,14 @@ export const checkbox = defineBehavior({
       }
     };
     // Read as it attaches, before the binder writes the group's state to it.
-    ctx.effect(() => joinChecked());
+    // As it starts again, its input shows what the group it was in held, or
+    // what the browser has put back, which the group asks for: only a tick of
+    // its own joins then.
+    let hasRun = false;
+    ctx.effect(() => {
+      if (!hasRun || props.isSelected.get() === true) joinChecked();
+      hasRun = true;
+    });
     ctx.watch(
       () => partElement(ctx, 'input'),
       () => joinChecked(true),

@@ -656,7 +656,9 @@ field before it found its form, different from the field's default; the
 default the field itself wrote into its control doesn't count. Only the
 field's first bind takes what the control holds: after that the value lives
 in the form, which a field that moves, restarts or changes its name doesn't
-overwrite. What Chromium puts back
+overwrite. Moved in the page, alone or with its form, a field reports nothing
+(#678). A default of its own that comes after the field has bound without one, as
+from rows added to a TagField's markup, is the form's too. What Chromium puts back
 after the fields started (#583) reaches the form as each field's own change.
 It is checked with the cause `program`: the errors show, and nothing announces
 them, since several fields can have one.

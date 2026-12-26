@@ -80,6 +80,7 @@ import { createLeave, passingFocus } from '../../dom/focusable';
 import { onFormReset } from '../../dom/form-reset';
 import { createPendingCommit } from '../../dom/pending-commit';
 import { followRestored } from '../../dom/restored';
+import { reportList } from '../../dom/told';
 import type {
   ChangeDetails,
   ChangeOptions,
@@ -1838,7 +1839,7 @@ export const tagField = defineBehavior({
     ctx.watchItems(tags);
     // A form can lock the field too.
     ctx.watchItems(isReadOnly);
-    ctx.watch(tags, (next) => ctx.emit('tagsChange', next));
+    reportList(ctx, tags, isSameTags, (next) => ctx.emit('tagsChange', next));
     ctx.watchItems(() =>
       tags()
         .map((tag) =>

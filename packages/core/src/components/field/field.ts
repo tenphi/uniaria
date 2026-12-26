@@ -631,11 +631,13 @@ export const field = defineBehavior({
         ? nativeDefaultOf(control, kind)
         : undefined;
     };
-    /** The markup's default, for the form, where the field has no other. */
+    /**
+     * The field's default for the form where it registered without one: its
+     * own, which can come later (the rows of a TagField's markup, #678), else
+     * the markup's.
+     */
     const adoptable = () =>
-      registered && valueOf().getDefault() === undefined
-        ? markupDefault()
-        : undefined;
+      registered ? (valueOf().getDefault() ?? markupDefault()) : undefined;
     const adoptMarkupDefault = () => {
       const value = adoptable();
       if (value === undefined) return;
