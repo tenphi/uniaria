@@ -5,8 +5,8 @@
  * on a slider of its own. What a slider does by itself is Slider's suite, and
  * what the pieces share is ColorPicker's.
  *
- * The scenarios under "what a screen reader hears" check texts that the spec
- * still wants to hear from VoiceOver and NVDA: look at them again then.
+ * The texts were heard with VoiceOver and NVDA in a probe of plain HTML, on
+ * 2026-12-26 (spec, What a screen reader should say).
  */
 
 import { defineConformance, h } from '@uniaria/testing';
@@ -530,7 +530,6 @@ export const colorSliderConformance = defineConformance<
     );
   });
 
-  // Texts: look at these again after the screen reader probe.
   group('what a screen reader hears', () => {
     scenario(
       'the channel is its name, unless there is a label',
@@ -623,7 +622,6 @@ export const colorSliderConformance = defineConformance<
     );
   });
 
-  // Texts of today: the probe with VoiceOver and NVDA may change them.
   scenario(
     'a real screen reader reads the number and the name of the hue',
     async ({ mount, screenReader }) => {

@@ -38,6 +38,7 @@ const BUTTONS = { phase: 75 } as const;
 /** Number fields inside. */
 const NUMBER = { phase: 76 } as const;
 const READER = { phase: 71, needs: ['screenReader'] } as const;
+const POPOVER_READER = { phase: 72, needs: ['screenReader'] } as const;
 
 const EVENTS = ['valueChange', 'valueCommit'];
 const PURPLE = '#7a4dbf';
@@ -61,7 +62,7 @@ const page = (...pieces: TemplateNode[]) => [
   h('button', { id: 'before' }, 'Before'),
   picker(...(pieces.length > 0 ? pieces : [HUE, SATURATION, BRIGHTNESS])),
 ];
-const popoverPage = () => [
+const popoverPage = (...messages: TemplateNode[]) => [
   SLIDER_LAYOUT,
   h('button', { id: 'before' }, 'Before'),
   h(
@@ -75,6 +76,7 @@ const popoverPage = () => [
     ),
     h('div', { part: 'popover', style: 'margin: 0' }, HUE, SATURATION),
     h('input', { part: 'hiddenInput', type: 'hidden' }),
+    ...messages,
   ),
   h('button', { id: 'after' }, 'After'),
 ];
@@ -544,7 +546,6 @@ export const colorPickerConformance = defineConformance<
       POPOVER,
     );
 
-    // Texts: look at these again after the screen reader probe.
     scenario(
       'the trigger is named by what it does and the color',
       async ({ mount }) => {
@@ -563,6 +564,65 @@ export const colorPickerConformance = defineConformance<
         expect(name()).toBe('Farbe wählen');
       },
       POPOVER,
+    );
+
+    scenario(
+      'the trigger is described, and says that a color is required',
+      async ({ mount }) => {
+        const mounted = await mount({
+          template: popoverPage(
+            h('p', { part: 'description' }, 'For buttons and links'),
+            h('p', { part: 'error' }, 'Choose a color'),
+          ),
+        });
+        const described = () =>
+          (mounted.part('trigger').getAttribute('aria-describedby') ?? '')
+            .split(' ')
+            .map((id) => document.getElementById(id)?.textContent);
+        expect(described()).toEqual(['For buttons and links']);
+        await mounted.setProps({ isInvalid: true, isRequired: true });
+        expect(described()).toEqual([
+          'For buttons and links',
+          'Choose a color',
+          'Required',
+        ]);
+        await mounted.setProps({ requiredDescription: 'Pflichtfeld' });
+        expect(described()[2]).toBe('Pflichtfeld');
+        // VoiceOver would say it twice.
+        expect(mounted.part().hasAttribute('aria-describedby')).toBe(false);
+        // A button takes neither.
+        expect(mounted.part('trigger').hasAttribute('aria-invalid')).toBe(
+          false,
+        );
+        expect(mounted.part('trigger').hasAttribute('aria-required')).toBe(
+          false,
+        );
+      },
+      POPOVER,
+    );
+
+    scenario(
+      'a real screen reader reads the trigger, what is inside, and the trigger again',
+      async ({ mount, screenReader }) => {
+        const mounted = await mount({
+          template: popoverPage(
+            h('p', { part: 'description' }, 'For buttons and links'),
+          ),
+          props: { defaultValue: PURPLE },
+        });
+        await screenReader.startFrom(find(mounted, '#before'));
+        await screenReader.press('Tab');
+        const spoken = await screenReader.spoken();
+        expect.soft(spoken).toMatch(/Choose color, dark vibrant purple/);
+        expect.soft(spoken).toMatch(/For buttons and links/);
+        await screenReader.press('Enter');
+        expect.soft(await screenReader.spoken()).toMatch(/Accent color/);
+        await screenReader.press('Tab');
+        expect.soft(await screenReader.spoken()).toMatch(/Hue/);
+        await screenReader.press('Escape');
+        expect.soft(await screenReader.spoken()).toMatch(/Choose color/);
+      },
+      POPOVER_READER,
     );
   });
 
@@ -1106,7 +1166,6 @@ export const colorPickerConformance = defineConformance<
     PHASE,
   );
 
-  // Texts of today: the probe with VoiceOver and NVDA may change them.
   scenario(
     'a real screen reader reads the label with the first piece',
     async ({ mount, screenReader }) => {
