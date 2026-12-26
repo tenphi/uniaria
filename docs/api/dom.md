@@ -206,6 +206,18 @@ What an element lacks of them is put back with the next change of the part, and
 after a render of React or Vue: when your page replaces the whole `style`, or
 sets one of them and clears it again.
 
+**One limit:** a shorthand with a `var()` and one longhand of it, both inline
+on such a part, can lose a side:
+
+| Your inline style                                           | What is lost                                                                                             |
+| ----------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| `flex: var(--mine)`, then `flex-basis: 90px`                | On a part with a `flex` of its own, `flex-grow` and `flex-shrink`, once the element stops being the part |
+| `margin-inline: var(--mine)`, then `margin-inline-end: 3px` | The start side, on a part with a `margin` of its own                                                     |
+
+A browser doesn't tell what such a shorthand said, so nothing can write it
+again. Give all of it in the shorthand (`margin-inline: var(--mine) 3px`), or
+use longhands only.
+
 An element that stops being the part may keep a base style it was rendered
 with, and an inline one beats your page's stylesheet: take it off if you use
 the element for something else.
