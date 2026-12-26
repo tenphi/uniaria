@@ -203,9 +203,13 @@ describe.each(LISTS)('%s', (_n, definition, part) => {
     },
   );
 
-  it.each([true, false])(
-    'finds a row that joins in a shadow root, with focus there before: %s',
-    async (isThere) => {
+  it.each([
+    [true, 'from the start'],
+    [false, 'from the start'],
+    [true, 'once it was rendered'],
+  ])(
+    'finds a row that joins in a shadow root, with focus there before: %s, the list there %s',
+    async (isThere, since) => {
       let add!: () => void;
       function App() {
         const [items, setItems] = useState(ITEMS.slice(0, 1));
@@ -232,7 +236,10 @@ describe.each(LISTS)('%s', (_n, definition, part) => {
       const shadow = host.attachShadow({ mode: 'open' });
       page = host;
       await keyboard.press('F2');
-      await show(<App />, shadow);
+      const box = document.createElement('main');
+      if (since === 'from the start') shadow.append(box);
+      await show(<App />, box);
+      shadow.append(box);
       if (isThere) shadow.querySelector<HTMLElement>('[data-add]')!.focus();
       flushSync(() => add());
       await settle();
@@ -269,6 +276,65 @@ describe.each(LISTS)('%s', (_n, definition, part) => {
     await settle();
     expect(document.activeElement).toBe(item('b'));
     expect([marks(), stops()]).toEqual([['b!'], ['b']]);
+  });
+
+  it.each([
+    ['a person', 'a row that replaces it'],
+    ['autoFocus', 'a row that replaces it'],
+    ['a person', 'a button outside'],
+    ['autoFocus', 'a button outside'],
+    ['a person', 'a button that comes with it'],
+    ['autoFocus', 'a button that comes with it'],
+  ])('a row focused by %s goes, and focus stays on %s', async (who, where) => {
+    let remove!: () => void;
+    function App() {
+      const [isGone, setGone] = useState(false);
+      remove = () => setGone(true);
+      const middle = where === 'a row that replaces it' ? ['e'] : [];
+      const keys = ['a', ...(isGone ? middle : ['b']), 'c'];
+      const list = use(definition, {
+        items: keys.map((key) => ({ key, textValue: key })),
+      });
+      return (
+        <>
+          <Box list={list}>
+            {keys.map((key) => (
+              <Row
+                key={key}
+                list={list}
+                part={part}
+                id={key}
+                early={key === 'e' || (key === 'b' && who === 'autoFocus')}
+              />
+            ))}
+          </Box>
+          <button id="outside">Outside</button>
+          {isGone && where === 'a button that comes with it' ? (
+            <button id="undo" autoFocus>
+              Undo
+            </button>
+          ) : null}
+        </>
+      );
+    }
+    await keyboard.press('F2');
+    await show(<App />);
+    if (who === 'a person') item('b').focus();
+    await settle();
+    expect(marks()).toEqual(['b!']);
+    flushSync(() => remove());
+    if (where === 'a button outside') {
+      document.querySelector<HTMLElement>('#outside')!.focus();
+    }
+    await settle();
+    const active = document.activeElement as HTMLElement;
+    if (where === 'a row that replaces it') {
+      expect(active).toBe(item('e'));
+      expect([marks(), stops()]).toEqual([['e!'], ['e']]);
+    } else {
+      expect(active.id).toBe(where === 'a button outside' ? 'outside' : 'undo');
+      expect(marks()).toEqual([]);
+    }
   });
 
   it('finds a row that joins while another has focus', async () => {

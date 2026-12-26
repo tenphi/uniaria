@@ -109,14 +109,17 @@ export function followFocusedItem(
     ctx,
     () => root() ?? null,
     (around) => {
-      // Focus that moves inside a shadow root is heard nowhere above it.
-      const tree = around.getRootNode();
-      const top = 'host' in tree ? tree : around.ownerDocument.defaultView;
+      let top: EventTarget | null = null;
       const onFocusIn = () => {
         if (isKnown() || isPassing?.()) return;
         // The items' own handlers come first, and may sit above the list, as
         // React's do. The browser runs microtasks between two listeners, so
         // the event ends at the window.
+        // Focus that moves inside a shadow root is heard nowhere above it.
+        // Asked now: the list can have moved into one since it attached.
+        const tree = around.getRootNode();
+        top?.removeEventListener('focusin', lookLater);
+        top = 'host' in tree ? tree : around.ownerDocument.defaultView;
         top?.addEventListener('focusin', lookLater, { once: true });
       };
       around.addEventListener('focusin', onFocusIn);

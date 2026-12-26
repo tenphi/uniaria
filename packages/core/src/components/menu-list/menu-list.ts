@@ -77,6 +77,7 @@ import type {
 } from '../../dom';
 import { isAnchorLink } from '../../dom/link';
 import { createPlainItemPress } from '../../dom/press';
+import { deepestActive, parentAcross } from '../../dom/shadow';
 import type { ItemPartProps, PartProps } from '../../runtime';
 import { bindable, defineBehavior, event, itemId, prop } from '../../runtime';
 import { collectionItems, toKeys } from '../agent';
@@ -149,10 +150,14 @@ const defaultGetSelectionMode = (group: never): MenuSelectionMode | undefined =>
 
 const flag = (isOn: boolean): string | undefined => (isOn ? '' : undefined);
 
-/** `node` and all that is around it, the inside first, as an event's path. */
-function pathOf(node: Node): Node[] {
+/**
+ * The path of an event on `active`, the inside first: from the element that
+ * has focus, in the shadow roots inside `active` too.
+ */
+function pathOf(active: Element): Node[] {
   const path: Node[] = [];
-  for (let at: Node | null = node; at; at = at.parentNode) path.push(at);
+  let at: Node | null = deepestActive(active);
+  for (; at; at = parentAcross(at)) path.push(at);
   return path;
 }
 
