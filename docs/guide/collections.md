@@ -149,6 +149,11 @@ index, another order hands an element from one item to another, and what
 belongs to the element stays on it: a press that began there, the offset of a
 drag, in Vue also the attributes of its last item.
 
+A row that stops being an item, such as one that turns into a plain "Load more"
+button, needs another `key` than the item had. On the same element, UniAria
+takes back the attributes it wrote, and a `tabIndex={0}` of your own may go with
+them.
+
 A child component that renders an item keeps one root element. When it swaps
 its root in Vue, UniAria hears of the new one only once the component that owns
 the list renders again.

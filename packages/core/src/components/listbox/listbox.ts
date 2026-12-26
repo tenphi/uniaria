@@ -61,6 +61,7 @@ import {
 } from '../../dom';
 import type { DomItemPartProps, DomPartProps } from '../../dom';
 import { isFocusLost, markRecoverable } from '../../dom/focus-recovery';
+import { holdsFocus } from '../../dom/focusable';
 import { followFocusedItem } from '../../dom/item-focus';
 import { createPlainItemPress } from '../../dom/press';
 import type { ChangeOptions, ItemPartProps, PartProps } from '../../runtime';
@@ -623,7 +624,7 @@ export const listbox = defineBehavior({
               if (
                 focusedKey.get() === key &&
                 element.isConnected &&
-                element.ownerDocument.activeElement !== element
+                !holdsFocus(element)
               ) {
                 ctx.batch(() => focusedKey.set(null));
               }
