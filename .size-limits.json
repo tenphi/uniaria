@@ -57,5 +57,6 @@
   "@uniaria/react/rating": 33.5,
   "@uniaria/react/color-area": 27,
   "@uniaria/react/color-picker": 44,
-  "@uniaria/react/color-slider": 37
+  "@uniaria/react/color-slider": 37,
+  "@uniaria/react/color-field": 30.5
 }

@@ -19,6 +19,7 @@
 | A color, from the pieces you put inside                 | ColorPicker      | `color-picker`        | `<uni-color-picker>`                         |
 | A color's saturation and brightness on a square         | ColorArea        | `color-area`          | `<uni-color-area>`                           |
 | One channel of a color, such as its hue                 | ColorSlider      | `color-slider`        | `<uni-color-slider>`                         |
+| A color typed or pasted as text                         | ColorField       | `color-field`         | `<uni-color-field>`                          |
 | How far a task has come                                 | Progress         | `progress`            | `<uni-progress>`                             |
 | A measurement in a known range                          | Meter            | `meter`               | `<uni-meter>`                                |
 | Dates, or a range, picked from months                   | Calendar         | `calendar`            | `<uni-calendar>`                             |

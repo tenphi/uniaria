@@ -9,8 +9,23 @@
 import type { LinkKey } from '../../runtime';
 import type { ColorHolder } from './holder';
 
+/** What a picker tells the pieces inside, beside its color. */
+export interface ColorPickerApi extends ColorHolder {
+  /**
+   * Whether it is invalid and required, and its shown error's id: its text
+   * fields have them, since neither a group nor a button does.
+   */
+  isInvalid(): boolean;
+  isRequired(): boolean;
+  errorId(): string | undefined;
+  /** Runs `take` before the form reads the value; returns how to stop. */
+  onSettle(take: () => void): () => void;
+  /** Enter in a text field: submits the picker's form, not in its popover. */
+  submitFrom(input: Element): void;
+}
+
 /** The link to the picker around a piece: `picker` in React, Vue and elements. */
-export const colorPickerLink: LinkKey<'picker', ColorHolder> = {
+export const colorPickerLink: LinkKey<'picker', ColorPickerApi> = {
   name: 'picker',
   isInherited: true,
 };

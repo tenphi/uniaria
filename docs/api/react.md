@@ -105,6 +105,7 @@ const fruit = useSelect({
 | `@uniaria/react/color-picker`        | `useColorPicker`, `useColorPickerState`           | `colorPicker`      |
 | `@uniaria/react/color-area`          | `useColorArea`, `useColorAreaState`               | `colorArea`        |
 | `@uniaria/react/color-slider`        | `useColorSlider`, `useColorSliderState`           | `colorSlider`      |
+| `@uniaria/react/color-field`         | `useColorField`, `useColorFieldState`             | `colorField`       |
 | `@uniaria/react/progress`            | `useProgress`, `useProgressState`                 | `progress`         |
 | `@uniaria/react/meter`               | `useMeter`, `useMeterState`                       | `meter`            |
 | `@uniaria/react/calendar`            | `useCalendar`, `useCalendarState`                 | `calendar`         |

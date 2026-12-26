@@ -65,6 +65,7 @@ a `<uni-number-field>` without a label part is the number input.
 | `@uniaria/elements/color-picker`        | `<uni-color-picker>`        | `UniColorPicker`      |
 | `@uniaria/elements/color-area`          | `<uni-color-area>`          | `UniColorArea`        |
 | `@uniaria/elements/color-slider`        | `<uni-color-slider>`        | `UniColorSlider`      |
+| `@uniaria/elements/color-field`         | `<uni-color-field>`         | `UniColorField`       |
 | `@uniaria/elements/progress`            | `<uni-progress>`            | `UniProgress`         |
 | `@uniaria/elements/meter`               | `<uni-meter>`               | `UniMeter`            |
 | `@uniaria/elements/calendar`            | `<uni-calendar>`            | `UniCalendar`         |

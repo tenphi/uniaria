@@ -9,15 +9,9 @@
  * without one the picker is inline. The eye dropper and `clear` come next.
  */
 
-import {
-  changeOf,
-  createFocusWithin,
-  elementEffect,
-  partElement,
-} from '../../dom';
+import { createFocusWithin, partElement } from '../../dom';
 import type { DomPartProps, PositionArea } from '../../dom';
 import { focusableWalker } from '../../dom/focusable';
-import { followForm } from '../../dom/control-form';
 import { localeOf } from '../../dom/locale';
 import { isIOS } from '../../dom/platform';
 import { formatColor } from '../../collections/colors/text';
@@ -35,6 +29,7 @@ import type { Name } from '../form/values';
 import { passProps } from '../pass-props';
 import { popover } from '../popover/popover';
 import { cssColor } from './channels';
+import { followColorForm, formOf, submitForm } from './form';
 import { colorEvents, colorProps, createColorHolder } from './holder';
 import { colorPickerLink } from './link';
 import { TEXTS, triggerText } from './texts';
@@ -112,6 +107,10 @@ export const colorPicker = defineBehavior({
         field.isRendered('label') ? ctx.ids.label : undefined,
         props.labelledBy(),
       );
+    const errorId = () =>
+      field.isErrorShown() && field.isRendered('error')
+        ? ctx.ids.error
+        : undefined;
     // Read-only it opens too, to show the color.
     const layer = ctx.use(
       popover,
@@ -188,36 +187,45 @@ export const colorPicker = defineBehavior({
         return hidden ? [hidden] : [];
       },
       isControlSubmitted: false,
+      settle: () => settle(),
     });
 
-    let first: { readonly value: string | null } | undefined;
-    elementEffect(
-      ctx,
-      () => partElement(ctx, 'hiddenInput') ?? partElement(ctx, 'root'),
-      (element) => {
-        const initial = (first ??= { value: props.value.get() }).value;
-        // Without a hidden input it is no control: the form around it.
-        return followForm(
-          element,
-          {
-            reset(event) {
-              ctx.batch(() => {
-                props.value.reset({
-                  change: changeOf('reset', event),
-                  fallback: initial,
-                  beforeReport: writeHidden,
-                });
-              });
-            },
-          },
-          'form' in element ? undefined : () => [],
-        );
-      },
-    );
+    /** What takes the text that somebody is still typing in a field inside. */
+    const takers = new Set<() => void>();
+    const settle = () =>
+      ctx.batch(() => {
+        for (const take of takers) take();
+      });
 
+    followColorForm(ctx, { value: props.value, writeHidden, settle });
+
+    // The pieces hear of the error too.
+    const snapshot = ctx.memo(
+      () =>
+        [
+          holder.snapshot(),
+          field.isInvalid(),
+          props.isRequired(),
+          errorId(),
+        ] as const,
+      (...all) => all,
+    );
     return {
       // The link's: what the pieces inside read and call.
       ...holder,
+      snapshot,
+      isInvalid: field.isInvalid,
+      isRequired: () => props.isRequired(),
+      errorId,
+      onSettle(take: () => void) {
+        takers.add(take);
+        return () => void takers.delete(take);
+      },
+      submitFrom(input: Element) {
+        if (partElement(ctx, 'popover')?.contains(input)) return;
+        const form = formOf(ctx);
+        if (form) submitForm(form);
+      },
       field: labelling,
       layer,
       /** What the trigger does, and the color there is. */

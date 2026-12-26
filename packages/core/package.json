@@ -258,6 +258,11 @@
       "types": "./dist/color-area/index.d.ts",
       "default": "./dist/color-area/index.js"
     },
+    "./color-field": {
+      "uniaria-source": "./src/components/color-field/index.ts",
+      "types": "./dist/color-field/index.d.ts",
+      "default": "./dist/color-field/index.js"
+    },
     "./color-picker": {
       "uniaria-source": "./src/components/color-picker/index.ts",
       "types": "./dist/color-picker/index.d.ts",

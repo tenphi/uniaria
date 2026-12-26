@@ -9,8 +9,9 @@ import css from './demos/color-picker.css?raw';
 import html from './demos/color-picker.html?raw';
 import javascript from './demos/color-picker.js?raw';
 
-A ColorPicker holds one color for the pieces inside: a [ColorArea](./color-area.mdx) and any
-number of [ColorSliders](./color-slider.mdx). You choose them, and place them as you like. The value is a
+A ColorPicker holds one color for the pieces inside: a [ColorArea](./color-area.mdx), any
+number of [ColorSliders](./color-slider.mdx), and a [ColorField](./color-field.mdx) to type in.
+You choose them, and place them as you like. The value is a
 string such as `#7a4dbf`, or `null` for no color.
 
 <Preview
@@ -157,7 +158,7 @@ const picker = useColorPicker({
 - **A piece finds the picker around it,** however deep. One elsewhere on the page takes it as
   `picker`: the handle in React and Vue, the picker's id on an element.
 - **The picker reports the color,** and the pieces report nothing themselves.
-- **A text field and swatches** are still to come.
+- **Swatches** are still to come.
 
 ### In a popover
 
@@ -317,7 +318,7 @@ In a [Form](./form.mdx), it also takes `name`, `form`, `validate` and the rest o
 
 Both callbacks get `(value, details)`. `details.cancel()` refuses a change, as
 `preventDefault()` on the element's `valuechange` does. The reason is `press`, `drag` (also for Escape,
-which puts the color back), `step` (a key), `input` (a phone's screen reader), `reset`,
+which puts the color back), `step` (a key), `input` (a phone's screen reader), `commit` (typed text), `reset`,
 `clear` (an agent's) or `action`. See [Why a value changed](../guide/state.md#why-a-value-changed).
 
 ## State
@@ -374,7 +375,7 @@ and [ColorSlider](./color-slider.mdx#keyboard).
 
 - **The label names the group,** so a screen reader says "Accent color" on the way in.
 - **Colors have names:** "264°, purple". See [In another language](#in-another-language).
-- **The error** belongs to the group. A form that finds one puts focus on the first control inside.
+- **The error** belongs to the group. A [ColorField](./color-field.mdx) inside has it too, with `aria-invalid`. A form that finds one puts focus on the first control inside.
 - **Whether two colors go together** is for you to check, with
   [`contrastRatio()`](../api/colors.md).
 - **Agents.** The [agent bridge](../guide/agents.md#components) lists it as `color-picker`, with

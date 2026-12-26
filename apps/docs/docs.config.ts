@@ -96,6 +96,7 @@ export default defineDocsConfig({
               '/components/color-picker',
               '/components/color-area',
               '/components/color-slider',
+              '/components/color-field',
               '/components/calendar',
               '/components/date-field',
               '/components/time-field',

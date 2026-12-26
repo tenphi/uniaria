@@ -18,6 +18,7 @@ const entries = {
   '@uniaria/elements/radio': () => import('./radio'),
   '@uniaria/elements/radio-group': () => import('./radio-group'),
   '@uniaria/elements/color-area': () => import('./color-area'),
+  '@uniaria/elements/color-field': () => import('./color-field'),
   '@uniaria/elements/color-picker': () => import('./color-picker'),
   '@uniaria/elements/color-slider': () => import('./color-slider'),
   '@uniaria/elements/rating': () => import('./rating'),
