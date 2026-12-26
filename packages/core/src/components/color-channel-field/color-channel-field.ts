@@ -297,7 +297,9 @@ export const colorChannelField = defineBehavior({
       keyEvent.preventDefault();
       const element = partElement(ctx, 'input');
       if (keyEvent.repeat || !element) return;
-      ctx.afterFlush(() => picker()?.submitFrom(element));
+      // Once an app that answers at once has rendered the new color, as in
+      // ColorField.
+      queueMicrotask(() => picker()?.submitFrom(element));
     };
 
     return {
