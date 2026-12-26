@@ -149,9 +149,9 @@ function createGetItemProps(
       items.cache.set(id, item);
     }
     if (item.rendered?.props === props) return item.rendered.react;
-    // From the item's first render only, as a part's: a later default would
-    // reset the value attribute, which a form reset goes back to.
-    item.defaults ??= liveDefaults(props);
+    item.defaults ??= liveDefaults(props, () =>
+      instance.connectItem(part as never, key),
+    );
     const result = toReactAttrs(props, { ...item.defaults });
     for (const type of Object.keys(props.on ?? {})) {
       const name = reactEventName(type);

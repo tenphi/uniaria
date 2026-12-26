@@ -123,10 +123,12 @@ handler with its event.
   sets each only when it differs from the element; `undefined` leaves it
   alone. React renders `value` and `checked` once, from the first render, as
   `defaultValue` and `defaultChecked`, so React never controls the element
-  and server HTML shows the starting value. Vue renders them once, for the
-  same reason: `checked` as `^checked`, attribute only, and `value` as the
-  default value (`.defaultValue`, and `value` on the server, so a
-  `<textarea>` gets it as content).
+  and server HTML shows the starting value. A hidden input's value is its
+  default, which React writes again with each update of the element, so its
+  `defaultValue` reads the current value as React writes it (#659). Vue
+  renders them once, for the same reason: `checked` as `^checked`, attribute
+  only, and `value` as the default value (`.defaultValue`, and `value` on the
+  server, so a `<textarea>` gets it as content).
 
 ## Part markers
 
