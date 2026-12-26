@@ -335,6 +335,7 @@ function appendValue(data: FormData, key: string, value: unknown): void {
   if (typeof value === 'string' || typeof value === 'number') {
     return data.append(key, String(value));
   }
+  if (value instanceof Blob) return data.append(key, value);
   if (Array.isArray(value)) {
     for (const item of value as unknown[]) appendValue(data, key, item);
     return;
@@ -762,6 +763,13 @@ export const form = defineBehavior({
       readonly report?: ValuesChange['source'] | undefined;
     }
 
+    /** A write that no person made, and that asks for nothing. */
+    const PROGRAM_WRITE: WriteOptions = {
+      cause: 'program',
+      validation: 'auto',
+      shouldTouch: false,
+    };
+
     /**
      * Whether a person is typing a value that is only too short yet: nobody
      * is told off for what they are just doing (#590).
@@ -1026,7 +1034,20 @@ export const form = defineBehavior({
         markupDefaults.add(key);
         fieldDefaults.set(key, value);
         defaults.set(writePath(defaults.get(), path, value));
-        if (!changed.has(key)) values.set(writePath(values.get(), path, value));
+        if (!changed.has(key)) {
+          const previous = values.get();
+          values.set(writePath(previous, path, value));
+          // What a check found, or is finding, in the value before it, such as
+          // an empty one. Nothing else asks for a check: nobody changed it.
+          const record = records.get(key);
+          if (
+            record &&
+            values.get() !== previous &&
+            (record.hasChecked || record.running || record.errors.length > 0)
+          ) {
+            settleChange(record, PROGRAM_WRITE);
+          }
+        }
         bump();
       });
     };
@@ -1656,6 +1677,8 @@ export const form = defineBehavior({
           shouldTouch: true,
           report: 'user',
         }),
+      follow: (path, value) =>
+        write(path, value, { ...PROGRAM_WRITE, report: 'program' }),
       register,
       adoptDefault,
       blurred,

@@ -8,6 +8,7 @@ import { timeField } from '@uniaria/core/time-field';
 import { datePicker } from '@uniaria/core/date-picker';
 import { dialog } from '@uniaria/core/dialog';
 import { field } from '@uniaria/core/field';
+import { fileField } from '@uniaria/core/file-field';
 import { form } from '@uniaria/core/form';
 import { numberField } from '@uniaria/core/number-field';
 import { oneTimeCodeField } from '@uniaria/core/one-time-code-field';
@@ -21,6 +22,7 @@ import { textField } from '@uniaria/core/text-field';
 import { runComponent } from '../conformance-run';
 
 runComponent(form, [
+  fileField,
   calendar,
   checkbox,
   checkboxGroup,

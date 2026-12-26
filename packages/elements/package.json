@@ -84,6 +84,8 @@
     "./dist/time-field.js",
     "./src/date-picker.ts",
     "./dist/date-picker.js",
+    "./src/file-field.ts",
+    "./dist/file-field.js",
     "./src/tag-field.ts",
     "./dist/tag-field.js",
     "./src/tree.ts",
@@ -244,6 +246,11 @@
       "uniaria-source": "./src/toast-region.ts",
       "types": "./dist/toast-region.d.ts",
       "default": "./dist/toast-region.js"
+    },
+    "./file-field": {
+      "uniaria-source": "./src/file-field.ts",
+      "types": "./dist/file-field.d.ts",
+      "default": "./dist/file-field.js"
     },
     "./progress": {
       "uniaria-source": "./src/progress.ts",

@@ -41,6 +41,7 @@ const entries = {
   '@uniaria/react/menu-list': () => import('./menu-list'),
   '@uniaria/react/tag-group': () => import('./tag-group'),
   '@uniaria/react/toast-region': () => import('./toast-region'),
+  '@uniaria/react/file-field': () => import('./file-field'),
   '@uniaria/react/progress': () => import('./progress'),
   '@uniaria/react/meter': () => import('./meter'),
   '@uniaria/react/calendar': () => import('./calendar'),
