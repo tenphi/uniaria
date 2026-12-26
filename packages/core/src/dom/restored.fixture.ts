@@ -115,7 +115,7 @@ interface Trip {
 }
 
 /** One visit, a page after it, and the way back. */
-export async function travel(
+async function travel(
   html: string,
   leave: (page: Document) => void | Promise<void>,
 ): Promise<Trip> {
