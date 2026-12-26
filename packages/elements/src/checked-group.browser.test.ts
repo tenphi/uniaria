@@ -200,4 +200,23 @@ describe('a form that holds an empty list', () => {
     await settle();
     expect(said()).toEqual(NOTHING);
   });
+
+  // The form's default wins when it has the key, `undefined` too (Form spec,
+  // Defaults).
+  it('has no value on purpose, by its defaults', async () => {
+    mountForm().defaultValues = { plans: undefined };
+    step(group(PLANS));
+    await settle();
+    expect(said()).toEqual({ ...NOTHING, held: undefined });
+  });
+
+  it('has no value on purpose, set after the mount', async () => {
+    const form = mountForm();
+    step(group(PLANS));
+    await settle();
+    expect(said().sent).toEqual(['a', 'b']);
+    form.setValue('plans', undefined);
+    await settle();
+    expect(said()).toEqual({ ...NOTHING, held: undefined });
+  });
 });

@@ -179,6 +179,11 @@ export const checkboxGroup = defineBehavior({
     // the group: they are told once, for all of them (#633).
     const adopted = ctx.state<readonly string[]>([], { shouldTellLater: true });
     let isUntold = false;
+    // As the group starts too: those that joined before are in the default that
+    // Field gives the form then, and no watcher hears of them.
+    ctx.effect(() => {
+      isUntold = false;
+    });
     ctx.watch(adopted.get, () => {
       isUntold = false;
     });

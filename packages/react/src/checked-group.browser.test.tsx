@@ -219,6 +219,24 @@ describe('a form that holds an empty list', () => {
     expect(said()).toEqual({ held: ['c'], shown: ['c'], sent: ['c'] });
   });
 
+  // The form's default wins when it has the key, `undefined` too (Form spec,
+  // Defaults), as `user?.plans` gives while the user loads.
+  it('has no value on purpose, by its defaults', async () => {
+    await mount({ defaultValues: { plans: undefined } });
+    expect(said()).toEqual({ ...NOTHING, held: undefined });
+    box('c').click();
+    await wait();
+    expect(said()).toEqual({ held: ['c'], shown: ['c'], sent: ['c'] });
+  });
+
+  it('has no value on purpose, set after the mount', async () => {
+    await mount({});
+    expect(said()).toEqual({ held: ['d'], shown: ['d'], sent: ['d'] });
+    form.actions.setValue('plans', undefined);
+    await wait();
+    expect(said()).toEqual({ ...NOTHING, held: undefined });
+  });
+
   it('set before the checkboxes are there', async () => {
     await mount({ setAt: 'before' });
     form.actions.setValue('plans', []);
