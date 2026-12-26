@@ -9,7 +9,7 @@
 import { arrowDirection } from '../../collections';
 import { changeOf, isRtl, partEffect, partElement } from '../../dom';
 import type { DomHandlers, InteractionContext } from '../../dom';
-import { onFormReset } from '../../dom/form-reset';
+import { followForm } from '../../dom/control-form';
 import type { Bindable, ChangeOptions } from '../../runtime';
 
 export interface RadiosOptions {
@@ -146,17 +146,8 @@ export function createRadios(
   let navigation: KeyboardEvent | null = null;
 
   // The form is the radios' own, which their `form` attribute may name
-  // outside the group, and without radios the one around it. It is read
-  // at the reset, heard on its way down at the root node, since radios
-  // attach and move after the root does, and a listener that stops the
-  // event at the form can't keep it from the group (#288).
+  // outside the group, and without radios the one around it.
   partEffect(ctx, 'root', (element) => {
-    const isOwnForm = (form: EventTarget | null) => {
-      const controls = groupRadios();
-      return controls.length > 0
-        ? controls.some((radio) => radio.form === form)
-        : element.closest('form') === form;
-    };
     let timer: ReturnType<typeof setTimeout> | undefined;
     const reset = (resetEvent: Event) => {
       ctx.batch(() => {
@@ -168,29 +159,16 @@ export function createRadios(
       clearTimeout(timer);
       timer = setTimeout(writeAgain);
     };
-    const stop = onFormReset(element.getRootNode(), reset, {
-      capture: true,
-      accepts: (resetEvent) => isOwnForm(resetEvent.target),
-    });
+    // The made-up name is for the browser alone: like any control without a
+    // name, the group submits nothing (#642). It is the page's only one, so it
+    // is taken out before the page's own listeners read the data.
+    const formdata = ({ formData }: FormDataEvent) =>
+      formData.delete(generatedName);
+    const stop = followForm(element, { reset, formdata }, groupRadios);
     return () => {
       stop();
       clearTimeout(timer);
     };
-  });
-
-  // The made-up name is for the browser alone: like any control without a
-  // name, the group submits nothing (#642). It is the page's only one, so it
-  // is taken out of whatever form the radios are in. Heard on its way down at
-  // the root node, before the page's own listeners read the data.
-  partEffect(ctx, 'root', (element) => {
-    const root = element.getRootNode();
-    const onFormData = (event: Event) => {
-      if (name() === generatedName) {
-        (event as FormDataEvent).formData.delete(generatedName);
-      }
-    };
-    root.addEventListener('formdata', onFormData, true);
-    return () => root.removeEventListener('formdata', onFormData, true);
   });
 
   /**
