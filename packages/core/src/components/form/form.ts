@@ -422,7 +422,7 @@ export const form = defineBehavior({
     const recordsVersion = ctx.state(0);
     const bump = () => recordsVersion.set(recordsVersion.get() + 1);
     // The same for a field that joins or leaves, told once for all of a render:
-    // each one would make every field ask again (#696).
+    // each one would make every field ask again (#700).
     const joins = ctx.state(0, { shouldTellLater: true });
     /** Moves on with every change to a record, told or not. */
     const version = () => recordsVersion.get() + joins.get();
@@ -488,7 +488,16 @@ export const form = defineBehavior({
 
     // Public state per name, each object kept while its content is the same.
     const stateCache = new Map<string, FieldState>();
+    // And what it was derived from: a field asks several times per change.
+    const derivedFrom = new Map<string, readonly unknown[]>();
     const stateOf = (record: FieldRecord): FieldState => {
+      const from = [values.get(), defaults.get(), version()];
+      const last = derivedFrom.get(record.key);
+      const known = stateCache.get(record.key);
+      if (known && last?.every((each, index) => each === from[index])) {
+        return known;
+      }
+      derivedFrom.set(record.key, from);
       const value = readPath(values.get(), record.path);
       const defaultValue = readPath(defaults.get(), record.path);
       const next: FieldState = {
@@ -500,13 +509,12 @@ export const form = defineBehavior({
         isDirty: !isEqualFor(record)(value, defaultValue),
         isActive: isActive(record),
       };
-      const previous = stateCache.get(record.key);
       const isSame =
-        previous !== undefined &&
+        known !== undefined &&
         (Object.keys(next) as (keyof FieldState)[]).every((name) =>
-          Object.is(previous[name], next[name]),
+          Object.is(known[name], next[name]),
         );
-      const state = isSame ? previous : next;
+      const state = isSame ? known : next;
       stateCache.set(record.key, state);
       return state;
     };

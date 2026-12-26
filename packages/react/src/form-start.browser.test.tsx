@@ -62,7 +62,7 @@ function Page({ start }: { readonly start: number }) {
 async function comparedEach(count: number) {
   root = createRoot(document.body.appendChild(document.createElement('main')));
   compared = 0;
-  root.render(<Page start={count} />);
+  flushSync(() => root!.render(<Page start={count} />));
   await settle();
   const each = compared / count;
   root.unmount();
@@ -73,6 +73,21 @@ it('a field costs the same among 20 and among 160', async () => {
   const few = await comparedEach(20);
   expect(few).toBeGreaterThan(0);
   expect(await comparedEach(160)).toBeLessThan(few * 1.5);
+});
+
+it('a key typed into one of many fields compares each of them once', async () => {
+  root = createRoot(document.body.appendChild(document.createElement('main')));
+  flushSync(() => root!.render(<Page start={40} />));
+  await settle();
+  const input = document.querySelector('input')!;
+  input.focus();
+  document.execCommand('insertText', false, 'a');
+  await settle();
+  compared = 0;
+  document.execCommand('insertText', false, 'b');
+  await settle();
+  expect(form.instance.getState().fields.f0!.value).toBe('ab');
+  expect(compared).toBeLessThanOrEqual(45);
 });
 
 it('the state has a field that joins or leaves at once', async () => {
@@ -129,7 +144,7 @@ async function lines() {
   sent.mockClear();
   fields.clear();
   root = createRoot(document.body.appendChild(document.createElement('main')));
-  root.render(<Lines />);
+  flushSync(() => root!.render(<Lines />));
   await settle();
   form.actions.setValue('a', 'Ann');
 }
