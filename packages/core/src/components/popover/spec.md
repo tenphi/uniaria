@@ -261,7 +261,8 @@ and that wins over an explicit `aria-expanded` (probed in Chromium).
 - **Moved in the page while open** (#622), as when rows are sorted: it is shown
   again. A move takes focus from nowhere, and gives it back only to what had it
   inside. What was opened later stays over it: the moved one waits, and is
-  shown once that has closed, before focus comes back to it.
+  shown once that has closed, before focus comes back to it. A move into another
+  shadow root is seen when it happens in one task.
 - **While open, modal.** Tab wraps inside. A press outside moves no focus,
   since it reaches nothing (Resolved questions 13). One that
   `shouldBlockOutsidePress` lets through and that will close the popover lets
