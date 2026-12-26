@@ -135,7 +135,9 @@ describe('a context menu on the rows of a React tree', () => {
     await expect.poll(isMenuOpen).toBe(true);
     await expect.poll(() => document.activeElement).toBe(menuItem('Rename'));
     await pointer.click(menuItem('Delete'));
-    await expect.poll(isMenuOpen).toBe(false);
+    // Hidden too, so it doesn't lie over the next row.
+    await expect.poll(() => document.querySelector(':popover-open')).toBe(null);
+    expect(isMenuOpen()).toBe(false);
     await pointer.click(row('readme'), { button: 'right' });
     await expect.poll(isMenuOpen).toBe(true);
     await pointer.click(menuItem('Rename'));
