@@ -61,7 +61,7 @@ export function createFocus(
       ctx,
       element.ownerDocument,
       (node) => node === partElement(ctx, part),
-      () => leave(),
+      leaveLater,
     );
     const stopTracking = tracker?.subscribe((modality, event) => {
       if (!isFocusVisibleKey(event, options.isTextInput?.())) return;
@@ -80,6 +80,15 @@ export function createFocus(
     isFocusVisible.set(false);
   };
 
+  // The part may get another element that takes focus, or this one back, as
+  // React gives a ref made anew on each render. Neither is a blur, so it is
+  // asked once the render is over (#607).
+  const leaveLater = () =>
+    queueMicrotask(() => {
+      const now = partElement(ctx, part);
+      if (!now || !holdsItself(now)) ctx.batch(leave);
+    });
+
   // Starting the tracker here means it has seen the input by the time focus
   // arrives. The part may already have focus (autofocus, or a press that
   // loaded UniAria); before any input the browser says whether it's visible.
@@ -87,14 +96,7 @@ export function createFocus(
     modalityTrackerFor(element);
     if (holdsItself(element)) enter(element);
     return () => {
-      if (!isFocused.get()) return;
-      // The part may get another element that takes focus, or this one back,
-      // as React gives a ref made anew on each render. Neither is a blur, so
-      // it is asked once the render is over (#607).
-      queueMicrotask(() => {
-        const now = partElement(ctx, part);
-        if (!now || !holdsItself(now)) ctx.batch(leave);
-      });
+      if (isFocused.get()) leaveLater();
     };
   });
   // Not in the part's effect: made in the event that gives focus first, as
