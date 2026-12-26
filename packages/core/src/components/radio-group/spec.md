@@ -350,7 +350,9 @@ Decided by @tenphi on 2026-10-16, as recommended.
    the radios aren't a native group: probed, an arrow key then checks the
    next radio without unchecking the first, and screen readers lose
    "position 1, set size 3". A `name` on an input in markup is overwritten,
-   so it moves to the group.
+   so it moves to the group. A generated name isn't submitted (#642): the
+   group takes it out of the form's data, as a control without a `name` sends
+   nothing.
 3. **States on the group; the error also on each radio.** Required,
    invalid, read-only and disabled go on the `radiogroup`, where ARIA
    allows them and the virtual reader and Chromium read them (on a radio
