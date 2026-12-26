@@ -419,6 +419,11 @@ A controlled field keeps the typed text on screen while you answer, so a store
 that updates late loses no keystrokes and the caret stays put:
 
 - A new `value` that echoes what the field reported leaves the input alone.
+- An answer that comes late and changes the text, such as to capitals, takes no letter
+  away that was typed since. The field finds the text it was made from, and shows your
+  text with the answer to the newest one. It can't for a text you add letters to, such as
+  "1 kg", or for answers in the wrong order: check first whether the text is still the
+  newest one.
 - Any other `value` replaces the text at once. One that changes what was just
   typed, such as to capitals or into groups of four digits, keeps the caret where
   the person types. Give such a `value` in `onValueChange` itself, or format the text
@@ -621,7 +626,8 @@ button, and Enter with a submit shortcut.
 - **Controlled typing is buffered.** React and React Aria put a refused value
   back right after the keystroke. TextField keeps the typed text until the
   input loses focus, so an echo that arrives late doesn't move the caret or
-  drop keystrokes. A transformed value still replaces the text at once, and
+  drop keystrokes. A transformed value replaces the text once it is the answer to all
+  that was typed, and
   keeps the caret, which a controlled `<input>` in React puts at the end.
 - **One component for both elements.** As in React Aria, a `<textarea>` is a
   TextField; there is no `elementType` to set.
