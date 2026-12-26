@@ -167,7 +167,8 @@ export const colorArea = defineBehavior({
     return {
       root: {
         ...root,
-        attrs: { ...root.attrs, 'aria-label': label, ...state },
+        // Without a name: with one, both readers say it twice.
+        attrs: { ...root.attrs, ...state },
         style: { ...root.style, '--color-hue': cssColor(hue, 'srgb') },
       } satisfies DomPartProps,
       thumb: {
