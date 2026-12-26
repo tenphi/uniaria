@@ -289,14 +289,20 @@ export const colorSwatchGroup = defineBehavior({
     };
 
     // Picked before the instance started, in a page the server rendered: asked
-    // for once, as a press (#518).
+    // for once, as a press (#518). The chosen one is checked by us: an element
+    // writes its parts first.
     const seen = new WeakSet<Element>();
     ctx.itemEffect('input', (key, element) => {
       const input = element as HTMLInputElement;
       const isPicked =
         !seen.has(input) && input.checked && !input.defaultChecked;
       seen.add(input);
-      if (isPicked && !isKeyDisabled(key) && !field.isReadOnly()) {
+      if (
+        isPicked &&
+        selectedKey() !== key &&
+        !isKeyDisabled(key) &&
+        !field.isReadOnly()
+      ) {
         select(input, key);
       }
       // A radio that joins its group while checked unchecks the others.
@@ -305,6 +311,17 @@ export const colorSwatchGroup = defineBehavior({
         if (focusedKey.get() === key) focusedKey.set(null);
       };
     });
+
+    /**
+     * Whether Tab stops at a radio: the chosen one, else any, and from the one
+     * in focus it leaves. WebKit's Tab skips a radio without a `tabindex`.
+     */
+    const isTabStop = (key: string): boolean => {
+      const selected = selectedKey();
+      return selected === null || isKeyDisabled(selected)
+        ? (focusedKey.get() ?? key) === key
+        : selected === key;
+    };
 
     const nameOf = (key: string, color: Color): string => {
       const text = collection().get(key)?.textValue;
@@ -376,6 +393,7 @@ export const colorSwatchGroup = defineBehavior({
           // Else the browser puts back what was checked after Back.
           autocomplete: 'off',
           'aria-label': nameOf(key, color),
+          tabindex: isTabStop(key) ? '0' : '-1',
           'data-autofocus': flag(autofocusKey() === key),
           // Not for a disabled fieldset, which disables it itself.
           disabled: flag(
