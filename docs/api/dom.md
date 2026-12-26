@@ -839,6 +839,59 @@ setup(ctx) {
 To reorder items, use [`createReorder`](#createreorder), which is built on
 it.
 
+### createFileDrop
+
+```ts
+createFileDrop(ctx, options: FileDropOptions): FileDrop
+```
+
+Takes files that are dropped on a part from outside the page: a tree's folder, a
+canvas, an editor. [FileField](../components/file-field.mdx) is built on it, so try
+that first for a form.
+
+| Option             | Type                                  | Default   | What it does                                                                                                                  |
+| ------------------ | ------------------------------------- | --------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `part`             | `string \| () => HTMLElement \| null` | —         | The part files are dropped on, or its element.                                                                                |
+| `onDrop(details)`  |                                       | —         | Files were dropped: `{ files, folders, target, event }`. A folder can't be read as a file, so check `folders`.                |
+| `accept()`         | `string`                              | —         | As an `<input>`'s. Only for `isRejecting()`: check the files in `onDrop`.                                                     |
+| `maxFiles()`       | `number`                              | —         | How many there is room for. Only for `isRejecting()`.                                                                         |
+| `scope()`          | `'field' \| 'page'`                   | `'field'` | `'page'` takes files anywhere on the page, except where a smaller area is.                                                    |
+| `isDisabled()`     | `boolean`                             | `false`   | Takes nothing. An area around it may.                                                                                         |
+| `getTarget(event)` | `string \| null`                      | —         | The place inside the part, such as a row's key. `null` is a place that takes nothing.                                         |
+| `input()`          | `HTMLElement \| null`                 | —         | The native file input the drop is for. The browser then gives it no files by itself. Any other file input keeps its own drop. |
+
+It returns:
+
+| Member               | What it is                                                                                        |
+| -------------------- | ------------------------------------------------------------------------------------------------- |
+| `handlers`           | For the part.                                                                                     |
+| `isDropTarget()`     | Files are where they would be taken.                                                              |
+| `isRejecting()`      | Some of them surely won't be. A drag tells only the number of files and their types, if anything. |
+| `isFileDragActive()` | Files are over the page, wherever.                                                                |
+| `target()`           | The place they are over, from `getTarget`.                                                        |
+
+- **The innermost area that can take files gets them,** across React, Vue and custom
+  elements.
+- **While there is an area,** a file dropped beside it does nothing, where the browser
+  would open it.
+- **It isn't [`createDrag`](#createdrag):** that one follows a pointer in the page.
+- **A drop is a shortcut for a mouse.** Offer the same files another way.
+
+```ts
+const drop = createFileDrop(ctx, {
+  part: 'root',
+  getTarget: (event) => folderKeyAt(event.target as Element),
+  onDrop: ({ files, target }) => upload(files, target),
+});
+followItems(ctx, drop.target);
+// In connect(): on: api.drop.handlers
+// In connectItem(): 'data-drop-target': api.drop.target() === key ? '' : undefined
+```
+
+`readPastedFiles(event)` gives the files of a `paste` event, such as a screenshot. In a
+text entry it gives none where the clipboard has text with a picture of itself, such as
+cells.
+
 ### createReorder
 
 ```ts
@@ -1748,24 +1801,25 @@ Its parts are the area, a thumb inside it, and two
 focus and the keys, and screen readers read them; they lie invisibly over
 the thumb.
 
-| Option                     | Description                                                                                                              |
-| -------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| `area`                     | The surface part a press picks a point on.                                                                               |
-| `xInput`, `yInput`         | The range input parts for the x and the y axis.                                                                          |
-| `value()`                  | The value now: `{ x, y }`.                                                                                               |
-| `onChange(value, change)`  | Set this value, snapped to each axis's step. Pass `change` on to the bindable's `set()`; cancelling it refuses it.       |
-| `onCommit?(value, change)` | The value a press, a drag, held keys or a swipe ended on, when it changed, as Slider's `valueCommit`.                    |
-| `x?()`, `y?()`             | Each axis's `{ min, max, step, label }`: 0, 1, 0.01, and `X` or `Y`. x runs with the reading direction, y bottom to top. |
-| `valueText?(value, axis)`  | What screen readers hear for one axis, like "Saturation 40%"; the axis's label and percentage by default.                |
-| `roleDescription?()`       | What screen readers call the inputs; "2D slider" by default.                                                             |
-| `isDisabled?()`            | The value can't change. A drag in progress ends.                                                                         |
+| Option                     | Description                                                                                                                                                                                                  |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `area`                     | The surface part a press picks a point on.                                                                                                                                                                   |
+| `xInput`, `yInput`         | The range input parts for the x and the y axis.                                                                                                                                                              |
+| `value()`                  | The value now: `{ x, y }`.                                                                                                                                                                                   |
+| `onChange(value, change)`  | Set this value. A press and a drag put both axes on their steps; a key or a swipe only its own, and the other stays exactly as it was. Pass `change` on to the bindable's `set()`; cancelling it refuses it. |
+| `onCommit?(value, change)` | The value a press, a drag, held keys or a swipe ended on, when it changed, as Slider's `valueCommit`.                                                                                                        |
+| `x?()`, `y?()`             | Each axis's `{ min, max, step, label }`: 0, 1, 0.01, and `X` or `Y`. x runs with the reading direction, y bottom to top.                                                                                     |
+| `valueText?(value, axis)`  | What screen readers hear for one axis, like "Saturation 40%"; the axis's label and percentage by default.                                                                                                    |
+| `roleDescription?()`       | What screen readers call the inputs; "2D slider" by default.                                                                                                                                                 |
+| `isDisabled?()`            | The value can't change. A drag in progress ends.                                                                                                                                                             |
+| `isReadOnly?()`            | The same, but the inputs take focus and are read, with `aria-readonly`.                                                                                                                                      |
 
 It returns:
 
 | Member                | Description                                                                                                                              |
 | --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| `areaProps()`         | The area's props: `role="group"`, `data-dragging`, `data-disabled`, `--area-x`, `--area-y` and its press handlers.                       |
-| `thumbProps()`        | The thumb's props: `data-dragging`, `data-disabled`, `--area-x` and `--area-y`.                                                          |
+| `areaProps()`         | The area's props: `role="group"`, `data-dragging`, `data-disabled`, `data-readonly`, `--area-x`, `--area-y` and its press handlers.      |
+| `thumbProps()`        | The thumb's props: `data-dragging`, `data-disabled`, `data-readonly`, `--area-x` and `--area-y`.                                         |
 | `inputProps(axis)`    | An input's props: its range, value, value text and keys.                                                                                 |
 | `isDragging()`        | A pointer or held keys are changing the value.                                                                                           |
 | `fractions()`         | Where the value sits, from 0 to 1 on each axis, y from the bottom: for a gradient.                                                       |
@@ -1783,15 +1837,18 @@ It returns:
   reached. The area gets
   `touch-action: none`, so a finger drags rather than scrolls.
 - **Keyboard.** The arrows step an axis, Shift ten steps; Page Up and Page
-  Down step y by a tenth of its range; Home and End take x to its ends.
+  Down step y by a tenth of its range; Home and End take x to its ends. The
+  other axis stays exactly where it is.
   Left and Right swap right to left. The reason is `step`.
 - **Screen readers.** Only the input last used is a Tab stop, and the other
   is hidden, so one "2D slider" is listed; each says its own axis, then the
   other ("Saturation 40%, Brightness 70%"). Up and Down move focus to the
-  y input, so its value is the one read, and after a key both inputs show,
-  each saying only its own axis. On iOS and Android both stay reachable,
+  y input, so its value is the one read, and after a key or a swipe both
+  inputs show, each saying only its own axis. On iOS and Android both stay reachable,
   and a swipe up or down on one sets it (`input`) and commits it at once,
   or for a controlled value once you pass the new value back.
+- **In a form** its inputs show the value again after a reset, and the browser
+  puts nothing back in them after Back. Resetting the value is yours.
 - **Labels** are yours: put `aria-label` or `aria-labelledby` on the area
   and on each input.
 
@@ -2287,13 +2344,28 @@ none: `createPress` focuses what it presses.
 ### createFocusWithin
 
 ```ts
-createFocusWithin(ctx, { part, isDisabled?() }): FocusWithin
+createFocusWithin(ctx, { part, isDisabled?(), onChange?(isFocusWithin, hasStopped) }): FocusWithin
 ```
 
 Returns `{ isFocusWithin(), isFocusVisible() }`: true while the part or
 anything inside it has focus, unchanged while focus moves inside. It listens
 on the part element itself, so it has no handlers to spread, and it sees
 focus on descendants that are parts of their own.
+
+`onChange` is called as focus comes in or leaves. A `ctx.watch()` of `isFocusWithin()`
+hears that only while the component runs. `onChange` also hears that focus left with the
+component, because its element was moved or removed: it's called with `false` once the
+component has stopped: `hasStopped` is true then, so report it and do nothing else. It
+isn't called where the element still has focus as the component stops, as when React
+unmounts it. A component that a handler of its own event unmounts at once (`flushSync`)
+is asked once that event is over, when focus has left.
+
+```ts
+createFocusWithin(ctx, {
+  part: 'root',
+  onChange: (isFocusWithin) => ctx.emit('focusChange', isFocusWithin),
+});
+```
 
 ### createRovingFocus
 
@@ -2360,6 +2432,8 @@ Each pair takes exactly one: `items` or `collection`, `part` or `element`.
 | `allowsPageKeys()`           | Page Up and Page Down move focus by the visible height of `root()` (its width on the horizontal axis), as in a list or a tree; to the first or last item when the root doesn't scroll. A `move` that leaves them alone gets them too.                                                                                              |
 | `layout()`                   | Where the items sit in a virtualized list, rendered or not: `span(key)` (`{ start, size }` along the axis), `view`, `content` and `scrollTo(key)`. The page keys measure by it, and focus moving to an item scrolls to it by `scrollTo` rather than its element, before it renders. `undefined` measures the elements in `root()`. |
 | `hasItemControls()`          | Items hold controls of their own, such as a row's buttons: Left and Right move focus through them, Tab leaves past them (see below).                                                                                                                                                                                               |
+| `onEnter(key)`               | An item takes focus, before `focusedKey()` says so. Also for one that had focus before the list started (`autofocus`), which hears no `focusin`: put what your list does on an item's focus here and not in a `focusin` handler.                                                                                                   |
+| `isNested(active, key)`      | Whether focus on `active`, inside the item, is another component's, such as a submenu's in its item: then the item doesn't have it.                                                                                                                                                                                                |
 | `onMove(key, event, intent)` | After a key, typeahead included, moved focus: a tab list selects the tab there. `intent` is what the modifiers ask (see below).                                                                                                                                                                                                    |
 | `fallback(lost)`             | Where focus goes when the focused item leaves, instead of the next or the previous item (see [createFocusRecovery](#createfocusrecovery)); `null` lets it fall, `undefined` keeps the rule.                                                                                                                                        |
 

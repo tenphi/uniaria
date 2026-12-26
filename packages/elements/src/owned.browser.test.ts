@@ -9,6 +9,7 @@ import './checkbox-group';
 import './combobox';
 import './dialog';
 import './field';
+import './file-field';
 import './form';
 import './listbox';
 import './number-field';
@@ -57,6 +58,25 @@ afterEach(() => {
 });
 
 describe('attributes UniAria owns in the markup', () => {
+  it('lets the page hide a part that shows only later', async () => {
+    // As the docs write it, for the time before the script, in which a
+    // person chose a file.
+    const template = document.createElement('template');
+    template.innerHTML = `<uni-file-field><div data-uni="file-field">
+      <label data-element="Trigger"><input data-element="Input" type="file" /></label>
+      <button data-element="Clear" hidden>Clear</button></div></uni-file-field>`;
+    const data = new DataTransfer();
+    data.items.add(new File(['a'], 'a.txt'));
+    template.content.querySelector('input')!.files = data.files;
+    const container = mount('');
+    container.append(template.content);
+    await tick();
+    expect(
+      container.querySelector<HTMLElement>('[data-element="Clear"]')!.hidden,
+    ).toBe(false);
+    expect(warnings()).toEqual([]);
+  });
+
   it('warns about a state attribute with another value, once', async () => {
     const container = mount(`
       <uni-toggle-button>

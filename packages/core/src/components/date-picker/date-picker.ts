@@ -1243,6 +1243,7 @@ export const datePicker = defineBehavior({
       isInvalid: api.field.api.isInvalid(),
       isFocusWithin: api.isFocusWithin(),
       isOpen: props.isOpen.get(),
+      isExiting: api.layer.api.isExiting(),
       month,
       heading,
       dates,

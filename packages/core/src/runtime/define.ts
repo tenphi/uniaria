@@ -308,6 +308,20 @@ export type InputProps<
       : (detail: DetailOf<E[K]>) => void;
 };
 
+/** Options of `ctx.state()`. */
+export interface StateOptions {
+  /**
+   * For state that many changes in a row build up, each of which would run
+   * everyone who follows the instance (#633): the value, `getState()` and
+   * `connect()` are current at once, and the followers are told once, in a
+   * microtask, or with the next other change. Until then a follower, such as
+   * another member of a group, may still show its old answer. For internal
+   * state only: a bindable, its change event and a controlled value are always
+   * told at once.
+   */
+  readonly shouldTellLater?: boolean;
+}
+
 export interface SetupContext<
   Part extends string,
   P extends PropsSchema,
@@ -322,8 +336,11 @@ export interface SetupContext<
    */
   readonly ids: Readonly<Record<Part, string>>;
   readonly env: Env;
-  /** Internal state. Setting it notifies the store. */
-  state<T>(initial: T): Cell<T>;
+  /**
+   * Internal state. Setting it notifies the store, at once unless
+   * `shouldTellLater` is set.
+   */
+  state<T>(initial: T, options?: StateOptions): Cell<T>;
   /** A derived value, recomputed only when a dependency changes (`Object.is`). */
   memo<const D extends readonly unknown[], T>(
     deps: () => D,

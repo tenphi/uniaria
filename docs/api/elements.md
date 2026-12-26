@@ -42,6 +42,7 @@ a `<uni-number-field>` without a label part is the number input.
 | `@uniaria/elements/field`               | `<uni-field>`               | `UniField`            |
 | `@uniaria/elements/text-field`          | `<uni-text-field>`          | `UniTextField`        |
 | `@uniaria/elements/number-field`        | `<uni-number-field>`        | `UniNumberField`      |
+| `@uniaria/elements/file-field`          | `<uni-file-field>`          | `UniFileField`        |
 | `@uniaria/elements/one-time-code-field` | `<uni-one-time-code-field>` | `UniOneTimeCodeField` |
 | `@uniaria/elements/checkbox`            | `<uni-checkbox>`            | `UniCheckbox`         |
 | `@uniaria/elements/checkbox-group`      | `<uni-checkbox-group>`      | `UniCheckboxGroup`    |
@@ -415,6 +416,21 @@ upgrade as usual.
   some places, and some elements require direct children. Never put a host
   between a `<table>` and its rows, directly inside a `<ul>` or `<ol>`, or
   inside a `<select>`. Wrap the whole table or list instead.
+
+## In a shadow root
+
+You can put the elements in a shadow root of your own component. Overlays
+open, close, keep focus and give it back there as in the page.
+
+In a **closed** root (`mode: 'closed'`), the page can't see what is inside.
+Presses, keys and Escape still work, but these don't:
+
+- An overlay's content that comes through a `<slot>`: Tab passes over it, and
+  a modal popover hides it from screen readers.
+- Focus that moves between two closed roots, or from a closed one to a toast:
+  a non-modal popover may close, and the toast can't give focus back.
+
+Use an open root where you need them.
 
 ## TypeScript
 

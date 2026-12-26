@@ -88,6 +88,7 @@ their own callback for it. This covers:
   command list;
 - a checkbox or a switch turned on or off, a radio picked, and a star of a rating;
 - a slider moved with the keyboard;
+- files chosen in a [file field](../components/file-field.mdx);
 - what a person picked or typed in a native control in a [Field](../components/field.mdx).
 
 If focus has already left a number field, a combo box or a tag field, its text

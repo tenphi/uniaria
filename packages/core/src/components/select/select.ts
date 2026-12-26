@@ -350,9 +350,7 @@ export const select = defineBehavior({
     const focusWithin = createFocusWithin(ctx, {
       part: ['root', 'trigger', 'popover'],
       isDisabled,
-    });
-    ctx.watch(focusWithin.isFocusWithin, (isFocusWithin) => {
-      ctx.emit('focusChange', isFocusWithin);
+      onChange: (isFocusWithin) => ctx.emit('focusChange', isFocusWithin),
     });
 
     /** Focuses the trigger without scrolling, unless it has focus. */
@@ -920,6 +918,7 @@ export const select = defineBehavior({
       isPlaceholder: api.isPlaceholder(),
       selectionMode: props.selectionMode(),
       isOpen: props.isOpen.get(),
+      isExiting: api.layer.api.isExiting(),
       focusedKey: list.focusedKey,
       isEmpty: list.isEmpty,
       isDisabled: api.field.api.isDisabled(),

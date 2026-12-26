@@ -18,6 +18,8 @@ interface MountOptions {
   readonly options?: Partial<AreaOptions>;
   readonly dir?: 'ltr' | 'rtl';
   readonly isDisabled?: boolean;
+  /** What the area is put in; the body. */
+  readonly parent?: HTMLElement;
   /**
    * A controlled value, which the consumer passes back a microtask after
    * each change, as a framework's render does: `accept` says which.
@@ -36,6 +38,7 @@ function mount({
   options = {},
   dir = 'ltr',
   isDisabled = false,
+  parent = document.body,
   controlled,
 }: MountOptions = {}) {
   const changes: { value: AreaValue; change: ChangeOptions }[] = [];
@@ -84,7 +87,7 @@ function mount({
   thumb.append(xInput, yInput);
   root.append(thumb);
   host.append(root);
-  document.body.append(host);
+  parent.append(host);
   const onValueChange = (asked: AreaValue) =>
     queueMicrotask(() => {
       instance.setProps({
@@ -498,4 +501,90 @@ describe('createArea for screen readers', () => {
     expect(value().x).toBe(0.5);
     expect(xInput.value).toBe('0.5');
   });
+});
+
+describe('createArea that is read-only', () => {
+  it('takes focus and says its value, and nothing moves it', () => {
+    let isReadOnly = true;
+    const { root, xInput, at, changes, instance } = mount({
+      options: { isReadOnly: () => isReadOnly },
+    });
+    expect(xInput.getAttribute('aria-readonly')).toBe('true');
+    expect(xInput.disabled).toBe(false);
+    expect(root.hasAttribute('data-readonly')).toBe(true);
+    pointer('pointerdown', at(0.25, 0.25), root);
+    pointer('pointermove', at(0.75, 0.25));
+    pointer('pointerup', at(0.75, 0.25));
+    // The native range would step.
+    expect(key(xInput, 'ArrowRight').defaultPrevented).toBe(true);
+    xInput.value = '0.9';
+    xInput.dispatchEvent(new Event('input', { bubbles: true }));
+    expect(xInput.value).toBe('0.5');
+    expect(changes).toEqual([]);
+    expect(instance.getState().value).toEqual({ x: 0.5, y: 0.5 });
+    isReadOnly = false;
+    key(xInput, 'ArrowRight');
+    expect(changes).toHaveLength(1);
+  });
+});
+
+describe('createArea, one axis at a time (#641)', () => {
+  const axis = { min: 0, max: 100, step: 1 };
+  const options = { x: () => axis, y: () => axis };
+  const value = { x: 67.26, y: 88.63 };
+
+  it('a key leaves the other axis where it is', () => {
+    const { xInput, yInput, changes } = mount({ value, options });
+    key(xInput, 'ArrowRight');
+    key(yInput, 'ArrowDown');
+    expect(changes.map((each) => each.value)).toEqual([
+      { x: 68, y: 88.63 },
+      { x: 68, y: 88 },
+    ]);
+  });
+
+  it('a swipe does too, and the text is its axis alone then', () => {
+    const { xInput, changes } = mount({ value, options });
+    expect(xInput.getAttribute('aria-valuetext')).toBe('X 67.26%, Y 88.63%');
+    xInput.value = '70';
+    xInput.dispatchEvent(new Event('input', { bubbles: true }));
+    expect(changes.map((each) => each.value)).toEqual([{ x: 70, y: 88.63 }]);
+    expect(xInput.getAttribute('aria-valuetext')).toBe('X 70%');
+  });
+
+  it('a press puts both on their steps', () => {
+    const { root, at, changes } = mount({ value, options });
+    pointer('pointerdown', at(0.2513, 0.2513), root);
+    pointer('pointerup', at(0.2513, 0.2513));
+    expect(changes[0]!.value).toEqual({ x: 25, y: 75 });
+  });
+
+  it("its inputs show the value again after their form's reset", async () => {
+    const form = document.createElement('form');
+    document.body.append(form);
+    const { xInput, yInput } = mount({ value, options, parent: form });
+    form.reset();
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    expect([xInput.value, yInput.value]).toEqual(['67', '89']);
+    // Nothing for the browser to put back after Back.
+    expect(xInput.autocomplete).toBe('off');
+  });
+});
+
+it('createArea takes a press back while its owner has not answered (#646)', async () => {
+  const { root, xInput, at, changes, commits, value } = mount({
+    controlled: {},
+  });
+  pointer('pointerdown', at(0.25, 0.25), root);
+  key(xInput, 'Escape');
+  key(xInput, 'Escape');
+  pointer('pointerup', at(0.25, 0.25));
+  await Promise.resolve();
+  await Promise.resolve();
+  expect(changes.map((each) => each.value)).toEqual([
+    { x: 0.25, y: 0.75 },
+    { x: 0.5, y: 0.5 },
+  ]);
+  expect(value()).toEqual({ x: 0.5, y: 0.5 });
+  expect(commits).toEqual([]);
 });

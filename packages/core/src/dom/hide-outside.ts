@@ -54,11 +54,14 @@
  * A modal `<dialog>` makes the outside inert natively; this is for modal
  * overlays that are not dialogs (a modal popover).
  *
- * Shadow DOM is not supported yet (§9.20): containment and the observer stop
- * at shadow boundaries.
+ * In shadow roots (#620) it hides what is beside a target in each root around
+ * it, and what is added there later. What a target shows through a slot stays
+ * exposed. What is added later to other roots isn't seen: their host is
+ * hidden as a whole.
  */
 
 import { persistentLayersIn } from './persistent-layer';
+import { containsDeep, parentElementAcross, rootsAround } from './shadow';
 
 export interface HideOutsideOptions {
   /**
@@ -228,7 +231,7 @@ export function hideOutside(
       for (
         let element: Element | null = target;
         element;
-        element = element.parentElement
+        element = parentElementAcross(element)
       ) {
         if (!isCounted(state, element) || liftedElements.has(element)) continue;
         liftedElements.add(element);
@@ -239,15 +242,29 @@ export function hideOutside(
 
   const containsVisible = (element: Element) => {
     for (const visible of visibleElements) {
-      if (element.contains(visible)) return true;
+      if (containsDeep(element, visible)) return true;
     }
     return false;
   };
 
+  /** The roots the targets are in, closed ones too, but for the document. */
+  const targetRoots = [...new Set(targets.flatMap(rootsAround))].filter(
+    (each) => each.nodeType === 11,
+  ) as ShadowRoot[];
+
+  /** The children, and with a shadow root what is in that first. */
+  const childrenOf = (element: Element): Element[] => {
+    const shadow =
+      element.shadowRoot ?? targetRoots.find(({ host }) => host === element);
+    return [...(shadow?.children ?? []), ...element.children];
+  };
+
   const visit = (element: Element): void => {
     if (visibleElements.has(element) || hiddenElements.has(element)) return;
+    // Shown elsewhere, maybe in a target.
+    if (element.assignedSlot && isCovered(element)) return;
     if (containsVisible(element)) {
-      for (const child of element.children) visit(child);
+      for (const child of childrenOf(element)) visit(child);
       return;
     }
     hide(element);
@@ -263,7 +280,7 @@ export function hideOutside(
       visibleElements.add(announcer);
     }
     for (const layer of persistentLayersIn(view)) {
-      if (start.contains(layer)) visibleElements.add(layer);
+      if (containsDeep(start, layer)) visibleElements.add(layer);
     }
     visit(start);
   };
@@ -273,17 +290,17 @@ export function hideOutside(
     state.calls
       .slice(state.calls.indexOf(call) + 1)
       .some((newer) =>
-        [...newer.visible].some((node) => element.contains(node)),
+        [...newer.visible].some((node) => containsDeep(element, node)),
       );
 
   const expose = (element: Element) => {
-    if (!root.contains(element)) return;
+    if (!containsDeep(root, element)) return;
     visibleElements.add(element);
     const path: Element[] = [];
     for (
       let current: Element | null = element;
       current && current !== root;
-      current = current.parentElement
+      current = parentElementAcross(current)
     ) {
       path.unshift(current);
     }
@@ -293,14 +310,14 @@ export function hideOutside(
       if (ancestor === element || !hiddenElements.delete(ancestor)) continue;
       reveal(ancestor);
       sync(state, ancestor);
-      for (const child of ancestor.children) {
+      for (const child of childrenOf(ancestor)) {
         if (!holdsNewerVisible(child)) visit(child);
       }
     }
     // Then all of it shows: the element, and what the call hid inside it (a
     // row's cells, or what was beside a target inside it).
     for (const hidden of [...hiddenElements]) {
-      if (!element.contains(hidden)) continue;
+      if (!containsDeep(element, hidden)) continue;
       hiddenElements.delete(hidden);
       reveal(hidden);
       sync(state, hidden);
@@ -309,8 +326,8 @@ export function hideOutside(
 
   const conceal = (element: Element) => {
     if (!visibleElements.delete(element)) return;
-    const parent = element.parentElement;
-    if (!parent || !root.contains(element) || isCovered(parent)) return;
+    const parent = parentElementAcross(element);
+    if (!parent || !containsDeep(root, element) || isCovered(parent)) return;
     visit(element);
   };
 
@@ -323,7 +340,7 @@ export function hideOutside(
     for (
       let ancestor: Element | null = parent;
       ancestor;
-      ancestor = ancestor.parentElement
+      ancestor = parentElementAcross(ancestor)
     ) {
       if (visibleElements.has(ancestor)) return true;
       if (isHidden(ancestor) && !(ancestor === parent && isRow(parent))) {
@@ -339,8 +356,9 @@ export function hideOutside(
   const onMutations = (records: MutationRecord[]) => {
     for (const record of records) {
       for (const node of record.addedNodes) {
-        const parent = node.parentElement;
-        if (!isElement(node) || !parent || !root.contains(node)) continue;
+        if (!isElement(node) || !containsDeep(root, node)) continue;
+        const parent = parentElementAcross(node);
+        if (!parent) continue;
         if (!isCovered(parent)) walk(node);
       }
     }
@@ -356,7 +374,8 @@ export function hideOutside(
     suspend: () => observer.disconnect(),
     resume: () => {
       walk(root);
-      observer.observe(root, OBSERVE);
+      for (const each of [root, ...targetRoots])
+        observer.observe(each, OBSERVE);
     },
     expose,
     conceal,

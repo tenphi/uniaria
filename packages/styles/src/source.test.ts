@@ -23,6 +23,7 @@ import { field } from '@uniaria/core/field';
 import { fieldset } from '@uniaria/core/fieldset';
 import { listbox } from '@uniaria/core/listbox';
 import { numberField } from '@uniaria/core/number-field';
+import { fileField } from '@uniaria/core/file-field';
 import { oneTimeCodeField } from '@uniaria/core/one-time-code-field';
 import { popover } from '@uniaria/core/popover';
 import { radio } from '@uniaria/core/radio';
@@ -73,6 +74,7 @@ const DEFINITIONS: Record<
   fieldset,
   'text-field': textField,
   'number-field': numberField,
+  'file-field': fileField,
   'one-time-code-field': oneTimeCodeField,
   listbox,
   select,
@@ -159,6 +161,9 @@ const UNIARIA_STATES = new Set([
   'unavailable',
   'adjacent',
   'in-range',
+  'file-drag',
+  'drop-target',
+  'drop-rejecting',
   'range-start',
   'range-end',
   // A date picker with two dates (DatePicker spec).

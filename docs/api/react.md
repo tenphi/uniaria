@@ -82,6 +82,7 @@ const fruit = useSelect({
 | `@uniaria/react/text-field`          | `useTextField`, `useTextFieldState`               | `textField`        |
 | `@uniaria/react/number-input`        | `useNumberInput`, `useNumberInputState`           | `numberInput`      |
 | `@uniaria/react/number-field`        | `useNumberField`, `useNumberFieldState`           | `numberField`      |
+| `@uniaria/react/file-field`          | `useFileField`, `useFileFieldState`               | `fileField`        |
 | `@uniaria/react/one-time-code-field` | `useOneTimeCodeField`, `useOneTimeCodeFieldState` | `oneTimeCodeField` |
 | `@uniaria/react/checkbox`            | `useCheckbox`, `useCheckboxState`                 | `checkbox`         |
 | `@uniaria/react/checkbox-group`      | `useCheckboxGroup`, `useCheckboxGroupState`       | `checkboxGroup`    |

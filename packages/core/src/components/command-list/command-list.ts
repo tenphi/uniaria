@@ -396,6 +396,7 @@ export const commandList = defineBehavior({
     const focusWithin = createFocusWithin(ctx, {
       part: ['root', 'wrapper', 'input', 'scroller', 'list'],
       isDisabled,
+      onChange: (isFocusWithin) => ctx.emit('focusChange', isFocusWithin),
     });
 
     // The highlight.
@@ -494,7 +495,6 @@ export const commandList = defineBehavior({
       // Back with the focus, the highlight is where no key just moved it.
       const last = moved.get();
       if (!isFocusWithin && last) moved.set({ ...last, isKeyboard: false });
-      ctx.emit('focusChange', isFocusWithin);
     });
 
     /** The command next to `key`, a disabled one too; `null` past an end. */

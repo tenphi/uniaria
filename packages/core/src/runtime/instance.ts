@@ -30,12 +30,18 @@ import type {
   ResetOptions,
   SetupContext,
   StateOf,
+  StateOptions,
   ViewContext,
 } from './define';
 import { linkTarget, partMarker } from './define';
 import { createActionReport } from './action';
 import type { ChangeOptions } from './change';
-import { createChangeDetails, hasPendingReports } from './change';
+import {
+  createChangeDetails,
+  hasPendingReports,
+  noteDropped,
+  noteReported,
+} from './change';
 import type { ObservedChange } from './observe';
 import { reportChange } from './observe';
 import { isBatched, recordOf, sharedRecordOf, viewOf } from './record';
@@ -510,14 +516,42 @@ export function createInstance<D extends AnyDefinition>(
     }
   };
 
-  const state = <T>(initial: T): Cell<T> => {
+  /**
+   * State set with `shouldTellLater` that no flush has told of yet: the store
+   * version it was set at. A flush for anything else tells of it too, and
+   * moves the version on.
+   */
+  let untold: number | undefined;
+  let isTelling = false;
+  const tell = () => {
+    const isUntold = untold === store.getSnapshot();
+    untold = undefined;
+    if (isUntold) store.notify();
+  };
+  const tellLater = () => {
+    changes++;
+    untold = store.getSnapshot();
+    if (isTelling) return;
+    isTelling = true;
+    queueMicrotask(() => {
+      isTelling = false;
+      // Stopped meanwhile: the next start tells, if there is one.
+      if (untold !== undefined && (isStarted || !hasStarted)) tell();
+    });
+  };
+
+  const state = <T>(
+    initial: T,
+    { shouldTellLater = false }: StateOptions = {},
+  ): Cell<T> => {
     let value = initial;
     return {
       get: () => value,
       set(next) {
         if (Object.is(next, value)) return;
         value = next;
-        changed();
+        if (shouldTellLater) tellLater();
+        else changed();
       },
     };
   };
@@ -658,7 +692,10 @@ export function createInstance<D extends AnyDefinition>(
             hasPendingReports(change) &&
             bound() === null &&
             readProps()[key] !== undefined;
-          if (!isOld && Object.is(value, get())) return true;
+          if (!isOld && Object.is(value, get())) {
+            noteDropped();
+            return true;
+          }
           const previous = get();
           return store.batch(() => {
             const target = bound();
@@ -673,6 +710,7 @@ export function createInstance<D extends AnyDefinition>(
               changed();
             }
             const details = createChangeDetails(change);
+            if (scoped === definition) noteReported();
             (readProps()[onChange] as Callback)?.(value, details);
             // A cancelled uncontrolled change goes back before the flush;
             // a controlled or bound one is the owner's (change details spec,
@@ -1100,6 +1138,7 @@ export function createInstance<D extends AnyDefinition>(
         hasStarted = true;
         for (const effect of effects) runEffect(effect);
         for (const entry of itemEffects) runItemEffects(entry);
+        if (untold !== undefined && !isTelling) tell();
       });
     },
     stop() {

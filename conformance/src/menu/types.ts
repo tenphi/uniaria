@@ -76,5 +76,6 @@ export interface MenuProps extends MenuListProps {
 
 export interface MenuState extends MenuListState {
   isOpen: boolean;
+  isExiting: boolean;
   placement: 'top' | 'bottom' | 'left' | 'right' | undefined;
 }

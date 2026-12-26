@@ -174,11 +174,15 @@ export const radio = defineBehavior({
     };
 
     // A radio checked when it joins its group (the element's markup, or a
-    // click before upgrade) gives the group its default.
-    const joinChecked = () => {
+    // click before upgrade) gives the group its default. An element's input
+    // that comes later has the group's state written to it by then: only its
+    // attribute still tells (#638). At the start it doesn't count: a person may
+    // have picked another radio before the page's scripts ran.
+    const joinChecked = (isLate = false) => {
       const input = partElement(ctx, 'input') as HTMLInputElement | null;
       const value = props.value();
-      if (!input?.checked || isSelected()) return;
+      if (!input?.checked && !(isLate && input?.defaultChecked)) return;
+      if (isSelected()) return;
       // Its name, written next, unchecks what the browser may have put back in
       // another radio.
       seeRestored(input);
@@ -234,8 +238,14 @@ export const radio = defineBehavior({
         );
       },
     });
-    ctx.watch(() => partElement(ctx, 'input'), joinChecked);
-    ctx.watch(() => group()?.instance, joinChecked);
+    ctx.watch(
+      () => partElement(ctx, 'input'),
+      () => joinChecked(true),
+    );
+    ctx.watch(
+      () => group()?.instance,
+      () => joinChecked(),
+    );
 
     // A radio that joins its native group while checked (its markup's)
     // unchecks the radio the binder checked there before, so once the

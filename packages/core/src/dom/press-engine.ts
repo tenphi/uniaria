@@ -29,6 +29,7 @@ import { focusFromPress } from './focusable';
 import type { PressEvent, PointerType } from './press';
 import type { PressHold } from './press-hold';
 import type { PressKeys } from './press-keys';
+import { hiddenRootOf } from './shadow';
 import { disableTextSelection, restoreTextSelection } from './text-selection';
 import type { DomSharedHandlers, InteractionContext } from './types';
 import { isVirtualClick } from './virtual-click';
@@ -100,9 +101,13 @@ export interface PressEngine {
     event?: Event,
     listener?: PressListener,
   ): void;
-  /** Listens on the document until the press ends. */
+  /**
+   * Listens on the document of `target` until the press ends. When a closed
+   * shadow root hides `target` from there, its own root listens first, which
+   * sees the whole path of what happens in it.
+   */
   listen<K extends keyof DocumentEventMap>(
-    doc: Document,
+    target: Element,
     type: K,
     listener: (event: DocumentEventMap[K]) => void,
     isCapture?: boolean,
@@ -341,12 +346,20 @@ export function createPressEngine(
     for (const remove of listeners.splice(0)) remove();
   };
 
-  const listen: PressEngine['listen'] = (doc, type, listener, isCapture) => {
+  const listen: PressEngine['listen'] = (target, type, listener, isCapture) => {
     // Document listeners run outside part handlers, so batch them here.
-    const batched = (event: DocumentEventMap[typeof type]) =>
-      ctx.batch(() => listener(event));
-    doc.addEventListener(type, batched, isCapture);
-    listeners.push(() => doc.removeEventListener(type, batched, isCapture));
+    const batched = ((event: DocumentEventMap[typeof type]) =>
+      ctx.batch(() => listener(event))) as EventListener;
+    const add = (place: Node, isCapturing?: boolean) => {
+      place.addEventListener(type, batched, isCapturing);
+      listeners.push(() =>
+        place.removeEventListener(type, batched, isCapturing),
+      );
+    };
+    const hidden = hiddenRootOf(target);
+    if (hidden) add(hidden, isCapture);
+    // After that root, so not while capturing.
+    add(target.ownerDocument, hidden ? false : isCapture);
   };
 
   const drop = (event?: Event) => {
@@ -473,10 +486,9 @@ export function createPressEngine(
         const pointerType = (event.pointerType || 'mouse') as PointerType;
         const { pointerId } = event;
         begin({ key, target, pointerType, pointerId }, event);
-        const doc = target.ownerDocument;
-        listen(doc, 'pointerup', onPointerUp);
-        listen(doc, 'pointermove', onPointerMove);
-        listen(doc, 'pointercancel', onPointerCancel);
+        listen(target, 'pointerup', onPointerUp);
+        listen(target, 'pointermove', onPointerMove);
+        listen(target, 'pointercancel', onPointerCancel);
       },
       mousedown(event, key = '') {
         const target = options.element(key);

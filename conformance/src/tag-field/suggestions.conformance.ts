@@ -33,6 +33,7 @@ import type {
 } from '@uniaria/testing';
 import { expect } from 'vitest';
 
+import { HELD_EXIT, expectExitInState } from '../exit';
 import type {
   TagFieldItem,
   TagFieldProps,
@@ -43,6 +44,8 @@ import type {
 type MountedField = Mounted<TagFieldProps, TagFieldState>;
 
 const PHASE = { phase: 34 } as const;
+/** `isExiting` in the public state (#643). */
+const EXITING = { phase: 70 } as const;
 const TOUCH = { phase: 34, needs: ['touch'] } as const;
 
 const COMPONENT = 'tag-field';
@@ -1580,6 +1583,20 @@ export const tagFieldSuggestionsConformance = defineConformance<
         expect(mounted.state().value).toEqual([ANA, DAN]);
       },
       PHASE,
+    );
+  });
+
+  group('exit', () => {
+    scenario(
+      'isExiting while it closes, until its exit animation ends',
+      async ({ mount }) => {
+        const mounted = await mount({
+          template: [HELD_EXIT, ...recipients()],
+          props: SUGGESTIONS,
+        });
+        await expectExitInState(mounted, mounted.part('popover'));
+      },
+      EXITING,
     );
   });
 });

@@ -23,6 +23,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { useCheckbox } from './checkbox';
 import { useCheckboxGroup } from './checkbox-group';
 import { useField } from './field';
+import { useFileField } from './file-field';
 import { useForm } from './form';
 import { useNumberField } from './number-field';
 import { OwnerProvider } from './owner';
@@ -542,4 +543,62 @@ it('a callback that hydrates another island lets each field keep its turn', asyn
   await wait(100);
   const early = { a: 'early', b: 'early', c: 'early' };
   expect([first.form, second.form]).toEqual([early, early]);
+});
+
+it('files and text of one state object are all kept', async () => {
+  const pick = (input: HTMLInputElement, name: string) => {
+    const data = new DataTransfer();
+    data.items.add(new File([name], name));
+    input.files = data.files;
+  };
+  const calls: string[] = [];
+  let held!: Record<string, readonly File[] | string>;
+  function Files(props: {
+    readonly value: readonly File[];
+    onValueChange(value: readonly File[]): void;
+  }) {
+    const { parts } = useFileField(props);
+    return (
+      <div {...parts.root}>
+        <span {...parts.label}>Files</span>
+        <label {...parts.trigger}>
+          Choose
+          <input {...parts.input} />
+        </label>
+        <span {...parts.value} />
+      </div>
+    );
+  }
+  function App() {
+    const [form, setForm] = useState<typeof held>({ a: [], text: '', b: [] });
+    held = form;
+    const set = (name: string) => (value: readonly File[] | string) => {
+      calls.push(name);
+      setForm({ ...form, [name]: value });
+    };
+    return (
+      <>
+        <Files value={form.a as readonly File[]} onValueChange={set('a')} />
+        <Text value={form.text as string} onValueChange={set('text')} />
+        <Files value={form.b as readonly File[]} onValueChange={set('b')} />
+      </>
+    );
+  }
+  const page = await hydrate(<App />, (html) => {
+    const [a, text, b] = inputs(html);
+    pick(a!, 'a.txt');
+    type(text!, 'hello');
+    pick(b!, 'b.txt');
+  });
+  await wait(50);
+  expect(calls).toEqual(['a', 'text', 'b']);
+  const names = (files: unknown) =>
+    [...(files as Iterable<File>)].map(({ name }) => name);
+  expect([names(held.a), held.text, names(held.b)]).toEqual([
+    ['a.txt'],
+    'hello',
+    ['b.txt'],
+  ]);
+  const [a, , b] = inputs(page);
+  expect([names(a!.files), names(b!.files)]).toEqual([['a.txt'], ['b.txt']]);
 });

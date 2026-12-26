@@ -85,6 +85,15 @@ const identity = <T>(value: T) => value;
  */
 export interface FieldOwnError {
   readonly message: string;
+  /**
+   * It doesn't fail a submit, and gives way to an error one finds: a file
+   * FileField refused isn't in the field, so nobody could fix it there.
+   */
+  readonly isPassive?: boolean;
+  /** The form's errors as it came, which it stands in front of. */
+  readonly over?: readonly unknown[];
+  /** It isn't announced: found as the page loaded. */
+  readonly isSilent?: boolean;
 }
 
 /** How Field alone follows a native control: by its value or its checked state. */
@@ -231,7 +240,11 @@ export const field = defineBehavior({
     let handed: FieldBinding<unknown> | undefined;
     // A composer's own error, shown ahead of the form's.
     let readOwnError: (() => FieldOwnError | null) | undefined;
-    const ownError = (): FieldOwnError | null => readOwnError?.() ?? null;
+    const ownError = (): FieldOwnError | null => {
+      const error = readOwnError?.() ?? null;
+      if (!error?.isPassive || errors().length === 0) return error;
+      return errors() === error.over ? error : null;
+    };
     const valueOf = (): Bindable<unknown> => handed?.value ?? props.value;
     const toForm = (value: unknown) => (handed?.toForm ?? identity)(value);
     const toField = (value: unknown) => (handed?.toField ?? identity)(value);
@@ -484,7 +497,10 @@ export const field = defineBehavior({
       focusTarget: () => handed?.focusTarget?.() ?? partElement(ctx, 'control'),
       hasFocus: isFocusWithin,
       settle: () => handed?.settle?.(),
-      ownError: () => ownError()?.message ?? null,
+      ownError: () => {
+        const error = ownError();
+        return error && !error.isPassive ? error.message : null;
+      },
       announcement: () =>
         references(
           isRendered('label') ? ctx.ids.label : props.labelledBy(),
@@ -627,6 +643,55 @@ export const field = defineBehavior({
     ctx.watch(key, register);
     ctx.watch(adoptable, adoptMarkupDefault);
 
+    // A `<select>` whose options come later or are replaced (#623): the
+    // browser chooses anew, and tells nobody. While a form or the consumer
+    // holds the value, it ends as it would have with those options from the
+    // start. An observer, since a value whose option has come must show then,
+    // not once somebody reads the form.
+    partEffect(
+      ctx,
+      'control',
+      (element) => {
+        const view = element.ownerDocument.defaultView;
+        if (element.localName !== 'select' || !view) return;
+        const control = element as HTMLSelectElement;
+        const read = () => Array.from(control.options, ({ value }) => value);
+        let known = read();
+        const onOptions = () => {
+          const before = known;
+          const options = read();
+          // None at all: they are on their way, and the form keeps its value.
+          if (options.length === 0) return;
+          known = options;
+          adoptMarkupDefault();
+          const held = String(props.value.get() ?? '');
+          if (
+            !registered ||
+            control.multiple ||
+            options.includes(held) ||
+            !before.includes(held)
+          ) {
+            return writeNative();
+          }
+          // Its option is gone. Read from a copy: the binder may have written
+          // the old value already, which leaves the control empty.
+          bound()?.api.follow(
+            pathOf(registered.key),
+            nativeDefaultOf(control, 'value'),
+          );
+        };
+        const observer = new view.MutationObserver(() => ctx.batch(onOptions));
+        observer.observe(control, {
+          childList: true,
+          subtree: true,
+          characterData: true,
+          attributeFilter: ['value'],
+        });
+        return () => observer.disconnect();
+      },
+      () => !handed && props.value.isControlled(),
+    );
+
     // Focus leaving a bound field is a blur for its form. Not when only the
     // window lost focus, nor when focus passed on its way into a dialog that
     // opens: the person left nothing (#588).
@@ -683,7 +748,7 @@ export const field = defineBehavior({
     // an error that appears: the error part's text once the binder wrote
     // it, else the message itself.
     ctx.watch(ownError, (error) => {
-      if (error === null) return;
+      if (error === null || error.isSilent) return;
       ctx.afterFlush(() => {
         const element = partElement(ctx, 'error');
         const doc =

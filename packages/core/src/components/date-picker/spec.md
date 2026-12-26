@@ -234,7 +234,7 @@ days and segments, as Select's. `data-range` on the root and the wrapper of a ra
 
 ## Public state
 
-DateField's, with `isFocusWithin` for the calendar too, `isOpen`, and Calendar's
+DateField's, with `isFocusWithin` for the calendar too, Popover's `isOpen` and `isExiting`, and Calendar's
 `month`, `heading`, `dates`, `canGoPrevious` and `canGoNext`.
 
 ## What screen readers say

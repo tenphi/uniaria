@@ -83,7 +83,8 @@ function defaultText(value: unknown): string | undefined {
   if (value === undefined || typeof value === 'function') return undefined;
   if (Array.isArray(value) && value.length === 0) return '[]';
   if (value !== null && typeof value === 'object') return undefined;
-  return JSON.stringify(value);
+  // JSON has no `Infinity`: it would say `null`.
+  return typeof value === 'number' ? String(value) : JSON.stringify(value);
 }
 
 function propDescription(entry: ElementEntry, key: string, fallback: string) {

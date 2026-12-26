@@ -17,7 +17,7 @@
   "@uniaria/react/checkbox-group": 20,
   "@uniaria/react/switch": 20.5,
   "@uniaria/react/radio": 22.5,
-  "@uniaria/react/radio-group": 20,
+  "@uniaria/react/radio-group": 23.5,
   "@uniaria/react/dialog": 27,
   "@uniaria/react/popover": 31,
   "@uniaria/react/tooltip": 20,
@@ -29,7 +29,7 @@
   "@uniaria/react/tabs": 20.5,
   "@uniaria/react/disclosure": 22.5,
   "@uniaria/react/disclosure-group": 12.5,
-  "@uniaria/react/slider": 27.5,
+  "@uniaria/react/slider": 32,
   "@uniaria/react/splitter": 24.5,
   "@uniaria/react/toolbar": 15,
   "@uniaria/react/menu-list": 26,
@@ -52,5 +52,6 @@
   "@uniaria/react/progress": 13.5,
   "@uniaria/react/meter": 13.5,
   "@uniaria/react/one-time-code-field": 29.5,
+  "@uniaria/react/file-field": 36.5,
   "@uniaria/react/rating": 29
 }
