@@ -121,12 +121,16 @@ value text, which `setValue()` moves without a render.
 OneTimeCodeField joined on 2026-12-24 (owner, its spec), a field with its element
 `<uni-one-time-code-field>`: one native input shown as a slot for each character.
 There is no OneTimeCodeInput, since nothing is built from one.
+FileField joined on 2026-12-24 (its spec,
+decided by the coordinating session, delegated by @tenphi on 2026-12-24), a field with its
+element `<uni-file-field>`: the browser's file input over a label that looks like
+the button, built in the spec's two steps (choosing, then dropping and pasting).
 Rating joined on 2026-12-24 (owner, its spec), a field with its element
 `<uni-rating>`: stars as radios, in whole or half steps, or one image of an
 average. Its radios are item parts, not Radio instances.
 
 Button also covers navigation (link mode with `href`); there is no separate
-Link component. Field plus a text control is `<Name>Field` (TextField,
-NumberField), and a text control without labelling is `<Name>Input`
+Link component. Field plus a control is `<Name>Field` (TextField,
+NumberField, FileField), and a text control without labelling is `<Name>Input`
 (TextInput, NumberInput, DateInput; owner, 2026-10-24, the composition spec); TextField covers
 `<textarea>` too, so there is no separate TextArea.

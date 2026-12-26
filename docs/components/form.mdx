@@ -12,8 +12,8 @@ import javascript from './demos/form.js?raw';
 A form holds the values of the fields inside it, by their `name`, checks
 them, shows each field's errors through the field, submits and resets. It
 goes on your own `<form>` element. Every UniAria field binds to it: TextField,
-NumberField, Checkbox, Switch, CheckboxGroup, RadioGroup, Select, Combobox
-and [Field](./field.mdx) around a control of your own.
+NumberField, Checkbox, Switch, CheckboxGroup, RadioGroup, Select, Combobox,
+[FileField](./file-field.mdx) and [Field](./field.mdx) around a control of your own.
 
 Typing in a field never renders your component: the form's store changes,
 and UniAria writes the field's value, `aria-invalid` and error text to the
@@ -136,6 +136,7 @@ A bound field's value is the form's value under its name:
 | RadioGroup    | `string \| null`                                                 | it changes             |
 | Select        | `string \| null`, or `string[]` with `selectionMode: 'multiple'` | it changes             |
 | Combobox      | `string \| null`: the key, or the custom text                    | focus leaves it        |
+| FileField     | `File \| null`, or `File[]` with `allowsMultiple`                | it changes             |
 | Field         | its control's value, or what its `setValue` action gives         | focus leaves it        |
 
 A Checkbox in a CheckboxGroup and a Radio in a RadioGroup belong to the

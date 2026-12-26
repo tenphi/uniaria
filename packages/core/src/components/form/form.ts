@@ -335,6 +335,7 @@ function appendValue(data: FormData, key: string, value: unknown): void {
   if (typeof value === 'string' || typeof value === 'number') {
     return data.append(key, String(value));
   }
+  if (value instanceof Blob) return data.append(key, value);
   if (Array.isArray(value)) {
     for (const item of value as unknown[]) appendValue(data, key, item);
     return;
