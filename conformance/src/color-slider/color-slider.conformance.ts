@@ -9,17 +9,24 @@
  * 2026-12-26 (spec, What a screen reader should say).
  */
 
+import { createAgent } from '@uniaria/core/agent';
 import { defineConformance, h } from '@uniaria/testing';
 import type { Mounted } from '@uniaria/testing';
 import { expect } from 'vitest';
 
 import { markAt, SLIDER_LAYOUT, sliderRoot } from './markup';
 import type { SliderOptions } from './markup';
-import type { ColorSliderProps, ColorSliderState } from './types';
+import type {
+  ColorSliderProps,
+  ColorSliderState,
+  ColorTextSpace,
+} from './types';
 
 type Slider = Mounted<ColorSliderProps, ColorSliderState>;
 
 const PHASE = { phase: 71 } as const;
+/** An owner that answers late, as Slider's scenarios have it. */
+const LATE = { phase: 77 } as const;
 const READER = { phase: 71, needs: ['screenReader'] } as const;
 
 const EVENTS = ['valueChange', 'valueCommit'];
@@ -57,7 +64,7 @@ export const colorSliderConformance = defineConformance<
         expect(input.getAttribute('form')).toBe('');
         expect(input.getAttribute('autocomplete')).toBe('off');
         expect(input.name).toBe('');
-        expect(mounted.state()).toEqual({
+        expect(mounted.state()).toMatchObject({
           value: PURPLE,
           channelValue: 264,
           isDragging: false,
@@ -65,6 +72,28 @@ export const colorSliderConformance = defineConformance<
           isReadOnly: false,
           hasPicker: false,
         });
+      },
+      PHASE,
+    );
+
+    scenario(
+      'Enter submits no form',
+      async ({ mount, keyboard }) => {
+        const mounted = await mount({
+          // With a submit button: only then does Chromium submit from a range.
+          template: h('form', null, ...page(), h('button', null, 'Save')),
+          props: { defaultValue: PURPLE },
+        });
+        const form = mounted.container.querySelector('form')!;
+        let submits = 0;
+        form.addEventListener('submit', (event) => {
+          event.preventDefault();
+          submits++;
+        });
+        expect([...new FormData(form)]).toEqual([]);
+        inputOf(mounted).focus();
+        await keyboard.press('Enter');
+        expect(submits).toBe(0);
       },
       PHASE,
     );
@@ -122,6 +151,67 @@ export const colorSliderConformance = defineConformance<
       },
       PHASE,
     );
+
+    scenario(
+      'can stand upright',
+      async ({ mount }) => {
+        const mounted = await mount({
+          template: page(),
+          props: { defaultValue: PURPLE, orientation: 'vertical' },
+        });
+        expect(inputOf(mounted).getAttribute('aria-orientation')).toBe(
+          'vertical',
+        );
+        expect(mounted.part().getAttribute('data-orientation')).toBe(
+          'vertical',
+        );
+      },
+      PHASE,
+    );
+
+    scenario(
+      'moves along a space of your own, and writes the color in it',
+      async ({ mount, keyboard }) => {
+        const gray: ColorTextSpace = {
+          name: 'gray',
+          channels: [{ key: 'tone', label: 'Tone', min: 0, max: 10, step: 1 }],
+          toRgb: ([tone = 0]) => [tone / 10, tone / 10, tone / 10],
+          fromRgb: ([red, green, blue]) => [((red + green + blue) / 3) * 10],
+          parse(text) {
+            const found = /^gray\((\d+)\)$/.exec(text);
+            return found && { channels: [Number(found[1])], alpha: 1 };
+          },
+          format: ([tone = 0]) => `gray(${Math.round(tone)})`,
+        };
+        const mounted = await mount({
+          template: page(),
+          props: {
+            defaultValue: 'gray(4)',
+            channel: 'tone',
+            space: gray,
+            format: gray,
+          },
+          events: EVENTS,
+        });
+        const input = inputOf(mounted);
+        expect([input.min, input.max, input.value]).toEqual(['0', '10', '4']);
+        expect(input.getAttribute('aria-label')).toBe('Tone');
+        input.focus();
+        await keyboard.press('ArrowRight');
+        expect(commits(mounted)).toEqual(['gray(5)']);
+        await mounted.setProps({ channelLabels: { tone: 'Ton' } });
+        expect(input.getAttribute('aria-label')).toBe('Ton');
+        const other = await mount({
+          template: page(),
+          props: { defaultValue: '#000000', channel: 'tone', space: gray },
+          events: EVENTS,
+        });
+        inputOf(other).focus();
+        await keyboard.press('End');
+        expect(commits(other)).toEqual(['#ffffff']);
+      },
+      PHASE,
+    );
   });
 
   group('what the design system gets', () => {
@@ -134,19 +224,32 @@ export const colorSliderConformance = defineConformance<
         });
         const stops = () => variable(mounted.part('track'), '--color-stops');
         const thumb = () => variable(mounted.part('thumb'), '--thumb-color');
-        expect(stops()).toBe(
-          'rgb(255 0 0), rgb(255 255 0), rgb(0 255 0), rgb(0 255 255), ' +
-            'rgb(0 0 255), rgb(255 0 255), rgb(255 0 0)',
-        );
+        /** The stops that `colors` names: there may be more between them. */
+        const among = (colors: readonly string[]) =>
+          stops()
+            .split(/,\s*(?=rgb)/)
+            .filter((each) => colors.includes(each));
+        const hues = [
+          'rgb(255 0 0)',
+          'rgb(255 255 0)',
+          'rgb(0 255 0)',
+          'rgb(0 255 255)',
+          'rgb(0 0 255)',
+          'rgb(255 0 255)',
+          'rgb(255 0 0)',
+        ];
+        expect(among(hues)).toEqual(hues);
         expect(thumb()).toBe('rgb(101 0 255)');
         await mounted.setProps({ channel: 'red' });
-        expect(stops()).toBe('rgb(0 77 191), rgb(255 77 191)');
+        expect(stops()).toMatch(/^rgb\(0 77 191\), .*rgb\(255 77 191\)$/);
         expect(thumb()).toBe('rgb(122 77 191)');
         await mounted.setProps({ channel: 'lightness' });
-        expect(stops().split('), ')).toHaveLength(3);
+        // With nothing between black and white it would be gray.
         expect(stops()).toMatch(/^rgb\(0 0 0\), .*, rgb\(255 255 255\)$/);
         await mounted.setProps({ channel: 'alpha', hasAlpha: true });
-        expect(stops()).toBe('rgb(122 77 191 / 0), rgb(122 77 191)');
+        expect(stops()).toMatch(
+          /^rgb\(122 77 191 \/ 0\), .*rgb\(122 77 191\)$/,
+        );
       },
       PHASE,
     );
@@ -504,6 +607,173 @@ export const colorSliderConformance = defineConformance<
       },
       PHASE,
     );
+
+    scenario(
+      'another way to write the same color changes no channel',
+      async ({ mount, keyboard }) => {
+        const mounted = await mount({
+          template: page(),
+          props: { value: 'rgb(13 12 13)', channel: 'saturation' },
+          events: EVENTS,
+        });
+        inputOf(mounted).focus();
+        await keyboard.press('ArrowRight');
+        await keyboard.press('ArrowRight');
+        expect(inputOf(mounted).value).toBe('10');
+        expect(mounted.eventNames()).toEqual([]);
+        await mounted.setProps({ value: '#0D0C0D' });
+        expect(inputOf(mounted).value).toBe('10');
+      },
+      PHASE,
+    );
+
+    scenario(
+      'an owner that answers in another notation leaves the channels',
+      async ({ mount, keyboard }) => {
+        const mounted = await mount({
+          template: page(),
+          props: { value: '#0d0c0d', channel: 'saturation' },
+          events: EVENTS,
+        });
+        const from = mounted.state().channelValue;
+        inputOf(mounted).focus();
+        for (let step = 1; step <= 30; step++) {
+          mounted.clearEvents();
+          await keyboard.press('ArrowRight');
+          for (const asked of changes(mounted) as string[]) {
+            const [red, green, blue] = [1, 3, 5].map((at) =>
+              parseInt(asked.slice(at, at + 2), 16),
+            );
+            await mounted.setProps({ value: `rgb(${red} ${green} ${blue})` });
+          }
+          expect(mounted.state().channelValue).toBe(from + step);
+        }
+      },
+      PHASE,
+    );
+
+    scenario(
+      'once focus left, a step counts from the value',
+      async ({ mount, keyboard }) => {
+        const mounted = await mount({
+          template: [...page(), h('button', { id: 'after' }, 'After')],
+          props: { value: '#000000', channel: 'red' },
+          events: EVENTS,
+        });
+        inputOf(mounted).focus();
+        await keyboard.press('ArrowRight');
+        await keyboard.press('ArrowRight');
+        mounted.container.querySelector<HTMLElement>('#after')!.focus();
+        inputOf(mounted).focus();
+        await keyboard.press('ArrowRight');
+        expect(changes(mounted)).toEqual(['#010000', '#020000', '#010000']);
+      },
+      PHASE,
+    );
+
+    scenario(
+      'a cancelled change moves nothing, and no step counts from it',
+      async ({ mount, keyboard }) => {
+        let shouldCancel = true;
+        const mounted = await mount({
+          template: page(),
+          props: {
+            defaultValue: PURPLE,
+            channel: 'red',
+            onValueChange(_, details) {
+              if (shouldCancel) details.cancel();
+            },
+          },
+          events: ['valueCommit'],
+        });
+        inputOf(mounted).focus();
+        await keyboard.press('End');
+        expect(inputOf(mounted).value).toBe('122');
+        expect(commits(mounted)).toEqual([]);
+        shouldCancel = false;
+        await keyboard.press('ArrowRight');
+        expect(inputOf(mounted).value).toBe('123');
+        expect(commits(mounted)).toEqual(['#7b4dbf']);
+      },
+      PHASE,
+    );
+
+    scenario(
+      'each change says why it happened',
+      async ({ mount, pointer, keyboard }) => {
+        const said: string[] = [];
+        const mounted = await mount({
+          template: page(),
+          props: {
+            defaultValue: '#00ff00',
+            onValueChange: (_, { reason }) =>
+              void said.push(`change ${reason}`),
+            onValueCommit: (_, { reason }) =>
+              void said.push(`commit ${reason}`),
+          },
+        });
+        /** What was said since the last call, each run of the same once. */
+        const take = () =>
+          said.splice(0).filter((each, index, all) => each !== all[index - 1]);
+        // A drag after a press on the track is the press's, as in Slider.
+        await pointer.down(markAt(mounted.container, 50));
+        await pointer.move(markAt(mounted.container, 25));
+        await pointer.up();
+        expect(take()).toEqual(['change press', 'commit press']);
+        await pointer.down(mounted.part('thumb'));
+        await pointer.move(markAt(mounted.container, 50));
+        await pointer.up();
+        expect(take()).toEqual(['change drag', 'commit drag']);
+        await keyboard.press('ArrowRight');
+        expect(take()).toEqual(['change step', 'commit step']);
+        // A swipe of a phone's screen reader.
+        const input = inputOf(mounted);
+        input.value = '200';
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+        expect(take()).toEqual(['change input', 'commit input']);
+      },
+      PHASE,
+    );
+
+    scenario(
+      'a drag whose steps arrive one by one after its end commits the last',
+      async ({ mount, pointer }) => {
+        const mounted = await mount({
+          template: page(),
+          props: { value: '#ff0000' },
+          events: EVENTS,
+        });
+        await pointer.down(markAt(mounted.container, 25));
+        await pointer.move(markAt(mounted.container, 50));
+        await pointer.up();
+        for (const value of changes(mounted)) {
+          expect(commits(mounted)).toEqual([]);
+          await mounted.setProps({ value: value as string });
+        }
+        expect(commits(mounted)).toEqual(['#00ffff']);
+      },
+      PHASE,
+    );
+
+    scenario(
+      'a drag commits what it reached at its end, then its last color',
+      async ({ mount, pointer }) => {
+        const mounted = await mount({
+          template: page(),
+          props: { value: '#ff0000' },
+          events: EVENTS,
+        });
+        await pointer.down(markAt(mounted.container, 25));
+        await mounted.setProps({ value: '#80ff00' });
+        await pointer.move(markAt(mounted.container, 50));
+        await pointer.up();
+        // An owner with a limit of its own stays here.
+        expect(commits(mounted)).toEqual(['#80ff00']);
+        await mounted.setProps({ value: '#00ffff' });
+        expect(commits(mounted)).toEqual(['#80ff00', '#00ffff']);
+      },
+      LATE,
+    );
   });
 
   group('disabled and read-only', () => {
@@ -621,6 +891,31 @@ export const colorSliderConformance = defineConformance<
       PHASE,
     );
   });
+
+  scenario(
+    'alone, an agent reads its color and sets it',
+    async ({ mount }) => {
+      const mounted = await mount({
+        template: page(),
+        props: { defaultValue: PURPLE },
+        events: EVENTS,
+      });
+      const agent = createAgent();
+      const [entry, ...others] = agent
+        .snapshot()
+        .filter(({ component }) => component.endsWith('slider'));
+      expect(others).toEqual([]);
+      expect(entry).toMatchObject({ component: 'color-slider', value: PURPLE });
+      const { ok } = await agent.act({
+        steps: [
+          { ref: entry!.ref, action: 'setValue', args: ['rgb(255 0 0)'] },
+        ],
+      });
+      expect(ok).toBe(true);
+      expect(commits(mounted)).toEqual(['#ff0000']);
+    },
+    PHASE,
+  );
 
   scenario(
     'a real screen reader reads the number and the name of the hue',

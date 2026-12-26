@@ -72,6 +72,30 @@ export const colorAreaConformance = defineConformance<
   );
 
   scenario(
+    'Enter submits no form',
+    async ({ mount, keyboard }) => {
+      const mounted = await mount({
+        // With a submit button: only then does Chromium submit from a range.
+        template: h('form', null, ...page(), h('button', null, 'Save')),
+        props: { defaultValue: PURPLE },
+      });
+      const form = mounted.container.querySelector('form')!;
+      let submits = 0;
+      form.addEventListener('submit', (event) => {
+        event.preventDefault();
+        submits++;
+      });
+      expect([...new FormData(form)]).toEqual([]);
+      for (const input of [x(mounted), y(mounted)]) {
+        input.focus();
+        await keyboard.press('Enter');
+      }
+      expect(submits).toBe(0);
+    },
+    PHASE,
+  );
+
+  scenario(
     'has the hue, the thumb’s color and its place for the design system',
     async ({ mount }) => {
       const mounted = await mount({
@@ -213,6 +237,62 @@ export const colorAreaConformance = defineConformance<
       },
       PHASE,
     );
+
+    scenario(
+      'a window that loses focus during a drag puts it back too',
+      async ({ mount, pointer }) => {
+        const given = 'rgb(122 77 191)';
+        const mounted = await mount({
+          template: page(),
+          props: { defaultValue: given },
+          events: EVENTS,
+        });
+        await pointer.down(spotAt(mounted.container, '50-50'));
+        await pointer.move(spotAt(mounted.container, '25-75'));
+        expect(mounted.part().hasAttribute('data-dragging')).toBe(true);
+        window.dispatchEvent(new Event('blur'));
+        expect(mounted.part().hasAttribute('data-dragging')).toBe(false);
+        await pointer.up();
+        expect(mounted.state().value).toBe(given);
+        expect(numbers(mounted)).toEqual([60, 75]);
+        expect(commits(mounted)).toEqual([]);
+      },
+      PHASE,
+    );
+
+    scenario(
+      'each change says why it happened',
+      async ({ mount, pointer, keyboard }) => {
+        const said: string[] = [];
+        const mounted = await mount({
+          template: page(),
+          props: {
+            defaultValue: '#ff0000',
+            onValueChange: (_, { reason }) =>
+              void said.push(`change ${reason}`),
+            onValueCommit: (_, { reason }) =>
+              void said.push(`commit ${reason}`),
+          },
+        });
+        /** What was said since the last call, each run of the same once. */
+        const take = () =>
+          said.splice(0).filter((each, index, all) => each !== all[index - 1]);
+        await pointer.click(spotAt(mounted.container, '50-50'));
+        expect(take()).toEqual(['change press', 'commit press']);
+        // Unlike on a track, what follows a press is a drag.
+        await pointer.down(spotAt(mounted.container, '25-75'));
+        await pointer.move(spotAt(mounted.container, '0-100'));
+        await pointer.up();
+        expect(take()).toEqual(['change press', 'change drag', 'commit drag']);
+        await keyboard.press('ArrowRight');
+        expect(take()).toEqual(['change step', 'commit step']);
+        // A swipe of a phone's screen reader.
+        x(mounted).value = '20';
+        x(mounted).dispatchEvent(new Event('input', { bubbles: true }));
+        expect(take()).toEqual(['change input', 'commit input']);
+      },
+      PHASE,
+    );
   });
 
   group('no color', () => {
@@ -265,6 +345,51 @@ export const colorAreaConformance = defineConformance<
       await mounted.setProps({ isReadOnly: false, isDisabled: true });
       expect(x(mounted).disabled).toBe(true);
       expect(mounted.part().hasAttribute('data-disabled')).toBe(true);
+      await pointer.click(spotAt(mounted.container, '50-50'));
+      expect(mounted.eventNames()).toEqual([]);
+    },
+    PHASE,
+  );
+
+  scenario(
+    'Tab stops at it once',
+    async ({ mount, keyboard }) => {
+      const mounted = await mount({
+        template: [
+          h('input', { id: 'before', 'aria-label': 'Before' }),
+          ...page(),
+          h('input', { id: 'after', 'aria-label': 'After' }),
+        ],
+        props: { defaultValue: PURPLE },
+      });
+      // Text fields, since WebKit's Tab skips buttons.
+      const field = (id: string) =>
+        mounted.container.querySelector<HTMLElement>(`#${id}`)!;
+      field('before').focus();
+      await keyboard.tab();
+      expect(mounted.part().contains(document.activeElement)).toBe(true);
+      await keyboard.tab();
+      expect(document.activeElement).toBe(field('after'));
+      await keyboard.tab({ isBackward: true });
+      expect(mounted.part().contains(document.activeElement)).toBe(true);
+      await keyboard.press('ArrowUp');
+      await keyboard.tab({ isBackward: true });
+      expect(document.activeElement).toBe(field('before'));
+    },
+    PHASE,
+  );
+
+  scenario(
+    'a disabled fieldset disables it',
+    async ({ mount, pointer }) => {
+      const mounted = await mount({
+        template: h('fieldset', { id: 'set' }, ...page()),
+        props: { defaultValue: PURPLE },
+        events: EVENTS,
+      });
+      mounted.container.querySelector<HTMLFieldSetElement>('#set')!.disabled =
+        true;
+      await expect.poll(() => mounted.state().isDisabled).toBe(true);
       await pointer.click(spotAt(mounted.container, '50-50'));
       expect(mounted.eventNames()).toEqual([]);
     },

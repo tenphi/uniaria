@@ -92,6 +92,7 @@ import { colorAreaConformance } from './color-area/color-area.conformance';
 import { colorChannelFieldConformance } from './color-channel-field/color-channel-field.conformance';
 import { colorFieldConformance } from './color-field/color-field.conformance';
 import { colorPickerConformance } from './color-picker/color-picker.conformance';
+import { colorPickerFormConformance } from './color-picker/form.conformance';
 import { colorSliderConformance } from './color-slider/color-slider.conformance';
 import { colorSwatchGroupConformance } from './color-swatch-group/color-swatch-group.conformance';
 import { ratingConformance } from './rating/rating.conformance';
@@ -470,6 +471,7 @@ export const suites = [
   colorSwatchGroupConformance,
   // ColorChannelField (phase 76).
   colorChannelFieldConformance,
+  colorPickerFormConformance,
   // The FileField spec, step 1: choosing files (phase 61), and in a Form.
   fileFieldConformance,
   fileFieldFormConformance,

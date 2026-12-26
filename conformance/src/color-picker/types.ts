@@ -4,7 +4,7 @@
  * picker with a popover and without one.
  */
 
-import type { ColorProps } from '../color-slider/types';
+import type { ColorChange, ColorProps } from '../color-slider/types';
 
 export interface ColorPickerProps extends ColorProps {
   name: string | undefined;
@@ -15,6 +15,7 @@ export interface ColorPickerProps extends ColorProps {
   shouldCloseOnSelect: boolean;
   isRequired: boolean;
   isInvalid: boolean | undefined;
+  onOpenChange(isOpen: boolean, details: ColorChange): void;
 }
 
 export interface ColorPickerState {

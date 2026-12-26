@@ -10,10 +10,12 @@
  * What a piece does by itself is in its own suite.
  */
 
+import { createAgent } from '@uniaria/core/agent';
 import { defineConformance, h, nested } from '@uniaria/testing';
 import type { Mounted, TemplateNode } from '@uniaria/testing';
 import { expect } from 'vitest';
 
+import { onPlatform } from '../calendar/fixtures';
 import { AREA_LAYOUT, areaRoot, spotAt } from '../color-area/markup';
 import { markAt, SLIDER_LAYOUT, sliderIn } from '../color-slider/markup';
 import {
@@ -225,6 +227,50 @@ export const colorPickerConformance = defineConformance<
     );
 
     scenario(
+      'has the words for them',
+      async ({ mount }) => {
+        const mounted = await mount({
+          template: page(
+            sliderIn('hue', {
+              channel: 'hue',
+              channelLabels: { hue: 'Not this one' },
+              getColorName: () => 'nor this',
+            }),
+          ),
+          props: {
+            defaultValue: PURPLE,
+            channelLabels: { hue: 'Farbton' },
+            getColorName: () => 'lila',
+          },
+        });
+        const input = rangeOf(mounted, 'hue');
+        expect(input.getAttribute('aria-label')).toBe('Farbton');
+        expect(input.getAttribute('aria-valuetext')).toBe('264°, lila');
+      },
+      PHASE,
+    );
+
+    scenario(
+      'a piece inside can take no picker',
+      async ({ mount, keyboard }) => {
+        const mounted = await mount({
+          template: page(
+            HUE,
+            sliderIn('apart', { channel: 'hue', picker: null }),
+          ),
+          props: { defaultValue: PURPLE },
+          events: EVENTS,
+        });
+        expect(numbers(mounted, 'hue', 'apart')).toEqual([264, 0]);
+        rangeOf(mounted, 'apart').focus();
+        await keyboard.press('ArrowRight');
+        expect(mounted.eventNames()).toEqual([]);
+        expect(numbers(mounted, 'hue')).toEqual([264]);
+      },
+      PHASE,
+    );
+
+    scenario(
       'has alpha for them only with `hasAlpha`',
       async ({ mount, keyboard }) => {
         const mounted = await mount({
@@ -290,6 +336,53 @@ export const colorPickerConformance = defineConformance<
       },
       PHASE,
     );
+
+    scenario(
+      'HSB and HSL share one hue',
+      async ({ mount, keyboard }) => {
+        const mounted = await mount({
+          template: page(
+            sliderIn('hsl', { channel: 'hue', space: 'hsl' }),
+            HUE,
+            SATURATION,
+          ),
+          props: { defaultValue: '#808080' },
+          events: EVENTS,
+        });
+        rangeOf(mounted, 'hsl').focus();
+        await keyboard.press('PageUp');
+        expect(numbers(mounted, 'hsl', 'hue')).toEqual([36, 36]);
+        expect(mounted.eventNames()).toEqual([]);
+        rangeOf(mounted, 'saturation').focus();
+        await keyboard.press('End');
+        expect(changes(mounted)).toEqual(['#804d00']);
+        expect(numbers(mounted, 'hsl', 'hue')).toEqual([36, 36]);
+      },
+      PHASE,
+    );
+
+    scenario(
+      'a press keeps what was asked for before too',
+      async ({ mount, keyboard, pointer }) => {
+        const mounted = await mount({
+          template: [
+            AREA_LAYOUT,
+            ...page(HUE, h('div', null, nested('color-area', {}, areaRoot()))),
+          ],
+          props: { value: '#ff0000' },
+          events: EVENTS,
+        });
+        rangeOf(mounted, 'hue').focus();
+        await keyboard.press('PageUp');
+        await pointer.click(spotAt(mounted.container, '50-50'));
+        expect(changes(mounted)).toEqual(['#ff9900', '#806640']);
+        for (const value of changes(mounted)) {
+          await mounted.setProps({ value: value as string });
+        }
+        expect(numbers(mounted, 'hue')).toEqual([36]);
+      },
+      PHASE,
+    );
   });
 
   group('the field', () => {
@@ -329,6 +422,33 @@ export const colorPickerConformance = defineConformance<
   });
 
   group('in a form', () => {
+    scenario(
+      'the ranges inside belong to no form',
+      async ({ mount }) => {
+        const mounted = await mount({
+          template: [
+            AREA_LAYOUT,
+            ...formPage(
+              HUE,
+              h('div', null, nested('color-area', {}, areaRoot())),
+            ),
+          ],
+          props: { name: 'accent', defaultValue: PURPLE },
+        });
+        const ranges = mounted.container.querySelectorAll<HTMLInputElement>(
+          'input[type="range"]',
+        );
+        expect(ranges).toHaveLength(3);
+        for (const range of ranges) {
+          expect(range.getAttribute('form')).toBe('');
+          expect(range.getAttribute('autocomplete')).toBe('off');
+          expect(range.name).toBe('');
+        }
+        expect(submitted(mounted)).toEqual({ accent: PURPLE });
+      },
+      PHASE,
+    );
+
     scenario(
       'submits its text once, and an empty one without a color',
       async ({ mount, keyboard }) => {
@@ -788,6 +908,97 @@ export const colorPickerConformance = defineConformance<
       },
       FIELD,
     );
+
+    scenario(
+      'shows a format of its own, and the value stays in the picker’s',
+      async ({ mount, keyboard }) => {
+        const mounted = await mount({
+          template: page(
+            h(
+              'div',
+              { class: 'text' },
+              nested(
+                'color-field',
+                { format: 'rgb' },
+                h(
+                  'div',
+                  { part: 'root' },
+                  h('label', { part: 'label' }, 'RGB'),
+                  h('input', { part: 'input' }),
+                ),
+              ),
+            ),
+          ),
+          props: { defaultValue: PURPLE },
+          events: EVENTS,
+        });
+        expect(textOf(mounted).value).toBe('rgb(122 77 191)');
+        paste(mounted, '0f0');
+        await keyboard.press('Enter');
+        expect(changes(mounted)).toEqual(['#00ff00']);
+        expect(textOf(mounted).value).toBe('rgb(0 255 0)');
+      },
+      FIELD,
+    );
+
+    scenario(
+      'Enter clicks the submit button, and without one stops at another text field',
+      async ({ mount, keyboard }) => {
+        /** The submitters of the form with `extra` in it, after Enter. */
+        const send = async (...extra: TemplateNode[]) => {
+          const mounted = await mount({
+            template: h('form', { id: 'form' }, picker(TEXT), ...extra),
+            props: { name: 'accent', defaultValue: PURPLE },
+          });
+          const sent: unknown[] = [];
+          find(mounted, '#form').addEventListener('submit', (event) => {
+            event.preventDefault();
+            sent.push((event as SubmitEvent).submitter?.id);
+          });
+          paste(mounted, 'f00');
+          await keyboard.press('Enter');
+          expect(mounted.state().value).toBe('#ff0000');
+          return sent;
+        };
+        const save = { id: 'save', type: 'submit' };
+        expect(await send(h('button', save, 'Save'))).toEqual(['save']);
+        expect(
+          await send(h('button', { ...save, disabled: '' }, 'Save')),
+        ).toEqual([]);
+        expect(await send(h('input', { 'aria-label': 'Other' }))).toEqual([]);
+      },
+      FIELD,
+    );
+
+    scenario(
+      'opening, taking a color and closing render nothing',
+      async ({ mount, keyboard }) => {
+        const mounted = await mount({
+          template: h(
+            'div',
+            { part: 'root' },
+            h('button', { part: 'trigger', type: 'button' }, 'Open'),
+            h('div', { part: 'popover' }, TEXT),
+          ),
+          props: { defaultValue: PURPLE },
+        });
+        const renders = mounted.renderCount();
+        mounted.part('trigger').focus();
+        await keyboard.press('Enter');
+        await expect
+          .poll(() => mounted.part('popover').matches(':popover-open'))
+          .toBe(true);
+        paste(mounted, 'f00');
+        await keyboard.press('Enter');
+        await keyboard.press('Escape');
+        await expect
+          .poll(() => mounted.part('popover').matches(':popover-open'))
+          .toBe(false);
+        expect(mounted.state().value).toBe('#ff0000');
+        expect(mounted.renderCount()).toBe(renders);
+      },
+      FIELD,
+    );
   });
 
   group('swatches inside', () => {
@@ -873,6 +1084,38 @@ export const colorPickerConformance = defineConformance<
         await keyboard.press('Enter');
         await closed();
         expect(mounted.state().value).toBe('#00ff00');
+      },
+      GROUP,
+    );
+
+    scenario(
+      'a swatch says why the color changed, and why the popover closed',
+      async ({ mount, pointer }) => {
+        const said: string[] = [];
+        const mounted = await mount({
+          template: popup(),
+          props: {
+            defaultValue: PURPLE,
+            shouldCloseOnSelect: true,
+            onValueChange: (_, { reason }) =>
+              void said.push(`change ${reason}`),
+            onValueCommit: (_, { reason }) =>
+              void said.push(`commit ${reason}`),
+            onOpenChange: (isOpen, { reason }) =>
+              void said.push(`${isOpen ? 'open' : 'close'} ${reason}`),
+          },
+        });
+        await mounted.call('open');
+        await opened(mounted);
+        said.length = 0;
+        await pointer.click(radioOf(mounted.container, '#ff0000'));
+        await expect.poll(() => mounted.state().isOpen).toBe(false);
+        // Which event comes first is left open.
+        expect(said.sort()).toEqual([
+          'change press',
+          'close option',
+          'commit press',
+        ]);
       },
       GROUP,
     );
@@ -993,6 +1236,35 @@ export const colorPickerConformance = defineConformance<
       },
       BUTTONS,
     );
+
+    scenario(
+      'says so only once an owner took it away, and why it changed',
+      async ({ mount, keyboard, listen }) => {
+        const said: string[] = [];
+        const mounted = await mount({
+          template: clearIn('root'),
+          props: {
+            value: PURPLE,
+            onValueChange: (_, { reason }) => void said.push(reason),
+          },
+        });
+        const heard = await listen();
+        mounted.part('clear').focus();
+        await keyboard.press('Enter');
+        expect(said.splice(0)).toEqual(['clear']);
+        // The announcer reads at once: `listen()` waited for it.
+        await new Promise((resolve) => setTimeout(resolve, 150));
+        expect((await heard()).join()).not.toContain('No color');
+        await mounted.setProps({ value: null });
+        await expect
+          .poll(async () => (await heard()).join())
+          .toContain('No color');
+        await mounted.setProps({ value: PURPLE });
+        await mounted.call('clear');
+        expect(said).toEqual(['action']);
+      },
+      BUTTONS,
+    );
   });
 
   group('the eye dropper', () => {
@@ -1001,7 +1273,7 @@ export const colorPickerConformance = defineConformance<
     interface Opened {
       pick(color: string): void;
       cancel(): void;
-      readonly signal: AbortSignal;
+      readonly signal?: AbortSignal | undefined;
     }
     /** A browser with an eye dropper of the scenario's, or with none. */
     const withDropper = async (
@@ -1011,11 +1283,11 @@ export const colorPickerConformance = defineConformance<
       const opened: Opened[] = [];
       const before = Object.getOwnPropertyDescriptor(window, 'EyeDropper');
       class EyeDropper {
-        open({ signal }: { signal: AbortSignal }) {
+        open({ signal }: { signal?: AbortSignal } = {}) {
           return new Promise((resolve, reject) => {
             const cancel = () =>
               reject(new DOMException('Cancelled', 'AbortError'));
-            signal.addEventListener('abort', cancel);
+            signal?.addEventListener('abort', cancel);
             opened.push({
               pick: (sRGBHex) => resolve({ sRGBHex }),
               cancel,
@@ -1024,10 +1296,15 @@ export const colorPickerConformance = defineConformance<
           });
         }
       }
-      Object.defineProperty(window, 'EyeDropper', {
-        configurable: true,
-        value: hasOne ? EyeDropper : undefined,
-      });
+      if (hasOne) {
+        Object.defineProperty(window, 'EyeDropper', {
+          configurable: true,
+          value: EyeDropper,
+        });
+      } else {
+        // Gone, not `undefined`: `'EyeDropper' in window` asks for it too.
+        Reflect.deleteProperty(window, 'EyeDropper');
+      }
       try {
         await run(opened);
       } finally {
@@ -1051,10 +1328,15 @@ export const colorPickerConformance = defineConformance<
     scenario(
       'takes the whole color, opaque, and Escape changes nothing',
       async ({ mount, pointer }) => {
+        const reasons: string[] = [];
         await withDropper(true, async (opened) => {
           const mounted = await mount({
             template: dropper(),
-            props: { defaultValue: '#7a4dbf80', hasAlpha: true },
+            props: {
+              defaultValue: '#7a4dbf80',
+              hasAlpha: true,
+              onValueChange: (_, { reason }) => void reasons.push(reason),
+            },
             events: EVENTS,
           });
           const button = mounted.part('eyeDropper');
@@ -1072,6 +1354,7 @@ export const colorPickerConformance = defineConformance<
           opened[1]!.pick('#ff0000');
           await expect.poll(() => commits(mounted)).toEqual(['#ff0000']);
           expect(changes(mounted)).toEqual(['#ff0000']);
+          expect(reasons).toEqual(['option']);
         });
       },
       BUTTONS,
@@ -1090,9 +1373,30 @@ export const colorPickerConformance = defineConformance<
           const ended = mounted.call('pickFromScreen');
           await expect.poll(() => opened.length).toBe(2);
           await mounted.setProps({ isDisabled: true });
-          expect(opened[1]!.signal.aborted).toBe(true);
+          expect(opened[1]!.signal?.aborted).toBe(true);
           expect(await ended).toBe(false);
           expect(mounted.state().value).toBe('#00ff00');
+        });
+      },
+      BUTTONS,
+    );
+
+    scenario(
+      'takes no color for a read-only picker',
+      async ({ mount, pointer }) => {
+        await withDropper(true, async (opened) => {
+          const mounted = await mount({
+            template: dropper(),
+            props: { defaultValue: PURPLE, isReadOnly: true },
+            events: EVENTS,
+          });
+          await pointer.click(mounted.part('eyeDropper'));
+          for (const { pick } of opened) pick('#ff0000');
+          const picked = mounted.call('pickFromScreen');
+          for (const { pick } of opened) pick('#ff0000');
+          await picked;
+          expect(mounted.eventNames()).toEqual([]);
+          expect(mounted.state().value).toBe(PURPLE);
         });
       },
       BUTTONS,
@@ -1139,6 +1443,73 @@ export const colorPickerConformance = defineConformance<
         expect(textOf(mounted, 'green').value).toBe('77');
       },
       NUMBER,
+    );
+  });
+
+  group('for a phone and for an agent', () => {
+    scenario(
+      'on iOS, which reads no groups, the label names the trigger too',
+      async ({ mount }) => {
+        await onPlatform('iPhone', async () => {
+          const mounted = await mount({ template: popoverPage() });
+          const trigger = mounted.part('trigger');
+          await expect
+            .poll(() => trigger.getAttribute('aria-labelledby'))
+            .toBe(`${trigger.id} ${mounted.part('label').id}`);
+        });
+        // Elsewhere the group says it already.
+        await onPlatform('Win32', async () => {
+          const mounted = await mount({ template: popoverPage() });
+          expect(mounted.part('trigger').hasAttribute('aria-labelledby')).toBe(
+            false,
+          );
+        });
+      },
+      POPOVER,
+    );
+
+    scenario(
+      'agents get one color picker, and none of its pieces',
+      async ({ mount }) => {
+        const mounted = await mount({
+          template: popoverPage(),
+          props: { defaultValue: PURPLE },
+          events: EVENTS,
+        });
+        const listed = () =>
+          createAgent()
+            .snapshot()
+            .filter(({ component }) => component.startsWith('color-'));
+        expect(listed()).toHaveLength(1);
+        expect(listed()[0]).toMatchObject({
+          component: 'color-picker',
+          label: 'Accent color',
+          value: PURPLE,
+          open: false,
+          actions: expect.arrayContaining(['setValue', 'clear', 'setOpen']),
+        });
+        const act = async (action: string, ...args: unknown[]) =>
+          (
+            await createAgent().act({
+              steps: [
+                {
+                  ref: 'Accent color',
+                  action,
+                  ...(args.length ? { args } : {}),
+                },
+              ],
+            })
+          ).ok;
+        expect(await act('setValue', 'rgb(255 0 0)')).toBe(true);
+        expect(await act('setValue', 'red')).toBe(false);
+        expect(await act('setOpen', true)).toBe(true);
+        expect(mounted.state().isOpen).toBe(true);
+        // Its pieces show now, and still only the picker is there.
+        expect(listed()).toHaveLength(1);
+        expect(await act('clear')).toBe(true);
+        expect(changes(mounted)).toEqual(['#ff0000', null]);
+      },
+      POPOVER,
     );
   });
 

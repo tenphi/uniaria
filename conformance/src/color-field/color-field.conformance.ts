@@ -134,12 +134,35 @@ export const colorFieldConformance = defineConformance<
           ['hsl(120deg 100% 50%)', '#00ff00'],
           ['oklch(1 0 0)', '#ffffff'],
           ['color(srgb 1 0 1)', '#ff00ff'],
+          ['#f00f', '#ff0000'],
+          ['#00ff0080', '#00ff00'],
+          ['hsla(240, 100%, 50%, 0.5)', '#0000ff'],
+          ['rgb(100% none 0%)', '#ff0000'],
+          ['hsl(0.5turn 100% 50%)', '#00ffff'],
+          ['color(display-p3 0.4532 0.3098 0.7241)', PURPLE],
         ] as const) {
           paste(mounted, text);
           await keyboard.press('Enter');
           expect(mounted.state().value, text).toBe(color);
           expect(inputOf(mounted).value, text).toBe(color);
         }
+        mounted.clearEvents();
+        for (const text of [
+          'red',
+          'var(--x)',
+          'rgb(calc(1) 0 0)',
+          'color-mix(in srgb, #f00, #00f)',
+          'rgb(from #f00 r g b)',
+          'hwb(0 0% 0%)',
+          'lab(50% 0 0)',
+          'lch(50% 0 0)',
+          '#12345',
+        ]) {
+          paste(mounted, text);
+          await keyboard.press('Enter');
+          expect(inputOf(mounted).value, text).toBe(PURPLE);
+        }
+        expect(mounted.eventNames()).toEqual([]);
       },
       PHASE,
     );
@@ -231,6 +254,32 @@ export const colorFieldConformance = defineConformance<
         await mounted.setProps({ value: '#ff0000' });
         expect(inputOf(mounted).value).toBe('#ff0000');
         expect(commits(mounted)).toEqual(['#ff0000']);
+      },
+      PHASE,
+    );
+
+    scenario(
+      'taking a color says so, and renders nothing',
+      async ({ mount, keyboard }) => {
+        const said: string[] = [];
+        const mounted = await mount({
+          template: page(),
+          props: {
+            onValueChange: (_, { reason }) =>
+              void said.push(`change ${reason}`),
+            onValueCommit: (_, { reason }) =>
+              void said.push(`commit ${reason}`),
+          },
+        });
+        const renders = mounted.renderCount();
+        paste(mounted, 'f00');
+        await keyboard.press('Enter');
+        expect(said.splice(0)).toEqual(['change commit', 'commit commit']);
+        paste(mounted, '0f0');
+        await keyboard.tab();
+        expect(said).toEqual(['change commit', 'commit commit']);
+        expect(mounted.state().value).toBe('#00ff00');
+        expect(mounted.renderCount()).toBe(renders);
       },
       PHASE,
     );

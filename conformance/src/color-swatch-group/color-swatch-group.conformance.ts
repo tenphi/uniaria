@@ -20,11 +20,12 @@ const READER = { phase: 74, needs: ['screenReader'] } as const;
 const EVENTS = ['valueChange', 'valueCommit'];
 const GREEN = 'rgb(0 255 0)';
 
+/** Text fields around the group, for Tab: WebKit's Tab skips buttons. */
 const page = () => [
   SWATCH_LAYOUT,
-  h('button', { id: 'before', type: 'button' }, 'Before'),
+  h('input', { id: 'before', 'aria-label': 'Before' }),
   swatchesRoot(),
-  h('button', { id: 'after', type: 'button' }, 'After'),
+  h('input', { id: 'after', 'aria-label': 'After' }),
 ];
 const radio = (mounted: Group, key: string) => radioOf(mounted.container, key);
 const checked = (mounted: Group) =>
@@ -149,7 +150,13 @@ export const colorSwatchGroupConformance = defineConformance<
       'Space and Enter select, and Enter submits no form',
       async ({ mount, keyboard }) => {
         const mounted = await mount({
-          template: h('form', { id: 'form' }, ...page()),
+          // With a submit button: only then does Chromium submit from a radio.
+          template: h(
+            'form',
+            { id: 'form' },
+            ...page(),
+            h('button', { type: 'submit' }, 'Save'),
+          ),
           props: { items: SWATCHES, name: 'accent' },
           events: EVENTS,
         });
@@ -173,6 +180,63 @@ export const colorSwatchGroupConformance = defineConformance<
       PHASE,
     );
   });
+
+  scenario(
+    'alpha counts only with `hasAlpha`',
+    async ({ mount }) => {
+      const mounted = await mount({
+        template: page(),
+        props: { items: SWATCHES, value: '#7a4dbf80' },
+      });
+      expect(checked(mounted)).toEqual(['#7a4dbf']);
+      await mounted.setProps({ hasAlpha: true });
+      expect(checked(mounted)).toEqual([]);
+    },
+    PHASE,
+  );
+
+  scenario(
+    'of two swatches of the same color only the first is ever selected',
+    async ({ mount }) => {
+      const items = [{ key: '#ff0000' }, { key: 'rgb(255 0 0)' }];
+      const mounted = await mount({
+        template: [SWATCH_LAYOUT, swatchesRoot(items.map(({ key }) => key))],
+        props: { items, value: 'rgb(255 0 0)' },
+      });
+      expect(mounted.state().selectedKey).toBe('#ff0000');
+      expect(radio(mounted, 'rgb(255 0 0)').checked).toBe(false);
+    },
+    PHASE,
+  );
+
+  scenario(
+    'each change says why it happened, and renders nothing',
+    async ({ mount, keyboard, pointer }) => {
+      const said: string[] = [];
+      const mounted = await mount({
+        template: page(),
+        props: {
+          items: SWATCHES,
+          onValueChange: (_, { reason }) => void said.push(`change ${reason}`),
+          onValueCommit: (_, { reason }) => void said.push(`commit ${reason}`),
+        },
+      });
+      const renders = mounted.renderCount();
+      await pointer.click(radio(mounted, '#ff0000'));
+      expect(said.splice(0)).toEqual(['change press', 'commit press']);
+      await keyboard.press('ArrowRight');
+      expect(said.splice(0)).toEqual([
+        'change navigation',
+        'commit navigation',
+      ]);
+      radio(mounted, '#7a4dbf').focus();
+      await keyboard.press('Enter');
+      expect(said).toEqual(['change press', 'commit press']);
+      expect(checked(mounted)).toEqual(['#7a4dbf']);
+      expect(mounted.renderCount()).toBe(renders);
+    },
+    PHASE,
+  );
 
   scenario(
     'a disabled swatch can’t be chosen, and a read-only group not at all',
