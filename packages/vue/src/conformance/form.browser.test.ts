@@ -3,6 +3,7 @@
 import { calendar } from '@uniaria/core/calendar';
 import { checkbox } from '@uniaria/core/checkbox';
 import { checkboxGroup } from '@uniaria/core/checkbox-group';
+import { colorChannelField } from '@uniaria/core/color-channel-field';
 import { colorField } from '@uniaria/core/color-field';
 import { colorPicker } from '@uniaria/core/color-picker';
 import { colorSlider } from '@uniaria/core/color-slider';
@@ -30,6 +31,7 @@ runComponent(form, [
   calendar,
   checkbox,
   checkboxGroup,
+  colorChannelField,
   colorField,
   colorPicker,
   colorSlider,
