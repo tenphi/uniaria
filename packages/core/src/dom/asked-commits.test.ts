@@ -1,17 +1,23 @@
 /** When `createAsked` commits a gesture, and what a next one changes (#671). */
 
-import { expect, it } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 
 import { noteDropped } from '../runtime/change';
 import { createAsked } from './asked';
+
+afterEach(() => void vi.useRealTimers());
 
 /** An owner that holds `value`; `set()` is its answer, a new object each time. */
 function owner(first = 0) {
   let value = { at: first };
   let watcher!: (value: unknown, previous: unknown) => void;
+  let stop!: () => void;
   const commits: number[] = [];
   const asked = createAsked(
-    { watch: (_read, callback) => void (watcher = callback as typeof watcher) },
+    {
+      watch: (_read, callback) => void (watcher = callback as typeof watcher),
+      effect: (run) => void (stop = run()),
+    },
     () => value,
     (a, b) => a.at === b.at,
   );
@@ -19,6 +25,7 @@ function owner(first = 0) {
   return {
     asked,
     commits,
+    stop: () => stop(),
     value: () => value.at,
     ask: (at: number) => asked.ask({ at }, () => true),
     end: () => asked.end(report),
@@ -243,4 +250,75 @@ it('a change that commits during a gesture is not committed again at its end', (
   );
   end();
   expect(commits).toEqual([20]);
+});
+
+it('a change that ends at once commits what its owner sets right after', () => {
+  vi.useFakeTimers();
+  const { commits, once, set } = owner();
+  once(80);
+  set(50);
+  expect(commits).toEqual([50]);
+  // Not twice, and the owner's own later on is no answer.
+  once(80);
+  set(60);
+  set(50);
+  once(80);
+  vi.advanceTimersByTime(200);
+  set(70);
+  expect(commits).toEqual([50, 60]);
+});
+
+it('right after one, a value asked for before is still a passing one', () => {
+  const { commits, ask, end, once, set } = owner();
+  ask(10);
+  end();
+  once(20);
+  set(10);
+  expect(commits).toEqual([]);
+  set(20);
+  expect(commits).toEqual([20]);
+});
+
+it('one that asks for nothing leaves a commit that waits as it was', () => {
+  const { asked, commits, ask, end, set } = owner();
+  ask(10);
+  end();
+  asked.once(
+    () => false,
+    () => commits.push(-1),
+  );
+  set(5);
+  expect(commits).toEqual([]);
+});
+
+it('each change that ends at once has its own time for the answer', () => {
+  vi.useFakeTimers();
+  const { commits, once, set } = owner();
+  once(80);
+  vi.advanceTimersByTime(90);
+  once(70);
+  vi.advanceTimersByTime(20);
+  set(50);
+  expect(commits).toEqual([50]);
+});
+
+it('an answer that goes back to what was committed last commits nothing', () => {
+  const { commits, ask, end, once, set } = owner();
+  ask(10);
+  set(10);
+  once(80);
+  set(0);
+  end();
+  expect(commits).toEqual([]);
+});
+
+it('stopped right after such a change, it leaves no timer and hears no answer', () => {
+  vi.useFakeTimers();
+  const { commits, once, set, stop } = owner();
+  once(80);
+  stop();
+  expect(vi.getTimerCount()).toBe(0);
+  // Started again elsewhere: a value of the owner's own.
+  set(50);
+  expect(commits).toEqual([]);
 });

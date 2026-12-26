@@ -430,23 +430,30 @@ describe('collapse and expand', () => {
     expect(log).toEqual(['change action 0/100', 'commit action 0/100']);
   });
 
-  it('a controlled layout the consumer refuses, or answers with another, commits nothing', () => {
-    const { log, props } = recorder();
-    const instance = install({
-      panels: COLLAPSIBLE,
-      layout: { files: 50, editor: 50 },
-      ...props,
-    });
-    instance.start();
-    instance.actions.collapse('files');
-    instance.setProps({
-      panels: COLLAPSIBLE,
-      layout: { files: 40, editor: 60 },
-      ...props,
-    } as never);
-    instance.sync();
-    expect(log).toEqual(['change action 0/100']);
-  });
+  it.each([
+    ['right after, is committed', 0, ['commit action 40/60']],
+    ['later, is not', 150, []],
+  ])(
+    'another layout that the consumer sets %s',
+    async (_, delay, committed) => {
+      const { log, props } = recorder();
+      const instance = install({
+        panels: COLLAPSIBLE,
+        layout: { files: 50, editor: 50 },
+        ...props,
+      });
+      instance.start();
+      instance.actions.collapse('files');
+      if (delay) await new Promise((resolve) => setTimeout(resolve, delay));
+      instance.setProps({
+        panels: COLLAPSIBLE,
+        layout: { files: 40, editor: 60 },
+        ...props,
+      } as never);
+      instance.sync();
+      expect(log).toEqual(['change action 0/100', ...committed]);
+    },
+  );
 
   it('an app that renders the layout it has, before it answers, still gets the commit', () => {
     const { log, props } = recorder();

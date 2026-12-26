@@ -171,6 +171,11 @@ late looks like one that keeps a limit of its own. So:
 2. **Once the owner sets the last value asked for,** that one is committed,
    unless it was already, with the details of the gesture's end.
 3. **Nothing more** when the owner sets another value first, or never answers.
+4. **A change that ends at once** (a screen reader's, an action) ends before its owner
+   can answer. So what the owner sets in the next 100 ms is what it has reached: that is
+   committed, also where the owner keeps a limit. A drag to the same place does too. A
+   value that the owner sets for another reason in that time counts as the answer too:
+   it is what shows.
 
 A late owner can get two commits, and the last is the right one. The next change
 drops a commit that waits; a press that asks for nothing doesn't. Escape commits

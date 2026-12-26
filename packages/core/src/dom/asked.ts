@@ -20,6 +20,11 @@
  * 2. Once the owner sets the last value asked for, that one, unless it is the
  *    settled one. Never when the owner sets a value of its own first.
  *
+ * A change that ends at once (a screen reader's, Enter, an action) ends before
+ * its owner can answer. What the owner sets right after, as it renders, is what
+ * the change has reached then: it is committed also where the owner keeps a
+ * limit.
+ *
  * The next request drops a commit that waits; a press that asks for nothing
  * leaves it. An owner that is late and keeps a limit as well may show a value
  * past the last commit: nothing tells that no more will come.
@@ -51,9 +56,16 @@ export interface Asked<T> {
 /** For an owner that refuses everything. */
 const MOST = 100;
 
+/**
+ * How soon an owner that takes changes at once has rendered, in ms. React
+ * renders one from outside an event in a later task, or in several.
+ */
+const RIGHT_AFTER = 100;
+
 export function createAsked<T>(
   ctx: {
     watch<V>(read: () => V, callback: (value: V, previous: V) => void): void;
+    effect(run: () => () => void): void;
   },
   read: () => T,
   isSame: (a: T, b: T) => boolean = Object.is,
@@ -65,6 +77,9 @@ export function createAsked<T>(
   let settled: T;
   /** Commits the last value asked for, once it arrives. */
   let late: (() => void) | null = null;
+  /** The one of them whose change has just ended at once. */
+  let atOnce: (() => void) | null = null;
+  let timer: ReturnType<typeof setTimeout> | undefined;
 
   const isOther = (value: T) =>
     waiting.length > 0 && !isSame(waiting[waiting.length - 1]!, value);
@@ -90,8 +105,18 @@ export function createAsked<T>(
     waiting = index === -1 ? [] : waiting.slice(index + 1);
     const report = late;
     if (waiting.length === 0 || isLast) late = null;
-    if (isLast && report) commit(report);
+    if (!report || late) return;
+    if (isLast || (report === atOnce && !isSame(value, settled))) {
+      commit(report);
+    }
   });
+
+  // Gone, it hears no answer, and moved, the next value isn't one.
+  const forget = () => {
+    clearTimeout(timer);
+    atOnce = null;
+  };
+  ctx.effect(() => forget);
 
   const asked: Asked<T> = {
     isOther,
@@ -136,6 +161,12 @@ export function createAsked<T>(
       // Uncommitted, what the gesture around it shows so far isn't done.
       if (outer && settled === own) settled = before;
       origin = outer;
+      // Its own, not one that waited before and that it left alone.
+      if (late === report) {
+        atOnce = report;
+        clearTimeout(timer);
+        timer = setTimeout(forget, RIGHT_AFTER);
+      }
       return isTaken;
     },
   };

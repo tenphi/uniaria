@@ -7,3 +7,4 @@
 - **At its end** a gesture commits what it has reached.
 - **Once you set the last value it asked for,** that one is committed as well. So a late app can get two commits, and the last is the right one.
 - **Splitter: an app with a limit of its own,** such as `Math.min(size, 60)`, gets the commit of what the drag reached. Before, it got none.
+- **A change that ends at once** (a screen reader's, Enter, an action) commits what an app with a limit sets instead. Before, a screen reader's change past the limit was never committed, where a drag was.
