@@ -201,8 +201,13 @@ it('without a trigger nothing of the popover runs', async () => {
   };
   try {
     await mount('');
-    // The picker's own: whether focus is inside.
-    expect(heard).toEqual(['root focusin', 'root focusout']);
+    // The picker's own: whether focus is inside, and which form it has now.
+    expect(heard).toEqual([
+      'root focusin',
+      'root focusout',
+      'root focusin',
+      'root click',
+    ]);
     heard.length = 0;
     await mount(POPOVER);
     expect(heard).toContain('Popover beforetoggle');
