@@ -101,6 +101,210 @@ describe('<uni-splitter>', () => {
     ]);
   });
 
+  it("keeps the consumer's flex on a panel's new element (#601)", async () => {
+    const host = render(MARKUP);
+    const swap = async (style: string) => {
+      const files = panel(host, 'files');
+      const next = files.cloneNode(true) as HTMLElement;
+      next.style.cssText = style;
+      files.replaceWith(next);
+      await settle();
+      return next;
+    };
+    const pinned = await swap('flex: 0 0 120px');
+    expect([pinned.style.flex, pinned.offsetWidth]).toEqual(['0 0 120px', 120]);
+    handle(host, 'files').focus();
+    await keyboard.press('ArrowRight');
+    expect([pinned.style.flex, pinned.offsetWidth]).toEqual(['0 0 120px', 120]);
+    // And back: one without it follows the layout.
+    const free = await swap('');
+    expect(getComputedStyle(free).flexGrow).toBe(
+      String(host.instance.getState().layout['files']),
+    );
+  });
+
+  it('follows its handle after its markup is put back', async () => {
+    const host = render(MARKUP);
+    await settle();
+    const press = async (times: number) => {
+      handle(host, 'files').focus();
+      for (let time = 0; time < times; time++) {
+        await keyboard.press('ArrowRight');
+      }
+    };
+    const expectLayout = (name: string) => {
+      const { layout } = host.instance.getState();
+      expect(
+        Number(getComputedStyle(panel(host, 'files')).flexGrow),
+        name,
+      ).toBeCloseTo(layout['files']!, 3);
+      return layout['files']!;
+    };
+    const start = host.innerHTML;
+    await press(5);
+    const later = host.innerHTML;
+    // From the start, then a later one, then the first again.
+    for (const [index, html] of [start, later, start].entries()) {
+      await press(3);
+      host.innerHTML = html;
+      await settle();
+      const before = expectLayout(`put back ${index}`);
+      await press(2);
+      expect(expectLayout(`moved ${index}`)).toBeCloseTo(before + 2, 3);
+    }
+  });
+
+  it.each([
+    ['flex-shrink: 0', '25 0 0px', '26 0 0px'],
+    ['flex-basis: 90px', '25 1 90px', '26 1 90px'],
+    ['flex-grow: 5', '5 1 0px', '5 1 0px'],
+    ['flex: none', '0 0 auto', '0 0 auto'],
+  ])(
+    '%s of a panel, and a key on the handle (#589)',
+    async (own, ...flexes) => {
+      const host = render(
+        MARKUP.replace('data-key="files"', `data-key="files" style="${own}"`),
+      );
+      await settle();
+      const flex = () => getComputedStyle(panel(host, 'files')).flex;
+      const seen = [flex()];
+      handle(host, 'files').focus();
+      await keyboard.press('ArrowRight');
+      seen.push(flex());
+      expect(seen).toEqual(flexes);
+    },
+  );
+
+  it('knows a size with many decimals again, after a drag', async () => {
+    const host = render(
+      MARKUP.replace(
+        'data-default-size="100px"',
+        'data-default-size="33.333333"',
+      )
+        .replace('data-min-size="40px" ', '')
+        .replace(' data-keep-size', ''),
+    );
+    await settle();
+    const grow = () => Number(getComputedStyle(panel(host, 'files')).flexGrow);
+    const size = () => host.instance.getState().layout['files']!;
+    panel(host, 'editor').innerHTML = '<i style="margin-left: 31px">x</i>';
+    for (let round = 0; round < 2; round++) {
+      await pointer.down(handle(host, 'files'));
+      await pointer.move(panel(host, 'editor').querySelector('i')!);
+      await pointer.up();
+      const saved = host.innerHTML;
+      handle(host, 'files').focus();
+      await keyboard.press('ArrowLeft');
+      host.innerHTML = saved;
+      await settle();
+      expect(grow(), `put back ${round}`).toBeCloseTo(size(), 3);
+      const before = size();
+      handle(host, 'files').focus();
+      await keyboard.press('ArrowLeft');
+      expect(size()).toBeCloseTo(before - 1, 3);
+      expect(grow(), `moved ${round}`).toBeCloseTo(size(), 3);
+    }
+  });
+
+  it.each(['100px', '25'])(
+    'a panel of %s follows as it is collapsed and expanded twice, and its markup put back',
+    async (size) => {
+      const host = render(
+        MARKUP.replace(
+          'data-default-size="100px"',
+          `data-default-size="${size}"`,
+        ),
+      );
+      await settle();
+      const grow = () =>
+        Number(getComputedStyle(panel(host, 'files')).flexGrow);
+      for (let round = 0; round < 2; round++) {
+        host.collapse('files');
+        expect(grow(), `collapsed ${round}`).toBe(0);
+        const saved = host.innerHTML;
+        host.innerHTML = saved;
+        await settle();
+        host.expand('files');
+        expect(grow(), `expanded ${round}`).toBeCloseTo(
+          host.instance.getState().layout['files']!,
+          3,
+        );
+        expect(grow()).toBeGreaterThan(0);
+        handle(host, 'files').focus();
+        await keyboard.press('ArrowRight');
+        expect(grow(), `moved ${round}`).toBeCloseTo(
+          host.instance.getState().layout['files']!,
+          3,
+        );
+      }
+    },
+  );
+
+  it("keeps the consumer's flex on a new element of a collapsed panel", async () => {
+    const host = render(MARKUP);
+    await settle();
+    host.collapse('files');
+    const files = panel(host, 'files');
+    const next = files.cloneNode(true) as HTMLElement;
+    next.style.cssText = 'flex: 0 0 120px';
+    files.replaceWith(next);
+    await settle();
+    expect(next.offsetWidth).toBe(120);
+    host.expand('files');
+    expect(next.offsetWidth).toBe(120);
+  });
+
+  it('keeps the sizes of panels whose keys move to other elements', async () => {
+    const markup = (panels: readonly (readonly [string, string])[]) =>
+      `<uni-splitter><div data-uni="splitter" style="width: 600px">${panels
+        .map(
+          ([key, size], index) =>
+            `<div data-element="Panel" data-key="${key}" data-default-size="${size}"></div>${
+              index < panels.length - 1
+                ? `<div data-element="Handle" data-key="${key}" aria-label="${key}"></div>`
+                : ''
+            }`,
+        )
+        .join('')}</div></uni-splitter>`;
+    const host = render(
+      markup([
+        ['a', '30'],
+        ['b', '70'],
+      ]),
+    );
+    await settle();
+    expect(panel(host, 'a').offsetWidth).toBe(180);
+    const [first, second] = [panel(host, 'a'), panel(host, 'b')];
+    first.dataset['key'] = 'b';
+    first.dataset['defaultSize'] = '70';
+    second.dataset['key'] = 'a';
+    second.dataset['defaultSize'] = '30';
+    handle(host, 'a').dataset['key'] = 'b';
+    await settle();
+    expect([first.offsetWidth, second.offsetWidth]).toEqual([420, 180]);
+
+    // One more at the start, each key one element further.
+    const root = host.querySelector('[data-uni="splitter"]')!;
+    const elements = [...root.querySelectorAll<HTMLElement>('[data-key]')];
+    const added = document.createElement('div');
+    added.dataset['element'] = 'Panel';
+    const bar = document.createElement('div');
+    bar.dataset['element'] = 'Handle';
+    bar.setAttribute('aria-label', 'last');
+    root.append(bar, added);
+    for (const [index, key] of ['new', 'new', 'b', 'b', 'a'].entries()) {
+      ([...elements, bar, added][index] as HTMLElement).dataset['key'] = key;
+    }
+    await settle();
+    const { layout } = host.instance.getState();
+    for (const key of ['new', 'b', 'a']) {
+      expect(
+        Number(getComputedStyle(panel(host, key)).flexGrow),
+        key,
+      ).toBeCloseTo(layout[key]!, 3);
+    }
+  });
+
   it('reads them again when the markup changes', async () => {
     const host = render(MARKUP);
     panel(host, 'editor').setAttribute('data-min-size', '50');

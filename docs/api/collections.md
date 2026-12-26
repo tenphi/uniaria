@@ -238,8 +238,8 @@ const roving = createRovingFocus(ctx, {
 
 Render the rows, give the root `role="tree"` and each row `role="treeitem"`
 with `aria-level`, `aria-posinset`, `aria-setsize` from its node and, on a
-branch, `aria-expanded`. Call `ctx.invalidateItems()` when `expanded`
-changes, since rows appear and disappear.
+branch, `aria-expanded`. Have the rows written again when `expanded` changes,
+with `ctx.watchItems(expanded)`, since rows appear and disappear.
 
 ### Checkboxes
 
@@ -574,9 +574,9 @@ of them. It has:
   has `bottom`, and the row's last cell has `right`.
 
 `cellRangeChanges(before, after)` is the cells whose state differs between
-two ranges: those that joined or left, and those whose edges moved. Pass
-them to `ctx.invalidateItems()`, so a range that grows by a row rewrites
-that row and its old edge, not every cell.
+two ranges: those that joined or left, and those whose edges moved. Return
+them from the `keys` of `ctx.watchItems()`, so a range that grows by a row
+rewrites that row and its old edge, not every cell.
 
 `cellsToText(rows)` writes cells as spreadsheets copy them: tabs between
 cells, newlines between rows, and quotes around a cell holding a tab, a

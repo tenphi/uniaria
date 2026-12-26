@@ -49,6 +49,7 @@
  */
 
 import { modalityTrackerFor } from './modality';
+import { hostOf } from './shadow';
 import { supportsPopover } from './support';
 
 const KEY = Symbol.for('@uniaria/resize-handles/v1');
@@ -113,11 +114,7 @@ function pathOf(from: Element | null): Element[] {
   const path: Element[] = [];
   for (let element = from; element;) {
     path.push(element);
-    element =
-      element.assignedSlot ??
-      element.parentElement ??
-      (element.getRootNode() as Partial<ShadowRoot>).host ??
-      null;
+    element = element.assignedSlot ?? element.parentElement ?? hostOf(element);
   }
   return path;
 }

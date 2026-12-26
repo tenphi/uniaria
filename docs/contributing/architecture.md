@@ -264,6 +264,10 @@ change.
   flush and calls back with the new and the previous value. The instance
   subscribes its watchers before any adapter subscribes, so they settle
   state, in a batch, before the binder and selectors read it.
+- `ctx.watchItems(read, keys?)` is a watcher that has items written again. A
+  plain watcher forgets what changed while the instance was stopped, since its
+  callback reports changes. This one catches up as the instance starts again:
+  its items still show the old state.
 - `ctx.effect(fn)` runs `fn` on `start()` and its cleanup on `stop()`.
 - `ctx.afterFlush(fn)` runs `fn` once the flush under way has called every
   listener, the binder included (at once when none is). Element effects
@@ -307,7 +311,7 @@ interface PartProps {
   attrs: Record<string, string | undefined>; // undefined removes the attribute
   on?: Record<string, (event: Event) => void>; // keyed by DOM event name
   style?: Record<string, string | undefined>; // custom properties, layout styles
-  yieldedStyle?: Record<string, string>; // left to the consumer's inline style
+  baseStyle?: BaseStyle; // constant, under the consumer's inline style
   properties?: Record<string, string | number | boolean | undefined>;
 }
 ```
@@ -324,10 +328,11 @@ interface PartProps {
 - **`style`.** CSS custom properties, plus the layout properties a definition
   positions its parts with (a virtualized list's rows). `undefined` removes
   one.
-- **`yieldedStyle`.** The properties a definition left to the consumer's
-  inline style, with the values the element was rendered with. React and Vue
-  keep rendering them under the consumer's, so they don't clear what overlaps
-  them. The binder ignores them.
+- **`baseStyle`.** Inline styles that never change and lie under the
+  consumer's own: one `createBaseStyle()` per part. A value that changes is a
+  `var()`, whose variable is in `style`. So nothing has to guess whose a value
+  on an element is. The binder puts back what an element lacks of them, on each
+  write and after a framework's render.
 - **`properties`.** Live DOM properties that no attribute holds once the user
   acts: an input's `value`, a checkbox's `checked` and `indeterminate`. They
   are set only when they differ from the element; `undefined` leaves one
@@ -657,7 +662,8 @@ in directly, never through another host.
   them by `data-element` and the consumer's `data-key`.
 - **Only changed rows are rewritten.** After a flush the binder rewrites
   only the keys the instance reports invalidated: those a definition names in
-  `ctx.invalidateItems(keys)`, and a key whose element attaches or detaches.
+  `ctx.watchItems(read, keys)` or `ctx.invalidateItems(keys)`, and a key whose
+  element attaches or detaches.
   A change of props invalidates every item. Moving the highlight through a
   long list rewrites two rows.
 - **Item ids** are made from the component's id, the part and the key

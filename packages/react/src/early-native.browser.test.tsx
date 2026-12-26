@@ -127,7 +127,7 @@ describe('nobody touched it', () => {
 
   it('no radio looks for one that was picked', async () => {
     const groups = [1, 2, 3].map((key) => <Plans key={key} defaultValue="a" />);
-    const app = <>{groups}</>;
+    const app = countStarts(<>{groups}</>);
     container = document.createElement('main');
     container.innerHTML = renderToString(app);
     document.body.append(container);
@@ -135,6 +135,7 @@ describe('nobody touched it', () => {
       vi.spyOn(type.prototype, 'querySelectorAll'),
     );
     root = hydrateRoot(container, app);
+    await hydrated(app);
     await wait();
     const radios = looks
       .flatMap((spy) => spy.mock.calls)

@@ -270,6 +270,58 @@ describe('a mouse', () => {
     }
   });
 
+  describe.each(['ltr', 'rtl'] as const)('in a page from %s', (dir) => {
+    const isRtl = dir === 'rtl';
+    /** Each radio of the first star: from its start, its top, and its size. */
+    const boxes = async (style: string, keys?: (star: number) => number[]) => {
+      document.body.innerHTML = `<style>[data-element="Star"] {
+        display: inline-block; width: 40px; height: 40px }</style>
+        <div dir="${dir}">${markup(
+          keys && 'step="0.5"',
+          stars(keys).replaceAll('<input', `<input style="${style}"`),
+        )}</div>`;
+      await wait();
+      const star = document.querySelector('[data-element="Star"]')!;
+      const own = star.getBoundingClientRect();
+      return [...star.querySelectorAll('input')].map((radio) => {
+        const box = radio.getBoundingClientRect();
+        return [
+          isRtl ? own.right - box.right : box.left - own.left,
+          box.top - own.top,
+          box.width,
+          box.height,
+        ].map(Math.round);
+      });
+    };
+
+    it.each([
+      ['', [0, 0, 40, 40]],
+      [isRtl ? 'right: 4px' : 'left: 4px', [4, 0, 40, 40]],
+      ['inset-inline-start: 4px', [4, 0, 40, 40]],
+      ['inset: -4px', [-4, -4, 40, 40]],
+      ['width: 44px; height: 44px', [0, 0, 44, 44]],
+      ['inline-size: 44px; block-size: 44px', [0, 0, 44, 44]],
+      ['margin-top: 3px', [0, 3, 40, 40]],
+    ])('a radio takes the style "%s"', async (style, expected) => {
+      expect(await boxes(style)).toEqual([expected]);
+    });
+
+    it.each([
+      ['', 0, 0],
+      ['left: 0', 0, 0],
+      ['right: 0', 0, 0],
+      ['inset: 0', 0, 0],
+      ['inset-inline-start: 0', 0, 0],
+      ['inset: -4px', -4, -4],
+      ['height: 40px', 0, 0],
+    ])('each half keeps its side with "%s"', async (style, start, top) => {
+      expect(await boxes(style, (star) => [star - 0.5, star])).toEqual([
+        [start, top, 20, 40],
+        [start + 20, top, 20, 40],
+      ]);
+    });
+  });
+
   it('reaches what lies over the stars', async () => {
     // A sticky header, which comes first in the page.
     document.body.innerHTML = `<style>[data-element="Star"] {
@@ -630,10 +682,21 @@ describe('an element that goes away', () => {
       stars((star) => [star - 0.5, star]),
     );
     await wait();
-    expect(radios()[1]!.style.width).toBe('50%');
+    const share = () => {
+      const { width } = radios()[1]!.getBoundingClientRect();
+      return (
+        width / document.querySelector('[data-element="Star"]')!.clientWidth
+      );
+    };
+    document
+      .querySelectorAll<HTMLElement>('[data-element="Star"]')
+      .forEach((star) => {
+        star.style.cssText += 'display: inline-block; width: 40px';
+      });
+    expect(share()).toBe(0.5);
     hostOf().step = 1;
     await wait();
-    expect(radios()[1]!.style.width).toBe('100%');
+    expect(share()).toBe(1);
     // The half has no rating of its own now.
     expect(radios()[0]!.hidden).toBe(true);
     expect(radios()[0]!.disabled).toBe(true);

@@ -107,6 +107,7 @@ import {
   isTabbable,
   lastFocusable,
 } from './focusable';
+import { followFocusedItem } from './item-focus';
 import { isRtl, localeOf } from './locale';
 import { modalityTrackerFor } from './modality';
 import type { LostFocus } from './focus-recovery';
@@ -328,6 +329,10 @@ export const PENDING_MS = 1000;
 export type RovingFocusContext = InteractionContext & {
   itemElement(part: string, key: string): unknown;
   invalidateItems(keys?: Iterable<string>): void;
+  watchItems<T>(
+    read: () => T,
+    keys?: (value: T, previous: T) => Iterable<string>,
+  ): void;
 };
 
 /** The options with `items` and `part` turned into what they stand for. */
@@ -395,11 +400,11 @@ export function createRovingFocus(
   };
 
   // A new tab stop rewrites the items that gain and lose `tabindex="0"`.
+  followItems(ctx, tabStop);
   // Focus the root holds while no item could take it (an empty list
   // tabbed into) goes on to the first one that can, as focus landing on
   // the root does (`rootProps()`), once it renders.
   ctx.watch(tabStop, (next, previous) => {
-    ctx.invalidateItems([next, previous].filter((key) => key !== null));
     if (previous !== null || next === null) return;
     ctx.afterFlush(() => {
       if (tabStop() === next && rootElement()?.matches(':focus')) focus(next);
@@ -912,7 +917,7 @@ export function createRovingFocus(
   };
 
   // An item may show that it has focus.
-  followItems(ctx, focused.get);
+  followFocusedItem(ctx, focused, options.element);
 
   const handlers = mergeHandlers(recovery.handlers, {
     focusin(event, key) {

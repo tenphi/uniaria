@@ -55,6 +55,20 @@ export type PartHandler = (event: never) => void;
  */
 export type ItemPartHandler = (event: never, key: string) => void;
 
+/** Constant inline styles that know how to lie under the consumer's. */
+export interface BaseStyle {
+  readonly styles: Readonly<Record<string, string>>;
+  /** Whether one of them sets `name`, itself or by a shorthand. */
+  has(name: string): boolean;
+  /** Lays on an element what it lacks of them: at any time, and cheap. */
+  lay(element: unknown): void;
+  /**
+   * Takes them away, where the element holds them still. With `isClaimed`,
+   * only what `lay()` wrote there and nobody else claims.
+   */
+  lift(element: unknown, isClaimed?: (name: string) => boolean): void;
+}
+
 /** Framework-neutral props for one part (root AGENTS.md → Part props). */
 export interface PartProps {
   /** ARIA values are strings; `undefined` removes the attribute. */
@@ -62,19 +76,19 @@ export interface PartProps {
   /** Handlers keyed by DOM event name: `click`, `keydown`, `focusin`. */
   readonly on?: Readonly<Record<string, PartHandler | undefined>>;
   /**
-   * CSS custom properties, and the kebab-case properties a definition lays
-   * its parts out with (a virtualized list's rows: `position`, `translate`).
-   * `undefined` removes one.
+   * What changes, and is always the part's: CSS custom properties, and the
+   * kebab-case properties a definition lays its parts out with (a virtualized
+   * list's rows: `position`, `translate`). `undefined` removes one.
    */
   readonly style?: Readonly<Record<string, string | undefined>>;
   /**
-   * The properties a definition left to the consumer's inline style, each
-   * with the value its element was rendered with. React and Vue keep rendering them,
-   * under the consumer's: one that left the style would be cleared, and what
-   * overlaps it too, as `flex-grow` does the consumer's `flex` (#589). The
-   * binder ignores them.
+   * What never changes, and lies under the consumer's own inline style:
+   * one object per part, from `createBaseStyle()`, with `var()` for a value
+   * that does change, given in `style`. So nothing has to tell whose a value
+   * is: React and Vue never write one again, and the binder lays what an
+   * element lacks (#589, #601, #616).
    */
-  readonly yieldedStyle?: Readonly<Record<string, string>>;
+  readonly baseStyle?: BaseStyle | undefined;
   /**
    * Live DOM properties no attribute holds once the user acts: an input's
    * `value`, a checkbox's `checked` and `indeterminate`. The binder sets each
@@ -361,6 +375,17 @@ export interface SetupContext<
    * props rewrites every item by itself; any other change needs this.
    */
   invalidateItems(keys?: Iterable<string>): void;
+  /**
+   * Has items written again when `read()` changes, as `watch()` compares it:
+   * the ones `keys` names, or without it all of them. Use it rather than
+   * `watch()` for what items show: it also counts what changed while the
+   * instance was stopped, since they still show the old state as it starts
+   * again.
+   */
+  watchItems<T>(
+    read: () => T,
+    keys?: (value: T, previous: T) => Iterable<string>,
+  ): void;
   /** Groups changes so the store flushes once. */
   batch<T>(fn: () => T): T;
   /**
@@ -551,7 +576,8 @@ export interface Definition<
   readonly itemParts?: readonly string[];
   /**
    * Props for one item part of one item. Called only for rendered items,
-   * and cached until `ctx.invalidateItems()` names the key or props change.
+   * and cached until `ctx.invalidateItems()` or `ctx.watchItems()` names the
+   * key, or props change.
    * Its handlers get the item's key as their second argument, so return the
    * same ones for every item: nothing is made per item or per write.
    */

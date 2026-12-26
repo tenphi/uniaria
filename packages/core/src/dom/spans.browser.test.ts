@@ -493,6 +493,24 @@ describe('createSpans with a pointer', () => {
     expect(messages).toEqual([]);
   });
 
+  it('shows the spans that changed while the instance was stopped', () => {
+    const { api, placed, stop, restart } = mount({
+      spans: [
+        { id: 'a', track: 'mon', start: 0, end: 60 },
+        { id: 'b', track: 'mon', start: 60, end: 120 },
+      ],
+    });
+    expect(placed('a')).toEqual(['0', '0.25', '0', '1']);
+    stop();
+    api.setSpans([
+      { id: 'a', track: 'mon', start: 0, end: 120 },
+      { id: 'b', track: 'mon', start: 60, end: 120 },
+    ]);
+    restart();
+    expect(placed('a')).toEqual(['0', '0.5', '0', '2']);
+    expect(placed('b')).toEqual(['0.25', '0.25', '1', '2']);
+  });
+
   it('puts the spans back when the instance stops mid-drag', () => {
     const { api, span, at, placed, changes, stop, restart } = mount();
     const gesture = drag(span('a'), at('mon', 90), at('mon', 150));

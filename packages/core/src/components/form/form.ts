@@ -32,6 +32,7 @@ import {
 import type { DomPartProps } from '../../dom';
 import { afterFrame } from '../../dom/after-frame';
 import { isSettlingRestored } from '../../dom/restored';
+import { hostOf } from '../../dom/shadow';
 import { defineBehavior, event, prop } from '../../runtime';
 import { checkControl, isTextControl, requiredMessage } from './constraints';
 import { formLink } from './link';
@@ -254,9 +255,8 @@ const thrown = (error: unknown): unknown =>
 function compareComposed(a: Node, b: Node): number {
   const chain = (node: Node): Node[] => {
     const list: Node[] = [];
-    for (let at: Node | undefined = node; at;) {
+    for (let at: Node | null = node; at; at = hostOf(at)) {
       list.unshift(at);
-      at = (at.getRootNode() as Partial<ShadowRoot>).host;
     }
     return list;
   };

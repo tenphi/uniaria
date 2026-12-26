@@ -83,8 +83,8 @@ const ways = {
   async 'after Back, rendered'(app: ReactElement, pick: () => void) {
     const restore = comeBack();
     document.body.append(container);
-    root = createRoot(container);
     const page = countStarts(app);
+    root = createRoot(container);
     root.render(page);
     await hydrated(page);
     await wait();

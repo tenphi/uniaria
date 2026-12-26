@@ -271,6 +271,9 @@ Add the `hiddenInput` part and a `name`, and a native form gets the date as
 - **Enter** submits, with what is typed taken first. The segments count as one
   field, as `<input type="date">` does, so it works without a submit button
   too, unless the form has another text field.
+- **A submit by code** (`requestSubmit()`) takes what is typed first too. In a
+  plain form, a field you control sends the value you hold: let focus leave it
+  first, or use UniAria's [Form](./form.mdx).
 - **`isRequired`** makes the segments `required`, so the browser stops at the
   first empty one.
 - **A reset** brings back `defaultValue`.
