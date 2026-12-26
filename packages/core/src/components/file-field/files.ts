@@ -59,11 +59,17 @@ const identityOf = ({ name, size, type, lastModified }: File): string =>
   JSON.stringify([name, size, type, lastModified]);
 
 /**
- * Whether two objects are the same file: a browser makes a new object each
- * time a person chooses it.
+ * Whether two lists have the same files, in any order and as any objects: a
+ * browser makes a new one each time a person chooses a file.
  */
-export const isSameFile = (a: File, b: File): boolean =>
-  a === b || identityOf(a) === identityOf(b);
+export const hasSameFiles = (
+  a: readonly File[],
+  b: readonly File[],
+): boolean => {
+  if (a.length !== b.length) return false;
+  const known = new Set(a.map(identityOf));
+  return b.every((file) => known.has(identityOf(file)));
+};
 
 /** Whether two lists hold the same objects. */
 export const isSameList = (a: readonly File[], b: readonly File[]): boolean =>

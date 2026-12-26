@@ -3,6 +3,7 @@
  * renders.
  */
 
+import { getFileKey } from '@uniaria/core/file-field';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { App } from 'vue';
 import {
@@ -10,6 +11,7 @@ import {
   createSSRApp,
   defineComponent,
   h,
+  KeepAlive,
   nextTick,
   ref,
 } from 'vue';
@@ -150,4 +152,61 @@ it.each([
   put(input, file('b.png'));
   input.dispatchEvent(new Event('input', { bubbles: true }));
   expect((values().avatar as File).name).toBe('b.png');
+});
+
+it('a list that was hidden shows what its form changed meanwhile', async () => {
+  const files = [file('a.txt'), file('b.txt')];
+  const isShown = ref(true);
+  const List = defineComponent(() => {
+    const field = useFileField({ name: 'files', allowsMultiple: true });
+    return () =>
+      h('div', field.parts.root, [
+        h('label', field.parts.trigger, h('input', field.parts.input)),
+        ...files.map((each) =>
+          h('button', field.getItemProps('remove', getFileKey(each))),
+        ),
+      ]);
+  });
+  let setValue!: (value: readonly File[]) => void;
+  let setDisabled!: (isDisabled: boolean) => void;
+  app = createApp(
+    defineComponent(() => {
+      const isDisabled = ref(false);
+      const form = useForm(() => ({ isDisabled: isDisabled.value }));
+      setValue = (value) => form.actions.setValue('files', value);
+      setDisabled = (value) => (isDisabled.value = value);
+      return () =>
+        h(
+          'form',
+          form.parts.root,
+          h(KeepAlive, () => (isShown.value ? h(List) : null)),
+        );
+    }),
+  );
+  app.mount(container);
+  await nextTick();
+  const buttons = [...container.querySelectorAll('button')];
+  const seen = () =>
+    buttons.map((each) => [each.getAttribute('aria-label'), each.disabled]);
+  const whileHidden = async (change: () => void) => {
+    isShown.value = false;
+    await nextTick();
+    change();
+    await nextTick();
+    isShown.value = true;
+    await nextTick();
+  };
+  setValue([files[0]!]);
+  await nextTick();
+  expect(seen()).toEqual([
+    ['Remove a.txt', false],
+    ['Remove', false],
+  ]);
+  await whileHidden(() => setValue(files));
+  expect(seen()).toEqual([
+    ['Remove a.txt', false],
+    ['Remove b.txt', false],
+  ]);
+  await whileHidden(() => setDisabled(true));
+  expect(seen().map(([, isDisabled]) => isDisabled)).toEqual([true, true]);
 });

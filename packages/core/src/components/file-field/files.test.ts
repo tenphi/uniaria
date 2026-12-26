@@ -8,7 +8,7 @@ import {
   formatFileSize,
   getFileKey,
   isAccepted,
-  isSameFile,
+  hasSameFiles,
   messageFor,
 } from './files';
 import type { FileRules } from './files';
@@ -46,13 +46,16 @@ it('a key stays with its object, and two alike have two', () => {
   expect(getFileKey(file('a.txt'))).not.toBe(getFileKey(a));
 });
 
-it('the same file has the same name, type, size and time', () => {
+it('the same file has the same name, type, size and time, in any order', () => {
   const a = file('a.txt', 'text/plain', 3, 5);
-  expect(isSameFile(a, file('a.txt', 'text/plain', 3, 5))).toBe(true);
-  expect(isSameFile(a, file('b.txt', 'text/plain', 3, 5))).toBe(false);
-  expect(isSameFile(a, file('a.txt', 'text/html', 3, 5))).toBe(false);
-  expect(isSameFile(a, file('a.txt', 'text/plain', 4, 5))).toBe(false);
-  expect(isSameFile(a, file('a.txt', 'text/plain', 3, 6))).toBe(false);
+  const b = file('b.txt');
+  expect(hasSameFiles([a, b], [b, a])).toBe(true);
+  expect(hasSameFiles([a, b], [a])).toBe(false);
+  expect(hasSameFiles([a], [file('a.txt', 'text/plain', 3, 5)])).toBe(true);
+  expect(hasSameFiles([a], [file('b.txt', 'text/plain', 3, 5)])).toBe(false);
+  expect(hasSameFiles([a], [file('a.txt', 'text/html', 3, 5)])).toBe(false);
+  expect(hasSameFiles([a], [file('a.txt', 'text/plain', 4, 5)])).toBe(false);
+  expect(hasSameFiles([a], [file('a.txt', 'text/plain', 3, 6)])).toBe(false);
 });
 
 describe('accept', () => {
@@ -207,15 +210,25 @@ it('two files are told apart whatever their names hold', () => {
   );
 });
 
-it('5,000 files are checked in time that grows with their number', () => {
+/** Files that count how often they are looked at. */
+function counted(length: number) {
   const read = { count: 0 };
-  const files = Array.from({ length: 5000 }, (_, index) => {
+  const files = Array.from({ length }, (_, index) => {
     const each = file(`${index}.txt`);
     Object.defineProperty(each, 'name', {
       get: () => (read.count++, `${index}.txt`),
     });
     return each;
   });
+  return { files, read };
+}
+
+it('the work grows with the number of files, not with its square', () => {
+  const { files, read } = counted(5000);
   expect(checkFiles(files, [], rules()).accepted).toHaveLength(5000);
+  expect(read.count).toBeLessThan(5000 * 10);
+  // As an owner may give them back, in another order.
+  read.count = 0;
+  expect(hasSameFiles(files, files.toReversed())).toBe(true);
   expect(read.count).toBeLessThan(5000 * 10);
 });

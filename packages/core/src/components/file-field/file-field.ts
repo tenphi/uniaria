@@ -41,7 +41,8 @@ import {
 import type { DomItemPartProps, DomPartProps, PressEvent } from '../../dom';
 import { onFormReset } from '../../dom/form-reset';
 import { modalityTrackerFor } from '../../dom/modality';
-import { createYieldingPart } from '../../dom/inline-styles';
+import { createBaseStyle } from '../../dom/base-style';
+import { createOwnAttributes } from '../../dom/own-attributes';
 import { createPendingCommit } from '../../dom/pending-commit';
 import { followRestored } from '../../dom/restored';
 import { canonicalLocale } from '../../collections';
@@ -61,7 +62,7 @@ import { linkTooltip, tooltipLink } from '../tooltip/link';
 import {
   checkFiles,
   getFileKey,
-  isSameFile,
+  hasSameFiles,
   isSameList,
   messageFor,
 } from './files';
@@ -81,7 +82,7 @@ const isFile = (value: unknown): value is File =>
   Object.prototype.toString.call(value) === '[object File]';
 
 /** Lays the input over its trigger (spec, The press). */
-const OVER = {
+const INPUT_BASE = createBaseStyle({
   position: 'absolute',
   inset: '0px',
   width: '100%',
@@ -92,9 +93,9 @@ const OVER = {
   // Moves the browser's own button out of the box.
   'padding-inline-start': '100%',
   overflow: 'hidden',
-} as const;
+});
 
-const UNDER = { position: 'relative' } as const;
+const TRIGGER_BASE = createBaseStyle({ position: 'relative' });
 
 /** Said by name up to here, then as a number. */
 const NAMED = 3;
@@ -358,7 +359,6 @@ export const fileField = defineBehavior({
     ctx.watch(files, (now, before) => {
       if (isSameList(now, before)) return;
       if (now.length < before.length) forgive();
-      ctx.invalidateItems();
       ctx.emit(
         'filesChange',
         now.map((file) => ({ key: getFileKey(file), file })),
@@ -369,9 +369,7 @@ export const fileField = defineBehavior({
     const pending = createPendingCommit(ctx, {
       read: files,
       // An owner may sort the files, or make new objects of them.
-      isSame: (now, asked) =>
-        now.length === asked.length &&
-        asked.every((file) => now.some((each) => isSameFile(each, file))),
+      isSame: hasSameFiles,
     });
     const say = (message: string) => {
       const document = inputElement()?.ownerDocument;
@@ -635,7 +633,8 @@ export const fileField = defineBehavior({
       focusout: () => focusedRemove.set(null),
     };
     followItems(ctx, focusedRemove.get);
-    ctx.watch(isLocked, () => ctx.invalidateItems());
+    ctx.watchItems(isLocked);
+    ctx.watchItems(files);
 
     const clearButton = ctx.use(
       button,
@@ -654,8 +653,7 @@ export const fileField = defineBehavior({
 
     const hover = createHover(ctx, { part: 'trigger', isDisabled });
     const pressFocus = createPressFocus(ctx, 'input');
-    const own = createYieldingPart(ctx, 'input', ['title']);
-    const ownTrigger = createYieldingPart(ctx, 'trigger', []);
+    const ownTitle = createOwnAttributes(ctx, 'input', ['title']);
 
     if (isDevelopmentMode) {
       partEffect(ctx, 'trigger', (trigger) => {
@@ -697,9 +695,7 @@ export const fileField = defineBehavior({
       fileOf: (key: string): File | undefined =>
         files().find((file) => getFileKey(file) === key) ??
         refused.get().details.find((each) => each.key === key)?.file,
-      inputTitle: () => own.attrs({ title: '' }),
-      inputStyles: () => own.styles(OVER),
-      triggerStyles: () => ownTrigger.styles(UNDER),
+      inputTitle: () => ownTitle({ title: '' }),
       triggerHandlers: mergeHandlers(hover.handlers, pressFocus.handlers),
       labelHandlers: pressFocus.handlers,
       inputHandlers: mergeHandlers(
@@ -798,7 +794,7 @@ export const fileField = defineBehavior({
         // ARIA in HTML allows it here, and there is no `readonly`.
         'aria-disabled': isReadOnly ? 'true' : undefined,
       },
-      ...api.inputStyles(),
+      baseStyle: INPUT_BASE,
       on: api.inputHandlers,
     };
     const trigger: DomPartProps = {
@@ -809,7 +805,7 @@ export const fileField = defineBehavior({
         ...focused,
         'data-hovered': flag(api.isHovered()),
       },
-      ...api.triggerStyles(),
+      baseStyle: TRIGGER_BASE,
       on: api.triggerHandlers,
     };
     const clear = api.clearButton.connect().root as DomPartProps;
