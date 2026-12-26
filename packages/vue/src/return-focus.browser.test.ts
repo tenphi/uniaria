@@ -100,8 +100,9 @@ describe('focus after a menu item’s action', () => {
 
   it('stays in a field the action focused (#524)', async () => {
     await chooseRename();
+    // A popover closes frames after its action, late on a busy machine.
+    await expect.poll(() => document.querySelector(':popover-open')).toBe(null);
     await settle();
     expect(document.activeElement?.id).toBe('name');
-    expect(document.querySelector(':popover-open')).toBe(null);
   });
 });

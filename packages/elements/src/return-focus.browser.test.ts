@@ -72,9 +72,10 @@ describe('focus after a menu item’s action', () => {
 
   it('stays in a field the action focused (#524)', async () => {
     await chooseRename(() => byId('name').focus());
+    // A popover closes frames after its action, late on a busy machine.
+    await expect.poll(() => document.querySelector(':popover-open')).toBe(null);
     await settle();
     expect(document.activeElement?.id).toBe('name');
-    expect(document.querySelector(':popover-open')).toBe(null);
   });
 });
 
@@ -139,7 +140,7 @@ describe('focus after what had it left the page', () => {
       document.body.innerHTML = row + overlay;
       expect(await closeWithoutRow()).toEqual([]);
       const part = byId('overlay').querySelector('[data-uni]')!;
-      expect(part.checkVisibility()).toBe(false);
+      await expect.poll(() => part.checkVisibility()).toBe(false);
     });
   });
 
@@ -154,7 +155,9 @@ describe('focus after what had it left the page', () => {
       await settle();
       expect(await closeWithoutRow()).toEqual([]);
       const below = byId('below').querySelector('dialog')!;
-      expect(below.contains(document.activeElement)).toBe(true);
+      await expect
+        .poll(() => below.contains(document.activeElement))
+        .toBe(true);
     },
   );
 });

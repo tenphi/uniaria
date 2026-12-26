@@ -63,7 +63,12 @@ import type {
   PressEvent,
 } from '../../dom';
 import { focusedElementIn, holdsFocus } from '../../dom/focusable';
-import { focusOrigin, noteReturn, returnFocus } from '../../dom/return-focus';
+import {
+  focusOrigin,
+  forgetReturn,
+  noteReturn,
+  returnFocus,
+} from '../../dom/return-focus';
 import { containsDeep, deepActiveElement } from '../../dom/shadow';
 import type { ChangeOptions, PartProps } from '../../runtime';
 import { bindable, defineBehavior, event, prop } from '../../runtime';
@@ -654,6 +659,7 @@ export const popover = defineBehavior({
         const view = document.defaultView;
         if (!view || !root.isConnected) return;
         cameFrom = focusOrigin(document);
+        forgetReturn(root);
         isReopened = false;
         const isNative = supportsPopover(view);
         if (isNative) {

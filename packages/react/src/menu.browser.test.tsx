@@ -148,3 +148,64 @@ describe('Menu, open on mount', () => {
     await expect.poll(placement).toEqual({ side: 'right', left: 0, top: 0 });
   });
 });
+
+describe('Menu, a submenu that fades out', () => {
+  function Menus(props: { onAction(key: string): void }) {
+    const file = useMenu({
+      items: [
+        { key: 'rename', textValue: 'Rename' },
+        { key: 'share', textValue: 'Share' },
+      ],
+    });
+    const share = useMenu({
+      items: [{ key: 'email', textValue: 'Email' }],
+      menu: file,
+      triggerKey: 'share',
+      onAction: props.onAction,
+    });
+    return (
+      <>
+        <style>{`
+          .popup { width: 100px; margin: 0; padding: 0; border: 0; opacity: 1 }
+          .popup [role] { height: 24px }
+          #share { transition: opacity 600ms }
+          #share[data-exiting] { opacity: 0 }
+        `}</style>
+        <button {...file.parts.trigger}>File</button>
+        <div className="popup" {...file.parts.root}>
+          <div {...file.parts.list}>
+            <div {...file.getItemProps('item', 'rename')}>Rename</div>
+            <div {...file.getItemProps('item', 'share')}>
+              <span {...file.getItemProps('itemLabel', 'share')}>Share</span>
+              <div className="popup" {...share.parts.root} id="share">
+                <div {...share.parts.list}>
+                  <div {...share.getItemProps('item', 'email')}>Email</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </>
+    );
+  }
+
+  it('closes every level when one of its items is chosen', async () => {
+    const actions: string[] = [];
+    const page = render(<Menus onAction={(key) => actions.push(key)} />);
+    const item = (text: string) =>
+      [...page.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(
+        (element) => element.textContent.startsWith(text),
+      )!;
+    const submenu = page.querySelector('#share')!;
+    const isShown = (element: Element) => element.matches(':popover-open');
+    await pointer.click(page.querySelector('button')!);
+    await pointer.click(item('Share'));
+    await expect.poll(() => isShown(submenu)).toBe(true);
+    // The pointer comes back from an item that closed the submenu.
+    await pointer.move(item('Rename'));
+    await expect.poll(() => submenu.hasAttribute('data-exiting')).toBe(true);
+    await pointer.click(item('Email'));
+    await expect.poll(() => page.querySelector(':popover-open')).toBe(null);
+    expect(actions).toEqual(['email']);
+  });
+});

@@ -82,7 +82,8 @@ describe('measuring again', () => {
 
   it('waits for a height transition, and doesn’t cut it short', async () => {
     const { stack, element, child } = setUp(
-      'height: 100px; transition: height 200ms linear',
+      // Longer than any wait here: the test ends it.
+      'height: 100px; transition: height 60s linear',
     );
     await frames(3);
     element.style.height = '20px';
@@ -92,7 +93,7 @@ describe('measuring again', () => {
     await frames(3);
     expect(transition!.playState).toBe('running');
     expect(stack.of('a')?.height).toBe(40);
-    await transition!.finished;
+    transition!.finish();
     await vi.waitFor(() => expect(stack.of('a')?.height).toBe(60));
   });
 

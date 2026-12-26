@@ -578,7 +578,9 @@ export const menu = defineBehavior({
     // resolves, if the menu stayed open since (Pending actions). An action
     // that moves focus keeps it (Focus).
     list.api.onRun((ran) => {
-      if (!isOpen.get()) return;
+      // A submenu still shows its items while it plays its exit animation:
+      // one chosen then closes the menus it opened from (Submenus).
+      if (!isOpen.get() && !submenuAt()) return;
       const shouldClose = props.shouldCloseOnSelect() ?? closesAfter(ran);
       if (!shouldClose) return;
       const change = changeOf(

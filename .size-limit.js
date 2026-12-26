@@ -316,6 +316,21 @@ const dates = [
   },
 ];
 
+/**
+ * Reading, writing and naming colors (ColorPicker spec).
+ * @type {Check[]}
+ */
+const colors = [
+  {
+    name: '@uniaria/core/colors',
+    path: 'packages/core/dist/colors/index.js',
+    import: {
+      'packages/core/dist/colors/index.js':
+        '{ parseColor, formatColor, isSameColor, colorName, contrastRatio }',
+    },
+  },
+];
+
 /** The conditions a production build resolves, as Vite's are. */
 const CONDITIONS = process.env.SIZE_DEVELOPMENT
   ? ['import', 'module', 'browser', 'default']
@@ -355,6 +370,7 @@ const checks = [
   ...motion,
   ...preferences,
   ...dates,
+  ...colors,
 ]
   .map(limited)
   .map(production);
