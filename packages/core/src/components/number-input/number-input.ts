@@ -70,7 +70,7 @@ import {
   focusFromPress,
   holdsFocus,
 } from '../../dom/focusable';
-import { onFormReset } from '../../dom/form-reset';
+import { followForm } from '../../dom/control-form';
 import { isTakenEarly } from '../../dom/restored';
 import type { ChangeOptions } from '../../runtime';
 import { bindable, defineBehavior, event, prop } from '../../runtime';
@@ -724,8 +724,6 @@ export const numberInput = defineBehavior({
     let initial: number | null | undefined;
     partEffect(ctx, 'input', (element) => {
       if (initial === undefined) initial = committed();
-      const form = (element as HTMLInputElement).form;
-      if (!form) return;
       let resyncTimer: ReturnType<typeof setTimeout> | undefined;
       const onReset = (event: Event) => {
         ctx.batch(() => {
@@ -742,14 +740,15 @@ export const numberInput = defineBehavior({
         clearTimeout(resyncTimer);
         resyncTimer = setTimeout(writeAgain);
       };
-      const stopReset = onFormReset(form, onReset);
       // A submit that leaves focus in the input, such as code's: before
       // anything on the form reads the value.
       const onSubmit = (event: Event) => ctx.batch(() => commitDraft(event));
-      form.addEventListener('submit', onSubmit, true);
+      const stopForm = followForm(element, {
+        reset: onReset,
+        submit: onSubmit,
+      });
       return () => {
-        stopReset();
-        form.removeEventListener('submit', onSubmit, true);
+        stopForm();
         clearTimeout(resyncTimer);
       };
     });

@@ -23,7 +23,7 @@ import {
 } from '../../dom';
 import type { DomPartProps } from '../../dom';
 import { holdsFocus } from '../../dom/focusable';
-import { onFormReset } from '../../dom/form-reset';
+import { followForm } from '../../dom/control-form';
 import type { ChangeDetails, ChangeOptions, PartProps } from '../../runtime';
 import { bindable, defineBehavior, event, prop } from '../../runtime';
 import { clearPress } from '../clear-press';
@@ -164,15 +164,13 @@ export const textField = defineBehavior({
     let initial: string | undefined;
     partEffect(ctx, 'input', (element) => {
       initial ??= props.value.get();
-      const form = (element as HTMLInputElement).form;
-      if (!form) return;
       const onReset = (event: Event) => {
         props.value.reset({
           fallback: initial,
           change: changeOf('reset', event),
         });
       };
-      return onFormReset(form, onReset);
+      return followForm(element, { reset: onReset });
     });
 
     // The wrapper draws the box around the input, so a press on it outside

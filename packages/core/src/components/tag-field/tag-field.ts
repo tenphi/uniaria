@@ -77,7 +77,7 @@ import type {
   PositionArea,
 } from '../../dom';
 import { createLeave, passingFocus } from '../../dom/focusable';
-import { onFormReset } from '../../dom/form-reset';
+import { followForm } from '../../dom/control-form';
 import { createPendingCommit } from '../../dom/pending-commit';
 import { followRestored } from '../../dom/restored';
 import type {
@@ -1808,8 +1808,6 @@ export const tagField = defineBehavior({
     partEffect(ctx, 'input', (element) => {
       initial ??= values();
       initialText ??= props.inputValue.get();
-      const form = (element as HTMLInputElement).form;
-      if (!form) return;
       const onReset = (resetEvent: Event) => {
         ctx.batch(() => {
           pending.clear();
@@ -1831,7 +1829,7 @@ export const tagField = defineBehavior({
           });
         });
       };
-      return onFormReset(form, onReset);
+      return followForm(element, { reset: onReset });
     });
 
     // Each change a tag shows names its keys: its text, its lock, its error.

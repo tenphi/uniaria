@@ -253,6 +253,9 @@ function typing(props: Record<string, unknown> = {}) {
     activeElement: null,
     readyState: 'complete',
     defaultView: null,
+    // Where a form's events are heard.
+    addEventListener: () => undefined,
+    removeEventListener: () => undefined,
   };
   const input = {
     value: '',

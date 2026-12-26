@@ -55,7 +55,7 @@ export function onFormReset(
  * end of its path, or in the next task if it never does. Returns what
  * drops the call.
  */
-function afterDispatch(event: Event, callback: () => void): () => void {
+export function afterDispatch(event: Event, callback: () => void): () => void {
   const path = event.composedPath();
   const last = path[path.length - 1];
   // Added now, it runs after the listeners already there, as the event

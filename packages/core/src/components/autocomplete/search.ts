@@ -13,7 +13,7 @@ import {
   partElement,
 } from '../../dom';
 import type { InteractionContext } from '../../dom';
-import { onFormReset } from '../../dom/form-reset';
+import { followForm } from '../../dom/control-form';
 import type { Bindable } from '../../runtime';
 
 /** Elements in the list or the popup that keep their own press. */
@@ -249,16 +249,15 @@ export function createTextReset(
   let initial: string | undefined;
   partEffect(ctx, 'input', (element) => {
     initial ??= inputValue.get();
-    const form = (element as HTMLInputElement).form;
-    if (!form) return;
-    return onFormReset(form, (resetEvent) => {
-      ctx.batch(() => {
-        onReset?.();
-        inputValue.reset({
-          fallback: initial,
-          change: changeOf('reset', resetEvent),
-        });
-      });
+    return followForm(element, {
+      reset: (resetEvent) =>
+        ctx.batch(() => {
+          onReset?.();
+          inputValue.reset({
+            fallback: initial,
+            change: changeOf('reset', resetEvent),
+          });
+        }),
     });
   });
 }
