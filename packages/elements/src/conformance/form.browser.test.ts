@@ -6,6 +6,7 @@ import '../checkbox-group';
 import '../color-field';
 import '../color-picker';
 import '../color-slider';
+import '../color-swatch-group';
 import '../date-field';
 import '../time-field';
 import '../date-picker';
