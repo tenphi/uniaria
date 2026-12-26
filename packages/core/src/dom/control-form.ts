@@ -9,10 +9,9 @@
  * keeps a component as it is. For a form that came later, the control looks
  * again as it gets focus or a click.
  *
- * The listeners hear an event on its way down. On the
- * way down, since a listener that stops the event at the form mustn't keep it
- * from the field (#288), and since `submit` has to come before what the page
- * does with the values.
+ * The listeners hear an event on its way down, since a listener that stops it
+ * at the form mustn't keep it from the field (#288), and since `submit` has to
+ * come before what the page does with the values.
  */
 
 import { afterDispatch } from './form-reset';
