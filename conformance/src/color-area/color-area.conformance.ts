@@ -5,8 +5,8 @@
  * and brightness on an area of its own. What the pieces share is ColorPicker's
  * suite.
  *
- * The scenarios under "what a screen reader hears" check texts and roles that
- * the spec still wants to hear from VoiceOver and NVDA: look at them again then.
+ * The texts and roles were heard with VoiceOver and NVDA in a probe of plain
+ * HTML, on 2026-12-26 (spec, What a screen reader should say).
  */
 
 import { defineConformance, h } from '@uniaria/testing';
@@ -294,18 +294,19 @@ export const colorAreaConformance = defineConformance<
     PHASE,
   );
 
-  // Texts and roles: look at these again after the screen reader probe.
   group('what a screen reader hears', () => {
     scenario(
-      'a 2D slider in a group, both with its name',
+      'a 2D slider with its name, in a group without one',
       async ({ mount }) => {
         const mounted = await mount({ template: page() });
         const labels = () =>
-          ['root', 'xInput', 'yInput'].map((part) =>
+          ['xInput', 'yInput'].map((part) =>
             mounted.part(part).getAttribute('aria-label'),
           );
         expect(mounted.part().getAttribute('role')).toBe('group');
-        expect(labels()).toEqual(['Color', 'Color', 'Color']);
+        // With a name of its own, both readers say "Color" twice.
+        expect(mounted.part().hasAttribute('aria-label')).toBe(false);
+        expect(labels()).toEqual(['Color', 'Color']);
         expect(x(mounted).getAttribute('aria-roledescription')).toBe(
           '2D slider',
         );
@@ -313,7 +314,7 @@ export const colorAreaConformance = defineConformance<
           areaLabel: 'Farbe',
           areaRoleDescription: '2D-Regler',
         });
-        expect(labels()).toEqual(['Farbe', 'Farbe', 'Farbe']);
+        expect(labels()).toEqual(['Farbe', 'Farbe']);
         expect(x(mounted).getAttribute('aria-roledescription')).toBe(
           '2D-Regler',
         );
@@ -351,7 +352,6 @@ export const colorAreaConformance = defineConformance<
     );
   });
 
-  // Texts of today: the probe with VoiceOver and NVDA may change them.
   scenario(
     'a real screen reader reads both axes, and then the one that moved',
     async ({ mount, screenReader }) => {

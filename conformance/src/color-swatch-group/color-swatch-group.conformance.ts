@@ -239,7 +239,6 @@ export const colorSwatchGroupConformance = defineConformance<
     PHASE,
   );
 
-  // Texts of today: the probe with VoiceOver and NVDA may change them.
   scenario(
     'a real screen reader reads a swatch by its name, and its place',
     async ({ mount, screenReader }) => {
