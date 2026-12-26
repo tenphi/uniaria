@@ -35,6 +35,8 @@ const answers: (() => void)[] = [];
 
 /** Sets the value as the app itself. */
 let setIt: (value: SliderValue) => void;
+/** The next answer disables the slider too, as while it saves. */
+let isDisabledOnce = false;
 
 type Answer = (value: SliderValue) => SliderValue | undefined;
 interface OwnedProps {
@@ -53,13 +55,16 @@ function Owned({
 }: OwnedProps) {
   const [value, setValue] = useState<SliderValue>(first);
   setIt = setValue;
+  const [isDisabled, setDisabled] = useState(false);
   const { parts } = useSlider({
     value,
+    isDisabled,
     onValueChange(next, change) {
       asked.push(next);
       if (isCanceling) return change.cancel();
       const given = answer(next);
       if (given === undefined) return;
+      if (isDisabledOnce) setDisabled(true);
       if (delay === null) setValue(given);
       else if (delay === 'by hand') answers.push(() => setValue(given));
       else setTimeout(() => setValue(given), delay);
@@ -107,6 +112,7 @@ const show = async (props: OwnedProps) => {
   asked.length = 0;
   commits.length = 0;
   answers.length = 0;
+  isDisabledOnce = false;
   flushSync(() => root.render(<Owned {...props} />));
   await wait(10);
 };
@@ -179,4 +185,44 @@ it('Escape goes back to a passing value, and commits it as it is where it ends',
   expect(asked).toEqual([75, 30, 55, 75]);
   for (const answer of answers) flushSync(answer);
   expect([input().value, commits]).toEqual(['75', [75]]);
+});
+
+describe("a screen reader's changes", () => {
+  /** Made up, so that nothing lies between two of them but a render. */
+  const adjust = async (to: number) => {
+    input().value = String(to);
+    input().dispatchEvent(new Event('input', { bubbles: true }));
+    await Promise.resolve();
+    await Promise.resolve();
+  };
+
+  it('past a limit of the owner commit the limit, once', async () => {
+    await show({ first: 20, delay: null, answer: (v) => Math.min(+v, 55) });
+    for (const to of [82, 90, 70]) await adjust(to);
+    await wait(20);
+    expect([asked, input().value, commits]).toEqual([[82, 90, 70], '55', [55]]);
+  });
+
+  it('each commit once and in order, ten in a row', async () => {
+    await show({ first: 20, delay: null });
+    const steps = Array.from({ length: 10 }, (_, index) => 21 + index);
+    for (const to of steps) await adjust(to);
+    await wait(20);
+    expect([asked, commits]).toEqual([steps, steps]);
+  });
+
+  it('commit an answer that disables the slider as well', async () => {
+    await show({ first: 20, delay: null, answer: (v) => Math.min(+v, 55) });
+    isDisabledOnce = true;
+    await adjust(82);
+    expect([input().disabled, commits]).toEqual([true, [55]]);
+  });
+
+  it('commit nothing once the slider is gone', async () => {
+    await show({ first: 20, delay: 30, answer: (v) => Math.min(+v, 55) });
+    await adjust(82);
+    flushSync(() => root.render(null));
+    await wait(150);
+    expect([asked, commits]).toEqual([[82], []]);
+  });
 });

@@ -311,8 +311,9 @@ is released (a held key commits once), when a track press is released, when a
 phone's screen reader adjusts it, and after an agent's action. A form reset
 reports no commit. Listen to `valueCommit` to save or fetch. A change that
 ends at once (a screen reader, an action) commits only a value that
-took: controlled, once you pass back the value it asked for. A change you
-cancel, or answer with another value, commits nothing.
+took: controlled, once you pass back the value it asked for, or another one that
+you set right away, as a limit of your own does. A change you cancel, or answer
+with another value later, commits nothing.
 
 **If your app answers late,** as one that waits for a store or a server, a drag
 can commit twice: the value it had reached when it ended, then the last value

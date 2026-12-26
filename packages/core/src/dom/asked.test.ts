@@ -12,6 +12,7 @@ function mount(value: string) {
       watch(_read, callback) {
         onValue = callback as never;
       },
+      effect: () => undefined,
     },
     () => held,
   );

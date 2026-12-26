@@ -168,7 +168,9 @@ an element, so a layout with them is known only in the browser (SSR).
 it asked for, once the owner sets that. Only another layout is an answer. The
 same one in a new object says nothing, since an app may render for another
 reason; so after a real refusal, an app that later sets exactly the layout asked
-for gets one commit of what shows.
+for gets one commit of what shows. Enter, a double-click and an action end at once:
+another layout that the owner sets in the next 100 ms, as one with a limit does, is
+committed.
 
 `layoutCommit` is UI SDK's `onLayoutCommit` and UI Kit's `onSizeChange`: it
 is what a consumer that saves the layout listens to, and what `storageKey`
@@ -619,7 +621,7 @@ collapsed keys). Actions, as UI SDK's: `setLayout` (every panel's size by key;
 it throws, changing nothing, when a panel is missing or fitting to the
 bounds would change the layout), `collapse` and `expand` (a panel's key).
 Each commits once, with `action`, when the layout took: controlled, once
-the consumer passes it back.
+the consumer passes it back, or right away another one, with a limit of its own.
 
 An agent moves panels only across the handles a person can drag (owner,
 2026-12-08, #362, as UI SDK's `agentLocked`): `setLayout` throws, changing
