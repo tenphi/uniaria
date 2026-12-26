@@ -133,7 +133,15 @@ async function type(text: string): Promise<void> {
   for (const character of text) await keyboard.press(character);
 }
 
-const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+/**
+ * Longer than the rows' layout takes to settle, which counts frames, and
+ * those come late on a busy machine.
+ */
+const settle = async () => {
+  for (let frame = 0; frame < 20; frame += 1) {
+    await new Promise(requestAnimationFrame);
+  }
+};
 
 const MANY = people(...Array.from({ length: 200 }, (_, at) => `Person ${at}`));
 
@@ -230,12 +238,12 @@ describe('a virtualized list', () => {
     await type('person');
     await keyboard.press('ArrowUp');
     expect(highlighted()).toBe('create');
-    await pause(300);
+    await settle();
     expect(isInView(part('Create'))).toBe(true);
     // Rows measured on the way up don't pull the view back.
     const scroller = part('Scroller');
     scroller.scrollTop = 1000;
-    await pause(300);
+    await settle();
     expect(isInView(part('Create'))).toBe(false);
   });
 
@@ -251,7 +259,7 @@ describe('a virtualized list', () => {
     await type('person');
     await keyboard.press('ArrowUp');
     expect(highlighted()).toBe('create');
-    await pause(300);
+    await settle();
     const scroller = part('Scroller');
     await pointer.move(scroller);
     // How far the create option is below the view: it only grows.
@@ -261,7 +269,7 @@ describe('a virtualized list', () => {
     let last = below();
     for (let turn = 0; turn < 12; turn++) {
       await pointer.wheel({ deltaY: -70 });
-      await pause(80);
+      await new Promise((resolve) => setTimeout(resolve, 80));
       expect(below(), `turn ${turn}`).toBeGreaterThan(last + 1);
       last = below();
     }
@@ -321,7 +329,7 @@ it('clearing the text takes the highlight away, so Enter adds nothing', async ()
   await expect.poll(() => field.instance.getState().focusedKey).toBe('ana');
   await pointer.click(part('Clear'));
   await expect.poll(() => input.value).toBe('');
-  await pause(50);
+  await new Promise((resolve) => setTimeout(resolve, 50));
   expect(field.instance.getState().focusedKey).toBe(null);
   await keyboard.press('Enter');
   expect(field.value).toEqual([]);

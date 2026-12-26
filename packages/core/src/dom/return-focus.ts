@@ -5,9 +5,11 @@
  * then, so focus would be lost to the body (#523).
  *
  * - **A note.** An overlay that closes notes on its root where it returns
- *   focus, also when something else has the focus by then. `returnFocus()`
- *   follows the note of a closed overlay around a target that can't take
- *   focus, and the next one's from there.
+ *   focus, also when something else has the focus by then, and forgets it as
+ *   it opens again. `returnFocus()` follows the note of a closed overlay
+ *   around a target, and the next one's from there: also while that overlay
+ *   still plays its exit animation, since focus in it would be lost at its
+ *   end.
  * - **A return on its way.** Menu returns focus a task after it closes. A
  *   dialog that opens in between, as a framework renders it, finds focus on
  *   the body: `focusOrigin()` gives it the menu instead.
@@ -27,6 +29,11 @@ type Target = Element | null | undefined;
 /** Notes where the overlay of `root` returns focus, the first place first. */
 export function noteReturn(root: Element, targets: readonly Target[]): void {
   Reflect.set(root, RETURN, targets);
+}
+
+/** The overlay of `root` opens: where it returned focus before is over. */
+export function forgetReturn(root: Element): void {
+  Reflect.deleteProperty(root, RETURN);
 }
 
 const notedAt = (root: Node) =>
@@ -61,8 +68,10 @@ export function focusOrigin(doc: Document): HTMLElement | null {
 function closedAround(element: Element): Element | null {
   let root: Node | null = element;
   while (root && !notedAt(root)) root = parentAcross(root);
-  return root && !(root as Element).checkVisibility()
-    ? (root as Element)
+  const overlay = root as Element | null;
+  return overlay &&
+    (overlay.hasAttribute('data-exiting') || !overlay.checkVisibility())
+    ? overlay
     : null;
 }
 
@@ -76,11 +85,11 @@ export function returnFocus(
 ): boolean {
   for (const target of targets) {
     if (!target) continue;
-    if (target.isConnected && isFocusable(target)) {
+    const root = closedAround(target);
+    if (!root && target.isConnected && isFocusable(target)) {
       restoreFocus(target as HTMLElement);
       if (focusedElementIn(target) === target) return true;
     }
-    const root = closedAround(target);
     if (!root || followed.has(root)) continue;
     followed.add(root);
     if (returnFocus(notedAt(root)!, followed)) return true;

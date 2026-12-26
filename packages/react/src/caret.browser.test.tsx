@@ -161,64 +161,64 @@ describe.each([
       1,
     );
     await press('b');
-    expect(shown()).toBe('AB|2');
+    await expect.poll(shown).toBe('AB|2');
     await press('c');
-    expect(shown()).toBe('ABC|2');
+    await expect.poll(shown).toBe('ABC|2');
   });
 
   it('capitals over a full code', async () => {
     await show(<Code first="AAAAAA" change={upper} delay={delay} />, 1);
     await press('b');
     await press('c');
-    expect(shown()).toBe('ABC|AAA');
+    await expect.poll(shown).toBe('ABC|AAA');
   });
 
   it('a card number, in groups', async () => {
     await show(<Text first="1234 678" change={card} delay={delay} />, 4);
     await press('5');
-    expect(shown()).toBe('1234 5|678');
+    await expect.poll(shown).toBe('1234 5|678');
     await press('Backspace');
-    expect(shown()).toBe('1234 |678');
+    await expect.poll(shown).toBe('1234 |678');
     await press('Backspace');
     // The owner holds that text already, so it has nothing to say.
-    expect(shown()).toBe('1234|678');
+    await expect.poll(shown).toBe('1234|678');
     await press('Backspace');
-    expect(shown()).toBe('123|6 78');
+    await expect.poll(shown).toBe('123|6 78');
     await press('9', '9');
-    expect(shown()).toBe('1239 9|678');
+    await expect.poll(shown).toBe('1239 9|678');
   });
 
   it('Delete goes on past a space that comes back', async () => {
     await show(<Text first="1234 5678" change={card} delay={delay} />, 4);
     await press('Delete');
-    expect(shown()).toBe('1234|5678');
+    await expect.poll(shown).toBe('1234|5678');
     await press('Delete');
-    expect(shown()).toBe('1234 |678');
+    await expect.poll(shown).toBe('1234 |678');
   });
 
   it('a selection typed over', async () => {
     await show(<Text first="ABCDE" change={upper} delay={delay} />, 1, 4);
     await press('x');
-    expect(shown()).toBe('AX|E');
+    await expect.poll(shown).toBe('AX|E');
   });
 
   it('at the end, the end', async () => {
     await show(<Text first="1234" change={card} delay={delay} />, 4);
     await press('5');
-    expect(shown()).toBe('1234 5|');
+    await expect.poll(shown).toBe('1234 5|');
   });
 
   it('more than one key before the answer', async () => {
     await show(<Text first="A2" change={upper} delay={delay} />, 1);
     await press('b', 'c', 'd');
-    expect(shown()).toBe('ABCD|2');
+    await expect.poll(shown).toBe('ABCD|2');
   });
 
   it('renders once for each answer', async () => {
     await show(<Text first="A2" change={upper} delay={delay} />, 1);
     renders = 0;
     await press('b');
-    expect(renders).toBe(1);
+    await expect.poll(() => renders).toBe(1);
   });
 });
 
@@ -227,7 +227,7 @@ it('a selection made before the answer comes', async () => {
   await keyboard.press('e');
   inputOf().setSelectionRange(1, 3, 'backward');
   await wait(150);
-  expect(shown()).toBe('A[BC]DE');
+  await expect.poll(shown).toBe('A[BC]DE');
   expect(inputOf().selectionDirection).toBe('backward');
 });
 

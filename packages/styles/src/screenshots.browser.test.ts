@@ -2013,11 +2013,12 @@ function showToasts(options: readonly ToastOptions[]): void {
 /**
  * Pixelmatch's default threshold, .1, passes a dark surface ten tones
  * lighter as the same color; .02 fails it, and still passes the level or
- * two antialiasing moves between runs.
+ * two antialiasing moves between runs. A few pixels may move more: in the
+ * colored fringe of a letter, one did between two of CI's machines.
  */
 const COMPARISON = {
   comparatorName: 'pixelmatch',
-  comparatorOptions: { threshold: 0.02 },
+  comparatorOptions: { threshold: 0.02, allowedMismatchedPixels: 4 },
 } as const;
 
 const MODES: readonly (readonly [string, MediaFeatures])[] = [
