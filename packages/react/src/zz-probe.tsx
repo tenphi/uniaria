@@ -1,28 +1,48 @@
-/** A probe: how a row that comes late loses its focus ring (WebKit, main). */
+/**
+ * Rows with `autoFocus` that a list hears of late (#635): their element, their
+ * list's or their component's render comes after the focus.
+ */
+
+import type { AnyDefinition } from '@uniaria/core';
 import { tabs } from '@uniaria/core/tabs';
 import { keyboard, releaseInput } from '@uniaria/testing/browser';
-import { useState } from 'react';
-import { flushSync } from 'react-dom';
+import { Suspense, StrictMode, useState } from 'react';
+import type { ReactElement, ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { afterAll, afterEach, expect, it } from 'vitest';
+import type { Root } from 'react-dom/client';
+import { flushSync } from 'react-dom';
+import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { server } from 'vitest/browser';
-
+import type { BehaviorHandle } from './use-behavior';
 import { useBehavior } from './use-behavior';
 
-const ITEMS = [
-  { key: 'a', textValue: 'A' },
-  { key: 'b', textValue: 'B' },
-  { key: 'c', textValue: 'C' },
-];
+const ITEMS = ['a', 'b', 'c'].map((key) => ({ key, textValue: key }));
+let page: HTMLElement;
+let root: Root | undefined;
+afterEach(async () => {
+  await releaseInput();
+  root?.unmount();
+  root = undefined;
+  document.body.replaceChildren();
+});
+const settle = () => new Promise((r) => setTimeout(r, 40));
+
 const log: string[] = [];
-const told: string[] = [];
 const KEY = Symbol.for('@uniaria/modality/v1');
+interface Tracker {
+  get(): string | null;
+  isFocusVisible(): boolean;
+}
 const modality = () => {
-  const tracker = (
-    window as never as Record<symbol, { get(): string } | undefined>
-  )[KEY];
-  return tracker ? tracker.get() : 'no tracker';
+  const tracker = (window as never as Record<symbol, Tracker | undefined>)[KEY];
+  return tracker
+    ? `${tracker.get()}/${tracker.isFocusVisible()}`
+    : 'no tracker';
 };
+const note = (text: string) =>
+  log.push(
+    `${Math.round(performance.now())} ${text} | ${modality()} shown ${document.querySelector(':focus-visible')?.localName} hasFocus ${document.hasFocus()}`,
+  );
 for (const [name, view] of [
   ['test', window],
   ['top', window.parent],
@@ -30,7 +50,10 @@ for (const [name, view] of [
   for (const type of [
     'pointermove',
     'pointerdown',
+    'pointerup',
     'pointerover',
+    'mousemove',
+    'click',
     'keydown',
     'keyup',
     'focus',
@@ -44,76 +67,219 @@ for (const [name, view] of [
           event.target === view
             ? 'window'
             : ((event.target as Element).localName ?? '#document');
-        log.push(
-          `${Math.round(performance.now())} ${name} ${type} ${target} ${key ?? ''} ${clientX ?? ''},${clientY ?? ''} ${modality()}`,
+        note(
+          `${name} ${type} ${target} ${key ?? ''} ${clientX ?? ''},${clientY ?? ''}`,
         );
       },
       true,
     );
   }
 }
-let root: ReturnType<typeof createRoot> | undefined;
-afterEach(async () => {
-  await releaseInput();
-  root?.unmount();
-  root = undefined;
-  document.body.replaceChildren();
+new MutationObserver((records) => {
+  for (const { target, attributeName } of records) {
+    const element = target as HTMLElement;
+    if (!element.dataset.t) continue;
+    note(
+      `${element.dataset.t} ${attributeName}=${element.getAttribute(attributeName!)}`,
+    );
+  }
+}).observe(document, {
+  subtree: true,
+  attributes: true,
+  attributeFilter: ['data-focused', 'data-focus-visible', 'tabindex'],
+});
+let lost = 0;
+beforeEach((context) => {
+  note(`== ${context.task.name}`);
 });
 afterAll(() => {
+  // eslint-disable-next-line no-console -- a probe, taken out before the merge.
   console.log(
-    `PROBE ${server.browser}: ${told.length} without a ring\n${told.join('\n----\n') || log.slice(0, 40).join('\n')}\nPROBE END`,
+    `PROBE ${server.browser}: ${lost} lost\n${log.join('\n')}\nPROBE END`,
   );
 });
-const settle = () => new Promise((r) => setTimeout(r, 40));
+
+type H = BehaviorHandle<typeof tabs>;
+const LISTS = [['tabs', tabs, 'tab']] as const satisfies readonly (readonly [
+  string,
+  AnyDefinition,
+  string,
+])[];
+
+function use(definition: AnyDefinition, props: object = {}) {
+  return useBehavior(definition, { items: ITEMS, ...props }) as unknown as H;
+}
+function Box({ list, children }: { list: H; children: ReactNode }) {
+  const { root: own, list: inner } = list.parts as unknown as Record<
+    string,
+    object
+  >;
+  return (
+    <div {...own} aria-label="L">
+      {inner ? (
+        <div {...inner} aria-label="L">
+          {children}
+        </div>
+      ) : (
+        children
+      )}
+    </div>
+  );
+}
+function Row({
+  list,
+  part,
+  id,
+  early,
+}: {
+  list: H;
+  part: string;
+  id: string;
+  early?: boolean;
+}) {
+  return (
+    <button
+      type="button"
+      autoFocus={early}
+      {...list.getItemProps(part as 'tab', id)}
+      data-t={id}
+    >
+      {id}
+    </button>
+  );
+}
+const item = (key: string, from: ParentNode = page) =>
+  from.querySelector<HTMLElement>(`[data-t="${key}"]`)!;
+const marks = (from: ParentNode = page) =>
+  [...from.querySelectorAll<HTMLElement>('[data-t]')]
+    .filter((e) => e.hasAttribute('data-focused'))
+    .map(
+      (e) => e.dataset.t + (e.hasAttribute('data-focus-visible') ? '!' : ''),
+    );
+const stops = (from: ParentNode = page) =>
+  [...from.querySelectorAll<HTMLElement>('[data-t]')]
+    .filter((e) => e.tabIndex === 0)
+    .map((e) => e.dataset.t);
+
+async function show(app: ReactElement, into?: Element | DocumentFragment) {
+  if (!into) {
+    page = document.body.appendChild(document.createElement('main'));
+  }
+  root = createRoot(into ?? page);
+  flushSync(() => root!.render(app));
+  await settle();
+}
+
+const check = () => {
+  note(`end: ${item('b').outerHTML}`);
+  if (marks().join() !== 'b!' || stops().join() !== 'b') lost++;
+};
 
 export function probe() {
-  it.each(Array.from({ length: 12 }, (_, index) => index))(
-    'probe %i',
-    async (index) => {
-      log.push(`== ${index}`);
-      let showIt!: () => void;
-      function Late({ list }: { list: ReturnType<typeof useBehavior<never>> }) {
-        const [isOn, setOn] = useState(false);
-        showIt = () => setOn(true);
-        return isOn ? (
-          <button
-            autoFocus
-            {...(
-              list as never as { getItemProps(p: string, k: string): object }
-            ).getItemProps('tab', 'b')}
-            data-t="b"
-          >
-            b
-          </button>
-        ) : null;
+  describe.each(LISTS)('%s', (_n, definition, part) => {
+    it('finds a row that Suspense held back', async () => {
+      let done!: () => void;
+      let isDone = false;
+      const wait = new Promise<void>(
+        (r) =>
+          (done = () => {
+            isDone = true;
+            r();
+          }),
+      );
+      function Late({ list }: { list: H }) {
+        if (!isDone) throw wait;
+        return <Row list={list} part={part} id="b" early />;
       }
       function App() {
-        const list = useBehavior(tabs, { items: ITEMS });
+        const list = use(definition);
         return (
-          <div {...list.parts.root} aria-label="L">
-            <div {...list.parts.list} aria-label="L">
-              <button {...list.getItemProps('tab', 'a')}>a</button>
-              <Late list={list as never} />
-            </div>
-          </div>
+          <Box list={list}>
+            <Row list={list} part={part} id="a" />
+            <Suspense fallback={<span>…</span>}>
+              <Late list={list} />
+            </Suspense>
+          </Box>
         );
       }
-      const page = document.body.appendChild(document.createElement('main'));
-      log.push(`-- F2, hasFocus ${document.hasFocus()}`);
+      note('-- F2');
       await keyboard.press('F2');
-      log.push('-- render');
-      root = createRoot(page);
-      flushSync(() => root!.render(<App />));
+      note('-- F2 done');
+      await show(<App />);
+      done();
+      await expect.poll(() => item('b')).not.toBeNull();
       await settle();
-      log.push(`-- show, hasFocus ${document.hasFocus()}`);
+      expect(document.activeElement).toBe(item('b'));
+      check();
+    });
+
+    it('finds a row that its own component shows later', async () => {
+      let showIt!: () => void;
+      function Late({ list }: { list: H }) {
+        const [isOn, setOn] = useState(false);
+        showIt = () => setOn(true);
+        return isOn ? <Row list={list} part={part} id="b" early /> : null;
+      }
+      function App() {
+        const list = use(definition);
+        return (
+          <Box list={list}>
+            <Row list={list} part={part} id="a" />
+            <Late list={list} />
+          </Box>
+        );
+      }
+      note('-- F2');
+      await keyboard.press('F2');
+      note('-- F2 done');
+      await show(<App />);
       flushSync(() => showIt());
       await settle();
-      const row = page.querySelector('[data-t="b"]')!;
-      expect(document.activeElement).toBe(row);
-      if (row.hasAttribute('data-focus-visible')) return;
-      told.push(
-        `test ${index}, :focus-visible ${row.matches(':focus-visible')}, focused ${row.hasAttribute('data-focused')}, hasFocus ${document.hasFocus()}\n${log.join('\n')}`,
-      );
-    },
-  );
+      expect(document.activeElement).toBe(item('b'));
+      check();
+    });
+
+    it.each([false, true])(
+      'finds a row of a list that renders later (Strict Mode: %s)',
+      async (isStrict) => {
+        let load!: () => void;
+        function App() {
+          const [isLoaded, setLoaded] = useState(false);
+          load = () => setLoaded(true);
+          const list = use(definition);
+          return isLoaded ? (
+            <Box list={list}>
+              {ITEMS.map(({ key }) => (
+                <Row
+                  key={key}
+                  list={list}
+                  part={part}
+                  id={key}
+                  early={key === 'b'}
+                />
+              ))}
+            </Box>
+          ) : (
+            <p>Loading</p>
+          );
+        }
+        note('-- F2');
+        await keyboard.press('F2');
+        note('-- F2 done');
+        await show(
+          isStrict ? (
+            <StrictMode>
+              <App />
+            </StrictMode>
+          ) : (
+            <App />
+          ),
+        );
+        flushSync(() => load());
+        await settle();
+        expect(document.activeElement).toBe(item('b'));
+        check();
+      },
+    );
+  });
 }
