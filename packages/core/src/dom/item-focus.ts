@@ -27,9 +27,9 @@
  *
  * So a list asks the page where focus is as it starts, as its root attaches,
  * as focus comes in onto nothing it knows, as items get their elements, and as
- * the focused item's element or the order changes. It looks for the item only while the
- * list holds focus, and once each time, for all the items of a render: a list
- * may have thousands of items.
+ * the focused item's element or the items' order changes. It looks for the item
+ * only while the list holds focus, and once each time, for all the items of a
+ * render: a list may have thousands of items.
  */
 import { focusedElementIn, holdsFocus } from './focusable';
 import { isFocusLost } from './focus-recovery';
