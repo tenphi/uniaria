@@ -72,6 +72,10 @@ export interface MoveContext extends InteractionContext {
     effect: (key: string, element: unknown) => void | (() => void),
   ): void;
   invalidateItems(keys?: Iterable<string>): void;
+  watchItems<T>(
+    read: () => T,
+    keys?: (value: T, previous: T) => Iterable<string>,
+  ): void;
 }
 
 /** Where an item is, in the units your positions use, usually CSS pixels. */

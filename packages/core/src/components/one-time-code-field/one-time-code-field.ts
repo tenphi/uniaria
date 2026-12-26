@@ -722,23 +722,21 @@ export const oneTimeCodeField = defineBehavior({
       });
     }
     // Every slot is written again when what any of them shows changes.
-    ctx.watch(
-      () =>
-        [
-          shown(),
-          length(),
-          isMasked.get(),
-          selection.get(),
-          text.state().isFocused,
-          labelling.api.isDisabled(),
-          labelling.api.isReadOnly(),
-          labelling.api.isInvalid(),
-        ]
-          .map((value) =>
-            typeof value === 'object' ? `${value.start}-${value.end}` : value,
-          )
-          .join('|'),
-      () => ctx.invalidateItems(),
+    ctx.watchItems(() =>
+      [
+        shown(),
+        length(),
+        isMasked.get(),
+        selection.get(),
+        text.state().isFocused,
+        labelling.api.isDisabled(),
+        labelling.api.isReadOnly(),
+        labelling.api.isInvalid(),
+      ]
+        .map((value) =>
+          typeof value === 'object' ? `${value.start}-${value.end}` : value,
+        )
+        .join('|'),
     );
 
     return {

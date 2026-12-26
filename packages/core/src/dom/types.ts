@@ -79,6 +79,10 @@ export interface InteractionContext {
 export interface ItemInteractionContext extends InteractionContext {
   itemElement(part: string, key: string): unknown;
   invalidateItems(keys?: Iterable<string>): void;
+  watchItems<T>(
+    read: () => T,
+    keys?: (value: T, previous: T) => Iterable<string>,
+  ): void;
   itemEffect(
     part: string,
     effect: (key: string, element: unknown) => void | (() => void),
@@ -160,19 +164,19 @@ export function elementEffect(
  * once something else invalidates the item.
  */
 export function followItems(
-  ctx: Pick<ItemInteractionContext, 'watch' | 'invalidateItems'>,
+  ctx: Pick<ItemInteractionContext, 'watchItems'>,
   read: () => string | null | readonly string[],
 ): void {
   const keysOf = (value: string | null | readonly string[]) =>
     typeof value === 'string' ? [value] : (value ?? []);
-  ctx.watch(read, (next, previous) => {
+  ctx.watchItems(read, (next, previous) => {
     const now = new Set(keysOf(next));
     const before = new Set(keysOf(previous));
     // Those in one of them only: the others show the same as before.
-    ctx.invalidateItems([
+    return [
       ...[...before].filter((key) => !now.has(key)),
       ...[...now].filter((key) => !before.has(key)),
-    ]);
+    ];
   });
 }
 

@@ -586,15 +586,14 @@ export const menuList = defineBehavior({
     );
 
     // Every item follows it, from a prop or a fieldset.
-    ctx.watch(isDisabled, () => ctx.invalidateItems());
+    ctx.watchItems(isDisabled);
 
     const names = createItemNames(ctx, 'root', () => kinds().shortcuts);
 
     // Each change an item shows names its keys (see the module notes).
-    ctx.watch(focusWithin.isFocusVisible, () => {
-      const key = roving.focusedKey();
-      if (key !== null) ctx.invalidateItems([key]);
-    });
+    followItems(ctx, () =>
+      focusWithin.isFocusVisible() ? roving.focusedKey() : null,
+    );
     followItems(ctx, value);
     followItems(ctx, pending.keys);
     // The empty part describes the list while it is empty, once rendered.

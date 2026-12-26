@@ -522,7 +522,7 @@ export function createResize(
   };
 
   // Handles show the committed box, so they follow every change of it.
-  ctx.watch(
+  ctx.watchItems(
     () => options.boxes(),
     (next, previous) => {
       const keys: string[] = [];
@@ -534,7 +534,7 @@ export function createResize(
           keys.push(key, ...handleKeys(key));
         }
       }
-      if (keys.length) ctx.invalidateItems(keys);
+      return keys;
     },
   );
 

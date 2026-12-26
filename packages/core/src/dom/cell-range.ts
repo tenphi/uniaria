@@ -70,6 +70,10 @@ export interface CellRangeContext extends InteractionContext {
     effect: (key: string, element: unknown) => void | (() => void),
   ): void;
   invalidateItems(keys?: Iterable<string>): void;
+  watchItems<T>(
+    read: () => T,
+    keys?: (value: T, previous: T) => Iterable<string>,
+  ): void;
 }
 
 /** A range's two corners: the cell it started at and the cell it reaches. */
@@ -251,9 +255,7 @@ export function createCellRange(
   };
 
   // Only the cells that joined, left or moved an edge are written again.
-  ctx.watch(range, (next, previous) => {
-    ctx.invalidateItems(cellRangeChanges(previous, next));
-  });
+  ctx.watchItems(range, (next, previous) => cellRangeChanges(previous, next));
 
   ctx.itemEffect(options.item, (key, node) => {
     const cell = node as Element;

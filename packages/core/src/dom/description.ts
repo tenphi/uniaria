@@ -19,6 +19,8 @@
  *   touch, as React Aria's tag does with its removal hint (TagGroup spec,
  *   Removal): "Press Delete" means nothing to a mouse or a touch screen
  *   reader, which has no Delete key.
+ * - While the instance is stopped the element is gone and its id is kept,
+ *   so a list that starts again needn't write each item that names it.
  * - `createTextDescriptions()` holds one for each of several texts at
  *   once, for item parts that each name one: a menu item's shortcut,
  *   spoken ("Command C"), while the shortcut itself is hidden (Menu spec,
@@ -63,10 +65,14 @@ const isDocument = (node: Node): node is Document => node.nodeType === 9;
 const isRoot = (node: Node): node is Document | ShadowRoot =>
   isDocument(node) || node.nodeType === 11;
 
-/** Takes the shared element for `text` in `root`, creating it if needed. */
+/**
+ * Takes the shared element for `text` in `root`, creating it if needed: with
+ * `id`, the one it had in this root, so nothing that names it changes.
+ */
 function acquire(
   root: Document | ShadowRoot,
   text: string,
+  id?: string,
 ): { readonly id: string; release(): void } | null {
   const host = root as RegistryRoot;
   const registry = (host[KEY] ??= { entries: new Map(), next: 0 });
@@ -76,7 +82,7 @@ function acquire(
     const parent = isDocument(root) ? root.body : root;
     if (!parent) return null;
     const element = doc.createElement('div');
-    element.id = `uni-description-${registry.next++}`;
+    element.id = id ?? `uni-description-${registry.next++}`;
     element.hidden = true;
     element.textContent = text;
     parent.append(element);
@@ -120,18 +126,25 @@ export function createDescription(
     readonly id: string;
     release(): void;
   } | null = null;
+  /** Between start and stop. */
   let isLive = false;
+  /** Whether `held` is taken: a stop gives it back, and keeps its id. */
+  let isTaken = false;
   const sync = () => {
-    const element = isLive ? partElement(ctx, options.part) : null;
+    if (!isLive) return;
+    const element = partElement(ctx, options.part);
     const text = element ? options.text() || undefined : undefined;
     const root = element?.getRootNode();
-    if (held?.text === text && held?.root === root) return;
+    const isSame = held?.text === text && held?.root === root;
+    if (isSame && isTaken) return;
     held?.release();
+    const before = isSame ? held?.id : undefined;
     held = null;
     if (text && root && isRoot(root)) {
-      const taken = acquire(root, text);
+      const taken = acquire(root, text, before);
       if (taken) held = { text, root, ...taken };
     }
+    isTaken = true;
     const next = held?.id;
     ctx.batch(() => id.set(next));
   };
@@ -140,7 +153,8 @@ export function createDescription(
     ctx.afterFlush(sync);
     return () => {
       isLive = false;
-      sync();
+      isTaken = false;
+      held?.release();
     };
   });
   ctx.watch(
@@ -208,16 +222,17 @@ export function createTextDescriptions(
   const ids = ctx.state<ReadonlyMap<string, string>>(new Map());
   const held = new Map<string, { readonly id: string; release(): void }>();
   let heldRoot: Node | null = null;
+  /** Between start and stop. */
   let isLive = false;
+  /** Whether all in `held` are taken: a stop gives them back. */
+  let isTaken = false;
 
   const sync = () => {
-    const element = isLive ? partElement(ctx, options.part) : null;
-    const node = element?.getRootNode() ?? null;
+    if (!isLive) return;
+    const node = partElement(ctx, options.part)?.getRootNode() ?? null;
     const root = node && isRoot(node) ? node : null;
-    let isChanged = false;
     if (root !== heldRoot) {
       for (const each of held.values()) each.release();
-      isChanged = held.size > 0;
       held.clear();
       heldRoot = root;
     }
@@ -226,16 +241,22 @@ export function createTextDescriptions(
       if (wanted.has(text)) continue;
       each.release();
       held.delete(text);
-      isChanged = true;
     }
     for (const text of wanted) {
-      if (held.has(text) || !root) continue;
-      const taken = acquire(root, text);
-      if (!taken) continue;
-      held.set(text, taken);
-      isChanged = true;
+      const before = held.get(text);
+      if (!root || (before && isTaken)) continue;
+      const taken = acquire(root, text, before?.id);
+      if (taken) held.set(text, taken);
+      else held.delete(text);
     }
-    if (!isChanged) return;
+    isTaken = true;
+    const known = ids.get();
+    if (
+      known.size === held.size &&
+      [...held].every(([text, { id }]) => known.get(text) === id)
+    ) {
+      return;
+    }
     const next = new Map([...held].map(([text, each]) => [text, each.id]));
     ctx.batch(() => ids.set(next));
   };
@@ -244,7 +265,8 @@ export function createTextDescriptions(
     ctx.afterFlush(sync);
     return () => {
       isLive = false;
-      sync();
+      isTaken = false;
+      for (const each of held.values()) each.release();
     };
   });
   ctx.watch(

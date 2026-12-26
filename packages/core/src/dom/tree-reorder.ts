@@ -299,17 +299,12 @@ export function createTreeReorder(
     rows.slice(index, subtreeEnd(rows, index)).map((row) => row.key);
 
   // Rows whose moving or dragging state changed are written again.
-  ctx.watch(
+  ctx.watchItems(
     () => draft.get(),
-    (next, previous) => {
-      if (
-        next?.keys === previous?.keys &&
-        next?.isPointer === previous?.isPointer
-      ) {
-        return;
-      }
-      ctx.invalidateItems([...(next?.keys ?? []), ...(previous?.keys ?? [])]);
-    },
+    (next, previous) =>
+      next?.keys === previous?.keys && next?.isPointer === previous?.isPointer
+        ? []
+        : [...(next?.keys ?? []), ...(previous?.keys ?? [])],
   );
 
   // Rows that change while an item moves: the block keeps its place, under

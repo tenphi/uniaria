@@ -4,8 +4,11 @@ import { checkbox } from '@uniaria/core/checkbox';
 import { createRovingFocus, mergePartProps } from '@uniaria/core/dom';
 import type { ButtonProps } from '@uniaria/core/button';
 import { field } from '@uniaria/core/field';
+import { listbox } from '@uniaria/core/listbox';
 import { menu } from '@uniaria/core/menu';
+import { menuList } from '@uniaria/core/menu-list';
 import { popover } from '@uniaria/core/popover';
+import { tabs } from '@uniaria/core/tabs';
 import { textField } from '@uniaria/core/text-field';
 import { toggleButton } from '@uniaria/core/toggle-button';
 import { keyboard, pointer, releaseInput } from '@uniaria/testing/browser';
@@ -561,6 +564,94 @@ describe('elements reaching the binder', () => {
     element.querySelector('button')!.focus();
     await keyboard.press('Enter');
     expect(onPress).toHaveBeenCalledTimes(1);
+  });
+
+  describe('forget the item that was hovered, pressed or focused as <KeepAlive> kept them aside', () => {
+    const items = {
+      items: ['a', 'b'],
+      getKey: (item: unknown) => item as string,
+      getTextValue: (item: unknown) => item as string,
+    };
+    const List = defineComponent(() => {
+      const ui = useBehavior(listbox, items);
+      return () =>
+        h('div', { ...ui.parts.list, 'aria-label': 'Letters' }, [
+          h('div', ui.getItemProps('option', 'a'), 'a'),
+          h('div', ui.getItemProps('option', 'b'), 'b'),
+        ]);
+    });
+    // Its items move focus with createRovingFocus(), as a tree's and a
+    // toolbar's do.
+    const Menu = defineComponent(() => {
+      const ui = useBehavior(menuList, items);
+      return () =>
+        h('div', { ...ui.parts.root, 'aria-label': 'Letters' }, [
+          h('div', ui.getItemProps('item', 'a'), 'a'),
+          h('div', ui.getItemProps('item', 'b'), 'b'),
+        ]);
+    });
+    const Tabs = defineComponent(() => {
+      const ui = useBehavior(tabs, items);
+      return () =>
+        h('div', ui.parts.root, [
+          h('div', { ...ui.parts.list, 'aria-label': 'Letters' }, [
+            h('button', ui.getItemProps('tab', 'a'), 'a'),
+            h('button', ui.getItemProps('tab', 'b'), 'b'),
+          ]),
+          h('div', ui.getItemProps('panel', 'a'), 'A'),
+          h('div', ui.getItemProps('panel', 'b'), 'B'),
+        ]);
+    });
+    // Away from the list, so the mouse isn't over it once it is back.
+    const Other = defineComponent(
+      () => () =>
+        h('p', { style: 'position: fixed; right: 0; bottom: 0' }, 'Other'),
+    );
+    const STATES = [
+      'data-hovered',
+      'data-pressed',
+      'data-focused',
+      'data-focus-visible',
+    ];
+    const shown = (element: Element) =>
+      STATES.filter((name) => element.hasAttribute(name));
+
+    it.each([
+      ['a listbox', List, '[role="option"]'],
+      ['a menu', Menu, '[role="menuitem"]'],
+      ['tabs', Tabs, '[role="tab"]'],
+    ] as const)('%s', async (_name, Component, selector) => {
+      const isShown = ref(true);
+      const element = render(() =>
+        h(KeepAlive, null, [isShown.value ? h(Component) : h(Other)]),
+      );
+      const item = element.querySelector<HTMLElement>(selector)!;
+      const leaveAndComeBack = async () => {
+        isShown.value = false;
+        await nextTick();
+        expect(item.isConnected).toBe(false);
+        await pointer.up();
+        await pointer.move(element.querySelector('p')!);
+        isShown.value = true;
+        await nextTick();
+        expect(item.isConnected).toBe(true);
+      };
+
+      await pointer.move(item);
+      await pointer.down(item);
+      await expect.poll(() => shown(item)).toContain('data-pressed');
+      expect(shown(item)).toContain('data-hovered');
+      await leaveAndComeBack();
+      await expect.poll(() => shown(item)).toEqual([]);
+
+      item.focus();
+      await expect.poll(() => shown(item)).toContain('data-focused');
+      await leaveAndComeBack();
+      await expect.poll(() => shown(item)).toEqual([]);
+      // Focus that comes back shows again.
+      item.focus();
+      await expect.poll(() => shown(item)).toContain('data-focused');
+    });
   });
 });
 

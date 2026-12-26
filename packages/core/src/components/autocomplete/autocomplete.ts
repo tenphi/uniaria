@@ -272,7 +272,7 @@ export const autocomplete = defineBehavior({
       isFiltering,
     );
     // Each option shows whether it is filtered out.
-    ctx.watch(filter.visible, () => ctx.invalidateItems());
+    ctx.watchItems(filter.visible);
 
     // Autocomplete is the input, the button, the popup and the list, which
     // the root holds when it is rendered; it is optional.
@@ -709,7 +709,9 @@ export const autocomplete = defineBehavior({
     // window losing focus leaves the input focused, and changes nothing
     // (Focus).
     const leave = createLeave(ctx);
+    let hadFocus = false;
     ctx.watch(focusWithin.isFocusWithin, (isFocusWithin) => {
+      hadFocus = isFocusWithin;
       ctx.emit('focusChange', isFocusWithin);
       if (isFocusWithin) return;
       const input = inputElement();
@@ -721,6 +723,20 @@ export const autocomplete = defineBehavior({
           else highlight(null, false);
         },
       );
+    });
+
+    // One that starts again may have lost focus without hearing of it: Vue's
+    // `<KeepAlive>` takes the whole list out of the page. A popup that opened
+    // without focus stays open.
+    ctx.effect(() => {
+      const input = inputElement();
+      if (holdsFocus(input)) return;
+      if (!isPopup()) {
+        if (list.api.focusedKey() !== null) highlight(null, false);
+      } else if (hadFocus) {
+        close(changeOf('blur', undefined, input));
+      }
+      hadFocus = false;
     });
 
     // Form reset: the text goes back to its default, or controlled without
