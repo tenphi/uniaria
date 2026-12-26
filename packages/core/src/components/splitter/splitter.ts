@@ -152,14 +152,21 @@ function isPanel(value: unknown): value is SplitterPanel {
 }
 
 /** A pointer drag or a held key in progress. */
-interface Session {
+interface Move {
   /** The handle's key. */
   readonly key: string;
-  readonly index: number;
+  /** The panels it moves: its layouts say nothing about another set. */
+  readonly panels: string;
   /** The layout it started from. */
   readonly start: readonly number[];
   /** The last layout it asked for. */
   last: readonly number[];
+  /** Whether the layout shown is another than `start`. */
+  isMoved: boolean;
+}
+
+interface Session extends Move {
+  readonly index: number;
   /** Pointer drags: the axis runs right to left. */
   readonly isReversed: boolean;
 }
@@ -465,6 +472,16 @@ export const splitter = defineBehavior({
       ctx.emit('layoutCommit', layout(), change);
     };
 
+    /** The panels in their order, to tell another set by. */
+    const panelList = () => keys().join('\n');
+    const startMove = (key: string): Move => ({
+      key,
+      panels: panelList(),
+      start: sizes(),
+      last: sizes(),
+      isMoved: false,
+    });
+
     /**
      * Commits a drag's or a held key's layout once it ends: now, when the
      * last one it asked for took; when a controlled layout hasn't caught up
@@ -474,10 +491,16 @@ export const splitter = defineBehavior({
      * behind drops the commit, since the step between is another layout.
      */
     const commitEnd = (
-      start: readonly number[],
-      last: readonly number[],
+      { start, last, panels: set, isMoved }: Move,
       change: ChangeOptions,
     ) => {
+      // A panel came or went: what is left of the move is the layout carried
+      // over, once that is reported.
+      if (set !== panelList()) {
+        pending.clear();
+        if (isMoved) ctx.afterFlush(() => commitLayout(change));
+        return;
+      }
       const now = sizes();
       if (isSameLayout(now, last)) {
         if (!isSameLayout(now, start)) commitLayout(change);
@@ -621,12 +644,9 @@ export const splitter = defineBehavior({
         }
         endKeys();
         pending.clear();
-        const start = sizes();
         session = {
-          key,
+          ...startMove(key),
           index,
-          start,
-          last: start,
           isReversed:
             props.orientation() === 'horizontal' && isRtl(handleElement(key)),
         };
@@ -667,19 +687,13 @@ export const splitter = defineBehavior({
           return;
         }
         // The layout that took: a cancelled or refused change isn't one.
-        commitEnd(drag.start, drag.last, changeOf('drag', detail.event));
+        commitEnd(drag, changeOf('drag', detail.event));
       },
     });
 
     // Keys (Keyboard): the definition's own, since a held key commits once.
-    let pressing: {
-      readonly key: string;
-      readonly code: string;
-      readonly start: readonly number[];
-      /** The last layout it asked for. */
-      last: readonly number[];
-      event: Event;
-    } | null = null;
+    let pressing: (Move & { readonly code: string; event: Event }) | null =
+      null;
     /** Commits what the keys moved, as the key is released or focus leaves. */
     const endKeys = (domEvent?: Event) => {
       const held = pressing;
@@ -689,11 +703,7 @@ export const splitter = defineBehavior({
         draggingKey.set(null);
       }
       // The layout that took: a cancelled or refused change isn't one.
-      commitEnd(
-        held.start,
-        held.last,
-        changeOf('step', domEvent ?? held.event),
-      );
+      commitEnd(held, changeOf('step', domEvent ?? held.event));
     };
 
     /** How far a key moves handle `index`, or `null` for a key it ignores. */
@@ -757,13 +767,7 @@ export const splitter = defineBehavior({
       }
       if (keyEvent.repeat && pressing) draggingKey.set(key);
       if (!pressing) pending.clear();
-      pressing ??= {
-        key,
-        code: keyEvent.key,
-        start: sizes(),
-        last: sizes(),
-        event: keyEvent,
-      };
+      pressing ??= { ...startMove(key), code: keyEvent.key, event: keyEvent };
       pressing.event = keyEvent;
       const next = resizeAt(
         sizes(),
@@ -782,6 +786,20 @@ export const splitter = defineBehavior({
       if (pressing?.key === key && pressing.code === keyEvent.key)
         endKeys(keyEvent);
     };
+    ctx.watch(sizes, (now) => {
+      for (const move of [session, pressing]) {
+        if (move?.panels === panelList()) {
+          move.isMoved = !isSameLayout(now, move.start);
+        }
+      }
+    });
+    // A drag and a held key end as finished when a panel comes or goes: their
+    // handle may be gone, or be between two others (#630). Before the watches
+    // that read the handles.
+    ctx.watch(panelList, () => {
+      drag.cancel();
+      endKeys();
+    });
     // Stopping commits what a held key moved, as it commits a drag, and so
     // does disabling the handle it moves.
     ctx.effect(() => () => endKeys());
@@ -981,7 +999,7 @@ export const splitter = defineBehavior({
         ] as const,
       (...state) => state,
     );
-    ctx.watch(itemState, () => ctx.invalidateItems());
+    ctx.watchItems(itemState);
     /**
      * A handle enabled again that still holds focus, as Firefox and WebKit
      * leave one whose `tabindex` goes, is focused once more: it gets no
@@ -1011,8 +1029,8 @@ export const splitter = defineBehavior({
       } else {
         refocus();
       }
-      ctx.invalidateItems();
     });
+    ctx.watchItems(isDisabled);
     // Nor is a handle disabled on its own.
     ctx.watch(
       () => isHandleLocked(hoveredKey.get()),
@@ -1028,10 +1046,16 @@ export const splitter = defineBehavior({
     );
     ctx.watch(lockedHandles, refocus);
     // A handle that unmounts under a resting pointer gets no pointerleave,
-    // and one that unmounts with focus no focusout.
-    ctx.itemEffect('handle', (key) => () => {
-      if (hoveredKey.get() === key) hoveredKey.set(null);
-      if (focusedKey.get() === key) focusedKey.set(null);
+    // and one that unmounts with focus no focusout. One that has focus as it
+    // attaches got its focusin before.
+    ctx.itemEffect('handle', (key, element) => {
+      if (focusedElementIn(element as Element) === element) refocus();
+      return () => {
+        if (hoveredKey.get() === key) hoveredKey.set(null);
+        if (focusedKey.get() === key) focusedKey.set(null);
+        // Nothing is left to drag.
+        if (session?.key === key) drag.cancel();
+      };
     });
 
     if (isDevelopmentMode) {
@@ -1077,6 +1101,8 @@ export const splitter = defineBehavior({
      */
     const cursorOf = (key: string): string => {
       const index = indexOf(key);
+      // It divides nothing any more, and may still be hovered.
+      if (index === -1 || index >= keys().length - 1) return '';
       const isVertical = props.orientation() === 'vertical';
       const size = sizes()[index]!;
       const { min, max } = handleBounds(

@@ -230,8 +230,7 @@ character. Digits ask a phone for its number keys.
 
 Letters stay as they are typed, so a `RegExp` takes both cases:
 `/[0-9a-f]/i`, not `/[0-9A-F]/`, which would refuse an "a" without a word. To show capitals, use `text-transform: uppercase` on the slots, and compare the code
-without its case. Don't write capitals into `value` as a person types: that moves the
-caret to the end.
+without its case. Or write capitals into `value` as a person types: the caret stays.
 
 ### What typing and pasting do
 

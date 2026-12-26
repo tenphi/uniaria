@@ -41,6 +41,7 @@ import { followRestored } from '../../dom/restored';
 import { onFormReset } from '../../dom/form-reset';
 import type { ChangeOptions } from '../../runtime';
 import { bindable, defineBehavior, event, prop } from '../../runtime';
+import { caretAfter } from './caret';
 
 const flag = (isOn: boolean): string | undefined => (isOn ? '' : undefined);
 
@@ -88,6 +89,11 @@ export const textInput = defineBehavior({
     let pending: string[] = [];
     /** The text on screen: the draft, else the value. */
     const text = () => draft.get() ?? props.value.get();
+    /**
+     * Whether a text that is written may be the owner's answer to what the
+     * person typed: until focus leaves, or a composer or an agent sets it.
+     */
+    let isAnswering = false;
     const drop = () => {
       pending = [];
       draft.set(undefined);
@@ -107,7 +113,10 @@ export const textInput = defineBehavior({
 
     // A value the consumer never accepted goes back on blur.
     ctx.watch(focus.isFocused, (isFocused) => {
-      if (!isFocused) drop();
+      if (!isFocused) {
+        isAnswering = false;
+        drop();
+      }
       ctx.emit('focusChange', isFocused);
     });
 
@@ -179,6 +188,7 @@ export const textInput = defineBehavior({
      * phone keyboard composes every word).
      */
     const changeText = (typed: string, change: ChangeOptions): TextOutcome => {
+      isAnswering = false;
       const outcome = apply(typed, change, false);
       if (outcome !== 'canceled' && isComposing.get()) {
         ctx.batch(() => {
@@ -286,10 +296,45 @@ export const textInput = defineBehavior({
       if (element.value !== shown) element.value = shown;
       if (caret !== null) element.setSelectionRange(caret, caret);
     };
+    // An answer other than what was typed keeps the caret (#591). Written
+    // before the binder does, which then finds it there.
+    interface Selected {
+      readonly value: string;
+      readonly start: number;
+      readonly end: number;
+    }
+    /**
+     * The text an answer was placed by, and the selection it left. A late
+     * owner answers each key, and its first answers lack the last ones: all of
+     * them count from what was typed, until the person moves the caret.
+     */
+    let placed: { readonly from: Selected; start: number; end: number } | null =
+      null;
+    ctx.watch(
+      () => (isComposing.get() ? undefined : text()),
+      (shown) => {
+        const element = inputElement();
+        if (!isAnswering || !element || shown === undefined) return;
+        const { value, selectionStart: start, selectionEnd: end } = element;
+        // An input without a caret (`type="email"`) has none to keep.
+        if (value === shown || start === null || end === null) return;
+        const from =
+          placed?.start === start && placed.end === end
+            ? placed.from
+            : { value, start, end };
+        const place = (caret: number) => caretAfter(from.value, caret, shown);
+        placed = { from, start: place(from.start), end: place(from.end) };
+        const direction = element.selectionDirection ?? undefined;
+        element.value = shown;
+        element.setSelectionRange(placed.start, placed.end, direction);
+      },
+    );
     const onInput = (event: Event) => {
       const element = event.target as HTMLInputElement;
       const typed = element.value;
       const before = text() ?? '';
+      isAnswering = true;
+      placed = null;
       // Typing a selected character over itself changes nothing, and some
       // browsers repeat the committed text after `compositionend`.
       if (typed === before) return;
@@ -401,8 +446,10 @@ export const textInput = defineBehavior({
        * Sets the text as typing does: it shows at once, while an owner that
        * holds the value answers late (CommandPalette starting over).
        */
-      typeText: (typed: string, change: ChangeOptions) =>
-        apply(typed, change, true),
+      typeText: (typed: string, change: ChangeOptions) => {
+        isAnswering = false;
+        return apply(typed, change, true);
+      },
       isDisabled,
       /** Whether its element is a `<textarea>`, which agents see as one. */
       isTextarea: () => partElement(ctx, 'root')?.localName === 'textarea',
@@ -411,6 +458,7 @@ export const textInput = defineBehavior({
        * that refuses an edit (NumberField) or settles the text (Combobox).
        */
       revert: () => {
+        isAnswering = false;
         ctx.batch(() => {
           drop();
           writeAgain();

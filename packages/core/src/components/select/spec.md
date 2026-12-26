@@ -170,6 +170,7 @@ Listbox's `action` closes the list in single mode and isn't reported.
 | isPlaceholder  | `boolean`                | Nothing selected that has an item: the value part shows the placeholder.        |
 | selectionMode  | `'single' \| 'multiple'` |                                                                                 |
 | isOpen         | `boolean`                |                                                                                 |
+| isExiting      | `boolean`                | Closed, but still shown until its exit animations end.                          |
 | focusedKey     | `string \| null`         | Listbox's: the option with focus, or the one the list will focus when it opens. |
 | isEmpty        | `boolean`                | Listbox's.                                                                      |
 | isDisabled     | `boolean`                |                                                                                 |

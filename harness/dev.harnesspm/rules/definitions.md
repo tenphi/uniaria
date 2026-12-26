@@ -98,6 +98,7 @@ paths:
   DateInput, Calendar and Popover; owner, 2026-12-23), Select, Combobox,
   TagField (Autocomplete, Popover and TagGroup; owner, 2026-12-08, #362),
   OneTimeCodeField (Field and TextInput over slots; owner, 2026-12-24),
+  FileField (Field around the browser's file input; its spec),
   Rating (Field and radios of its own, as item parts; owner, 2026-12-24),
   Slider (Field around its track and
   thumbs; owner, 2026-12-06, #123), and the checkbox, switch and radio
@@ -131,7 +132,7 @@ paths:
   batch: `instance.actions`, the React and Vue handles' `actions`, and one method per
   action on the custom element (`element.open()`). Only the overlays,
   Autocomplete, CommandList, Form, Field, Splitter, Toolbar, Disclosure, Tree,
-  TagField, Calendar, DatePicker, Progress and Meter have any:
+  TagField, FileField, Calendar, DatePicker, Progress and Meter have any:
   `open` and `close` on Dialog, Popover, Tooltip, Select and Combobox
   (owner, 2026-10-19), on Menu (owner, 2026-12-07, the Menu spec) and on
   CommandPalette (owner, 2026-12-24, the CommandPalette spec);
@@ -147,6 +148,8 @@ paths:
   the Disclosure spec); Tree's `expand(key)`, `collapse(key)`,
   `expandAll()` and `collapseAll()` (owner, 2026-12-07, the Tree spec);
   TagField's `open`, `close` and `clear` (owner, 2026-12-08, #362);
+  FileField's `open({ capture, accept })`, `addFiles(files)`,
+  `removeFile(key)` and `clear()` (its spec);
   Progress's and Meter's `setValue(value)`, which moves the bar without a
   render (owner, 2026-12-24, the Progress and Meter spec);
   DatePicker's `open` and `close`, with Calendar's (owner, 2026-12-23, the
@@ -232,7 +235,10 @@ paths:
   `connectItem(part, key)`, computed lazily per rendered item (React and Vue
   `getItemProps(part, key)`), never for every row at once. After a flush only
   the keys the definition invalidates are rewritten: `followItems()` in
-  `dom/` does it for state that is a key. Custom elements find them by
+  `dom/` does it for state that is a key, and `ctx.watchItems()` for the rest.
+  Never `ctx.invalidateItems()` in a `ctx.watch()`: a watcher misses what
+  changed while the instance was stopped, so an item hovered as `<KeepAlive>`
+  took its list away would stay so (#624). Custom elements find items by
   `data-element` and the consumer's `data-key`.
 - An item's handlers get its key as their second argument (#472). Make one
   set in `setup()` for every item (`createItemPress`, `createItemHover`,

@@ -176,8 +176,12 @@ and React never controls the input.
   - to a value TextField reported and is still waiting to see, it is the
     consumer's echo, and the input, already showing it, is left alone;
   - to anything else (a transform such as uppercasing, or a value set from
-    outside), it is written to the input at once, which moves the caret to
-    the end, as in React.
+    outside), it is written to the input at once. An answer to what was typed
+    keeps the caret: in front of what follows it, else after as many letters
+    and digits, so a card number may be grouped as it is typed. React puts it
+    at the end. A text nobody typed (a clear, an option picked, an agent, one
+    that comes once focus has left) still does (coordinating session,
+    delegated by @tenphi on 2026-12-25, #591).
   - While reports wait for their answer, `value` is old. So a text typed
     back to it is reported too: Backspace and the same character are two
     changes, and an owner that refuses a text can hear the value it holds

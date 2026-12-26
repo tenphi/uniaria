@@ -85,6 +85,15 @@ const identity = <T>(value: T) => value;
  */
 export interface FieldOwnError {
   readonly message: string;
+  /**
+   * It doesn't fail a submit, and gives way to an error one finds: a file
+   * FileField refused isn't in the field, so nobody could fix it there.
+   */
+  readonly isPassive?: boolean;
+  /** The form's errors as it came, which it stands in front of. */
+  readonly over?: readonly unknown[];
+  /** It isn't announced: found as the page loaded. */
+  readonly isSilent?: boolean;
 }
 
 /** How Field alone follows a native control: by its value or its checked state. */
@@ -231,7 +240,11 @@ export const field = defineBehavior({
     let handed: FieldBinding<unknown> | undefined;
     // A composer's own error, shown ahead of the form's.
     let readOwnError: (() => FieldOwnError | null) | undefined;
-    const ownError = (): FieldOwnError | null => readOwnError?.() ?? null;
+    const ownError = (): FieldOwnError | null => {
+      const error = readOwnError?.() ?? null;
+      if (!error?.isPassive || errors().length === 0) return error;
+      return errors() === error.over ? error : null;
+    };
     const valueOf = (): Bindable<unknown> => handed?.value ?? props.value;
     const toForm = (value: unknown) => (handed?.toForm ?? identity)(value);
     const toField = (value: unknown) => (handed?.toField ?? identity)(value);
@@ -281,8 +294,23 @@ export const field = defineBehavior({
     const native = ctx.state<NativeKind | null>(null);
     partEffect(ctx, 'control', (element) => {
       native.set(nativeKindOf(element));
-      return () => native.set(null);
+      // It may have had focus first (`autofocus`).
+      if (!handed && holdsFocus(element)) isFocused.set(true);
+      return () => {
+        native.set(null);
+        if (!isFocused.get()) return;
+        // Gone, without a `focusout` (WebKit, Firefox), or about to give its
+        // focus to the control in its place, as React swaps one, or hands a
+        // ref made anew on each render. That is no blur, so it is asked
+        // after both.
+        queueMicrotask(() => {
+          if (holdsFocus(partElement(ctx, 'control'))) return;
+          ctx.batch(() => isFocused.set(false));
+        });
+      };
     });
+    // No blur either: a stop, as when an element moves elsewhere.
+    ctx.effect(() => () => isFocused.set(false));
     /** Whether a multiple select's keys are the ones the value has. */
     const isHeld = (keys: unknown): boolean => {
       const current = props.value.get();
@@ -469,7 +497,10 @@ export const field = defineBehavior({
       focusTarget: () => handed?.focusTarget?.() ?? partElement(ctx, 'control'),
       hasFocus: isFocusWithin,
       settle: () => handed?.settle?.(),
-      ownError: () => ownError()?.message ?? null,
+      ownError: () => {
+        const error = ownError();
+        return error && !error.isPassive ? error.message : null;
+      },
       announcement: () =>
         references(
           isRendered('label') ? ctx.ids.label : props.labelledBy(),
@@ -765,7 +796,7 @@ export const field = defineBehavior({
     // an error that appears: the error part's text once the binder wrote
     // it, else the message itself.
     ctx.watch(ownError, (error) => {
-      if (error === null) return;
+      if (error === null || error.isSilent) return;
       ctx.afterFlush(() => {
         const element = partElement(ctx, 'error');
         const doc =

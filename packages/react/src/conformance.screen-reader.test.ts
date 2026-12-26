@@ -26,6 +26,7 @@ import { listbox } from '@uniaria/core/listbox';
 import { menu } from '@uniaria/core/menu';
 import { menuList } from '@uniaria/core/menu-list';
 import { numberField } from '@uniaria/core/number-field';
+import { fileField } from '@uniaria/core/file-field';
 import { oneTimeCodeField } from '@uniaria/core/one-time-code-field';
 import { popover } from '@uniaria/core/popover';
 import { radio } from '@uniaria/core/radio';
@@ -75,6 +76,7 @@ registerDefinitions([
   menu,
   menuList,
   numberField,
+  fileField,
   oneTimeCodeField,
   popover,
   radio,

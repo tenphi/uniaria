@@ -137,8 +137,9 @@ for (const [name, html] of Object.entries(PAGES)) {
     host.open();
     await expect.poll(isInside).toBe(true);
     // Also once the exit it cut short has ended.
+    // Not awaited: in WebKit the promise of one that was cancelled before may
+    // never settle.
     cutShort[0]!.finish();
-    await cutShort[0]!.finished;
     await pause(50);
     expect(host.isOpen).toBe(true);
     expect(isInside()).toBe(true);
