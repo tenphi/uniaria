@@ -657,8 +657,12 @@ export const colorPickerConformance = defineConformance<
         await mounted.setProps({ value: null });
         expect(name()).toBe('Choose color');
         expect(mounted.part('value').textContent).toBe('No color');
-        await mounted.setProps({ buttonLabel: 'Farbe wählen' });
+        await mounted.setProps({
+          buttonLabel: 'Farbe wählen',
+          emptyLabel: 'Keine Farbe',
+        });
         expect(name()).toBe('Farbe wählen');
+        expect(mounted.part('value').textContent).toBe('Keine Farbe');
       },
       POPOVER,
     );
@@ -1222,6 +1226,7 @@ export const colorPickerConformance = defineConformance<
           template: clearIn('root'),
           props: {
             value: PURPLE,
+            emptyLabel: 'Keine Farbe',
             onValueChange: (_, { reason }) => void said.push(reason),
           },
         });
@@ -1231,11 +1236,11 @@ export const colorPickerConformance = defineConformance<
         expect(said.splice(0)).toEqual(['clear']);
         // The announcer reads at once: `listen()` waited for it.
         await new Promise((resolve) => setTimeout(resolve, 150));
-        expect((await heard()).join()).not.toContain('No color');
+        expect((await heard()).join()).not.toContain('Keine Farbe');
         await mounted.setProps({ value: null });
         await expect
           .poll(async () => (await heard()).join())
-          .toContain('No color');
+          .toContain('Keine Farbe');
         await mounted.setProps({ value: PURPLE });
         await mounted.call('clear');
         expect(said).toEqual(['action']);
@@ -1338,7 +1343,7 @@ export const colorPickerConformance = defineConformance<
     );
 
     scenario(
-      '`pickFromScreen()` does it from code, and disabling the picker ends it',
+      '`pickFromScreen()` does it from code, and a picker that gets disabled or read-only ends it',
       async ({ mount }) => {
         await withDropper(true, async (opened) => {
           const mounted = await mount({ template: dropper() });
@@ -1352,6 +1357,12 @@ export const colorPickerConformance = defineConformance<
           await mounted.setProps({ isDisabled: true });
           expect(opened[1]!.signal?.aborted).toBe(true);
           expect(await ended).toBe(false);
+          await mounted.setProps({ isDisabled: false });
+          const locked = mounted.call('pickFromScreen');
+          await expect.poll(() => opened.length).toBe(3);
+          await mounted.setProps({ isReadOnly: true });
+          expect(opened[2]!.signal?.aborted).toBe(true);
+          expect(await locked).toBe(false);
           expect(mounted.state().value).toBe('#00ff00');
         });
       },
@@ -1446,9 +1457,13 @@ export const colorPickerConformance = defineConformance<
     scenario(
       'agents get one color picker, and none of its pieces',
       async ({ mount }) => {
+        const reasons: string[] = [];
         const mounted = await mount({
           template: popoverPage(),
-          props: { defaultValue: PURPLE },
+          props: {
+            defaultValue: PURPLE,
+            onValueChange: (_, { reason }) => void reasons.push(reason),
+          },
           events: EVENTS,
         });
         const listed = () =>
@@ -1483,6 +1498,7 @@ export const colorPickerConformance = defineConformance<
         expect(listed()).toHaveLength(1);
         expect(await act('clear')).toBe(true);
         expect(changes(mounted)).toEqual(['#ff0000', null]);
+        expect(reasons).toEqual(['action', 'clear']);
       },
       POPOVER,
     );
@@ -1645,6 +1661,23 @@ export const colorPickerConformance = defineConformance<
     );
 
     scenario(
+      'agents get the picker, and no piece of any kind',
+      async ({ mount }) => {
+        await mount({
+          template: [...LAYOUTS, ...page(...PIECES)],
+          props: { defaultValue: PURPLE },
+        });
+        expect(
+          createAgent()
+            .snapshot()
+            .map(({ component }) => component)
+            .filter((name) => name.startsWith('color-')),
+        ).toEqual(['color-picker']);
+      },
+      NUMBER,
+    );
+
+    scenario(
       'one piece alone can be read-only',
       async ({ mount, keyboard }) => {
         const mounted = await mount({
@@ -1721,6 +1754,48 @@ export const colorPickerConformance = defineConformance<
         expect(changes(mounted)).toEqual(['#bf4d4d00', '#bf4f4d']);
       },
       POPOVER,
+    );
+
+    scenario(
+      'with `hasAlpha` every piece shows the alpha, and none drops it',
+      async ({ mount, pointer, keyboard }) => {
+        const keys = ['#7a4dbf', '#7a4dbf33'];
+        const mounted = await mount({
+          template: [
+            ...LAYOUTS,
+            ...page(
+              AREA,
+              textField(),
+              numberField('red'),
+              nested(
+                'color-swatch-group',
+                { items: keys.map((key) => ({ key })) },
+                swatchesRoot(keys),
+              ),
+            ),
+          ],
+          props: { defaultValue: '#7a4dbf33', hasAlpha: true },
+          events: EVENTS,
+        });
+        const { container } = mounted;
+        // 0x33 of 255 is exactly 0.2.
+        const faint = radioOf(container, '#7a4dbf33');
+        expect([faint.checked, faint.value]).toEqual([true, '#7a4dbf33']);
+        expect(
+          faint.parentElement!.style.getPropertyValue('--swatch-color').trim(),
+        ).toBe('rgb(122 77 191 / 0.2)');
+        expect(find<HTMLInputElement>(mounted, '.text input').value).toBe(
+          '#7a4dbf33',
+        );
+        area(mounted).focus();
+        await keyboard.press('ArrowRight');
+        await pointer.click(spotAt(container, '50-50'));
+        paste(find(mounted, '.red input'), '200');
+        await keyboard.press('Enter');
+        const withAlpha = expect.stringMatching(/^#\w{6}33$/);
+        expect(changes(mounted)).toEqual([withAlpha, withAlpha, withAlpha]);
+      },
+      NUMBER,
     );
 
     scenario(
@@ -1814,6 +1889,27 @@ export const colorPickerConformance = defineConformance<
         expect(textOf(area(mounted))).toMatch(/^Saturation .*, lila$/);
       },
       PHASE,
+    );
+
+    scenario(
+      'they are those of a number field and of swatches too',
+      async ({ mount }) => {
+        const mounted = await mount({
+          template: [SWATCH_LAYOUT, ...page(numberField('red'), swatches)],
+          props: {
+            defaultValue: PURPLE,
+            locale: 'de',
+            channelLabels: { red: 'Rot' },
+            getColorName: (_color, details) =>
+              `lila (${(details as { locale: string }).locale})`,
+          },
+        });
+        const nameOf = (input: HTMLInputElement) =>
+          input.getAttribute('aria-label');
+        expect(nameOf(rangeOf(mounted, 'red'))).toBe('Rot');
+        expect(nameOf(radioOf(mounted.container, '#ff0000'))).toBe('lila (de)');
+      },
+      NUMBER,
     );
 
     scenario(
