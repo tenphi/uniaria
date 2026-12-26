@@ -84,7 +84,7 @@ import {
   persistentLayersIn,
 } from './persistent-layer';
 import { restoreFocus } from './restore-focus';
-import { deepActiveElement } from './shadow';
+import { containsDeep, deepActiveElement } from './shadow';
 import { supportsPopover } from './support';
 import type { InteractionContext } from './types';
 import { partEffect } from './types';
@@ -497,11 +497,11 @@ export function createLayer(
 
     const onFocusOut = (event: FocusEvent) => {
       const next = event.relatedTarget as Element | null;
-      if (!next || element.contains(next)) return;
+      if (!next || containsDeep(element, next)) return;
       if (isInPersistentLayerBeside(stack.entries, entry, next)) return;
       if (!options.shouldCloseOnBlur?.(next)) return;
       const above = stack.entries.slice(stack.entries.indexOf(entry) + 1);
-      if (above.some((layer) => layer.element.contains(next))) return;
+      if (above.some((layer) => containsDeep(layer.element, next))) return;
       entry.dismiss('blur');
     };
 

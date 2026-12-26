@@ -158,6 +158,8 @@ Settled while building:
 - **February 31 over a whole date.** From January 31, stepping the month shows
   02/31 while the value stays January 31. Nothing is reported until the date
   exists, or focus leaves the field, Enter is pressed or the form submits.
+- **A controlled date in a plain form.** When code submits while a date is typed,
+  the form sends the value the owner holds, as NumberField's does.
 - **A value the consumer controls** may come late, or never. What is typed
   stays for up to a second after the last change that was asked for, then the
   segments show the value again, once no segment has unfinished digits. Answers

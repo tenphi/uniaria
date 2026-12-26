@@ -498,7 +498,9 @@ rendered, and `valueChange` reports it. A controlled field reports
 checks `minValue`, `maxValue` and `step` when focus leaves the input, and
 writes the `name` on the hidden input. Switching to another window or tab isn't
 leaving it. A submit by code (`requestSubmit()`) takes the number still being
-typed first. The markup's `value` is the form's
+typed first. In a plain
+form, a field you control sends the value you hold: let focus leave it first,
+or use UniAria's [Form](./form.mdx). The markup's `value` is the form's
 default as a number, read for the field's locale, and digits typed before
 the page's script ran are the user's change. See [Forms](../guide/forms.md).
 
