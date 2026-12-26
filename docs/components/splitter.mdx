@@ -221,6 +221,10 @@ commits only a layout that took: controlled, once you pass back the layout
 it asked for. A change you cancel, or answer with another layout, commits
 nothing.
 
+**If your app answers late,** a drag or a held key can commit twice: the layout
+it had reached when it ended, then the last one it asked for, once you pass
+that back. The last commit is the right one.
+
 Sizes in `px` and `rem` are measured once the root has an element, so a
 layout with them is known only in the browser. Until then, and on the
 server, a panel's flex comes from its share of the `layout` or

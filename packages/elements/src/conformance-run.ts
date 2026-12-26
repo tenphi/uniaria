@@ -42,9 +42,9 @@ const AHEAD: Readonly<Record<string, number>> = {
   progress: 57,
   rating: 60,
   select: 70,
-  splitter: 65,
+  slider: 77,
+  splitter: 77,
   'tag-field': 70,
-  'text-field': 69,
 };
 
 /**

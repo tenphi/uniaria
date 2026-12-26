@@ -60,7 +60,6 @@ import { followRestored } from '../../dom/restored';
 import { focusedElementIn, focusFromPress } from '../../dom/focusable';
 import { onFormReset } from '../../dom/form-reset';
 import { createAsked } from '../../dom/asked';
-import { createPendingCommit } from '../../dom/pending-commit';
 import type { ChangeOptions, PartProps } from '../../runtime';
 import { bindable, defineBehavior, event, itemId, prop } from '../../runtime';
 import { formFieldProps, readFormProps } from '../field/binding';
@@ -116,8 +115,9 @@ const OVERLAY = createBaseStyle({
 const THUMBS = ['thumb', 'endThumb'] as const;
 const INPUTS = ['input', 'endInput'] as const;
 
-/** A value as text, equal for equal values. */
-const keyOf = (value: unknown): string => JSON.stringify(value) ?? '';
+/** Whether two values given are equal, arrays by what they hold. */
+const isSameGiven = (a: SliderValue, b: SliderValue): boolean =>
+  String(a) === String(b);
 
 /** Whether a value given is numbers only, so it can be given back. */
 const isSliderValue = (value: unknown): value is SliderValue =>
@@ -151,12 +151,6 @@ interface Gesture {
   readonly stack: readonly number[];
   /** How far the press was from its thumb's value, kept as it moves. */
   readonly offset: number;
-  /** The values before the press, on their steps. */
-  readonly start: readonly number[];
-  /** The value as it was given, which Escape puts back, also off its step. */
-  readonly given: SliderValue;
-  /** It as text, also where it was no number. */
-  readonly key: string;
   readonly reason: 'drag' | 'press';
   readonly pointerId: number;
   /** Removes the listeners for a release that comes before any move. */
@@ -347,11 +341,16 @@ export const slider = defineBehavior({
       });
     };
 
-    const asked = createAsked(ctx, () => keyOf(props.value.get()));
+    /** The value as it was given, which Escape puts back, also off its step. */
+    const given = (): SliderValue => {
+      const value: unknown = props.value.get();
+      return isSliderValue(value) ? value : reported();
+    };
+    const asked = createAsked(ctx, given, isSameGiven);
     /** Asks for a value as it is; whether it took. */
     const setValue = (next: SliderValue, change: ChangeOptions): boolean => {
       let isTaken = false;
-      asked.ask(keyOf(next), (hasPending) => {
+      asked.ask(next, (hasPending) => {
         let isCanceled = false;
         isTaken = props.value.set(next, {
           ...change,
@@ -367,44 +366,26 @@ export const slider = defineBehavior({
     };
     /** Whether `next` isn't what shows and was asked for last. */
     const isChange = (next: readonly number[]) =>
-      !sameValues(next, values()) ||
-      asked.isOther(keyOf(shapeOf(next, isArray())));
+      !sameValues(next, values()) || asked.isOther(shapeOf(next, isArray()));
     /** Asks for new values; whether they took. */
     const setValues = (next: readonly number[], change: ChangeOptions) =>
       isChange(next) && setValue(shapeOf(next, isArray()), change);
-    /**
-     * Reports `valueCommit`, with the change's details, when the values
-     * differ from where they started.
-     */
-    const commit = (start: readonly number[], change: ChangeOptions) => {
-      if (sameValues(start, values())) return;
-      ctx.emit('valueCommit', reported(), change);
-    };
-    // A change that commits at once waits for a controlled value to arrive.
-    const pending = createPendingCommit(ctx, {
-      read: values,
-      isSame: sameValues,
-    });
+    /** Commits a gesture: what it reached, then its last value. */
+    const commit = (change: ChangeOptions) =>
+      asked.end(() => ctx.emit('valueCommit', reported(), change));
     /** Asks for `next` and commits it once it took: an adjustment, an action. */
     const changeNow = (
       next: readonly number[],
       change: () => ChangeOptions,
-    ): boolean => {
-      pending.clear();
-      const isBack = sameValues(next, values());
-      const isTaken = setValues(next, change());
-      // Nothing to commit: what was asked for before is taken back.
-      if (isBack) return false;
-      pending.after(next, isTaken, props.value.isControlled(), () =>
-        ctx.emit('valueCommit', reported(), change()),
+    ): boolean =>
+      asked.once(
+        () => setValues(next, change()),
+        () => ctx.emit('valueCommit', reported(), change()),
       );
-      return isTaken;
-    };
 
     // Keys: each press moves a thumb, and commits once the key comes up or
     // focus leaves, so a held key commits once (UI SDK).
     let keys: {
-      start: readonly number[];
       thumb: number;
       /** The last key, for a commit no key event ends. */
       event: KeyboardEvent;
@@ -415,7 +396,7 @@ export const slider = defineBehavior({
       keys = null;
       isDragging.set(false);
       active.set(null);
-      commit(held.start, changeOf('step', event ?? held.event));
+      commit(changeOf('step', event ?? held.event));
     };
     const onKeyDown = (index: number, event: KeyboardEvent) => {
       if (event.defaultPrevented || isDisabled()) return;
@@ -446,8 +427,7 @@ export const slider = defineBehavior({
       event.preventDefault();
       if (isReadOnly() || gesture) return;
       if (!keys) {
-        pending.clear();
-        keys = { start: current, thumb: index, event };
+        keys = { thumb: index, event };
         isDragging.set(true);
         active.set(index);
       }
@@ -565,13 +545,14 @@ export const slider = defineBehavior({
       isDragging.set(false);
       active.set(null);
       if (isCanceled) {
-        const { given, key } = current;
-        if (key !== keyOf(props.value.get()) || asked.isOther(keyOf(given))) {
-          setValue(given, changeOf('drag', event));
-        }
+        const change = changeOf('drag', event);
+        asked.back(
+          (start) => setValue(start, change),
+          () => ctx.emit('valueCommit', reported(), change),
+        );
         return;
       }
-      commit(current.start, changeOf(current.reason, event));
+      commit(changeOf(current.reason, event));
     };
 
     /** Escape during a pointer drag puts the values back (UI SDK). */
@@ -591,13 +572,9 @@ export const slider = defineBehavior({
       if (gesture) finish(gesture, false);
       // A key still held commits what it moved: the pointer takes over.
       endKeys();
-      pending.clear();
       const pressed = valueAt(event.clientX, event.clientY);
       if (pressed === null) return false;
       const current = values();
-      const given: unknown = props.value.get();
-      // Read now: the press may move an uncontrolled value.
-      const before = reported();
       const pressedThumb = thumbAt(event.target);
       let index: number | null;
       let stack: number[];
@@ -637,9 +614,6 @@ export const slider = defineBehavior({
         index,
         stack,
         offset,
-        start: current,
-        given: isSliderValue(given) ? given : before,
-        key: keyOf(given),
         reason: pressedThumb === null ? 'press' : 'drag',
         pointerId: event.pointerId,
         stop() {
