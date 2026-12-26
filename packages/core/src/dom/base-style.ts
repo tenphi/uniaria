@@ -29,6 +29,19 @@ const textOf = ({ name, value }: Declaration) => `${name}:${value};`;
 /** The value of `name`; empty for a part of a shorthand with a `var()`. */
 type Read = (name: string) => string;
 
+/**
+ * A part's `baseStyle`: constant inline styles under the consumer's own.
+ *
+ * One limit (#637): where the consumer gives a shorthand with a `var()` and
+ * one longhand of it inline, a browser reads the other longhands as empty.
+ * So nothing tells them from ours with a `var()`, or can write them again:
+ * - `lift()` takes the rest of `flex: var(--mine); flex-basis: 90px` with a
+ *   `flex` of ours.
+ * - `lay()` puts a `margin` of ours over the start side of
+ *   `margin-inline: var(--mine); margin-inline-end: 3px`.
+ *
+ * All of it in the shorthand, or longhands only, stays.
+ */
 export function createBaseStyle(
   styles: Readonly<Record<string, string>>,
 ): BaseStyle {
