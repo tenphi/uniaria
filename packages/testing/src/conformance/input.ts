@@ -52,6 +52,15 @@ let isFingerDown = false;
 let hasLiftedFinger = false;
 /** Whether the mouse was moved since it was last taken to the corner. */
 let hasMovedMouse = false;
+/**
+ * Where the mouse is, as far as the page heard. A test file starts with it in
+ * the corner, where the one before left it.
+ */
+let mouse: { view: Window; x: number; y: number } | null = {
+  view: window,
+  x: 0,
+  y: 0,
+};
 let touchSupport: Promise<boolean> | undefined;
 
 /**
@@ -133,6 +142,11 @@ async function send(
   let stop = () => undefined as void;
   const arrival = new Promise<void>((resolve) => {
     const arrive = (event: Event) => {
+      if (!event.isTrusted) return;
+      if ('clientX' in event) {
+        const { clientX, clientY } = event as MouseEvent;
+        mouse = { view, x: clientX, y: clientY };
+      }
       if (!isLast(event)) return;
       stop();
       setTimeout(resolve);
@@ -154,6 +168,7 @@ const down: PointerInput['down'] = async (target, options) => {
   const view = viewOf(target);
   watchNativeDrags(view);
   hasMovedMouse = true;
+  mouse = null;
   const command = () => commands.uniPointerDown(selectorFor(target), button);
   // The right button's menu may come after its press.
   await (button === 'left' ? send(view, 'pointerdown', command) : command());
@@ -171,24 +186,31 @@ const up: PointerInput['up'] = async (options) => {
 };
 
 /**
- * Moves the mouse to a place next to the target, or on it. The mouse gets
- * there in two steps, so the first event isn't the last.
+ * Moves the mouse to a place on the target, or below it. It gets there in two
+ * steps, and the page knows the second one by its place. Where that is too
+ * near to tell the two apart, only the command's answer says that both are
+ * made. Resolved after the first, the second one came after the next input.
  */
-function moveTo(target: Element, where: 'center' | 'outside'): Promise<void> {
+async function moveTo(
+  target: Element,
+  where: 'center' | 'outside',
+): Promise<void> {
+  const view = viewOf(target);
+  const { left, top, width, height } = target.getBoundingClientRect();
+  const x = left + width / 2;
+  const y = where === 'center' ? top + height / 2 : top + height + 24;
+  const command = () => commands.uniPointerMove(selectorFor(target), where);
+  const from = mouse?.view === view ? mouse : null;
+  const isFar = from !== null && Math.hypot(from.x - x, from.y - y) > 8;
   hasMovedMouse = true;
-  return send(
-    viewOf(target),
-    'pointermove',
-    () => commands.uniPointerMove(selectorFor(target), where),
-    (event) => {
-      const { clientX, clientY } = event as PointerEvent;
-      const { left, top, width, height } = target.getBoundingClientRect();
-      const y = where === 'center' ? top + height / 2 : top + height + 24;
-      return (
-        Math.abs(clientX - left - width / 2) <= 1 && Math.abs(clientY - y) <= 1
-      );
-    },
-  );
+  mouse = null;
+  await (isFar
+    ? send(view, 'pointermove', command, (event) => {
+        const { clientX, clientY } = event as PointerEvent;
+        return Math.abs(clientX - x) <= 1 && Math.abs(clientY - y) <= 1;
+      })
+    : command());
+  mouse = { view, x, y };
 }
 
 /** How long `pointer.wheel` waits for its event to reach the page. */
@@ -247,6 +269,7 @@ export const pointer: PointerInput = {
     const view = viewOf(target);
     watchNativeDrags(view);
     hasMovedMouse = true;
+    mouse = null;
     const command = () => commands.uniPointerClick(selectorFor(target), button);
     await (button === 'left' ? send(view, 'click', command) : command());
   },
@@ -462,6 +485,7 @@ export async function releaseInput(): Promise<void> {
   if (hasMovedMouse) {
     hasMovedMouse = false;
     await commands.uniPointerReset();
+    mouse = { view: window, x: 0, y: 0 };
   }
 }
 
