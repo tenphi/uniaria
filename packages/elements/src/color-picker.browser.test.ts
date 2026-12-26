@@ -3,6 +3,7 @@
  *
  * - **What one pointer move writes** with an area, a hue slider and an alpha
  *   slider: three pieces hear of one color, and each writes only what changed.
+ * - **An inline picker** has the popover's code, and none of its work.
  * - **A Form's check:** the picker and its popover are one field.
  */
 
@@ -168,4 +169,44 @@ it('a Form checks it once focus left the picker and its popover', async () => {
   await keyboard.press('Tab');
   expect(document.activeElement).toBe(find('#after'));
   await expect.poll(isShown).toBe(true);
+});
+
+it('without a trigger nothing of the popover runs', async () => {
+  const mount = async (inner: string) => {
+    const place = document.createElement('div');
+    place.innerHTML = `<uni-color-picker><div data-uni="color-picker">
+      <span data-element="Label">Accent color</span>${inner}</div></uni-color-picker>`;
+    document.body.append(place);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  };
+  const POPOVER =
+    '<button data-element="Trigger"></button><div data-element="Popover"></div>';
+  // What a page shares is made by the first ones.
+  await mount('');
+  await mount(POPOVER);
+  const heard: string[] = [];
+  const { addEventListener } = EventTarget.prototype;
+  EventTarget.prototype.addEventListener = function (
+    this: EventTarget,
+    type: string,
+    ...rest: [never, never]
+  ) {
+    const isElement = this instanceof Element;
+    if (!type.startsWith('uni-')) {
+      heard.push(
+        `${isElement ? (this.getAttribute('data-element') ?? 'root') : 'page'} ${type}`,
+      );
+    }
+    addEventListener.call(this, type, ...rest);
+  };
+  try {
+    await mount('');
+    // The picker's own: whether focus is inside.
+    expect(heard).toEqual(['root focusin', 'root focusout']);
+    heard.length = 0;
+    await mount(POPOVER);
+    expect(heard).toContain('Popover beforetoggle');
+  } finally {
+    EventTarget.prototype.addEventListener = addEventListener;
+  }
 });
