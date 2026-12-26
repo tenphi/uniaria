@@ -9,10 +9,13 @@
  * keeps a component as it is. For a form that came later, the control looks
  * again as it gets focus or a click.
  *
- * The listeners hear an event on its way down. On the
- * way down, since a listener that stops the event at the form mustn't keep it
- * from the field (#288), and since `submit` has to come before what the page
- * does with the values.
+ * A group of controls, such as RadioGroup, is followed as one: its element
+ * has no form of its own, but the ones of its controls, or without any the one
+ * around it. That one is what it starts with.
+ *
+ * The listeners hear an event on its way down, since a listener that stops it
+ * at the form mustn't keep it from the field (#288), and since `submit` has to
+ * come before what the page does with the values.
  */
 
 import { afterDispatch } from './form-reset';
@@ -24,8 +27,11 @@ export interface FormListeners {
   formdata?(event: FormDataEvent): void;
 }
 
+type Control = HTMLElement & { readonly form?: HTMLFormElement | null };
+
 interface Follower {
-  readonly control: HTMLElement & { readonly form?: HTMLFormElement | null };
+  /** The forms it has now. */
+  forms(): readonly (HTMLFormElement | null | undefined)[];
   readonly listeners: FormListeners;
   /** What drops the resets that are still on their way. */
   readonly waiting: Set<() => void>;
@@ -65,7 +71,7 @@ function hearingOf(node: Node): Hearing {
     let done = told.get(event);
     if (!done) told.set(event, (done = new Set()));
     for (const follower of [...followers]) {
-      if (follower.control.form !== event.target) continue;
+      if (!follower.forms().includes(event.target as HTMLFormElement)) continue;
       if (done.has(follower)) continue;
       done.add(follower);
       // One field's error keeps the event from no other.
@@ -89,12 +95,25 @@ function hearingOf(node: Node): Hearing {
   return hearing;
 }
 
-/** Follows the form of a control, a part's element. Returns the cleanup. */
+/**
+ * Follows the form of a control, a part's element, or with `controls` the ones
+ * of a group's. Returns the cleanup.
+ */
 export function followForm(
   control: HTMLElement,
   listeners: FormListeners,
+  controls?: () => readonly HTMLElement[],
 ): () => void {
-  const follower: Follower = { control, listeners, waiting: new Set() };
+  const follower: Follower = {
+    forms() {
+      const own = controls?.() ?? [control];
+      return own.length > 0
+        ? own.map((each: Control) => each.form)
+        : [control.closest('form')];
+    },
+    listeners,
+    waiting: new Set(),
+  };
   const places = new Set<Hearing>();
   const join = (node: Node) => {
     const hearing = hearingOf(node);
@@ -103,9 +122,12 @@ export function followForm(
   };
   const look = () => {
     join(control.getRootNode());
-    if (follower.control.form) join(follower.control.form);
+    for (const form of follower.forms()) if (form) join(form);
   };
-  look();
+  join(control.getRootNode());
+  // A group doesn't search for its controls as a page of many mounts.
+  const own = controls ? control.closest('form') : (control as Control).form;
+  if (own) join(own);
   // Rendered apart, and put in the page later: its root is the page's then.
   if (!control.isConnected) join(control.ownerDocument);
   control.addEventListener('focusin', look);

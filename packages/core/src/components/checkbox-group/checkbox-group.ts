@@ -18,7 +18,7 @@ import {
   partEffect,
   partElement,
 } from '../../dom';
-import { onFormReset } from '../../dom/form-reset';
+import { followForm } from '../../dom/control-form';
 import type { ChangeOptions, PartProps } from '../../runtime';
 import { bindable, defineBehavior, event, prop } from '../../runtime';
 import { memberItems, toKeys } from '../agent';
@@ -261,17 +261,8 @@ export const checkboxGroup = defineBehavior({
       initial = adopted.get();
     };
     // The form is the checkboxes' own, which their `form` attribute may name
-    // outside the group, and without checkboxes the one around it. It is
-    // read at the reset, heard on its way down at the root node, since
-    // checkboxes attach and move after the root does, and a listener that
-    // stops the event at the form can't keep it from the group (#288).
+    // outside the group, and without checkboxes the one around it.
     partEffect(ctx, 'root', (element) => {
-      const isOwnForm = (form: EventTarget | null) => {
-        const controls = checkboxes();
-        return controls.length > 0
-          ? controls.some((checkbox) => checkbox.form === form)
-          : element.closest('form') === form;
-      };
       const onReset = (resetEvent: Event) => {
         if (!initial) return;
         // The checkboxes write their state again after the native reset.
@@ -289,10 +280,7 @@ export const checkboxGroup = defineBehavior({
           });
         });
       };
-      return onFormReset(element.getRootNode(), onReset, {
-        capture: true,
-        accepts: (resetEvent) => isOwnForm(resetEvent.target),
-      });
+      return followForm(element, { reset: onReset }, checkboxes);
     });
 
     /** A checkbox joins while started; the returned function takes it out. */
