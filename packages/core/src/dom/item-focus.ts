@@ -15,7 +15,6 @@
  * - **The focused item gets a new element** (#607), and focus is lost with the
  *   old one. React runs no handler for the `focusout` in its own commit, and
  *   Firefox and WebKit fire none.
- *
  * - **The element of the item with focus comes later than the list** (#676), as
  *   a row that hydrates after it.
  *
