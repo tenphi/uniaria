@@ -213,7 +213,9 @@ export function seeRestored(control: Element): void {
 /**
  * Whether nobody has typed in the page yet. Not told by the activation where the
  * browser counts events: a page of the same origin that a person used hands its
- * activation on, as with a Back link of the page's own.
+ * activation on, as with a Back link of the page's own. `eventCounts` is in
+ * Chrome 85, Firefox 89 and Safari 26.2; the activation stands in for it until
+ * that Safari is widely available. Where neither tells, somebody may have typed.
  */
 function isUntyped(view: Window): boolean {
   const counts = view.performance.eventCounts as

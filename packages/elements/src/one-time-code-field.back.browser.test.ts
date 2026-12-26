@@ -25,15 +25,16 @@ const settle = () => new Promise((resolve) => setTimeout(resolve, 50));
  * How often a person has typed, as the browser tells it. An older one tells
  * only whether anybody has touched the page.
  */
-const typed = (times: number | undefined, hasBeenActive: boolean) => {
+const typed = (times: number | undefined, hasBeenActive?: boolean) => {
   Object.defineProperty(performance, 'eventCounts', {
     configurable: true,
     value: times === undefined ? undefined : new Map([['input', times]]),
   });
-  vi.spyOn(navigator, 'userActivation', 'get').mockReturnValue({
-    hasBeenActive,
-    isActive: false,
-  } as UserActivation);
+  vi.spyOn(navigator, 'userActivation', 'get').mockReturnValue(
+    (hasBeenActive === undefined
+      ? undefined
+      : { hasBeenActive, isActive: false }) as UserActivation,
+  );
 };
 
 /** A page whose field is upgraded once its input holds `held`. */
@@ -131,8 +132,13 @@ describe('in a page after Back', () => {
     vi.spyOn(performance, 'getEntriesByType').mockReturnValue([
       { type: 'back_forward', loadEventEnd: 1 } as unknown as PerformanceEntry,
     ]);
-    for (const count of [1, undefined]) {
-      typed(count, true);
+    // The last browser tells neither: a code that was typed is never dropped.
+    for (const [count, isTouched] of [
+      [1, true],
+      [undefined, true],
+      [undefined, undefined],
+    ] as const) {
+      typed(count, isTouched);
       expect((await page('1234')).state()).toEqual(['1234', '1234']);
     }
     // And nobody typed where nobody has touched the page. A Back link of a page
