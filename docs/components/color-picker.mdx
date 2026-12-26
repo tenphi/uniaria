@@ -11,6 +11,7 @@ import javascript from './demos/color-picker.js?raw';
 
 A ColorPicker holds one color for the pieces inside: a [ColorArea](./color-area.mdx), any
 number of [ColorSliders](./color-slider.mdx), a [ColorField](./color-field.mdx) to type in,
+[ColorChannelFields](./color-channel-field.mdx) for single numbers,
 and a [ColorSwatchGroup](./color-swatch-group.mdx) of fixed colors.
 You choose them, and place them as you like. The value is a
 string such as `#7a4dbf`, or `null` for no color.
@@ -337,7 +338,7 @@ In a [Form](./form.mdx), it also takes `name`, `form`, `validate` and the rest o
 
 Both callbacks get `(value, details)`. `details.cancel()` refuses a change, as
 `preventDefault()` on the element's `valuechange` does. The reason is `press`, `drag` (also for Escape,
-which puts the color back), `step` (a key), `input` (a phone's screen reader), `commit` (typed text), `navigation` (an arrow key on swatches), `reset`,
+which puts the color back), `step` (a key), `input` (a phone's screen reader), `commit` (typed text), `scrub` (a drag on a number field), `navigation` (an arrow key on swatches), `reset`,
 `option` (the eye
 dropper), `clear` (the button, or an agent) or `action`. See [Why a value changed](../guide/state.md#why-a-value-changed).
 

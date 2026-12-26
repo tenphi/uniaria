@@ -131,7 +131,8 @@ average. Its radios are item parts, not Radio instances.
 ColorPicker joined on 2026-12-24 (coordinating session, delegated by the owner; its
 spec), a field with its element `<uni-color-picker>`: a color that the pieces inside
 share through the `picker` link. ColorArea and ColorSlider are controls with elements of
-their own, and work alone too. ColorField and ColorSwatchGroup are fields that work alone too. Its channel fields come in later steps.
+their own, and work alone too. ColorField, ColorChannelField and ColorSwatchGroup are fields that work alone
+too.
 
 Button also covers navigation (link mode with `href`); there is no separate
 Link component. Field plus a control is `<Name>Field` (TextField,
