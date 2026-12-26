@@ -6,25 +6,15 @@
  * (`SliderFollower`), since a press can change the color and leave the number.
  */
 
-import { isDevelopmentMode, warn } from '../../dom';
 import type { DomPartProps } from '../../dom';
 import type { ColorStart } from '../../collections/colors/kept';
-import { hsb } from '../../collections/colors/spaces';
-import type { ColorSpace } from '../../collections/colors/types';
 import type { ChangeDetails, Composed, PartProps } from '../../runtime';
 import { defineBehavior, prop } from '../../runtime';
-import {
-  colorNow,
-  cssColor,
-  findChannel,
-  fullHue,
-  stopsOf,
-} from '../color-picker/channels';
-import type { ColorSpaceName } from '../color-picker/channels';
+import { colorNow, cssColor, fullHue, stopsOf } from '../color-picker/channels';
+import { channelProps, createChannel } from '../color-picker/channel';
 import { colorEvents, colorProps } from '../color-picker/holder';
 import type { ColorHolder } from '../color-picker/holder';
 import { colorPickerLink } from '../color-picker/link';
-import { createColorPiece } from '../color-picker/piece';
 import { channelLabel, sliderText } from '../color-picker/texts';
 import { labellingProps } from '../field/labelling';
 import { passProps } from '../pass-props';
@@ -32,49 +22,25 @@ import { slider } from '../slider/slider';
 
 const flag = (isOn: boolean): string | undefined => (isOn ? '' : undefined);
 
-const HUE = findChannel('hue', hsb)!;
-
 export const colorSlider = defineBehavior({
   name: 'color-slider',
   parts: ['root', 'label', 'output', 'track', 'fill', 'thumb', 'input'],
   links: [colorPickerLink],
   props: {
     ...colorProps,
-    channel: prop('hue'),
-    space: prop<ColorSpaceName | ColorSpace | undefined>(undefined, {
-      type: 'string',
-    }),
+    ...channelProps,
     orientation: prop<'horizontal' | 'vertical'>('horizontal'),
     ...labellingProps('span'),
   },
   events: colorEvents,
   setup(ctx) {
     const { props } = ctx;
-    const known = ctx.memo(
-      () => [props.channel(), props.space()] as const,
-      findChannel,
-    );
-    /** Hue where it isn't known, so a page still renders. */
-    const channel = () => known() ?? HUE;
-    const isAlpha = () => channel().index < 0;
-    const problem = () => {
-      if (!known()) return 'space';
-      return isAlpha() && !piece.holder().hasAlpha() ? 'alpha' : null;
-    };
-    const piece: ReturnType<typeof createColorPiece> = createColorPiece(
+    const { channel, isAlpha, valueOf, piece } = createChannel(
       ctx,
       'color-slider',
-      () => problem() !== null,
     );
     const { holder, isDisabled, isReadOnly } = piece;
 
-    const valueOf = (from: ColorHolder) => {
-      const { space, index } = channel();
-      const view = from.view();
-      return index < 0
-        ? (view.color?.alpha ?? 1) * 100
-        : view.channels(space)[index]!;
-    };
     const channelValue = () => valueOf(holder());
     /** The color a hue slider or any other names and shows, without alpha. */
     const shownColor = () => {
@@ -186,22 +152,6 @@ export const colorSlider = defineBehavior({
       // In a picker, focus may go on to another piece.
       if (!isFocusWithin && !piece.hasPicker()) holder().leave();
     });
-
-    if (isDevelopmentMode) {
-      const check = () => {
-        const kind = problem();
-        if (kind === null) return;
-        warn(
-          kind === 'alpha'
-            ? 'color-slider: the channel "alpha" needs `hasAlpha`, on the ' +
-                'ColorPicker when it is in one. The slider is disabled.'
-            : `color-slider: there is no channel "${props.channel()}" in the ` +
-                'color space. The slider is disabled.',
-        );
-      };
-      ctx.effect(check);
-      ctx.watch(problem, check);
-    }
 
     return {
       ...piece,

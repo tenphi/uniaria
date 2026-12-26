@@ -258,6 +258,11 @@
       "types": "./dist/color-area/index.d.ts",
       "default": "./dist/color-area/index.js"
     },
+    "./color-channel-field": {
+      "uniaria-source": "./src/components/color-channel-field/index.ts",
+      "types": "./dist/color-channel-field/index.d.ts",
+      "default": "./dist/color-channel-field/index.js"
+    },
     "./color-field": {
       "uniaria-source": "./src/components/color-field/index.ts",
       "types": "./dist/color-field/index.d.ts",

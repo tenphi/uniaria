@@ -20,6 +20,7 @@ export default defineConfig({
     radio: 'src/radio.ts',
     'radio-group': 'src/radio-group.ts',
     'color-area': 'src/color-area.ts',
+    'color-channel-field': 'src/color-channel-field.ts',
     'color-field': 'src/color-field.ts',
     'color-picker': 'src/color-picker.ts',
     'color-slider': 'src/color-slider.ts',

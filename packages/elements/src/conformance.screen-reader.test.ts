@@ -35,6 +35,7 @@ import './popover';
 import './radio';
 import './radio-group';
 import './color-area';
+import './color-channel-field';
 import './color-field';
 import './color-picker';
 import './color-slider';

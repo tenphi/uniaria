@@ -1,0 +1,202 @@
+---
+title: ColorChannelField
+description: One channel of a color as a number to type or step, such as how red it is, alone or in a color picker.
+---
+
+import { Preview, Tab, Tabs } from '@tenphi/cookbook/components';
+
+import css from './demos/color-channel-field.css?raw';
+import html from './demos/color-channel-field.html?raw';
+import javascript from './demos/color-channel-field.js?raw';
+
+A person types one channel of a color as a number: how red it is, its hue, its alpha. The field works as a
+[NumberField](./number-field.mdx), but its value is the whole color, such as `#7a4dbf`, or `null`.
+Several share a color inside a [ColorPicker](./color-picker.mdx).
+
+<Preview
+  title="ColorChannelField"
+  scripts={['/demo/color-channel-field.js']}
+  html={html}
+  css={css}
+  javascript={javascript}
+/>
+
+## Usage
+
+<Tabs label="Usage">
+<Tab label="React">
+
+```tsx
+import { useColorChannelField } from '@uniaria/react/color-channel-field';
+
+// Inside a ColorPicker, one for each channel.
+export function Channel(props: { channel: string; label: string }) {
+  const field = useColorChannelField({ channel: props.channel });
+  return (
+    <div {...field.parts.root}>
+      <label {...field.parts.label}>{props.label}</label>
+      <div {...field.parts.wrapper}>
+        <input {...field.parts.input} />
+        <button {...field.parts.increment}>+</button>
+        <button {...field.parts.decrement}>−</button>
+      </div>
+    </div>
+  );
+}
+```
+
+</Tab>
+<Tab label="Vue">
+
+```vue
+<script setup lang="ts">
+import { useColorChannelField } from '@uniaria/vue/color-channel-field';
+
+// Inside a ColorPicker, one for each channel.
+const props = defineProps<{ channel: string; label: string }>();
+const field = useColorChannelField(() => ({ channel: props.channel }));
+</script>
+
+<template>
+  <div v-bind="field.parts.root">
+    <label v-bind="field.parts.label">{{ label }}</label>
+    <div v-bind="field.parts.wrapper">
+      <input v-bind="field.parts.input" />
+      <button v-bind="field.parts.increment">+</button>
+      <button v-bind="field.parts.decrement">−</button>
+    </div>
+  </div>
+</template>
+```
+
+</Tab>
+<Tab label="HTML">
+
+```html
+<uni-color-picker name="accent" default-value="#7a4dbf">
+  <div data-uni="color-picker">
+    <span data-element="Label">Accent color</span>
+    <uni-color-channel-field channel="red">
+      <div data-uni="color-channel-field">
+        <label data-element="Label">Red</label>
+        <div data-element="Wrapper">
+          <input data-element="Input" />
+          <button data-element="Increment" type="button">+</button>
+          <button data-element="Decrement" type="button">−</button>
+        </div>
+      </div>
+    </uni-color-channel-field>
+    <input data-element="HiddenInput" type="hidden" />
+  </div>
+</uni-color-picker>
+
+<script type="module">
+  import '@uniaria/elements/color-channel-field';
+  import '@uniaria/elements/color-picker';
+</script>
+```
+
+</Tab>
+</Tabs>
+
+`channel` and `space` are [ColorSlider's](./color-slider.mdx#channels). They set the range, the step and the
+unit.
+
+### Without a color
+
+The field is empty. A number typed there changes that channel of red, `#ff0000`. An arrow key starts at
+the lowest or the highest number. Emptied, the field gives `null`: no color.
+
+### When a number counts
+
+- **A typed number** on Enter, and when focus leaves. Escape puts the last one back.
+- **A step** at once. A held key, a held button and a drag on the `scrubArea` are saved once, with
+  `valueCommit` as they end.
+
+### In a form
+
+Alone, the `hiddenInput` part submits the color under the field's `name`, not the number. In a
+[ColorPicker](./color-picker.mdx) the picker submits it, and Enter in the field submits the picker's
+form, unless the field is in its popover.
+
+## Anatomy
+
+| Part                                                 | Element                                        | Notes                                                      |
+| ---------------------------------------------------- | ---------------------------------------------- | ---------------------------------------------------------- |
+| `root`, `label`, `description`, `error`, `errorText` | as [Field](./field.mdx#anatomy)'s              | Without a label, the field is named by its channel: "Red". |
+| `wrapper`                                            | any; usually `div`                             | Optional. The box around the input and the buttons.        |
+| `input`                                              | `input`                                        | The number.                                                |
+| `increment`, `decrement`                             | `button`                                       | Optional. One step up or down, repeated while held.        |
+| `scrubArea`, `scrubCursor`                           | as [NumberField](./number-field.mdx#anatomy)'s | Optional. A drag there changes the number.                 |
+| `hiddenInput`                                        | `input type="hidden"`                          | Optional. Submits the color of a field that stands alone.  |
+
+## Props
+
+| Prop                     | Attribute                                                 | Type                                        | Default                        | Description                                                                                  |
+| ------------------------ | --------------------------------------------------------- | ------------------------------------------- | ------------------------------ | -------------------------------------------------------------------------------------------- |
+| `channel`                | `channel`                                                 | `string`                                    | `'hue'`                        | What the number is.                                                                          |
+| `space`                  | `space`                                                   | `'hsb' \| 'hsl' \| 'rgb' \| ColorSpace`     | the first that has the channel |                                                                                              |
+| `value` / `defaultValue` | `default-value`; the `value` property makes it controlled | `string \| null`                            | `null`                         | The color, as [any text UniAria reads](../api/colors.md#what-is-read). Not used in a picker. |
+| `format`                 | `format`                                                  | `'hex' \| 'rgb' \| 'hsl' \| ColorTextSpace` | `'hex'`                        | What a changed color is written in.                                                          |
+| `hasAlpha`               | `has-alpha`                                               | `boolean`                                   | `false`                        | Colors may be transparent.                                                                   |
+| `isDisabled`             | `disabled`                                                | `boolean`                                   | `false`                        | No focus and no change.                                                                      |
+| `isReadOnly`             | `readonly`                                                | `boolean`                                   | `false`                        | It takes focus and is read, and nothing changes it.                                          |
+| `locale`                 | `locale`                                                  | `string`                                    | the page's                     | The language of the numbers.                                                                 |
+| `channelLabels`          | — (property only)                                         | `Record<string, string>`                    | English                        | The channels' names: `{ hue: 'Farbton' }`.                                                   |
+| `picker`                 | `picker` (an id)                                          | the picker's handle, or `null`              | the picker around it           | A picker elsewhere on the page. `null`, or an empty attribute, for none.                     |
+| `isRequired`             | `required`                                                | `boolean`                                   | `false`                        | `aria-required="true"`. A [Form](./form.mdx) asks for a color.                               |
+| `isInvalid`              | `invalid`                                                 | `boolean`                                   | —                              | `aria-invalid="true"`, and the error shown and announced.                                    |
+
+These are [NumberField's](./number-field.mdx#props): `pageStep`, `isWheelDisabled`, `incrementLabel`, `decrementLabel`,
+`roleDescription`, `scrubOrientation`, `pixelsPerStep`, `labelElementType`, `labelledBy` and `describedBy`. In a
+[Form](./form.mdx), it also takes `name`, `form`, `validate` and the rest of
+[Field's props for the form](./form.mdx#field-props-for-the-form).
+
+## Events
+
+| Event         | Callback prop   | Detail           | When                                                                                  |
+| ------------- | --------------- | ---------------- | ------------------------------------------------------------------------------------- |
+| `valuechange` | `onValueChange` | `string \| null` | Each step, a typed number that was taken, or a form reset. Never for a value you set. |
+| `valuecommit` | `onValueCommit` | `string \| null` | The change is done. Save here. Not for a reset.                                       |
+| `focuschange` | `onFocusChange` | `boolean`        | Focus entered or left the input.                                                      |
+
+The first two get `(value, details)`, and `details.cancel()` refuses a change. The reason is `step`, `scrub`,
+`commit` (typed), `reset`, or `action` and `clear` from an [agent](../guide/agents.md). See [Why a value
+changed](../guide/state.md#why-a-value-changed). In a picker, only the picker reports.
+
+## State
+
+| Field          | Type             | Meaning                                |
+| -------------- | ---------------- | -------------------------------------- |
+| `value`        | `string \| null` | The color.                             |
+| `channelValue` | `number \| null` | The number, or `null` without a color. |
+| `hasPicker`    | `boolean`        | It edits a picker's color.             |
+
+The rest is [NumberField's](./number-field.mdx#state): `canIncrement`, `canDecrement`, `isScrubbing`, `isFocused` and
+so on. Neither typing nor a step renders your component. Select what you need with
+`useColorChannelFieldState`, or read `element.instance.getState()` on the custom element. See
+[State](../guide/state.md).
+
+## Styling
+
+| Attribute                        | On               | When               |
+| -------------------------------- | ---------------- | ------------------ |
+| `data-uni="color-channel-field"` | root             | Always.            |
+| `data-element`                   | every other part | Always.            |
+| `data-empty`                     | every field part | There is no color. |
+
+The others are [NumberField's](./number-field.mdx#styling).
+[`@uniaria/styles`](../guide/default-styles.md) has no look for it yet. The demo above has all the CSS it
+needs.
+
+## Keyboard
+
+The keys are [NumberField's](./number-field.mdx#keyboard), and Escape puts back the number while another is typed.
+
+## Accessibility
+
+- **It is a number field,** with the unit in its text: "264°" for a hue, "60%" for a saturation.
+- **It says no name of the color,** as a slider does. Put a [ColorField](./color-field.mdx) or a slider beside
+  it if that matters.
+- **Agents.** The [agent bridge](../guide/agents.md#components) lists a field that stands alone as
+  `color-channel-field`. Its `setValue` takes a color's text, and `clear` takes the color away.
