@@ -13,6 +13,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { useCheckbox } from './checkbox';
 import { useCheckboxGroup } from './checkbox-group';
+import { useColorPicker } from './color-picker';
 import { useCombobox } from './combobox';
 import { useDateField } from './date-field';
 import { useFileField } from './file-field';
@@ -76,6 +77,19 @@ const KINDS = [
     },
     20,
     70,
+  ),
+  kind<string | null>(
+    'color picker',
+    ({ form, value, set }) => {
+      const { parts } = useColorPicker({ value, onValueChange: set });
+      return (
+        <div {...parts.root}>
+          <input {...parts.hiddenInput} form={form} />
+        </div>
+      );
+    },
+    '#ff0000',
+    '#00ff00',
   ),
   kind(
     'text field',

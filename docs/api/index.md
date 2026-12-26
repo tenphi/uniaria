@@ -83,6 +83,9 @@ and field layouts that compose them.
 | `radio`               | `radio`                  | `<uni-radio>`               | [RadioGroup](../components/radio-group.mdx)                                          |
 | `rating`              | `rating`, `ratingValues` | `<uni-rating>`              | [Rating](../components/rating.mdx)                                                   |
 | `slider`              | `slider`                 | `<uni-slider>`              | [Slider](../components/slider.mdx)                                                   |
+| `color-picker`        | `colorPicker`            | `<uni-color-picker>`        | [ColorPicker](../components/color-picker.mdx)                                        |
+| `color-area`          | `colorArea`              | `<uni-color-area>`          | [ColorArea](../components/color-area.mdx)                                            |
+| `color-slider`        | `colorSlider`            | `<uni-color-slider>`        | [ColorSlider](../components/color-slider.mdx)                                        |
 | `progress`            | `progress`               | `<uni-progress>`            | [Progress](../components/progress.mdx)                                               |
 | `meter`               | `meter`                  | `<uni-meter>`               | [Meter](../components/meter.mdx)                                                     |
 | `calendar`            | `calendar`               | `<uni-calendar>`            | [Calendar](../components/calendar.mdx)                                               |

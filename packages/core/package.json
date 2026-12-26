@@ -253,6 +253,21 @@
       "types": "./dist/radio-group/index.d.ts",
       "default": "./dist/radio-group/index.js"
     },
+    "./color-area": {
+      "uniaria-source": "./src/components/color-area/index.ts",
+      "types": "./dist/color-area/index.d.ts",
+      "default": "./dist/color-area/index.js"
+    },
+    "./color-picker": {
+      "uniaria-source": "./src/components/color-picker/index.ts",
+      "types": "./dist/color-picker/index.d.ts",
+      "default": "./dist/color-picker/index.js"
+    },
+    "./color-slider": {
+      "uniaria-source": "./src/components/color-slider/index.ts",
+      "types": "./dist/color-slider/index.d.ts",
+      "default": "./dist/color-slider/index.js"
+    },
     "./rating": {
       "uniaria-source": "./src/components/rating/index.ts",
       "types": "./dist/rating/index.d.ts",

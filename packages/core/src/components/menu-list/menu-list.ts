@@ -384,7 +384,7 @@ export const menuList = defineBehavior({
     const roving = createRovingFocus(ctx, {
       isNested: (active, key) => isNestedPath(key, pathOf(active)),
       collection,
-      element: itemElement,
+      part: 'item',
       root: rootElement,
       axis: () => 'vertical',
       isWrapping: props.shouldFocusWrap,

@@ -5,7 +5,10 @@ import { createPortal, flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 import type { Root } from 'react-dom/client';
 import { afterEach, describe, expect, it } from 'vitest';
+import { useButton } from './button';
 import { useTagField } from './tag-field';
+import { useTextField } from './text-field';
+import { useToggleButton } from './toggle-button';
 
 let root: Root | undefined;
 afterEach(async () => {
@@ -83,3 +86,53 @@ describe('a TagField that unmounts with focus reports nothing', () => {
     expect(log).toEqual(['focus true']);
   });
 });
+
+it('a field that its own handler unmounts at once says that focus left', async () => {
+  const log: string[] = [];
+  function Text() {
+    const { parts } = useTextField({
+      onFocusChange: (isIn) => log.push(`focus ${isIn}`),
+      onValueChange: () => flushSync(() => root!.render(null)),
+    });
+    return (
+      <div {...parts.root}>
+        <input {...parts.input} aria-label="Text" />
+      </div>
+    );
+  }
+  root = createRoot(document.body.appendChild(document.createElement('main')));
+  flushSync(() => root!.render(<Text />));
+  await settle();
+  document.querySelector('input')!.focus();
+  await keyboard.press('x');
+  await settle();
+  // It is asked once its own event is over, when the element has left.
+  expect(log).toEqual(['focus true', 'focus false']);
+});
+
+it.each([
+  ['Button', useButton],
+  ['ToggleButton', useToggleButton],
+] as const)(
+  'a %s unmounted at once by its first focus says that focus left',
+  async (_name, use) => {
+    const log: string[] = [];
+    function App() {
+      const { parts } = use({
+        onFocusChange: (isIn: boolean) => {
+          log.push(`focus ${isIn}`);
+          if (isIn) flushSync(() => root!.render(null));
+        },
+      });
+      return <button {...parts.root}>B</button>;
+    }
+    const main = document.body.appendChild(document.createElement('main'));
+    main.style.padding = '300px';
+    root = createRoot(main);
+    flushSync(() => root!.render(<App />));
+    await settle();
+    document.querySelector('button')!.focus();
+    await settle();
+    expect(log).toEqual(['focus true', 'focus false']);
+  },
+);

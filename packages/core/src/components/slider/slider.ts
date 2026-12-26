@@ -40,6 +40,8 @@
  * held key reached.
  */
 
+import { NumberFormatter } from '@internationalized/number';
+
 import {
   changeOf,
   createDrag,
@@ -143,6 +145,18 @@ export interface SliderTextDetails {
 
 /** Writes the text for a thumb's value. */
 export type SliderText = (value: number, details: SliderTextDetails) => string;
+
+/**
+ * A component whose value is more than the slider's number, such as
+ * ColorSlider's color (`api.follow()`). It hears of every request, also of one
+ * that leaves the number as it is, and commits and puts back its own value.
+ */
+export interface SliderFollower {
+  /** A press, a drag or a held key begins, before its first request. */
+  onStart(change: ChangeOptions): void;
+  /** It ended. Taken back, by Escape or a window that lost focus. */
+  onEnd(change: ChangeOptions, isTakenBack: boolean): void;
+}
 
 /** A drag in progress, from the press on a thumb or the track. */
 interface Gesture {
@@ -258,7 +272,8 @@ export const slider = defineBehavior({
           displayOptions(
             given,
             step,
-            new Intl.NumberFormat('en-US', given).resolvedOptions()
+            // It keeps Intl's objects, which are slow to make.
+            new NumberFormatter('en-US', given).resolvedOptions()
               .maximumFractionDigits ?? 0,
           ),
       },
@@ -341,6 +356,7 @@ export const slider = defineBehavior({
       });
     };
 
+    let follower: SliderFollower | undefined;
     /** The value as it was given, which Escape puts back, also off its step. */
     const given = (): SliderValue => {
       const value: unknown = props.value.get();
@@ -354,7 +370,7 @@ export const slider = defineBehavior({
         let isCanceled = false;
         isTaken = props.value.set(next, {
           ...change,
-          hasPending,
+          hasPending: hasPending || follower !== undefined,
           cancel() {
             isCanceled = true;
             change.cancel?.();
@@ -366,13 +382,17 @@ export const slider = defineBehavior({
     };
     /** Whether `next` isn't what shows and was asked for last. */
     const isChange = (next: readonly number[]) =>
-      !sameValues(next, values()) || asked.isOther(shapeOf(next, isArray()));
+      follower !== undefined ||
+      !sameValues(next, values()) ||
+      asked.isOther(shapeOf(next, isArray()));
     /** Asks for new values; whether they took. */
     const setValues = (next: readonly number[], change: ChangeOptions) =>
       isChange(next) && setValue(shapeOf(next, isArray()), change);
     /** Commits a gesture: what it reached, then its last value. */
-    const commit = (change: ChangeOptions) =>
+    const commit = (change: ChangeOptions) => {
+      follower?.onEnd(change, false);
       asked.end(() => ctx.emit('valueCommit', reported(), change));
+    };
     /** Asks for `next` and commits it once it took: an adjustment, an action. */
     const changeNow = (
       next: readonly number[],
@@ -427,6 +447,7 @@ export const slider = defineBehavior({
       event.preventDefault();
       if (isReadOnly() || gesture) return;
       if (!keys) {
+        follower?.onStart(changeOf('step', event));
         keys = { thumb: index, event };
         isDragging.set(true);
         active.set(index);
@@ -546,10 +567,12 @@ export const slider = defineBehavior({
       active.set(null);
       if (isCanceled) {
         const change = changeOf('drag', event);
-        asked.back(
-          (start) => setValue(start, change),
-          () => ctx.emit('valueCommit', reported(), change),
-        );
+        const report = () => ctx.emit('valueCommit', reported(), change);
+        if (follower) {
+          // It puts back a value of its own, whatever the number did.
+          follower.onEnd(change, true);
+          asked.end(report);
+        } else asked.back((start) => setValue(start, change), report);
         return;
       }
       commit(changeOf(current.reason, event));
@@ -576,6 +599,8 @@ export const slider = defineBehavior({
       if (pressed === null) return false;
       const current = values();
       const pressedThumb = thumbAt(event.target);
+      const reason = pressedThumb === null ? 'press' : 'drag';
+      follower?.onStart(changeOf(reason, event));
       let index: number | null;
       let stack: number[];
       let offset = 0;
@@ -614,7 +639,7 @@ export const slider = defineBehavior({
         index,
         stack,
         offset,
-        reason: pressedThumb === null ? 'press' : 'drag',
+        reason,
         pointerId: event.pointerId,
         stop() {
           doc.removeEventListener('pointerup', onRelease);
@@ -1124,6 +1149,8 @@ export const slider = defineBehavior({
       reported,
       text,
       format,
+      /** The value alone, without `getValueText`. */
+      formatter,
       isArray,
       inputId,
       isDragging: () => isDragging.get(),
@@ -1136,6 +1163,9 @@ export const slider = defineBehavior({
       trackHandlers,
       labelHandlers,
       setFromAgent,
+      follow(next: SliderFollower) {
+        follower = next;
+      },
     };
   },
   expose({ props, api }) {

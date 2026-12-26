@@ -10,6 +10,9 @@ import { button } from '@uniaria/core/button';
 import { calendar } from '@uniaria/core/calendar';
 import { checkbox } from '@uniaria/core/checkbox';
 import { checkboxGroup } from '@uniaria/core/checkbox-group';
+import { colorArea } from '@uniaria/core/color-area';
+import { colorPicker } from '@uniaria/core/color-picker';
+import { colorSlider } from '@uniaria/core/color-slider';
 import { combobox } from '@uniaria/core/combobox';
 import { commandList } from '@uniaria/core/command-list';
 import { commandPalette } from '@uniaria/core/command-palette';
@@ -59,6 +62,9 @@ registerDefinitions([
   calendar,
   checkbox,
   checkboxGroup,
+  colorArea,
+  colorPicker,
+  colorSlider,
   combobox,
   commandList,
   commandPalette,

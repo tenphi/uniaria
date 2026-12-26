@@ -364,6 +364,11 @@ it. React Aria and UI Kit write it only while open.
   closes the list and settles the text (Selection), before the press that
   moved it acts (UI Kit's composite blur). Focus returning nowhere (the page
   hidden, the window losing focus) settles nothing.
+- **Moved or removed with focus in it** (#679), it reports `focusChange(false)`.
+  By the page, that is a blur like any other, and settles the text. By a handler
+  of its own event, or in a list's row, it has stopped by then and settles
+  nothing: the text stays in the input (decided by the coordinating session,
+  delegated by @tenphi on 2026-12-24).
 - **A form submitted without a required value**: the input is the invalid
   element, so the browser focuses it and shows its message (Resolved questions
   13).

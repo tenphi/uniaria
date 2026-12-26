@@ -49,6 +49,7 @@ export { isComposing, navigationIntentOf } from './events';
 export { isDevelopment, isDevelopmentMode, warn } from '#dev';
 export type { Binder, ItemTarget } from './binder';
 export { createFocus, createPressFocus } from './focus';
+export type { FocusChangeHandler } from './focus-report';
 export type { Focus, FocusOptions } from './focus';
 export { createFocusScope } from './focus-scope';
 export type { FocusScopeOptions } from './focus-scope';

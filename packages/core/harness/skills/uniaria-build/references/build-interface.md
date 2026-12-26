@@ -16,6 +16,9 @@
 | One choice of a few, all visible                        | RadioGroup       | `radio-group`         | `<uni-radio-group>`, `<uni-radio>`           |
 | A rating in stars, or an average                        | Rating           | `rating`              | `<uni-rating>`                               |
 | Numbers dragged on a track: one, two or more            | Slider           | `slider`              | `<uni-slider>`                               |
+| A color, from the pieces you put inside                 | ColorPicker      | `color-picker`        | `<uni-color-picker>`                         |
+| A color's saturation and brightness on a square         | ColorArea        | `color-area`          | `<uni-color-area>`                           |
+| One channel of a color, such as its hue                 | ColorSlider      | `color-slider`        | `<uni-color-slider>`                         |
 | How far a task has come                                 | Progress         | `progress`            | `<uni-progress>`                             |
 | A measurement in a known range                          | Meter            | `meter`               | `<uni-meter>`                                |
 | Dates, or a range, picked from months                   | Calendar         | `calendar`            | `<uni-calendar>`                             |
