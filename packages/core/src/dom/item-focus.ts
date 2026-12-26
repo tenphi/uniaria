@@ -229,9 +229,13 @@ export function followFocusedItem(
   ctx.effect(() => {
     shown = keys();
   });
-  // An app may take focus from an item on purpose, with `blur()`, and render in
-  // the same moment. Vue's render reports the focus it takes too, but the keys
-  // are new by then. React reports none.
+  // Looks at the keys as focus leaves, since nothing else tells an app that
+  // takes focus with `blur()` from a render that does, as Vue's: an event of
+  // each is the same, and both can come in one task. In Vue's render the keys
+  // are new by then. React reports none of what it takes. Without this, an item
+  // takes back focus that the app has just taken from it.
+  // Not told apart: a `blur()` in an effect or a `ref` of the render itself,
+  // where the item may have lost its focus already.
   return (key) => {
     if (keys().join() === shown.join()) {
       gone = key;
