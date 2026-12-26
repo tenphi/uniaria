@@ -126,8 +126,28 @@ const frames = () =>
     requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
   });
 
-// The waits, of two frames each, a held change gets before it counts as refused.
-const PATIENCE = 30;
+// How long a held change gets before it counts as refused, in milliseconds,
+// and in waits on a page whose frames come late.
+const PATIENCE = 1000;
+const LEAST_WAITS = 5;
+
+/** Waits while a change is held, up to that; returns whether it waited. */
+const whileHeld = async (
+  isHeld: () => boolean,
+  signal?: AbortSignal,
+): Promise<boolean> => {
+  const end = Date.now() + PATIENCE;
+  let waits = 0;
+  while (
+    isHeld() &&
+    !signal?.aborted &&
+    (waits < LEAST_WAITS || Date.now() < end)
+  ) {
+    await frames();
+    waits++;
+  }
+  return waits > 0;
+};
 
 // The most components one `snapshot` or `query` returns.
 const LIMIT = 100;
@@ -578,13 +598,7 @@ export function createAgent(options: AgentOptions = {}): Agent {
     };
     set(place.item.value);
     await frames();
-    for (
-      let tries = 0;
-      tries < PATIENCE && isShut() && !callerSignal?.aborted;
-      tries++
-    ) {
-      await frames();
-    }
+    await whileHeld(isShut, callerSignal);
     if (isShut()) return undefined;
     return async () => {
       set(isOpening ? false : was);
@@ -1540,11 +1554,7 @@ export function createAgent(options: AgentOptions = {}): Agent {
         !isAt(now)
       );
     };
-    let tries = 0;
-    for (; tries < PATIENCE && stays() && !callerSignal?.aborted; tries++) {
-      await frames();
-    }
-    if (tries && !stays()) await frames();
+    if ((await whileHeld(stays, callerSignal)) && !stays()) await frames();
     if (stays()) {
       const held = reported()[goal!.key];
       throw new Error(
