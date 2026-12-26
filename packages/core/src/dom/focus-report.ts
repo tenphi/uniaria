@@ -7,7 +7,7 @@
  * before any watcher hears that focus left with it.
  */
 
-import { holdsFocus } from './focusable';
+import { focusedElementIn, holdsFocus } from './focusable';
 import type { InteractionContext } from './types';
 
 /**
@@ -34,6 +34,8 @@ export function reportFocus(
   let told = false;
   /** From when the component began to stop until it has. */
   let isStopping = false;
+  /** It stopped with focus still in it, as `moveBefore()` has it. */
+  let isKept = false;
   const tell = (hasStopped: boolean) => {
     if (isFocused() === told) return;
     told = !told;
@@ -43,7 +45,12 @@ export function reportFocus(
   // One that moves as it reports something stops and starts within that batch:
   // what the stop has to tell comes after this.
   ctx.effect(() => {
-    if (!isStopping) told = isFocused();
+    if (isStopping) return;
+    // One that still has focus as it starts again was told so. Its parts are
+    // asked a flush later.
+    if (isKept) queueMicrotask(() => (told = isFocused()));
+    else told = isFocused();
+    isKept = false;
   });
   // Called as a part goes, which can be the first of all of them: reports once
   // the last one is gone, and asks them together. A handler may put the element
@@ -54,7 +61,40 @@ export function reportFocus(
     const watched = [...elements];
     ctx.afterFlush(() => {
       isStopping = false;
-      if (!watched.some(holdsFocus)) tell(true);
+      isKept = watched.some(holdsFocus);
+      if (!isKept) tell(true);
     });
   };
+}
+
+/**
+ * Whether a `focusout` to another element is out of date: a listener that came
+ * first has given focus back. A window that loses focus leaves it with its
+ * element too, and that one counts: its event names no other element.
+ */
+export function isFocusBack(event: FocusEvent): boolean {
+  return (
+    event.relatedTarget !== null &&
+    event.target === focusedElementIn(event.target as Element)
+  );
+}
+
+/**
+ * Ends focus once it lands outside of what `isInside()` says, for a focused
+ * element that left its place without a `focusout` (Firefox, WebKit). The
+ * document sees focus in a shadow root on its host, so the path tells where it
+ * is. Returns what stops it.
+ */
+export function endOnFocusElsewhere(
+  ctx: Pick<InteractionContext, 'batch'>,
+  document: Document,
+  isInside: (node: Element) => boolean,
+  end: () => void,
+): () => void {
+  const onFocusIn = (event: FocusEvent) => {
+    const path = event.composedPath() as Element[];
+    if (!path.some(isInside)) ctx.batch(end);
+  };
+  document.addEventListener('focusin', onFocusIn, true);
+  return () => document.removeEventListener('focusin', onFocusIn, true);
 }
