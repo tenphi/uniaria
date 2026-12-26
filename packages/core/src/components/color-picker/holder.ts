@@ -99,6 +99,8 @@ export interface ColorHolder {
   value(): string | null;
   /** The color now, and its channels. */
   view(): ColorView;
+  /** The colors asked for that the owner hasn't answered, the oldest first. */
+  pending(): readonly (string | null)[];
   /** What the value is written in. */
   format(): ColorFormat;
   gamut(): ColorGamut;
@@ -288,6 +290,7 @@ export function createColorHolder(
     snapshot,
     value: value.get,
     view,
+    pending: () => kept.pending(),
     format,
     gamut: () => gamutOf(format()),
     hasAlpha,

@@ -77,6 +77,8 @@ export interface KeptColor {
    * away. Changes nothing.
    */
   at(text: string | null): ColorView;
+  /** The texts asked for that wait for an answer, the oldest first. */
+  pending(): readonly (string | null)[];
   /** What a step counts from: the color asked for last, or the value. */
   last(): ColorView & { readonly text: string | null };
   /** Where a channel ends, which can depend on the others. */
@@ -265,6 +267,7 @@ export function createKeptColor({
     },
     // The value that is here already stays, whatever waits for an answer.
     at: (text) => viewOf(text === shown.text ? shown : answer(text)[0]),
+    pending: () => waiting.map(({ text }) => text),
     last: () => ({ ...viewOf(last()), text: last().text }),
     maxOf,
     color: () => shown.color,

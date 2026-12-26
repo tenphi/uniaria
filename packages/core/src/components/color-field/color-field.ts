@@ -124,8 +124,19 @@ export const colorField = defineBehavior({
     /** What a person typed and hasn't finished. */
     const draft = ctx.state<string | null>(null);
     const text = () => draft.get() ?? ownText();
-    // A color from elsewhere wins, as in TextField.
-    ctx.watch(ownText, () => draft.set(null));
+    /** What the owner still had to answer as the typing began. */
+    let owed: readonly (string | null)[] = [];
+    const type = (typed: string) => {
+      if (draft.get() === null) owed = holder().pending();
+      draft.set(typed);
+    };
+    // A color from elsewhere wins, as in TextField. A late answer to a change
+    // from before the typing doesn't.
+    ctx.watch(ownText, () => {
+      const index = owed.indexOf(holder().view().asked);
+      if (index === -1) draft.set(null);
+      else owed = owed.slice(index + 1);
+    });
 
     /**
      * Reads what was typed, and sets it. Returns whether it was a color, or
@@ -135,7 +146,8 @@ export const colorField = defineBehavior({
       const typed = draft.get();
       if (typed === null) return true;
       draft.set(null);
-      if (typed === ownText()) return true;
+      // Typed back, it is a change all the same while an answer is owed.
+      if (typed === ownText() && holder().pending().length === 0) return true;
       const color =
         parseColor(typed, format()) ?? parseColor(typed, holder().format());
       if (!color && typed.trim() !== '') return false;
@@ -157,7 +169,7 @@ export const colorField = defineBehavior({
       textInput,
       () => ({
         value: text(),
-        onValueChange: (typed: string) => draft.set(typed),
+        onValueChange: type,
         isDisabled: field.isDisabled(),
         isReadOnly: field.isReadOnly(),
         onFocusChange(isFocused: boolean) {
@@ -222,7 +234,9 @@ export const colorField = defineBehavior({
       // A text that was no color went back: a person sees it before the form
       // is sent. Alone, the browser submits after this key.
       if (!isRead || keyEvent.repeat || !input) return;
-      ctx.afterFlush(() => picker()?.submitFrom(input));
+      // Once an app that answers at once has rendered the new color, as before
+      // the browser submits itself.
+      queueMicrotask(() => picker()?.submitFrom(input));
     };
 
     return {
