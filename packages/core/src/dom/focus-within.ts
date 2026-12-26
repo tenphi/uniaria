@@ -37,7 +37,7 @@
 
 import { isRecoverable } from './focus-recovery';
 import type { FocusChangeHandler } from './focus-report';
-import { reportFocus } from './focus-report';
+import { endOnFocusElsewhere, isFocusBack, reportFocus } from './focus-report';
 import { focusedElementIn, holdsFocus } from './focusable';
 import { isFocusVisibleKey, modalityTrackerFor } from './modality';
 import type { InteractionContext } from './types';
@@ -84,25 +84,22 @@ export function createFocusWithin(
   let stopListening: (() => void) | undefined;
   let stopWaiting: (() => void) | undefined;
   const begin = (element: Element) => {
-    const document = element.ownerDocument;
     const tracker = modalityTrackerFor(element);
     isFocusWithin.set(true);
     isFocusVisible.set(tracker?.isFocusVisible() ?? true);
     if (stopListening) return;
-    // Focus landed outside without a focusout (the focused node was
-    // removed). The document sees focus in a shadow root on its host, so
-    // the path tells where it is.
-    const onDocumentFocusIn = (event: FocusEvent) => {
-      const path = event.composedPath();
-      if (!path.some((node) => elements.has(node as Element))) ctx.batch(end);
-    };
-    document.addEventListener('focusin', onDocumentFocusIn, true);
+    const stopFollowing = endOnFocusElsewhere(
+      ctx,
+      element.ownerDocument,
+      (node) => elements.has(node),
+      () => end(),
+    );
     const unsubscribe = tracker?.subscribe((modality, event) => {
       if (!isFocusWithin.get() || !isFocusVisibleKey(event)) return;
       ctx.batch(() => isFocusVisible.set(modality !== 'pointer'));
     });
     stopListening = () => {
-      document.removeEventListener('focusin', onDocumentFocusIn, true);
+      stopFollowing();
       unsubscribe?.();
     };
   };
@@ -117,7 +114,7 @@ export function createFocusWithin(
   /**
    * Focus left a recoverable item for nowhere, which may be the item leaving
    * the page: ends two tasks later unless focus is back inside by then.
-   * Focus landing outside meanwhile ends it at once (`onDocumentFocusIn`).
+   * Focus landing outside meanwhile ends it at once (`endOnFocusElsewhere()`).
    */
   const waitForRecovery = (view: Window) => {
     if (stopWaiting) return;
@@ -152,7 +149,9 @@ export function createFocusWithin(
       const onFocusOut = (event: FocusEvent) => {
         if (!isFocusWithin.get()) return;
         const related = event.relatedTarget as Node | null;
-        if (isInside(related)) return;
+        if (isInside(related) || isFocusBack(event)) {
+          return;
+        }
         // A window losing focus keeps the focused element, and ends it now.
         const view = element.ownerDocument.defaultView;
         if (
