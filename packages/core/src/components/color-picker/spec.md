@@ -44,7 +44,7 @@ The main idea: **small components that share one color.** An area, a slider, a t
 
 - **Read:** in the published code of React Aria 3.54, Zag 1.49 and Cube UI Kit 0.244, in UI SDK's repository (c6507be), and in `web-features`.
 - **Measured:** in Chromium or in a prototype of the math, on 2026-12-25. Each measured case becomes a scenario or a test.
-- **Nothing was heard yet.** [Step 1](#build-steps) starts with a screen reader probe.
+- **Heard:** with VoiceOver and NVDA in a [probe](https://github.com/tenphi/uniaria/actions/runs/51975971727) of plain HTML, on 2026-12-26. UniAria's own components are heard in the scenarios for real screen readers.
 
 ## The components
 
@@ -89,17 +89,17 @@ Every piece has `hasPicker` in its public state.
 
 ### Anatomy
 
-| Part                          | Element               | Attributes UniAria owns                                                                                                            | Notes                                                                        |
-| ----------------------------- | --------------------- | ---------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
-| root                          | any; usually `div`    | Field's control: `role="group"`, `aria-labelledby`, `aria-describedby`                                                             | Named by the label, described by the description and the error, as Rating's. |
-| label                         | `span` by default     | Field's                                                                                                                            | A press on it goes to the trigger, inline to the first control.              |
-| trigger                       | `button`              | Button's, `aria-haspopup="dialog"`, `aria-expanded`, `aria-controls`, `aria-label`, `aria-labelledby` (on iOS), `aria-describedby` | Optional. [The trigger](#the-trigger)                                        |
-| value                         | any; usually `span`   | **element-owned content:** the color as text, or `emptyLabel`                                                                      | Optional. Written without a render.                                          |
-| popover, arrow, close         | as Popover's          | Popover's: `role="dialog"`, named by the label                                                                                     | Optional.                                                                    |
-| eyeDropper                    | `button`              | Button's, `aria-label`, `hidden` where the browser has none                                                                        | Optional. [The eye dropper](#the-eye-dropper)                                |
-| clear                         | `button`              | Button's, `aria-label`, `hidden` while empty, disabled or read-only                                                                | Optional. [Clearing](#clearing)                                              |
-| hiddenInput                   | `input type="hidden"` | `name`, `disabled`, `form`; the `value` property                                                                                   | As DateField's.                                                              |
-| description, error, errorText | any                   | Field's                                                                                                                            | Optional.                                                                    |
+| Part                          | Element               | Attributes UniAria owns                                                                                                            | Notes                                                                                                |
+| ----------------------------- | --------------------- | ---------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| root                          | any; usually `div`    | Field's control: `role="group"`, `aria-labelledby`, `aria-describedby`                                                             | Named by the label. Without a trigger it is described by the description and the error, as Rating's. |
+| label                         | `span` by default     | Field's                                                                                                                            | A press on it goes to the trigger, inline to the first control.                                      |
+| trigger                       | `button`              | Button's, `aria-haspopup="dialog"`, `aria-expanded`, `aria-controls`, `aria-label`, `aria-labelledby` (on iOS), `aria-describedby` | Optional. [The trigger](#the-trigger)                                                                |
+| value                         | any; usually `span`   | **element-owned content:** the color as text, or `emptyLabel`                                                                      | Optional. Written without a render.                                                                  |
+| popover, arrow, close         | as Popover's          | Popover's: `role="dialog"`, named by the label                                                                                     | Optional.                                                                                            |
+| eyeDropper                    | `button`              | Button's, `aria-label`, `hidden` where the browser has none                                                                        | Optional. [The eye dropper](#the-eye-dropper)                                                        |
+| clear                         | `button`              | Button's, `aria-label`, `hidden` while empty, disabled or read-only                                                                | Optional. [Clearing](#clearing)                                                                      |
+| hiddenInput                   | `input type="hidden"` | `name`, `disabled`, `form`; the `value` property                                                                                   | As DateField's.                                                                                      |
+| description, error, errorText | any                   | Field's                                                                                                                            | Optional.                                                                                            |
 
 **Without `trigger` and `popover`** the picker is inline: the pieces stand in the root.
 
@@ -151,7 +151,7 @@ The pieces cost time to mount: about 4 ms for each picker in a table of them (me
 ### The trigger
 
 - **Its name** is `buttonLabel` and the color: "Choose color, dark vibrant purple". Without a color it is `buttonLabel` alone, as DatePicker's. A trigger with a visible text of its own passes that text as `buttonLabel`.
-- **Its description** has the description, the shown error and "Required". A button takes neither `aria-required` nor `aria-invalid`.
+- **Its description** has the description, the shown error and "Required", since a button takes neither `aria-required` nor `aria-invalid`. The group around it has none then: VoiceOver would say it twice, and NVDA doesn't read a group's (heard).
 - **On iOS,** which reads no groups, `aria-labelledby` adds the label.
 - **Focus after a failed submit** goes to the trigger, inline to the first control.
 
@@ -171,7 +171,7 @@ The horizontal axis is saturation, the vertical one brightness (HSB, as in desig
 
 | Part           | Element              | Attributes UniAria owns                                                             |
 | -------------- | -------------------- | ----------------------------------------------------------------------------------- |
-| root           | any; usually `div`   | `role="group"`, `aria-label`, state attributes                                      |
+| root           | any; usually `div`   | `role="group"`, state attributes                                                    |
 | thumb          | any; usually `div`   | `createArea`'s                                                                      |
 | xInput, yInput | `input type="range"` | `createArea`'s, `aria-label` (`areaLabel`), `aria-roledescription`, `aria-readonly` |
 
@@ -182,6 +182,7 @@ The horizontal axis is saturation, the vertical one brightness (HSB, as in desig
 
 - **Public state:** `value`, `isDragging`, `isDisabled`, `isReadOnly`, `hasPicker`.
 - **Pointer:** a press moves the thumb there and a drag follows. Escape puts the color back.
+- **The group has no name.** With one, both readers say "Color" twice (heard).
 - **Two native ranges,** so a phone's screen reader can set each axis. Tab stops once.
 - **From right to left** the horizontal axis swaps, as the sliders do.
 
@@ -560,16 +561,17 @@ A person who can't see the color hears its name with its numbers, as in React Ar
 
 ## What a screen reader should say
 
-From React Aria's texts, to be heard before they become scenarios:
+From React Aria's texts. VoiceOver and NVDA say all of them, in an order of their own (heard):
 
-| Step              | Text                                                                                                                                                   |
-| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| The trigger       | "Choose color, dark vibrant purple", button, collapsed, opens dialog, "Accent color", group                                                            |
-| Tab to the area   | "Color", 2D slider, "Saturation 60%, Brightness 75%, dark vibrant purple", "Color", group. If the probe finds "Color" twice annoying, it changes here. |
-| Arrow Right on it | "Saturation 61%, dark vibrant purple"                                                                                                                  |
-| The hue slider    | "Hue", slider, "264°, purple"                                                                                                                          |
-| A swatch          | "Brand", radio button, not checked, 1 of 6                                                                                                             |
-| `clear`           | "No color"                                                                                                                                             |
+| Step              | Text                                                                                                                  |
+| ----------------- | --------------------------------------------------------------------------------------------------------------------- |
+| The trigger       | "Choose color, dark vibrant purple", button, collapsed, opens dialog, "Accent color", group, and then its description |
+| Tab to the area   | "Color", 2D slider, "Saturation 60%, Brightness 75%, dark vibrant purple"                                             |
+| Arrow Right on it | "Saturation 61%, dark vibrant purple"                                                                                 |
+| Arrow Up then     | "Brightness 76%, dark vibrant purple", with "Color", 2D slider again, since focus goes to the other range             |
+| The hue slider    | "Hue", slider, "264°, purple"                                                                                         |
+| A swatch          | "Brand", radio button, not checked, 1 of 6                                                                            |
+| `clear`           | "No color"                                                                                                            |
 
 ## The rest
 
@@ -587,7 +589,7 @@ Each step is a pull request with the scenarios, and one with the components.
    - **Slider and `createArea`:** a change back to the value they hold, by Escape too, is reported while an earlier one waits for its answer (#646).
    - **`createArea`:** `isReadOnly` with `aria-readonly`. Its inputs follow a reset and Back, and a key changes only its own axis (#641). A swipe counts as a key for the text.
 1. **The color itself.**
-   - **First a probe with VoiceOver and NVDA** on plain HTML: the area with its two ranges, a hue slider with a name in its value, a swatch, the group's name around the open popover, and whether the description is said twice. What an area with two axes says is the largest unknown here, so its texts and roles are settled before any scenario.
+   - **First a probe with VoiceOver and NVDA** on plain HTML, done on 2026-12-26. [What a screen reader should say](#what-a-screen-reader-should-say) has its results.
    - `@uniaria/core/colors`: writing hex, RGB and HSL, [reading](#reading) everything, the mapping, and `ColorSpace`.
    - ColorSlider, ColorArea, and ColorPicker with its popover, inline, alpha and in a form. A size limit for each.
    - UI Kit's sliders in its own spaces are possible then.
@@ -657,3 +659,10 @@ Decided by the coordinating session, delegated by @tenphi on 2026-12-24, all as 
    - ✅ (a) As in [Build steps](#build-steps).
    - (b) Text and swatches first, since UI Kit's users type and paste colors.
    - Why (a): ColorField alone is a TextField with a check. The area and the sliders prove the shared color, which is the hard part.
+
+After the probe, by the session that builds it, on 2026-12-26:
+
+9. **What do the readers change?**
+   - The area's group loses its name, and with a trigger only the trigger is described.
+   - **A swatch stays a "radio button".** Both readers also say "color swatch" if told to, but not "radio button" then, the word that tells how to use it.
+   - **"2D slider" stays.** Both say it.
