@@ -965,7 +965,7 @@ readers get is React Aria's `useColorArea` rather than UI SDK's single
 `role="slider"` thumb, since a lone slider can't tell a phone's screen
 reader about the second axis: two native range inputs inside the thumb,
 `aria-roledescription` "2D slider", the one last used the only Tab stop and
-the other `aria-hidden` until a key changes the value, Up and Down moving
+the other `aria-hidden` until a key or a swipe changes the value, Up and Down moving
 focus to the y input, each input saying its axis first and then the other,
 and both reachable on iOS and Android, where a swipe sets one. Where it
 differs from React Aria: Home and End go to x's ends, as UI SDK's and a
