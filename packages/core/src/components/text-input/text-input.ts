@@ -38,7 +38,7 @@ import {
 import type { DomPartProps } from '../../dom';
 import { isEdited } from '../../dom/edited';
 import { holdsFocus } from '../../dom/focusable';
-import { followRestored } from '../../dom/restored';
+import { followRestored, runEarly } from '../../dom/restored';
 import { onFormReset } from '../../dom/form-reset';
 import type { ChangeOptions } from '../../runtime';
 import { bindable, defineBehavior, event, prop } from '../../runtime';
@@ -257,7 +257,7 @@ export const textInput = defineBehavior({
       ctx.effect(() => {
         if (!isLeft) return;
         isLeft = false;
-        settle();
+        runEarly(settle);
       });
     };
     // Put back by the browser after the start (#583).

@@ -28,7 +28,7 @@ import {
 } from '../../dom';
 import type { DomPartProps } from '../../dom';
 import { cleanedDefaultOf, isEdited, pickedBeside } from '../../dom/edited';
-import { followRestored } from '../../dom/restored';
+import { followRestored, isTakenEarly } from '../../dom/restored';
 import { createLeave, holdsFocus, passingFocus } from '../../dom/focusable';
 import type { Bindable, Linked } from '../../runtime';
 import { bindable, defineBehavior, prop } from '../../runtime';
@@ -252,6 +252,24 @@ export const field = defineBehavior({
       handed ? handed.props() : readFormProps(props);
     const key = () => keyFor(formProps().name);
 
+    /**
+     * A change from before the start whose field focus has left by then: no
+     * blur will come, so the form hears of one, for the fields it checks on
+     * blur (#623).
+     */
+    let isTellingLeft = false;
+    const tellLeft = (form: FormLinkApi, name: string) => {
+      if (isTellingLeft) return;
+      isTellingLeft = true;
+      ctx.afterFlush(() => {
+        isTellingLeft = false;
+        const control = partElement(ctx, 'control');
+        const isIn =
+          isFocusWithin() || (handed?.holdsFocus?.() ?? holdsFocus(control));
+        if (registered && !isIn) form.leftEarly(name);
+      });
+    };
+
     /** The form this field is bound to now, following only its own name. */
     const bound = (): Linked<FormLinkApi> | undefined => {
       if (handed?.isBindable && !handed.isBindable()) return undefined;
@@ -277,10 +295,15 @@ export const field = defineBehavior({
         const path = pathOf(current);
         return {
           get: () => toField(form.api.read(path)),
-          set: (value) => form.api.write(path, toForm(value)),
+          set: (value) => {
+            form.api.write(path, toForm(value));
+            if (isTakenEarly()) tellLeft(form.api, current);
+          },
         };
       });
     bindTo(props.value);
+    /** Whether the field was made with a default of its own. */
+    let hasOwnDefault = props.value.getDefault() !== undefined;
 
     /** Whether the page's code holds the value, and not the form. */
     const hasOwner = () => valueOf().isControlled() && !bound();
@@ -533,6 +556,19 @@ export const field = defineBehavior({
       const ownDefault = untouchedOf(control, kind);
       return Object.is(value, ownDefault) ? undefined : { value, ownDefault };
     };
+    /**
+     * Whether `held` is the field's default, taken from the control: that of an
+     * element, whose markup gives it later. React and Vue have theirs from the
+     * start, and what they show can be the form's instead.
+     */
+    const isAdopted = (held: unknown): boolean => {
+      const own = valueOf().getDefault();
+      return (
+        !hasOwnDefault &&
+        own !== undefined &&
+        Object.is(toForm(held), toForm(own))
+      );
+    };
     /** Whether the instance starts for the first time. */
     let isStarting = false;
     /**
@@ -544,11 +580,8 @@ export const field = defineBehavior({
       const control = partElement(ctx, 'control');
       if (!isStarting || !control || isDisabled() || isReadOnly()) return false;
       if (!handed) return isChangedEarly(control);
-      // Without a default of its own, text taken out is a change too: the form
-      // may have one.
-      const own = valueOf().getDefault();
       return (
-        (own === undefined || !Object.is(toForm(held), toForm(own))) &&
+        !isAdopted(held) &&
         (handed.kind === 'checkbox' || isEdited(control as HTMLInputElement))
       );
     };
@@ -571,7 +604,7 @@ export const field = defineBehavior({
       hasBound = true;
       // Compared as the form holds them: an adopted default can be text.
       const fallback = valueOf().getDefault();
-      if (held && Object.is(toForm(held.value), toForm(fallback))) {
+      if (held && isAdopted(held.value)) {
         adoptedOver = { held: fallback, own: held.ownDefault };
       }
       registered = {
@@ -581,10 +614,6 @@ export const field = defineBehavior({
       };
       if (held && !Object.is(toForm(held.value), form.api.read(path))) {
         if (!willReport(held.value)) form.api.write(path, toForm(held.value));
-        // Focus has left it already, so no blur will come.
-        else if (!holdsFocus(partElement(ctx, 'control'))) {
-          ctx.afterFlush(() => form.api.blurred(current, 'program'));
-        }
       }
       adoptMarkupDefault();
     };
@@ -939,6 +968,7 @@ export const field = defineBehavior({
         props.value.bind(() => null);
         handed = binding as FieldBinding<unknown>;
         bindTo(handed.value);
+        hasOwnDefault = handed.value.getDefault() !== undefined;
       },
       /** A user's change from a custom control (Form spec, Actions). */
       setValue: (value: unknown) => valueOf().set(value),

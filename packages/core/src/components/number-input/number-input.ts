@@ -71,6 +71,7 @@ import {
   holdsFocus,
 } from '../../dom/focusable';
 import { onFormReset } from '../../dom/form-reset';
+import { isTakenEarly } from '../../dom/restored';
 import type { ChangeOptions } from '../../runtime';
 import { bindable, defineBehavior, event, prop } from '../../runtime';
 import { NO_ITEM_PARTS, button } from '../button/button';
@@ -342,17 +343,20 @@ export const numberInput = defineBehavior({
     // committed value. A new value, locale or format shows it again.
     const draft = ctx.state<string | undefined>(undefined);
     const text = () => draft.get() ?? format(committed());
-    // Typed before the start, it outlives what changes as the field starts: the
-    // default its form takes from it, and the page's language.
-    let isStarting = true;
-    ctx.effect(() => ctx.afterFlush(() => void (isStarting = false)));
+    /**
+     * The text typed before the start. While it is the draft, nothing but a
+     * commit takes it away: apps set the language, the format and their form's
+     * defaults just then.
+     */
+    let early: string | undefined;
+    const isKept = () => early !== undefined && draft.get() === early;
     const forget = () => {
-      if (!isStarting) draft.set(undefined);
+      if (!isKept()) draft.set(undefined);
     };
     ctx.watch(committed, forget);
     ctx.watch(options, forget);
     ctx.watch(locale, () => {
-      if (isStarting) return;
+      if (isKept()) return;
       ctx.batch(() => {
         draft.set(undefined);
         typedSystem.set(undefined);
@@ -539,6 +543,7 @@ export const numberInput = defineBehavior({
     let beforeComposition:
       { value: string; start: number | null; end: number | null } | undefined;
     const type = (value: string) => {
+      early = isTakenEarly() ? value : undefined;
       ctx.batch(() => {
         draft.set(value);
         if (value.trim()) {

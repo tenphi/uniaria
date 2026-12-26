@@ -3,7 +3,7 @@
  * the form has it, and the field reports it once, as outside a form.
  */
 
-import { StrictMode, useState } from 'react';
+import { StrictMode, useEffect, useState } from 'react';
 import type { ReactElement } from 'react';
 import { hydrateRoot } from 'react-dom/client';
 import type { Root } from 'react-dom/client';
@@ -11,6 +11,8 @@ import { renderToString } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { useCheckbox } from './checkbox';
+import { useCheckboxGroup } from './checkbox-group';
+import { useCombobox } from './combobox';
 import { useField } from './field';
 import type { FormHandle } from './form';
 import { useForm } from './form';
@@ -18,7 +20,9 @@ import { countStarts, hydrated } from './hydration.fixture';
 import { useNumberField } from './number-field';
 import { useOneTimeCodeField } from './one-time-code-field';
 import { OwnerProvider } from './owner';
+import { useSlider } from './slider';
 import { useSwitch } from './switch';
+import { useTagField } from './tag-field';
 import { useTextField } from './text-field';
 
 let root: Root | undefined;
@@ -416,6 +420,215 @@ it('a number taken out and an empty option picked are changes, not "no value"', 
     document.body.replaceChildren();
   }
 });
+
+// The server showed the form's value, so the field's own default is a change.
+it.each<[string, ReactElement, unknown, Early, unknown]>([
+  [
+    'text',
+    <Text onChange={() => {}} own={{ defaultValue: '' }} />,
+    'Ann',
+    typeAndLeave(''),
+    '',
+  ],
+  [
+    'a number',
+    <Amount onChange={() => {}} own={{ defaultValue: 7 }} />,
+    5,
+    typeAndLeave('7'),
+    7,
+  ],
+  [
+    'a tick',
+    <Toggle
+      use={useCheckbox}
+      onChange={() => {}}
+      own={{ defaultSelected: false }}
+    />,
+    true,
+    tick,
+    false,
+  ],
+  [
+    'a switch',
+    <Toggle
+      use={useSwitch}
+      onChange={() => {}}
+      own={{ defaultSelected: true }}
+    />,
+    false,
+    tick,
+    true,
+  ],
+])(
+  '%s that ends on the default of its own is reported and checked',
+  async (_name, field, start, early, value) => {
+    const onChange = vi.fn();
+    const props = field.props as Props;
+    await hydrate(
+      <Page defaultValues={{ field: start }} validationTrigger="blur">
+        <field.type
+          {...props}
+          onChange={onChange}
+          own={{ ...props.own, validate: () => 'No' }}
+        />
+      </Page>,
+      early,
+    );
+    expect(onChange.mock.calls.map(([each]) => each)).toEqual([value]);
+    const { values, fields } = form.instance.getState();
+    expect(values).toEqual({ field: value });
+    expect(fields.field).toMatchObject({ errors: ['No'], isTouched: true });
+  },
+);
+
+const FRUIT = ['Apple', 'Cherry'].map((key) => ({ key, textValue: key }));
+function Fruit() {
+  const { parts, getItemProps } = useCombobox({
+    items: FRUIT,
+    name: 'field',
+    validate: () => 'No',
+  });
+  return (
+    <div {...parts.root}>
+      <label {...parts.label}>Fruit</label>
+      <input {...parts.input} />
+      <div {...parts.popover}>
+        <div {...parts.list}>
+          {FRUIT.map(({ key }) => (
+            <div key={key} {...getItemProps('option', key)}>
+              {key}
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+function Tags() {
+  const { parts } = useTagField({ name: 'field', validate: () => 'No' });
+  return (
+    <div {...parts.root}>
+      <label {...parts.label}>Tags</label>
+      <input {...parts.input} />
+    </div>
+  );
+}
+function Several() {
+  const { parts } = useField({ name: 'field', validate: () => 'No' });
+  return (
+    <div {...parts.root}>
+      <label {...parts.label}>Several</label>
+      <select multiple {...parts.control}>
+        <option>a</option>
+        <option>b</option>
+      </select>
+    </div>
+  );
+}
+function Volume() {
+  const { parts } = useSlider({ name: 'field', validate: () => 'No' });
+  return (
+    <div {...parts.root}>
+      <span {...parts.label}>Volume</span>
+      <div {...parts.track}>
+        <div {...parts.thumb}>
+          <input {...parts.input} />
+        </div>
+      </div>
+    </div>
+  );
+}
+function Box({ value }: { readonly value: string }) {
+  const { parts } = useCheckbox({ value });
+  return (
+    <label {...parts.root}>
+      <input {...parts.input} />
+      <span {...parts.label}>{value}</span>
+    </label>
+  );
+}
+function Boxes() {
+  const group = useCheckboxGroup({ name: 'field', validate: () => 'No' });
+  return (
+    <OwnerProvider owner={group}>
+      <div {...group.parts.root}>
+        <span {...group.parts.label}>Boxes</span>
+        <Box value="a" />
+        <Box value="b" />
+      </div>
+    </OwnerProvider>
+  );
+}
+it.each<[string, () => ReactElement, Early, unknown]>([
+  ['a combo box', Fruit, typeAndLeave('Cherry'), 'Cherry'],
+  ['a tag field', Tags, typeAndLeave('Ann'), ['Ann']],
+  [
+    'a list of options',
+    Several,
+    (control) => {
+      (control as unknown as HTMLSelectElement).options[1]!.selected = true;
+    },
+    ['b'],
+  ],
+  ['a slider', Volume, (input) => input.stepUp(5), 5],
+  ['a checkbox group', Boxes, tick, ['a']],
+])(
+  '%s that focus has left is checked, if it checks on blur',
+  async (_name, Field, early, value) => {
+    await hydrate(
+      <Page validationTrigger="blur">
+        <Field />
+      </Page>,
+      (control) => {
+        early(control);
+        control.blur();
+      },
+    );
+    const { fields, values } = form.instance.getState();
+    expect(values).toEqual({ field: value });
+    expect(fields.field).toMatchObject({ errors: ['No'], isTouched: true });
+  },
+);
+
+// What an app learns only in the browser, and sets right then.
+it.each(['its locale', 'its currency', "the page's language", 'a record'])(
+  'a number that has focus outlives a change of %s',
+  async (what) => {
+    document.documentElement.lang = 'en';
+    const onChange = vi.fn();
+    function App() {
+      const [isKnown, setKnown] = useState(false);
+      useEffect(() => {
+        const timer = setTimeout(() => {
+          setKnown(true);
+          if (what === "the page's language") {
+            document.documentElement.lang = 'de';
+          }
+        }, 10);
+        return () => clearTimeout(timer);
+      }, []);
+      const own =
+        what === 'its locale'
+          ? { locale: isKnown ? 'de-DE' : 'en-US' }
+          : what === 'its currency' && isKnown
+            ? { formatOptions: { style: 'currency', currency: 'EUR' } }
+            : { locale: undefined };
+      return (
+        <Page
+          defaultValues={what === 'a record' && isKnown ? { field: 3 } : {}}
+        >
+          <Amount onChange={onChange} own={own} />
+        </Page>
+      );
+    }
+    const input = await hydrate(<App />, type('12'));
+    expect(input.value).toBe('12');
+    input.blur();
+    await settle();
+    expect(form.instance.getState().values).toEqual({ field: 12 });
+    expect(onChange.mock.calls.map(([value]) => value)).toEqual([12]);
+  },
+);
 
 it('a disabled or read-only text goes to the form without a report', async () => {
   for (const own of [{ isDisabled: true }, { isReadOnly: true }]) {

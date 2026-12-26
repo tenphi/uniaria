@@ -257,6 +257,20 @@ export type AskInTurn = (
   onDone?: () => void,
 ) => void;
 
+let isEarly = false;
+/** Runs `run` as the part of a component that takes such a change. */
+export function runEarly(run: () => void): void {
+  const before = isEarly;
+  isEarly = true;
+  try {
+    run();
+  } finally {
+    isEarly = before;
+  }
+}
+/** Whether what happens now is a change from before the component started. */
+export const isTakenEarly = (): boolean => isEarly;
+
 const rawOf = (control: HTMLElement): string => {
   const { value, checked, selectedIndex } = control as HTMLInputElement &
     HTMLSelectElement;
@@ -304,13 +318,13 @@ export function followRestored<Held>(
     const view = control.ownerDocument.defaultView;
     const at = element();
     if (!view || !hasOwner()) {
-      attempt(() => ctx.batch(ask));
+      attempt(() => runEarly(() => ctx.batch(ask)));
       onDone?.();
       return;
     }
     const { line } = sharedOf(view);
     line.push(() => {
-      if (!isGone) ctx.batch(ask);
+      if (!isGone) runEarly(() => ctx.batch(ask));
       // A boundary that suspends again keeps its elements.
       else
         missed.push(() => element() === at && askInTurn(control, ask, onDone));
@@ -374,7 +388,14 @@ export function followRestored<Held>(
         });
       },
     };
-    if (!followers) return attempt(() => follower.read([]));
+    if (!followers) {
+      // Once React and its form have given this start their values: one that
+      // is newer than what came back stays.
+      queueMicrotask(() => {
+        if (!isGone) attempt(() => follower.read([]));
+      });
+      return;
+    }
     // Once the binder has written the value.
     ctx.afterFlush(() => attempt(follower.note));
     // And once its form, which starts later in React, holds the value too.
@@ -385,6 +406,8 @@ export function followRestored<Held>(
     following = shared;
     return () => {
       seeAll(shared);
+      // A person's change after it came back is newer too.
+      if (shared.touched?.some(owns)) seen = undefined;
       if (seen) left = rawOf(control);
       following = undefined;
       followers.delete(follower);

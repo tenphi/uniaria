@@ -287,8 +287,9 @@ step the value. Each step commits at once: the value, the text and
   browser formats it again after hydration; a page rendered on the server
   passes `locale`.
 - **A number typed before the start** is read in the browser's locale from the first
-  effect on, and stays as typed while it has focus: neither the page's language nor the
-  default a form takes from the field clears it (#623). Without a `locale`, a person
+  effect on, and stays as typed until it is committed or edited: no new locale, format,
+  page language or default of its form clears it (#623), since apps set those as the page
+  hydrates. Without a `locale`, a person
   who edits the server's `en-US` text on a page in another language gets it read in
   that language (decided by the coordinating session, delegated by @tenphi on
   2026-12-26).

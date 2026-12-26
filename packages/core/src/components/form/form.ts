@@ -1092,6 +1092,23 @@ export const form = defineBehavior({
         else void check(record, cause);
       });
     };
+    /**
+     * Fields that a person changed and left before the page's scripts ran:
+     * all of them at once, since each change of the form asks every field.
+     */
+    const left = new Set<string>();
+    const leftEarly = (key: string) => {
+      if (left.size === 0) {
+        queueMicrotask(() => {
+          const keys = [...left];
+          left.clear();
+          ctx.batch(() => {
+            for (const each of keys) blurred(each, 'program');
+          });
+        });
+      }
+      left.add(key);
+    };
 
     const onPointerDown = (pointerEvent: PointerEvent) => {
       const root = rootForm();
@@ -1681,7 +1698,8 @@ export const form = defineBehavior({
         write(path, value, { ...PROGRAM_WRITE, report: 'program' }),
       register,
       adoptDefault,
-      blurred,
+      blurred: (key) => blurred(key),
+      leftEarly,
       view,
       isSubmitPressed: () => isSubmitPressed,
     };

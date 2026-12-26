@@ -214,6 +214,48 @@ it('a reset while the field is hidden wins over the text that came back', async 
   expect(onValueChange).not.toHaveBeenCalled();
 });
 
+it('a value that the app sets while the field is hidden wins over the text that came back', async () => {
+  const onValueChange = vi.fn();
+  let show!: (isShown: boolean) => void;
+  let setCity!: (city: string) => void;
+  function City() {
+    const [city, set] = useState('');
+    setCity = set;
+    return (
+      <Name
+        value={city}
+        onValueChange={(next) => {
+          onValueChange(next);
+          set(next);
+        }}
+      />
+    );
+  }
+  function Tab({ children }: { readonly children: ReactElement }) {
+    const [isShown, setShown] = useState(true);
+    show = (next) => flushSync(() => setShown(next));
+    return (
+      <Activity mode={isShown ? 'visible' : 'hidden'}>{children}</Activity>
+    );
+  }
+  const page = await hydrateEarly(
+    <Tab>
+      <City />
+    </Tab>,
+  );
+  const [input] = page.inputs;
+  await page.restore(
+    () => (input!.value = 'Rome'),
+    () => show(false),
+  );
+  setCity('Paris');
+  await settle();
+  show(true);
+  await settle();
+  expect(input!.value).toBe('Paris');
+  expect(onValueChange).not.toHaveBeenCalled();
+});
+
 it('a text its owner refuses goes back', async () => {
   const onValueChange = vi.fn();
   const page = await hydrateEarly(

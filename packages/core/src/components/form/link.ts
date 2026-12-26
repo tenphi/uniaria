@@ -149,11 +149,14 @@ export interface FormLinkApi {
    * markup after registering: the name's default unless another gives one.
    */
   adoptDefault(path: Path, value: unknown): void;
+  /** Focus left the field registered under `key`. */
+  blurred(key: string): void;
   /**
-   * Focus left the field registered under `key`. An error it finds is
-   * announced as one of a blur, unless `cause` is another.
+   * The field under `key` was changed and left before the page's scripts ran:
+   * as a blur, but nothing announces an error, since several fields can have
+   * one.
    */
-  blurred(key: string, cause?: CheckCause): void;
+  leftEarly(key: string): void;
   /** What the field under `key` follows, stable until it changes. */
   view(key: string): FieldView;
   /**
