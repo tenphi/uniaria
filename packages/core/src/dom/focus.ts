@@ -72,7 +72,6 @@ export function createFocus(
     modalityTrackerFor(element);
     if (focusedElementIn(element) === element) enter(element);
     return () => {
-      tellAfter([element]);
       if (!isFocused.get()) return;
       // The part may get another element that takes focus, or this one back,
       // as React gives a ref made anew on each render. Neither is a blur, so
@@ -83,7 +82,13 @@ export function createFocus(
       });
     };
   });
-  ctx.effect(() => leave);
+  // Not in the part's effect: made in the event that gives focus first, as
+  // Button's, that hasn't run yet when a handler of the event moves the part.
+  ctx.effect(() => () => {
+    const element = partElement(ctx, part);
+    tellAfter(element ? [element] : []);
+    leave();
+  });
 
   return {
     isFocused: () => isFocused.get(),

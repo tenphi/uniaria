@@ -215,3 +215,30 @@ it('a field whose form holds a value already reports the same', async () => {
   expect(changes).toEqual([true, false]);
   expect(input.value).toBe('given1');
 });
+
+describe.each(['moved', 'removed'])('%s by what it does on focus', (how) => {
+  // The first focus makes a Button's interactions, unless a mouse came before.
+  it.each(OWN)('a %s says that focus left', async (_name, html) => {
+    document.body.innerHTML = `<main style="padding: 300px">${html}</main><section style="padding: 300px"></section>`;
+    await settle();
+    const host = document.getElementById('host')!;
+    const target = host.querySelector<HTMLElement>('[data-focus]')!;
+    const changes: unknown[] = [];
+    host.addEventListener('focuschange', (event) => {
+      if (event.target !== host) return;
+      changes.push((event as CustomEvent).detail);
+      if (changes.length > 1) return;
+      if (how === 'moved') document.querySelector('section')!.append(host);
+      else host.remove();
+    });
+    target.focus();
+    await settle();
+    expect(changes).toEqual([true, false]);
+    if (how === 'removed') return;
+    target.focus();
+    await settle();
+    target.blur();
+    await settle();
+    expect(changes).toEqual([true, false, true, false]);
+  });
+});
