@@ -58,7 +58,7 @@ import { isEdited } from '../../dom/edited';
 import { createBaseStyle } from '../../dom/base-style';
 import { followRestored } from '../../dom/restored';
 import { focusedElementIn, focusFromPress } from '../../dom/focusable';
-import { onFormReset } from '../../dom/form-reset';
+import { followForm } from '../../dom/control-form';
 import { createAsked } from '../../dom/asked';
 import type { ChangeOptions, PartProps } from '../../runtime';
 import { bindable, defineBehavior, event, itemId, prop } from '../../runtime';
@@ -923,8 +923,6 @@ export const slider = defineBehavior({
       ctx,
       () => inputElement(0),
       (element) => {
-        const form = (element as HTMLInputElement).form;
-        if (!form) return;
         let timer: ReturnType<typeof setTimeout> | undefined;
         const onReset = (resetEvent: Event) => {
           ctx.batch(() => {
@@ -939,7 +937,7 @@ export const slider = defineBehavior({
           clearTimeout(timer);
           timer = setTimeout(writeInputs);
         };
-        const stopReset = onFormReset(form, onReset);
+        const stopReset = followForm(element, { reset: onReset });
         return () => {
           stopReset();
           clearTimeout(timer);

@@ -1099,15 +1099,51 @@ describe('createBinder with item parts', () => {
       binder.attachItem('row', 'b', first);
       binder.attachItem('row', 'a', second);
     });
-    // `first` never loses its tabindex, which would blur it.
+    // Neither loses its tabindex on the way, which would blur it: `b` left
+    // `second` before `a` took it.
     expect(seen).toEqual([
       'a off first, tabindex 0',
-      'b off second, tabindex -1',
+      'b off second, tabindex 0',
       'b on first, tabindex 0',
       'a on second, tabindex 0',
     ]);
     expect(instance.itemElement('row', 'a')).toBe(second);
     expect(instance.itemElement('row', 'b')).toBe(first);
+    binder.stop();
+    instance.stop();
+  });
+
+  it('cleans an element that went from one item to another and then to none', () => {
+    const { row } = setupRows(['a', 'b']);
+    const element = row('a');
+    element.title = 'mine';
+    const marked = defineBehavior({
+      name: 'marked',
+      parts: ['root'],
+      itemParts: ['row'],
+      props: {},
+      setup: () => ({}),
+      expose: () => ({}),
+      connect: () => ({ root: { attrs: {} } }),
+      connectItem: () => ({
+        attrs: { tabindex: '0', role: 'option' },
+        style: { order: '2' },
+      }),
+    });
+    const instance = createInstance(marked);
+    const binder = createBinder(instance);
+    instance.start();
+    binder.start();
+    const attach = (key: string, to: Element | null) =>
+      instance.batch(() => binder.attachItem('row', key, to));
+    attach('a', element);
+    attach('b', element);
+    expect(element.getAttribute('role')).toBe('option');
+    attach('b', null);
+    expect(element.hasAttribute('role')).toBe(false);
+    expect(element.hasAttribute('tabindex')).toBe(false);
+    expect(element.style.order).toBe('');
+    expect(element.title).toBe('mine');
     binder.stop();
     instance.stop();
   });

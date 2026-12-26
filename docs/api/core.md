@@ -339,8 +339,8 @@ setup(ctx) {
 
 `reset(options?)` puts the value back as a form's reset does a native
 control's, and returns the value it goes back to. Call it from
-[`onFormReset`](./dom.md#parts-and-effects), which handles a form's reset
-once no listener can cancel it any more.
+[`followForm`](./dom.md#parts-and-effects), which handles the reset of the form
+that the control has at that moment, once no listener can cancel it any more.
 
 - **Uncontrolled**, the value follows `default<Name>` again, as before its
   first change, and goes on following it: a default set after the reset
@@ -370,9 +370,9 @@ setup(ctx) {
   let mounted: string | undefined;
   partEffect(ctx, 'input', (input) => {
     mounted ??= value.get();
-    const form = (input as HTMLInputElement).form;
-    if (!form) return;
-    return onFormReset(form, () => value.reset({ fallback: mounted }));
+    return followForm(input, {
+      reset: () => value.reset({ fallback: mounted }),
+    });
   });
   // …
 },

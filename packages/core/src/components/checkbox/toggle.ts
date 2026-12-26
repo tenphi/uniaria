@@ -18,7 +18,7 @@ import {
   partElement,
 } from '../../dom';
 import type { DomPartProps } from '../../dom';
-import { onFormReset } from '../../dom/form-reset';
+import { followForm } from '../../dom/control-form';
 import { followRestored } from '../../dom/restored';
 import type {
   BindableSpec,
@@ -292,8 +292,6 @@ export function createToggle(ctx: ToggleContext, options: ToggleOptions = {}) {
   let initial: boolean | undefined;
   partEffect(ctx, 'input', (element) => {
     initial ??= props.isSelected.get();
-    const form = (element as HTMLInputElement).form;
-    if (!form) return;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const onReset = (resetEvent: Event) => {
       // External state resets itself; it is written again below.
@@ -326,11 +324,12 @@ export function createToggle(ctx: ToggleContext, options: ToggleOptions = {}) {
         if (at !== index) formData.append(input.name, value);
       });
     };
-    const stopReset = onFormReset(form, onReset);
-    form.addEventListener('formdata', onFormData);
+    const stopForm = followForm(element, {
+      reset: onReset,
+      formdata: onFormData,
+    });
     return () => {
-      stopReset();
-      form.removeEventListener('formdata', onFormData);
+      stopForm();
       clearTimeout(timer);
     };
   });

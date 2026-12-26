@@ -175,12 +175,15 @@ and React never controls the input.
   typed text on screen while the consumer answers. When `value` changes:
   - to a value TextField reported and is still waiting to see, it is the
     consumer's echo, and the input, already showing it, is left alone;
+  - to a text made from an older one of these, what was typed since stays on
+    screen (An owner that answers late);
   - to anything else (a transform such as uppercasing, or a value set from
     outside), it is written to the input at once. An answer to what was typed
     keeps the caret: in front of what follows it, else after as many letters
     and digits, so a card number may be grouped as it is typed. React puts it
     at the end. A text nobody typed (a clear, an option picked, an agent, one
-    that comes once focus has left) still does (coordinating session,
+    that comes once focus has left) still does. One that the owner sets while
+    focus stays keeps the caret too (coordinating session,
     delegated by @tenphi on 2026-12-25, #591).
   - While reports wait for their answer, `value` is old. So a text typed
     back to it is reported too: Backspace and the same character are two
@@ -194,6 +197,24 @@ and React never controls the input.
   - An edit the consumer cancels (`details.cancel()`) goes back at once,
     with its caret (Filtering keystrokes; added on 2026-12-08, owner,
     #362).
+- **An owner that answers late.** It may change the text too, to capitals or
+  a card number in groups, so its answer is no echo. While two or more
+  reports wait, it answers the one it can be made from: the same whatever its
+  case, else one with characters taken out, else one with a character in place of
+  another (a dash for a space), else one whose letters and digits are put
+  together anew. Of several it is the one with the least taken out,
+  and then the oldest. Until the newest has its answer, the typed text stays.
+  The same goes for a text that an input method composes: a phone's keyboard
+  composes nearly every word (`text-input/answer.ts`; coordinating session,
+  delegated by @tenphi on 2026-12-26, #669). It doesn't cover:
+  - an answer with letters added ("1 kg" for "1"), which fits none and shows at
+    once as the owner's own;
+  - answers in the wrong order, which leave the owner with an old text;
+  - after Backspace, an owner that takes characters out: its answer can fit two
+    texts;
+  - an own text of the owner's that is part of a waiting report ("ab" for
+    "cab"): it shows on blur, or with the next answer. Reports wait also
+    with an owner that answers at once, when it refused the last letters.
 - **IME composition.** `valueChange` reports composition text, as React Aria,
   Lion and Cube UI Kit do. TextField never writes the value while composing,
   which would break the IME; a write that arrives then waits for

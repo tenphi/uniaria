@@ -190,3 +190,53 @@ describe('options that come back to the element they had', () => {
     expect(document.activeElement).toBe(option('a'));
   });
 });
+
+it('a row is the one under the pointer after two changes in one flush', async () => {
+  const keys = shallowRef<readonly string[]>(['a', 'b', 'c']);
+  let again: readonly string[] | undefined;
+  const changes: (readonly string[])[] = [];
+  // Rendered after its parent, whose rows it changes again in that flush.
+  const Second = defineComponent({
+    props: ['order'],
+    setup: () => () => {
+      if (again) {
+        const next = again;
+        again = undefined;
+        keys.value = next;
+      }
+      return h('i');
+    },
+  });
+  app = createApp(
+    defineComponent(() => {
+      const ui = useListbox(() => ({
+        items: keys.value.map((key) => ({ key, textValue: key })),
+        onValueChange: (value: readonly string[]) => changes.push(value),
+      }));
+      return () =>
+        h('div', ui.parts.root, [
+          h(
+            'div',
+            { ...ui.parts.list, 'aria-label': 'Letters' },
+            keys.value.map((key) =>
+              h('div', ui.getItemProps('option', key), key),
+            ),
+          ),
+          h(Second, { order: keys.value.join('') }),
+        ]);
+    }),
+  );
+  app.mount(container);
+  await nextTick();
+  // `s` is only in the first change, on the element `n` gets in the second.
+  again = ['c', 'n', 'a'];
+  keys.value = ['n', 's', 'c'];
+  await nextTick();
+  await nextTick();
+  const rows = () => [
+    ...container.querySelectorAll<HTMLElement>('[role="option"]'),
+  ];
+  expect(rows().map((row) => row.textContent)).toEqual(['c', 'n', 'a']);
+  for (const row of rows()) await pointer.click(row);
+  expect(changes).toEqual([['c'], ['n'], ['a']]);
+});
