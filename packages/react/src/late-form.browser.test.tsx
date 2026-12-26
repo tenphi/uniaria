@@ -13,6 +13,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { useCheckbox } from './checkbox';
 import { useCheckboxGroup } from './checkbox-group';
+import { useColorChannelField } from './color-channel-field';
 import { useColorField } from './color-field';
 import { useColorPicker } from './color-picker';
 import { useColorSwatchGroup } from './color-swatch-group';
@@ -102,6 +103,24 @@ const KINDS = [
     },
     '#ff0000',
     '#00ff00',
+  ),
+  kind<string | null>(
+    'color channel field',
+    ({ form, value, set }) => {
+      const { parts } = useColorChannelField({
+        channel: 'red',
+        value,
+        onValueChange: set,
+      });
+      return (
+        <div {...parts.root}>
+          <input {...parts.input} form={form} aria-label="a" />
+          <input {...parts.hiddenInput} form={form} />
+        </div>
+      );
+    },
+    '#ff0000',
+    '#000000',
   ),
   kind<string | null>(
     'color field',
