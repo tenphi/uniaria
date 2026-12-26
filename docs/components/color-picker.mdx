@@ -197,6 +197,21 @@ const isShown = useColorPickerState(
 );
 ```
 
+### Without the picker
+
+A picker brings the code of its popover, also when it stands in the page: nothing of it runs then,
+but it is about 15 kB. For less, leave the picker out and give the lone pieces one value:
+
+```tsx
+const [color, setColor] = useState<string | null>('#7a4dbf');
+
+<Area value={color} onValueChange={setColor} />
+<ChannelSlider channel="hue" value={color} onValueChange={setColor} />
+```
+
+Two things are the picker's alone: the label, error and form value, and what a text can't
+hold. On a gray, a hue chosen on one piece doesn't reach the others.
+
 ### Formats
 
 A color that a person changed is written in `format`:
