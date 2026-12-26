@@ -2,7 +2,7 @@
  * The item with DOM focus, which a list knows from its items' `focusin` and
  * `focusout`.
  *
- * Two things a list doesn't hear:
+ * Four things a list doesn't hear:
  *
  * - **Focus that left while it was stopped.** Vue's `<KeepAlive>` takes the
  *   whole list out of the page, and WebKit and Firefox report no `focusout`
@@ -10,11 +10,16 @@
  * - **Focus that came before the list knew the item** (#635): React's
  *   `autoFocus`, or a person who was faster than the page's script. The item
  *   may also join a list that runs already: then only the root hears of it.
+ * - **The focused element goes to another item** (#607), as in another order
+ *   under index keys. The browser, whose focus stays on it, says nothing.
+ * - **The focused item gets a new element** (#607), and focus is lost with the
+ *   old one. React runs no handler for the `focusout` in its own commit, and
+ *   Firefox and WebKit fire none.
  *
  * So a list asks the page where focus is as it starts, as its root attaches,
- * and as focus comes in onto nothing it knows. It looks for the item only
- * while the list holds focus, and once each time: a list may have thousands
- * of items.
+ * as focus comes in onto nothing it knows, and as the focused item's element
+ * changes. It looks for the item only while the list holds focus, and once
+ * each time: a list may have thousands of items.
  */
 import { focusedElementIn, holdsFocus } from './focusable';
 import type { InteractionContext, ItemInteractionContext } from './types';
@@ -94,6 +99,30 @@ export function followFocusedItem(
       isLive = false;
     };
   });
+  let last: string | null = null;
+  ctx.watch(
+    () => {
+      const key = focused.get();
+      return key === null ? null : (element(key) ?? null);
+    },
+    (_now, before) => {
+      const previous = last;
+      last = focused.get();
+      // Focus moved on, or left: the item keeps the element it had.
+      if (!before || previous === null || element(previous) === before) return;
+      // Once every item has its element.
+      ctx.afterFlush(() => {
+        if (!isLive) return;
+        ctx.batch(() => {
+          look();
+          // An item without an element is one that left: recovery's.
+          if (focused.get() === previous && element(previous) && !isKnown()) {
+            focused.set(null);
+          }
+        });
+      });
+    },
+  );
   /**
    * Looks once the render that moved focus is over: a microtask later, and
    * one more, since React hands over an item's element in one of its own when
