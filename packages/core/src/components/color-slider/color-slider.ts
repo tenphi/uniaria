@@ -219,11 +219,13 @@ export const colorSlider = defineBehavior({
     };
   },
   expose({ api }) {
-    const { isDragging, isDisabled, isReadOnly } = api.track.state();
+    const { isDragging, focusedThumb, isDisabled, isReadOnly } =
+      api.track.state();
     return {
       value: api.holder().value(),
       channelValue: api.track.api.values()[0]!,
       isDragging,
+      focusedThumb,
       isDisabled,
       isReadOnly,
       hasPicker: api.hasPicker(),
