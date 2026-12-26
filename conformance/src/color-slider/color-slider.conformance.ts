@@ -915,6 +915,25 @@ export const colorSliderConformance = defineConformance<
     );
 
     scenario(
+      'Escape commits nothing of a drag that its owner took',
+      async ({ mount, pointer, keyboard }) => {
+        const mounted = await mount({
+          template: page(),
+          props: { value: '#ff0000' },
+          events: EVENTS,
+        });
+        await pointer.down(markAt(mounted.container, 25));
+        await mounted.setProps({ value: '#80ff00' });
+        await keyboard.press('Escape');
+        await pointer.up();
+        expect(changes(mounted)).toEqual(['#80ff00', '#ff0000']);
+        await mounted.setProps({ value: '#ff0000' });
+        expect(commits(mounted)).toEqual([]);
+      },
+      PHASE,
+    );
+
+    scenario(
       'black keeps the saturation too, and a gray has its own',
       async ({ mount }) => {
         const mounted = await mount({
