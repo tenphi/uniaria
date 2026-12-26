@@ -66,7 +66,7 @@ Through an inherited link, as a field finds its Form: `colorPickerLink` in `colo
 
 - **By itself:** the nearest picker around it, also from inside the popover.
 - **Elsewhere on the page:** the prop `picker` in React and Vue takes an instance. On an element, the attribute `picker="accent"` takes an id.
-- **None on purpose:** `picker={null}`. On an element, `element.picker = null` or an empty attribute.
+- **None on purpose:** `picker={null}` in React and Vue. On an element, an empty attribute.
 - **Not `ctx.owner()`,** which imports the owner's definition. A lone hue slider would bundle Popover and Button: 33.9 kB in place of 18.4 (measured). Each piece has a size limit from step 1 on.
 
 ### What a piece takes from its picker
