@@ -175,12 +175,14 @@ describe('link tabs', () => {
 
   it('writes an item href on its tab, with data-link and no type', () => {
     const instance = install({ items: ROUTES });
-    expect(instance.connectItem('tab', 'npm').attrs).toMatchObject({
+    const link = instance.connectItem('tab', 'npm').attrs;
+    expect(link).toMatchObject({
       role: 'tab',
       href: '/install/npm',
       'data-link': '',
-      type: undefined,
     });
+    // Not even `undefined`, which would remove one of the consumer's.
+    expect('type' in link).toBe(false);
     const plain = instance.connectItem('tab', 'yarn').attrs;
     expect('href' in plain).toBe(false);
     expect(plain['data-link']).toBeUndefined();

@@ -447,6 +447,22 @@ export const menu = defineBehavior({
       layer.api.placeAt({ source: target, anchor: anchor ?? target });
     };
 
+    /** As a submenu: its item's element, heard also as it changes. */
+    const itemInParent = (): HTMLElement | null => {
+      const nested = submenuAt();
+      if (!nested) return null;
+      ctx.link(menuLink, (api) => api.itemElementOf(nested.key));
+      return nested.parent.itemElementOf(nested.key);
+    };
+    // Its item gets another element while it is open: it stays, beside the new
+    // one. Popover would take the old one for scrolled out of view (#607).
+    ctx.watch(
+      () => (isOpen.get() ? itemInParent() : null),
+      (item, before) => {
+        if (item && before) placeFor(contextOpening.get());
+      },
+    );
+
     /** Popover focuses the list as it opens, except for a hover's submenu. */
     let shouldFocusOnOpen = true;
     const open = (

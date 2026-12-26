@@ -753,12 +753,14 @@ export const tabs = defineBehavior({
     }
     const isDisabled = isListDisabled || item.isDisabled;
     const isFocused = api.focusedKey() === key;
+    const type = api.buttonType(key);
     const href = api.hrefOf(key);
     const tab: DomItemPartProps = {
       attrs: {
         id: itemId(base, 'tab', key),
         role: 'tab',
-        type: api.buttonType(key),
+        // Left out, not `undefined`, which would take the consumer's away.
+        ...(type === undefined ? {} : { type }),
         'aria-selected': String(isShown),
         'aria-controls': api.isRendered('panel', key)
           ? itemId(base, 'panel', key)

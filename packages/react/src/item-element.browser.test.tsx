@@ -184,9 +184,12 @@ describe.each([
     expect(KEYS.map((key) => row(key).tabIndex)).toEqual([-1, 0, -1]);
     if (isFocusedAgain) {
       await expect.poll(() => document.activeElement === row('b')).toBe(true);
+      expect(row('b').hasAttribute('data-focused')).toBe(true);
       return;
     }
     expect(document.activeElement).not.toBe(row('b'));
+    // No ring where focus is not (#607).
+    expect(row('b').hasAttribute('data-focused')).toBe(false);
     const outside = document.createElement('button');
     document.body.append(outside);
     outside.focus();

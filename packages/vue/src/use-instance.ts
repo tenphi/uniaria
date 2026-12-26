@@ -277,6 +277,10 @@ export function queueAttaching<D extends AnyDefinition>(
     if (!entry.element && pending.element) return;
     pending.element = entry.element;
     pending.rendered = entry.rendered;
+    // Last, as it is the latest: an earlier patch of this flush may have
+    // given the element to another item, which this one takes it from (#607).
+    internal.attaching.delete(id);
+    internal.attaching.set(id, pending);
     return;
   }
   // An item's element may have gone to another item meanwhile, under index

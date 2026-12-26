@@ -182,22 +182,40 @@ function release(entry: Bound): void {
   const { element } = entry;
   unregister(entry);
   const others = boundOn.get(element);
-  const isClaimed = (name: string, kind: 'attrs' | 'style') => {
+  // What another part bound to the element writes too is that part's to
+  // remove from now on: it found the value there, and never wrote it itself.
+  const isClaimed = (
+    name: string,
+    kind: 'attrs' | 'style',
+    value?: string,
+  ): boolean => {
     for (const other of others ?? []) {
-      if (other[kind].has(name)) return true;
-      if (kind === 'style' && other.base?.has(name)) return true;
+      const isTheirs =
+        other[kind].has(name) || (kind === 'style' && other.base?.has(name));
+      if (!isTheirs) continue;
+      if (value !== undefined) {
+        const key = kind === 'attrs' ? 'written' : 'writtenStyle';
+        (other[key] ??= new Map()).set(name, value);
+      }
+      return true;
     }
     return false;
   };
   for (const [name, value] of entry.written ?? []) {
-    if (element.getAttribute(name) === value && !isClaimed(name, 'attrs')) {
+    if (
+      element.getAttribute(name) === value &&
+      !isClaimed(name, 'attrs', value)
+    ) {
       element.removeAttribute(name);
     }
   }
   const style = (element as HTMLElement).style as
     CSSStyleDeclaration | undefined;
   for (const [name, value] of entry.writtenStyle ?? []) {
-    if (style?.getPropertyValue(name) === value && !isClaimed(name, 'style')) {
+    if (
+      style?.getPropertyValue(name) === value &&
+      !isClaimed(name, 'style', value)
+    ) {
       style.removeProperty(name);
     }
   }
@@ -398,7 +416,14 @@ export function createBinder<D extends AnyDefinition>(
     if (host && props.on && unsubscribe) host.listen(Object.keys(props.on));
   };
 
+  /** Elements that items left, to clean once the batch gave them their next. */
+  const left: BoundItem[] = [];
+  const releaseLeft = (): void => {
+    for (const entry of left.splice(0)) release(entry);
+  };
+
   const apply = (): void => {
+    releaseLeft();
     // An id the consumer changed is the part's from now on, not overwritten:
     // the observer hears of it only after a flush that comes first.
     readIds();
@@ -430,7 +455,12 @@ export function createBinder<D extends AnyDefinition>(
     const siblings = itemsByKey?.get(entry.key);
     siblings?.delete(entry);
     if (siblings?.size === 0) itemsByKey?.delete(entry.key);
-    release(entry);
+    // Another item may take the element later in this batch: a focused row
+    // that is without its `tabindex` until then loses focus (#607).
+    if (unsubscribe) {
+      unregister(entry);
+      left.push(entry);
+    } else release(entry);
   };
 
   return {
@@ -472,11 +502,14 @@ export function createBinder<D extends AnyDefinition>(
       if (current?.element === element) return;
       // The item that has the element until now: under index keys, rows that
       // change order pass theirs on.
-      const holder = element ? targets?.get(element) : undefined;
-      const other =
-        typeof holder === 'object' && holder.part === part
-          ? items?.get(itemEntryId(part, holder.key))
-          : undefined;
+      // An element may be two item parts, such as a row that is its own handle.
+      const other = (element ? (boundOn.get(element) ?? []) : [])
+        .map((each) => each as BoundItem)
+        .find(
+          (each) =>
+            each.part === part &&
+            items?.get(itemEntryId(part, each.key)) === each,
+        );
       if (current) detachItem(current);
       if (element) {
         const entry: BoundItem = {
@@ -542,6 +575,7 @@ export function createBinder<D extends AnyDefinition>(
     },
     stop() {
       pageInstances().delete(onPage);
+      releaseLeft();
       forEach(unregister);
       unsubscribe?.();
       unsubscribe = undefined;
