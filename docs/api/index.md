@@ -87,6 +87,7 @@ and field layouts that compose them.
 | `color-area`          | `colorArea`              | `<uni-color-area>`          | [ColorArea](../components/color-area.mdx)                                            |
 | `color-slider`        | `colorSlider`            | `<uni-color-slider>`        | [ColorSlider](../components/color-slider.mdx)                                        |
 | `color-field`         | `colorField`             | `<uni-color-field>`         | [ColorField](../components/color-field.mdx)                                          |
+| `color-swatch-group`  | `colorSwatchGroup`       | `<uni-color-swatch-group>`  | [ColorSwatchGroup](../components/color-swatch-group.mdx)                             |
 | `progress`            | `progress`               | `<uni-progress>`            | [Progress](../components/progress.mdx)                                               |
 | `meter`               | `meter`                  | `<uni-meter>`               | [Meter](../components/meter.mdx)                                                     |
 | `calendar`            | `calendar`               | `<uni-calendar>`            | [Calendar](../components/calendar.mdx)                                               |

@@ -48,6 +48,7 @@ const COMPONENTS = {
   'color-field': 'colorField',
   'color-picker': 'colorPicker',
   'color-slider': 'colorSlider',
+  'color-swatch-group': 'colorSwatchGroup',
   rating: 'rating',
   dialog: 'dialog',
   drawer: 'drawer',
@@ -192,6 +193,7 @@ const UNSTYLED = new Set([
   'color-field',
   'color-picker',
   'color-slider',
+  'color-swatch-group',
 ]);
 
 /**

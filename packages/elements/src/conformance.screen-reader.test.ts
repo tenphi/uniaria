@@ -38,6 +38,7 @@ import './color-area';
 import './color-field';
 import './color-picker';
 import './color-slider';
+import './color-swatch-group';
 import './rating';
 import './select';
 import './slider';

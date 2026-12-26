@@ -273,6 +273,11 @@
       "types": "./dist/color-slider/index.d.ts",
       "default": "./dist/color-slider/index.js"
     },
+    "./color-swatch-group": {
+      "uniaria-source": "./src/components/color-swatch-group/index.ts",
+      "types": "./dist/color-swatch-group/index.d.ts",
+      "default": "./dist/color-swatch-group/index.js"
+    },
     "./rating": {
       "uniaria-source": "./src/components/rating/index.ts",
       "types": "./dist/rating/index.d.ts",
