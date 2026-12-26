@@ -29,6 +29,7 @@ import { numberField } from '@uniaria/core/number-field';
 import { oneTimeCodeField } from '@uniaria/core/one-time-code-field';
 import { popover } from '@uniaria/core/popover';
 import { progress } from '@uniaria/core/progress';
+import { colorSlider } from '@uniaria/core/color-slider';
 import { rating } from '@uniaria/core/rating';
 import { select } from '@uniaria/core/select';
 import { slider } from '@uniaria/core/slider';
@@ -462,6 +463,24 @@ const CASES: Record<string, Case> = {
     render: (parts) => (
       <div {...parts.root}>
         <span {...parts.label}>Price</span>
+        <div {...parts.track} style={{ width: 200, height: 20 }}>
+          <div {...parts.thumb}>
+            <input {...parts.input} />
+          </div>
+        </div>
+      </div>
+    ),
+    steps: [
+      ['click the track', click('[data-element="Track"]'), 2],
+      ['ArrowRight', press('ArrowRight'), 2],
+    ],
+  },
+  'color-slider': {
+    definition: colorSlider,
+    props: { defaultValue: '#7a4dbf' },
+    render: (parts) => (
+      <div {...parts.root}>
+        <span {...parts.label}>Hue</span>
         <div {...parts.track} style={{ width: 200, height: 20 }}>
           <div {...parts.thumb}>
             <input {...parts.input} />

@@ -473,8 +473,12 @@ export const combobox = defineBehavior({
     const passing = passingFocus(() => inputElement()?.ownerDocument);
     const leave = createLeave(ctx);
     const onFocusChange = (isFocusWithin: boolean) => {
+      // Read before a handler can cause another report.
+      const hasStopped = search.api.hasStopped();
       ctx.emit('focusChange', isFocusWithin);
       if (isFocusWithin) return passing.arrive();
+      // Gone from the page with focus: its text stays in the input.
+      if (hasStopped) return;
       const input = inputElement();
       if (passing.isPassing()) return;
       leave(

@@ -393,6 +393,7 @@ export const tabs = defineBehavior({
       markRecoverable(element);
     };
     followFocusedItem(ctx, focusedKey, {
+      part: 'tab',
       keys: () => collection().keys,
       element: tabElement,
       root: () => partElement(ctx, 'list'),

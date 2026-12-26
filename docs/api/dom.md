@@ -1815,18 +1815,20 @@ Its parts are the area, a thumb inside it, and two
 focus and the keys, and screen readers read them; they lie invisibly over
 the thumb.
 
-| Option                     | Description                                                                                                                                                                                                  |
-| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `area`                     | The surface part a press picks a point on.                                                                                                                                                                   |
-| `xInput`, `yInput`         | The range input parts for the x and the y axis.                                                                                                                                                              |
-| `value()`                  | The value now: `{ x, y }`.                                                                                                                                                                                   |
-| `onChange(value, change)`  | Set this value. A press and a drag put both axes on their steps; a key or a swipe only its own, and the other stays exactly as it was. Pass `change` on to the bindable's `set()`; cancelling it refuses it. |
-| `onCommit?(value, change)` | The value a press, a drag, held keys or a swipe ended on, when it changed, as Slider's `valueCommit`. An owner that answers late can get two, and the last is the right one.                                 |
-| `x?()`, `y?()`             | Each axis's `{ min, max, step, label }`: 0, 1, 0.01, and `X` or `Y`. x runs with the reading direction, y bottom to top.                                                                                     |
-| `valueText?(value, axis)`  | What screen readers hear for one axis, like "Saturation 40%"; the axis's label and percentage by default.                                                                                                    |
-| `roleDescription?()`       | What screen readers call the inputs; "2D slider" by default.                                                                                                                                                 |
-| `isDisabled?()`            | The value can't change. A drag in progress ends.                                                                                                                                                             |
-| `isReadOnly?()`            | The same, but the inputs take focus and are read, with `aria-readonly`.                                                                                                                                      |
+| Option                        | Description                                                                                                                                                                                                                                                                                                                                                               |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `area`                        | The surface part a press picks a point on.                                                                                                                                                                                                                                                                                                                                |
+| `xInput`, `yInput`            | The range input parts for the x and the y axis.                                                                                                                                                                                                                                                                                                                           |
+| `value()`                     | The value now: `{ x, y }`.                                                                                                                                                                                                                                                                                                                                                |
+| `onChange(value, change)`     | Set this value. A press and a drag put both axes on their steps; a key or a swipe only its own, and the other stays exactly as it was. Pass `change` on to the bindable's `set()`; cancelling it refuses it.                                                                                                                                                              |
+| `onCommit?(value, change)`    | The value a press, a drag, held keys or a swipe ended on, when it changed, as Slider's `valueCommit`.                                                                                                                                                                                                                                                                     |
+| `onStart?(change)`            | A press or a held key begins, before its first change, also when it then changes nothing. A swipe has no start and no end.                                                                                                                                                                                                                                                |
+| `onEnd?(change, isTakenBack)` | It ended, once for each start: let go, or cut short by the browser canceling the pointer, by disabling or by a stop. `isTakenBack` after Escape or a window that lost focus: the value is yours to put back. With `onEnd`, `onChange` comes for every request, also one that leaves both numbers as they are, for a value that is more than two numbers, such as a color. |
+| `x?()`, `y?()`                | Each axis's `{ min, max, step, label }`: 0, 1, 0.01, and `X` or `Y`. x runs with the reading direction, y bottom to top.                                                                                                                                                                                                                                                  |
+| `valueText?(value, axis)`     | What screen readers hear for one axis, like "Saturation 40%"; the axis's label and percentage by default.                                                                                                                                                                                                                                                                 |
+| `roleDescription?()`          | What screen readers call the inputs; "2D slider" by default.                                                                                                                                                                                                                                                                                                              |
+| `isDisabled?()`               | The value can't change. A drag in progress ends.                                                                                                                                                                                                                                                                                                                          |
+| `isReadOnly?()`               | The same, but the inputs take focus and are read, with `aria-readonly`.                                                                                                                                                                                                                                                                                                   |
 
 It returns:
 
@@ -2331,7 +2333,7 @@ starts the area on `pointerleave` from its open submenu's item.
 ### createFocus
 
 ```ts
-createFocus(ctx, part, options?: { isTextInput?(): boolean }): Focus
+createFocus(ctx, part, options?: { isTextInput?(): boolean, onChange?(isFocused, hasStopped) }): Focus
 ```
 
 Returns `{ isFocused(), isFocusVisible(), handlers }` for focus on the part
@@ -2339,6 +2341,16 @@ itself (not its descendants). Focus is visible when the last input was a
 keyboard or assistive technology; a key pressed after a click makes it
 visible, except typing in a text field. `isTextInput()` marks a part that is
 a text field without looking like one.
+
+`onChange` is called as focus comes in or leaves, as that of
+[`createFocusWithin()`](#createfocuswithin): also once the component has
+stopped, because its element was moved or removed with focus.
+
+```ts
+createFocus(ctx, 'input', {
+  onChange: (isFocused) => ctx.emit('focusChange', isFocused),
+});
+```
 
 ### createPressFocus
 
@@ -2414,7 +2426,9 @@ connectItem: ({ api }, _part, key) =>
 isDisabled? }`; the collection is built again only when the array changes.
 `part` finds each item's element in that item part, and the root in the
 `root` part. For items of another shape, or elements found another way, pass
-a `collection` and an `element` of your own, the long form:
+a `collection` and an `element` of your own, the long form. Only with `part`
+does the list also notice an item that had focus before its element was the
+item's, such as a row that hydrates after its list:
 
 ```ts
 const collection = ctx.memo(

@@ -121,12 +121,11 @@ export const radio = defineBehavior({
     const inputHover = createHover(ctx, { part: 'input', isDisabled });
     const areaHover = () =>
       partElement(ctx, 'wrapper') ? wrapperHover : rootHover;
-    const focus = createFocus(ctx, 'input');
+    const focus = createFocus(ctx, 'input', {
+      onChange: (isFocused) => ctx.emit('focusChange', isFocused),
+    });
     // A press on the input or a label focuses it in every browser.
     const pressFocus = createPressFocus(ctx, 'input');
-    ctx.watch(focus.isFocused, (isFocused) => {
-      ctx.emit('focusChange', isFocused);
-    });
 
     // Registered while linked, so the group knows which values have a radio.
     const link = ctx.memo(

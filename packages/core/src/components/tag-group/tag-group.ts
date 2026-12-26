@@ -234,7 +234,7 @@ export const tagGroup = defineBehavior({
 
     const roving = createRovingFocus(ctx, {
       collection,
-      element: tagElement,
+      part: 'tag',
       root: listElement,
       // Tags wrap onto lines of any length, so Down is the next tag, as in
       // the APG's pill list (Keyboard).

@@ -142,13 +142,11 @@ export function createToggle(ctx: ToggleContext, options: ToggleOptions = {}) {
   // The area hovered: the wrapper, or without one the root.
   const areaHover = () =>
     partElement(ctx, 'wrapper') ? wrapperHover : rootHover;
-  const focus = createFocus(ctx, 'input');
+  const focus = createFocus(ctx, 'input', {
+    onChange: (isFocused) => ctx.emit('focusChange', isFocused),
+  });
   // A press on the input or a label focuses it in every browser.
   const pressFocus = createPressFocus(ctx, 'input');
-
-  ctx.watch(focus.isFocused, (isFocused) => {
-    ctx.emit('focusChange', isFocused);
-  });
 
   // In a form, the form holds the selected state (Form spec, Field binds).
   labelling.api.bindValue({

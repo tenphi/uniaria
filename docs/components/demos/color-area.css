@@ -1,0 +1,46 @@
+/* The page's own look. @uniaria/styles gives these no default yet. */
+:root {
+  font:
+    1rem/1.5 system-ui,
+    sans-serif;
+}
+body {
+  display: grid;
+  gap: 1.5rem;
+  max-width: 20rem;
+  margin: 1.5rem;
+  background: var(--uni-surface-color);
+  color: var(--uni-text-color);
+}
+[data-uni='color-area'] {
+  position: relative;
+  height: 180px;
+  border-radius: 8px;
+  background:
+    linear-gradient(to top, #000, transparent),
+    linear-gradient(to right, #fff, var(--color-hue));
+  forced-color-adjust: none;
+}
+[data-uni='color-area'] [data-element='Thumb'] {
+  position: absolute;
+  inset-inline-start: var(--area-x);
+  top: var(--area-y);
+  translate: -50% -50%;
+}
+[data-element='Thumb'] {
+  box-sizing: border-box;
+  width: 24px;
+  height: 24px;
+  border: 3px solid #fff;
+  border-radius: 50%;
+  background: var(--thumb-color);
+  box-shadow: 0 0 0 1px #0008;
+  forced-color-adjust: none;
+}
+[data-element='Thumb']:focus-within:has(:focus-visible) {
+  outline: 2px solid var(--uni-focus-ring-color, Highlight);
+  outline-offset: 2px;
+}
+[data-disabled] {
+  opacity: 0.5;
+}

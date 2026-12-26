@@ -32,6 +32,10 @@ parts render a pair too, for a slider whose count changes.
   `dom/`; `@internationalized/number` for the value text, as NumberField.
 - **Owner:** none.
 - **Custom element:** yes, `<uni-slider>`, hosting consumer markup.
+- **For UniAria's own composites:** `api.follow()` tells a composer of every
+  request and of where a gesture starts and ends, also while the number stays
+  the same. ColorSlider needs it: a press on red with no color yet changes
+  the color, not the number. It is internal.
 - **Level:** a field (composition spec, Two levels): Field around the track
   and thumbs, with a form value. A field-less slider for composites (a color
   picker's channels) waits for a consumer, as NumberInput did.

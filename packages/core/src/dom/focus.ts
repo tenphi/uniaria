@@ -10,10 +10,16 @@
  * pressable.
  */
 
+import type { FocusChangeHandler } from './focus-report';
+import { endOnFocusElsewhere, isFocusBack, reportFocus } from './focus-report';
 import { focusedElementIn, focusFromPress } from './focusable';
 import { isFocusVisibleKey, modalityTrackerFor } from './modality';
 import type { DomHandlers, InteractionContext } from './types';
 import { partEffect, partElement } from './types';
+
+/** Whether `element` is the focused one, and nothing in it. */
+const holdsItself = (element: Element): boolean =>
+  focusedElementIn(element) === element;
 
 export interface FocusOptions {
   /**
@@ -21,6 +27,11 @@ export interface FocusOptions {
    * into it doesn't make focus visible.
    */
   isTextInput?(): boolean;
+  /**
+   * Focus came in or left. A watcher of `isFocused()` hears that only while the
+   * component runs. This is called also once it has stopped.
+   */
+  readonly onChange?: FocusChangeHandler;
 }
 
 export interface Focus {
@@ -37,17 +48,29 @@ export function createFocus(
 ): Focus {
   const isFocused = ctx.state(false);
   const isFocusVisible = ctx.state(false);
-  // Subscribed only while focused, so input elsewhere costs nothing.
+  const tellAfter = reportFocus(ctx, isFocused.get, options.onChange);
+  // Only while focused, so input and focus elsewhere cost nothing.
   let unsubscribe: (() => void) | undefined;
 
   const enter = (element: HTMLElement) => {
     const tracker = modalityTrackerFor(element);
     isFocused.set(true);
     isFocusVisible.set(tracker?.isFocusVisible() ?? true);
-    unsubscribe ??= tracker?.subscribe((modality, event) => {
+    if (unsubscribe) return;
+    const stopFollowing = endOnFocusElsewhere(
+      ctx,
+      element.ownerDocument,
+      (node) => node === partElement(ctx, part),
+      leaveLater,
+    );
+    const stopTracking = tracker?.subscribe((modality, event) => {
       if (!isFocusVisibleKey(event, options.isTextInput?.())) return;
       ctx.batch(() => isFocusVisible.set(modality !== 'pointer'));
     });
+    unsubscribe = () => {
+      stopFollowing();
+      stopTracking?.();
+    };
   };
 
   const leave = () => {
@@ -57,24 +80,32 @@ export function createFocus(
     isFocusVisible.set(false);
   };
 
+  // The part may get another element that takes focus, or this one back, as
+  // React gives a ref made anew on each render. Neither is a blur, so it is
+  // asked once the render is over (#607).
+  const leaveLater = () =>
+    queueMicrotask(() => {
+      const now = partElement(ctx, part);
+      if (!now || !holdsItself(now)) ctx.batch(leave);
+    });
+
   // Starting the tracker here means it has seen the input by the time focus
   // arrives. The part may already have focus (autofocus, or a press that
   // loaded UniAria); before any input the browser says whether it's visible.
   partEffect(ctx, part, (element) => {
     modalityTrackerFor(element);
-    if (focusedElementIn(element) === element) enter(element);
+    if (holdsItself(element)) enter(element);
     return () => {
-      if (!isFocused.get()) return;
-      // The part may get another element that takes focus, or this one back,
-      // as React gives a ref made anew on each render. Neither is a blur, so
-      // it is asked once the render is over (#607).
-      queueMicrotask(() => {
-        const now = partElement(ctx, part);
-        if (!now || focusedElementIn(now) !== now) ctx.batch(leave);
-      });
+      if (isFocused.get()) leaveLater();
     };
   });
-  ctx.effect(() => leave);
+  // Not in the part's effect: made in the event that gives focus first, as
+  // Button's, that hasn't run yet when a handler of the event moves the part.
+  ctx.effect(() => () => {
+    const element = partElement(ctx, part);
+    tellAfter(element ? [element] : []);
+    leave();
+  });
 
   return {
     isFocused: () => isFocused.get(),
@@ -82,10 +113,15 @@ export function createFocus(
     handlers: {
       focusin(event) {
         const element = partElement(ctx, part);
-        if (element && event.target === element) enter(element);
+        // An earlier listener may have sent focus on, or given it back.
+        if (element && event.target === element && holdsItself(element)) {
+          enter(element);
+        }
       },
       focusout(event) {
-        if (event.target === partElement(ctx, part)) leave();
+        const element = partElement(ctx, part);
+        if (!element || event.target !== element) return;
+        if (!isFocusBack(event)) leave();
       },
     },
   };

@@ -1,0 +1,133 @@
+/**
+ * What one pointer move writes to the page in a `<uni-color-picker>` with an
+ * area, a hue slider and an alpha slider: three pieces hear of one color, and
+ * each writes only what changed for it.
+ */
+
+import { pointer } from '@uniaria/testing/browser';
+import { afterEach, expect, it } from 'vitest';
+
+import './color-area';
+import './color-picker';
+import './color-slider';
+
+afterEach(() => document.body.replaceChildren());
+
+const slider = (channel: string) => `
+  <uni-color-slider channel="${channel}">
+    <div data-uni="color-slider" class="${channel}">
+      <output data-element="Output"></output>
+      <div data-element="Track" style="position: relative; width: 200px; height: 20px">
+        <div data-element="Thumb" style="position: absolute; left: var(--slider-position); width: 4px; height: 20px">
+          <input data-element="Input" type="range">
+        </div>
+      </div>
+    </div>
+  </uni-color-slider>`;
+
+const PAGE = `
+  <uni-color-picker default-value="#7a4dbf" has-alpha name="accent">
+    <div data-uni="color-picker" class="picker">
+      <span data-element="Label">Accent color</span>
+      <uni-color-area>
+        <div data-uni="color-area" class="area" style="position: relative; width: 200px; height: 200px">
+          <i id="a" style="position: absolute; left: 50px; top: 50px; width: 2px; height: 2px; pointer-events: none"></i>
+          <i id="b" style="position: absolute; left: 100px; top: 50px; width: 2px; height: 2px; pointer-events: none"></i>
+          <div data-element="Thumb">
+            <input data-element="XInput" type="range"><input data-element="YInput" type="range">
+          </div>
+        </div>
+      </uni-color-area>
+      ${slider('hue')}
+      ${slider('alpha')}
+      <input data-element="HiddenInput" type="hidden">
+    </div>
+  </uni-color-picker>`;
+
+/** Every write to `run`, as "part name", by the component it is in. */
+async function writesOf(run: () => Promise<void>): Promise<string[]> {
+  const writes: string[] = [];
+  const nameOf = (node: Element) => {
+    const root = node.closest('[data-uni]');
+    const part = node.getAttribute('data-element') ?? 'Root';
+    return `${root?.className ?? '?'} ${part}`;
+  };
+  // Each write to a style by its property, the same value again included.
+  const { setProperty } = CSSStyleDeclaration.prototype;
+  const owners = new Map<CSSStyleDeclaration, Element>();
+  for (const element of document.body.querySelectorAll<HTMLElement>('*')) {
+    owners.set(element.style, element);
+  }
+  CSSStyleDeclaration.prototype.setProperty = function (name, ...rest) {
+    const owner = owners.get(this);
+    if (owner) writes.push(`${nameOf(owner)} ${name}`);
+    setProperty.call(this, name, ...rest);
+  };
+  const value = Object.getOwnPropertyDescriptor(
+    HTMLInputElement.prototype,
+    'value',
+  )!;
+  Object.defineProperty(HTMLInputElement.prototype, 'value', {
+    ...value,
+    set(this: HTMLInputElement, next: string) {
+      writes.push(`${nameOf(this)} value`);
+      value.set!.call(this, next);
+    },
+  });
+  const note = (records: readonly MutationRecord[]) => {
+    for (const { type, target, attributeName } of records) {
+      // Heard above. A hidden input's value is its attribute too.
+      if (attributeName === 'style' || attributeName === 'value') continue;
+      writes.push(`${nameOf(target as Element)} ${attributeName ?? type}`);
+    }
+  };
+  const observer = new MutationObserver(note);
+  observer.observe(document.body, {
+    subtree: true,
+    childList: true,
+    characterData: true,
+    attributes: true,
+  });
+  try {
+    await run();
+    note(observer.takeRecords());
+  } finally {
+    observer.disconnect();
+    CSSStyleDeclaration.prototype.setProperty = setProperty;
+    Object.defineProperty(HTMLInputElement.prototype, 'value', value);
+  }
+  return writes;
+}
+
+it('a move on the area writes each piece’s changes only', async () => {
+  document.body.innerHTML = PAGE;
+  await Promise.resolve();
+  const at = (id: string) => document.getElementById(id)!;
+  await pointer.down(at('a'));
+  // Only the saturation changes from here on.
+  let moves = 0;
+  const count = () => moves++;
+  document.addEventListener('pointermove', count, true);
+  const writes = await writesOf(() => pointer.move(at('b')));
+  document.removeEventListener('pointermove', count, true);
+  await pointer.up();
+  expect(moves).toBeGreaterThan(0);
+  const times: Record<string, number> = {};
+  for (const write of writes) times[write] = (times[write] ?? 0) + 1;
+  // None from the hue slider, whose text, thumb and colors stay.
+  const each = [
+    'alpha Thumb --thumb-color',
+    'alpha Track --color-stops',
+    'area Root --area-x',
+    'area Thumb --area-x',
+    'area Thumb --thumb-color',
+    'area XInput aria-valuetext',
+    'area XInput value',
+    // As it is reached, it says both axes.
+    'area YInput aria-valuetext',
+    'picker HiddenInput value',
+    'picker Root --color-opaque',
+    'picker Root --color-value',
+  ];
+  expect(times).toEqual(Object.fromEntries(each.map((one) => [one, moves])));
+});
