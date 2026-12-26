@@ -509,6 +509,9 @@ and a selected slot is filled with the accent color.
 - **Autofill.** The input asks for a code from a message, in the server's HTML too.
   For the custom element, write `autocomplete="one-time-code"` in the markup, as
   above.
+- **After the Back button** the field starts from its default again, since a code
+  works once. A code typed on that page before its scripts run can be lost with it. A
+  browser that keeps the whole page (its back/forward cache) keeps the code too.
 - **Agents.** The [agent bridge](../guide/agents.md#components) lists it as
   `otp-input`, with `setValue` and `clear`. An agent can fill in a code, and never
   sees one. Its code doesn't submit the form by itself.

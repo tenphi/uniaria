@@ -24,6 +24,7 @@ import {
 } from '../../dom';
 import type { DomItemPartProps, DomPartProps } from '../../dom';
 import { onFormReset } from '../../dom/form-reset';
+import { isPutBack } from '../../dom/restored';
 import { createOwnAttributes } from '../../dom/own-attributes';
 import type { ChangeDetails, PartProps } from '../../runtime';
 import { bindable, defineBehavior, event, prop } from '../../runtime';
@@ -78,8 +79,9 @@ export const oneTimeCodeField = defineBehavior({
   itemParts: ['slot'],
   links: [formLink],
   props: {
-    // The element adopts the input's current text, as TextField's.
-    value: bindable('', { adopt: { part: 'input', property: 'value' } }),
+    // The markup's code, and not the input's current text as TextField's: the
+    // browser may have put a spent code back (#647).
+    value: bindable('', { adopt: { part: 'input', property: 'defaultValue' } }),
     length: prop(6),
     characters: prop<CodeCharacters>('digits', { type: 'string' }),
     shouldSubmitOnComplete: prop(false, { attribute: 'submit-on-complete' }),
@@ -120,6 +122,18 @@ export const oneTimeCodeField = defineBehavior({
       () => [props.value.get(), characters(), length()] as const,
       (raw, _characters, _length): string => clean(raw),
     );
+
+    // A code is spent once it is sent: one that the browser puts back after
+    // Back is dropped (#647). Before anything reads the input.
+    let isFirst = true;
+    ctx.effect(() => {
+      const input = inputOf();
+      if (!isFirst || !input) return;
+      isFirst = false;
+      const { value, defaultValue } = input;
+      if (value !== defaultValue && isPutBack(input))
+        input.value = defaultValue;
+    });
 
     const labelling = labelControl(ctx, {
       control: 'input',
@@ -294,6 +308,7 @@ export const oneTimeCodeField = defineBehavior({
     // In a form, the form holds the value (Form spec, Field binds), and a
     // code that isn't full is too short.
     text.api.ownedBy(() => labelling.api.hasOwner());
+    text.api.forgetRestored();
     labelling.api.bindValue({
       value: props.value,
       link: (select) => ctx.link(formLink, select),

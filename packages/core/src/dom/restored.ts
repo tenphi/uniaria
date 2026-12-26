@@ -132,14 +132,17 @@ function runLine(view: Window): void {
   next();
 }
 
+/** How the window's page was loaded. A window without a layout (jsdom) can't tell. */
+const navigationOf = (view: Window) =>
+  view.performance?.getEntriesByType?.('navigation')[0] as
+    PerformanceNavigationTiming | undefined;
+
 /** The window's followers, while the browser may still restore its values. */
 function followersOf(view: Window): Set<Follower> | null {
   const shared = sharedOf(view);
   if (shared.followers !== undefined) return shared.followers;
   shared.followers = null;
-  // A window without a layout (jsdom) has no such method.
-  const [navigation] = (view.performance?.getEntriesByType?.('navigation') ??
-    []) as PerformanceNavigationTiming[];
+  const navigation = navigationOf(view);
   if (navigation?.type !== 'back_forward' || navigation.loadEventEnd > 0) {
     return null;
   }
@@ -205,6 +208,22 @@ export function seeRestored(control: Element): void {
   const view = control.ownerDocument.defaultView;
   const shared = (view as Holder | null)?.[KEY];
   if (shared) seeAll(shared);
+}
+
+/**
+ * Whether text that a control holds as its component starts is what the browser
+ * put back: the page was loaded by Back, and its values are still on their way,
+ * or nobody has touched the page yet. The second is for scripts that start once
+ * the page has loaded, as React's do.
+ */
+export function isPutBack(control: Element): boolean {
+  const view = control.ownerDocument.defaultView;
+  return (
+    view !== null &&
+    navigationOf(view)?.type === 'back_forward' &&
+    (followersOf(view) !== null ||
+      view.navigator.userActivation?.hasBeenActive === false)
+  );
 }
 
 /**

@@ -229,6 +229,7 @@ export const textInput = defineBehavior({
       );
       isLater = true;
     });
+    let isForgetful = false;
     let hasOwner: () => boolean = props.value.isControlled;
     /** A composer tells whether its own value has one, or a form holds it. */
     const ownedBy = (read: () => boolean) => {
@@ -260,6 +261,7 @@ export const textInput = defineBehavior({
         const element = inputElement();
         // One on screen already was asked for, or is the owner's.
         if (
+          isForgetful ||
           !element ||
           isDisabled() ||
           props.isReadOnly() ||
@@ -391,6 +393,10 @@ export const textInput = defineBehavior({
       changeText,
       onLeft,
       ownedBy,
+      /** Has it take no text that the browser puts back (a one-time code). */
+      forgetRestored: () => {
+        isForgetful = true;
+      },
       /**
        * Sets the text as typing does: it shows at once, while an owner that
        * holds the value answers late (CommandPalette starting over).
