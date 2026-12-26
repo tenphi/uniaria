@@ -94,6 +94,8 @@ const PHASE_52 = { phase: 52 } as const;
 const PHASE_55 = { phase: 55 } as const;
 /** The consumer's inline values through later renders (#589). */
 const PHASE_65 = { phase: 65 } as const;
+/** An owner that answers after the drag has ended (#671). */
+const PHASE_77 = { phase: 77 } as const;
 
 const EVENTS = ['layoutChange', 'layoutCommit'];
 
@@ -1274,6 +1276,53 @@ export const splitterConformance = defineConformance<
         ).toBeCloseTo(160, 0);
       },
       PHASE,
+    );
+
+    scenario(
+      'a drag of a controlled layout commits what it reached at its end, then its last layout',
+      async ({ mount, pointer }) => {
+        const mounted = await mount({
+          template: splitter({ marks: [241, 281] }),
+          props: { panels: TWO, layout: { files: 50, editor: 50 } },
+          events: EVENTS,
+        });
+        await pointer.down(handle(mounted, 'files'));
+        await pointer.move(mark(mounted, 241));
+        await mounted.setProps({ layout: { files: 60, editor: 40 } });
+        await pointer.move(mark(mounted, 281));
+        await pointer.up();
+        // An owner with a limit of its own stays here.
+        expectLayouts(commits(mounted), [{ files: 60, editor: 40 }]);
+        await mounted.setProps({ layout: { files: 70, editor: 30 } });
+        expectLayouts(commits(mounted), [
+          { files: 60, editor: 40 },
+          { files: 70, editor: 30 },
+        ]);
+      },
+      PHASE_77,
+    );
+
+    scenario(
+      'a drag whose layouts arrive one by one after its end commits the last',
+      async ({ mount, pointer }) => {
+        const mounted = await mount({
+          template: splitter({ marks: [241, 281] }),
+          props: { panels: TWO, layout: { files: 50, editor: 50 } },
+          events: EVENTS,
+        });
+        await pointer.down(handle(mounted, 'files'));
+        await pointer.move(mark(mounted, 241));
+        await pointer.move(mark(mounted, 281));
+        await pointer.up();
+        const steps = changes(mounted) as SplitterLayout[];
+        expect(steps.length).toBeGreaterThan(1);
+        for (const layout of steps) {
+          expect(commits(mounted)).toEqual([]);
+          await mounted.setProps({ layout });
+        }
+        expectLayouts(commits(mounted), [{ files: 70, editor: 30 }]);
+      },
+      PHASE_77,
     );
 
     scenario(
