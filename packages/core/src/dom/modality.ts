@@ -25,8 +25,10 @@
  * when the first interaction asks for it and never stops, so the modality is
  * already known when the next instance mounts. It also marks the pointer
  * moves that didn't move the pointer (`isRestingMove()`), which WebKit sends
- * after a scroll and which change no modality, and the focus that comes back with the window from outside
- * the page, as a Tab inside a frame brings it (`isFocusFromOutside()`).
+ * after a scroll and which change no modality, and the focus that comes back
+ * with the window from outside the page, as a Tab inside a frame brings it
+ * (`isFocusFromOutside()`). The first move it sees changes none either: WebKit
+ * sends one soon after a page has loaded, wherever the mouse rests.
  *
  * It can start after the input that matters, as when a press loads UniAria
  * (found on a Cookbook site). Until it sees any, the browser says whether
@@ -243,7 +245,10 @@ function createTracker(view: Window): ModalityTracker {
         restingMoves.add(event);
         return;
       }
+      const isFirst = lastMove === '';
       lastMove = move;
+      // Nothing tells whether a hand made it. A hand makes more of them.
+      if (isFirst) return;
     }
     if (event.type === 'pointerdown') {
       hasInputBeforeFocus = true;

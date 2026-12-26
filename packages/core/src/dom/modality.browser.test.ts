@@ -74,6 +74,8 @@ describe('modalityTracker', () => {
     const tracker = modalityTracker(window);
     const listener = vi.fn();
     const unsubscribe = tracker.subscribe(listener);
+    // The page's first move, which counts for nothing (below).
+    await userEvent.hover(append('p'));
     tracker.set('keyboard');
     listener.mockClear();
 
@@ -271,6 +273,30 @@ describe('modalityTracker started after the input', () => {
     );
     expect(document.activeElement).toBe(button);
     expect(tracker.isFocusVisible()).toBe(true);
+  });
+
+  it('stays on the keyboard when a page that has loaded sends the resting mouse a move', () => {
+    const { view, document, button } = frame();
+    const tracker = modalityTracker(view);
+    const move = (x: number) =>
+      document.body.dispatchEvent(
+        new PointerEvent('pointermove', {
+          bubbles: true,
+          pointerId: 1,
+          clientX: x,
+        }),
+      );
+    button.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'F2', bubbles: true }),
+    );
+    // Once, wherever the mouse rests.
+    move(31);
+    expect(tracker.get()).toBe('keyboard');
+    move(31);
+    expect(tracker.get()).toBe('keyboard');
+    // A hand on the mouse.
+    move(32);
+    expect(tracker.get()).toBe('pointer');
   });
 
   it('reads the focus inside a shadow root', () => {

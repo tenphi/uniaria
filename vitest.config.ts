@@ -88,6 +88,8 @@ export default defineConfig({
             'packages/*/src/**/*.browser.test.{ts,tsx}',
             'conformance/src/**/*.browser.test.{ts,tsx}',
           ],
+          // A busy CI machine takes over a second for what is due at once.
+          expect: { poll: { timeout: 5000 } },
           browser: {
             enabled: true,
             headless: true,

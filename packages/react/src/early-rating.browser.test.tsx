@@ -5,6 +5,7 @@
 
 import { Activity, StrictMode, useState } from 'react';
 import type { ReactElement } from 'react';
+import { flushSync } from 'react-dom';
 import { createRoot, hydrateRoot } from 'react-dom/client';
 import type { Root } from 'react-dom/client';
 import { renderToString } from 'react-dom/server';
@@ -216,7 +217,9 @@ it.each<[string, Props, number[]]>([
   const restore = comeBack();
   document.body.append(container);
   root = createRoot(container);
-  root.render(<Stars {...props} onValueChange={onValueChange} />);
+  flushSync(() =>
+    root!.render(<Stars {...props} onValueChange={onValueChange} />),
+  );
   await wait();
   await restore(
     () => (radio(2).checked = true),

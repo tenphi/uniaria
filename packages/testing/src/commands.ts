@@ -117,6 +117,22 @@ export const uniKeyUp: BrowserCommand<[key: string]> = async (context, key) => {
   await context.page.keyboard.up(key);
 };
 
+/**
+ * Presses and releases keys one after another, all in one command: with a
+ * round trip through the test page between two letters, a loaded runner can
+ * take longer than the second that joins them in a typeahead.
+ */
+export const uniKeyPress: BrowserCommand<[keys: readonly string[]]> = async (
+  context,
+  keys,
+) => {
+  const { keyboard } = context.page;
+  for (const key of keys) {
+    await keyboard.down(key);
+    await keyboard.up(key);
+  }
+};
+
 type TouchPhase = 'touchStart' | 'touchMove' | 'touchEnd' | 'touchCancel';
 
 type CDPSession = Awaited<
@@ -238,5 +254,6 @@ export const uniCommands = {
   uniWheel,
   uniKeyDown,
   uniKeyUp,
+  uniKeyPress,
   uniEmulateMedia,
 };
