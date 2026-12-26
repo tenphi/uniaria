@@ -425,14 +425,14 @@ it('a number taken out and an empty option picked are changes, not "no value"', 
 it.each<[string, ReactElement, unknown, Early, unknown]>([
   [
     'text',
-    <Text onChange={() => {}} own={{ defaultValue: '' }} />,
+    <Text onChange={() => undefined} own={{ defaultValue: '' }} />,
     'Ann',
     typeAndLeave(''),
     '',
   ],
   [
     'a number',
-    <Amount onChange={() => {}} own={{ defaultValue: 7 }} />,
+    <Amount onChange={() => undefined} own={{ defaultValue: 7 }} />,
     5,
     typeAndLeave('7'),
     7,
@@ -441,7 +441,7 @@ it.each<[string, ReactElement, unknown, Early, unknown]>([
     'a tick',
     <Toggle
       use={useCheckbox}
-      onChange={() => {}}
+      onChange={() => undefined}
       own={{ defaultSelected: false }}
     />,
     true,
@@ -452,7 +452,7 @@ it.each<[string, ReactElement, unknown, Early, unknown]>([
     'a switch',
     <Toggle
       use={useSwitch}
-      onChange={() => {}}
+      onChange={() => undefined}
       own={{ defaultSelected: true }}
     />,
     false,
