@@ -17,7 +17,7 @@ import {
 } from '../../dom';
 import type { DomPartProps } from '../../dom';
 import { focusableWalker } from '../../dom/focusable';
-import { onFormReset } from '../../dom/form-reset';
+import { followForm } from '../../dom/control-form';
 import type { PartProps } from '../../runtime';
 import { defineBehavior, prop } from '../../runtime';
 import { formFieldProps, readFormProps } from '../field/binding';
@@ -110,11 +110,11 @@ export const colorPicker = defineBehavior({
       () => partElement(ctx, 'hiddenInput') ?? partElement(ctx, 'root'),
       (element) => {
         const initial = (first ??= { value: props.value.get() }).value;
-        const form =
-          (element as Partial<HTMLInputElement>).form ??
-          element.closest('form');
-        return form
-          ? onFormReset(form, (event) => {
+        // Without a hidden input it is no control: the form around it.
+        return followForm(
+          element,
+          {
+            reset(event) {
               ctx.batch(() => {
                 props.value.reset({
                   change: changeOf('reset', event),
@@ -122,8 +122,10 @@ export const colorPicker = defineBehavior({
                   beforeReport: writeHidden,
                 });
               });
-            })
-          : undefined;
+            },
+          },
+          'form' in element ? undefined : () => [],
+        );
       },
     );
 
