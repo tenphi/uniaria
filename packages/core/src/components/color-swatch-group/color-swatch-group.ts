@@ -318,9 +318,11 @@ export const colorSwatchGroup = defineBehavior({
      */
     const isTabStop = (key: string): boolean => {
       const selected = selectedKey();
-      return selected === null || isKeyDisabled(selected)
-        ? (focusedKey.get() ?? key) === key
-        : selected === key;
+      if (selected !== null && !isKeyDisabled(selected))
+        return selected === key;
+      // One that is disabled while it has focus is no stop.
+      const focused = focusedKey.get();
+      return focused === null || isKeyDisabled(focused) || focused === key;
     };
 
     const nameOf = (key: string, color: Color): string => {

@@ -209,7 +209,10 @@ export function createKeptColor({
     // The same one again: its newer channels count.
     const before = pending && !isPending ? waiting.slice(0, -1) : waiting;
     if (isSameText(shown) && !isPending) {
-      shown = { ...entry, text: shown.text };
+      // Without alpha, the text may have one all the same: it stays.
+      const alpha = hasAlpha() ? entry.color?.alpha : shown.color?.alpha;
+      const color = entry.color && { ...entry.color, alpha: alpha ?? 1 };
+      shown = { ...entry, color, text: shown.text };
       if (pending) waiting = [...before, { ...entry, text: pending.text }];
       return false;
     }

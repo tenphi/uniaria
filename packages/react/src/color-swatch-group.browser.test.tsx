@@ -79,3 +79,18 @@ it('says when a swatch is no color, or there twice', async () => {
   );
   expect(radio(0).disabled).toBe(true);
 });
+
+it('a swatch disabled while it has focus leaves Tab the others', async () => {
+  const keys = ['#ff0000', '#00ff00', '#0000ff'];
+  const show = (disabledKeys: readonly string[]) =>
+    act(async () =>
+      root!.render(<Swatches keys={keys} disabledKeys={disabledKeys} />),
+    );
+  const stops = () => keys.map((_, index) => radio(index).tabIndex);
+  root = createRoot(container);
+  await show([]);
+  await act(async () => radio(0).focus());
+  expect(stops()).toEqual([0, -1, -1]);
+  await show(['#ff0000']);
+  expect(stops().slice(1)).toEqual([0, 0]);
+});
