@@ -297,18 +297,34 @@ it.each([
   },
 );
 
-it.each([
+describe.each([
   ['popover', Pop],
   ['tooltip', Tip],
   ['menu', Choices],
-])('a %s has its place in the first frame it is drawn', async (_, Kind) => {
-  render(<Kind />);
-  await settle();
-  document.body.append(box);
-  await new Promise((resolve) => requestAnimationFrame(resolve));
-  const first = placeNow();
-  expect(isShown()).toBe(true);
-  expect(first).toEqual(await placeOf());
+])('a %s has its place as soon as it is shown', (_, Kind) => {
+  it('as it arrives, also where that is in a frame', async () => {
+    render(<Kind />);
+    await settle();
+    document.body.append(box);
+    // The page may be drawn right after this.
+    await Promise.resolve();
+    const first = placeNow();
+    expect(isShown()).toBe(true);
+    expect(first).toEqual(await placeOf());
+  });
+
+  it('in the page, after it opened and closed out of it', async () => {
+    render(<Kind />);
+    await settle();
+    setOpen(false);
+    await settle();
+    document.body.append(box);
+    await settle();
+    setOpen(true);
+    const first = placeNow();
+    expect(isShown()).toBe(true);
+    expect(first).toEqual(await placeOf());
+  });
 });
 
 it('a non-modal popover that opens in the page takes focus from a field', async () => {
@@ -318,6 +334,36 @@ it('a non-modal popover that opens in the page takes focus from a field', async 
   setOpen(true);
   await settle();
   expect(focused()).toBe('the overlay');
+});
+
+it('and so does one that arrived late the last time', async () => {
+  render(<Panel />);
+  document.body.append(box);
+  await settle();
+  setOpen(false);
+  await settle();
+  field().focus();
+  setOpen(true);
+  await settle();
+  expect(focused()).toBe('the overlay');
+});
+
+it('a tooltip closes no other one until it arrives', async () => {
+  const other = document.body.appendChild(document.createElement('div'));
+  const otherRoot = createRoot(other);
+  flushSync(() => otherRoot.render(<Tip />));
+  const areShown = () => [
+    other.querySelector('#overlay')!.matches(':popover-open'),
+    isShown(),
+  ];
+  await settle();
+  render(<Tip />);
+  await settle();
+  expect(areShown()).toEqual([true, false]);
+  document.body.append(box);
+  await settle();
+  expect(areShown()).toEqual([false, true]);
+  flushSync(() => otherRoot.unmount());
 });
 
 it.each([

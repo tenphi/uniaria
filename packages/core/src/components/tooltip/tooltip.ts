@@ -494,7 +494,11 @@ export const tooltip = defineBehavior({
     });
     const isShown = presence.isShown;
     // Before all that needs the page (#701).
-    const { isHere } = createArrival(ctx, { part: 'root', isShown });
+    const { isHere } = createArrival(ctx, {
+      part: 'root',
+      isOpen: () => isOpen.get(),
+      isShown,
+    });
 
     // Escape from anywhere while open, prevented but not stopped, so a
     // Popover or Dialog around it stays open (Resolved questions 5).
@@ -562,7 +566,7 @@ export const tooltip = defineBehavior({
     const position = createPosition(ctx, {
       part: 'root',
       arrowPart: 'arrow',
-      isActive: isShown,
+      isActive: isHere,
       anchor: anchorElement,
       positionArea: props.positionArea,
       positionTryFallbacks: props.positionTryFallbacks,

@@ -198,12 +198,6 @@ function actionOf(invoker: HTMLElement): InvokerAction {
   return action === 'show' || action === 'hide' ? action : 'toggle';
 }
 
-/** Whether anything in the page has focus. */
-const hasFocusNow = (document: Document): boolean => {
-  const active = deepActiveElement(document);
-  return active !== null && active !== document.body;
-};
-
 export const popover = defineBehavior({
   name: 'popover',
   parts: [
@@ -493,7 +487,11 @@ export const popover = defineBehavior({
     });
     const isShown = presence.isShown;
     // Before all that needs the page (#701).
-    const { isHere, isLate } = createArrival(ctx, { part: 'root', isShown });
+    const { isHere, isLate, hasGoneOn } = createArrival(ctx, {
+      part: 'root',
+      isOpen: isOpenNow,
+      isShown,
+    });
     /**
      * Open, and not shown while another overlay is over it, since it was moved
      * (#622). It leaves the page usable meanwhile.
@@ -525,7 +523,10 @@ export const popover = defineBehavior({
       part: 'root',
       isOpen: () => isOpenNow() && isHere(),
       isDismissable: () => props.isDismissable() && !isWaiting.get(),
-      isWaiting: isWaiting.get,
+      // Nor does Escape go to one that arrived and left focus elsewhere.
+      isWaiting: () =>
+        isWaiting.get() ||
+        (isLate() && !isModal() && !holdsFocus(partElement(ctx, 'root'))),
       isKeyboardDismissDisabled: () => !canEscape(),
       // Focus may go back to the trigger of a non-modal popover, or to the
       // item a nested one opened from.
@@ -534,9 +535,7 @@ export const popover = defineBehavior({
         !isModal() &&
         !mayFocusLeave &&
         props.isDismissable() &&
-        !triggerElement()?.contains(next) &&
-        !openedBy?.contains(next) &&
-        !(isNested() && place.get()?.source.contains(next)),
+        !isOpener(next),
       // A press on the trigger, or on a native invoker, toggles it through
       // them instead, and one on a nested popover's item is the composer's.
       shouldCloseOnInteractOutside: (target) =>
@@ -564,10 +563,21 @@ export const popover = defineBehavior({
      * render ask.
      */
     const forgetClosed = () => {
-      if (!isStopping || isOpenNow()) return;
+      if (isStopping && !isOpenNow()) forgetStop();
+    };
+    const forgetStop = () => {
       focusedAtStop = undefined;
       layer.forgetOrder();
     };
+
+    /** Whether `element` is in what it was opened from. */
+    function isOpener(element: Element): boolean {
+      return (
+        triggerElement()?.contains(element) === true ||
+        openedBy?.contains(element) === true ||
+        (isNested() && place.get()?.source.contains(element) === true)
+      );
+    }
 
     /** Whether `target` is in a native invoker of the root. */
     function isOnInvoker(target: Element): boolean {
@@ -782,13 +792,9 @@ export const popover = defineBehavior({
           kept.resume(resumed);
         } else if (focused?.isConnected && containsDeep(root, focused)) {
           focused.focus({ preventScroll: true });
-        } else if (
-          isComingIn &&
-          props.shouldFocusOnOpen() &&
+        } else if (isComingIn && props.shouldFocusOnOpen()) {
           // The person may have gone on meanwhile. A modal one stops that.
-          (isModal() || !isLate() || !hasFocusNow(document))
-        ) {
-          arrive(root);
+          if (isModal() || !hasGoneOn()) arrive(root);
         }
         // A custom element may get its title after its root: check later.
         const checks = isDevelopmentMode
@@ -858,7 +864,11 @@ export const popover = defineBehavior({
     // as the closing starts.
     ctx.watch(isOpenNow, (isOpening) => {
       const root = partElement(ctx, 'root');
-      if (!isOpening) stopFocus?.();
+      if (!isOpening) {
+        stopFocus?.();
+        // Nothing above runs for one that hasn't arrived.
+        if (!isHere()) forgetStop();
+      }
       if (!isOpening || !root || !show) return;
       ctx.afterFlush(() => {
         if (!isOpenNow()) return;
@@ -899,7 +909,7 @@ export const popover = defineBehavior({
     const position = createPosition(ctx, {
       part: 'root',
       arrowPart: 'arrow',
-      isActive: isShown,
+      isActive: isHere,
       anchor: () => place.get()?.anchor ?? anchorElement(),
       positionArea: props.positionArea,
       positionTryFallbacks: props.positionTryFallbacks,
@@ -957,6 +967,7 @@ export const popover = defineBehavior({
       hasPopoverApi: () => hasPopoverApi.get(),
       isShown,
       isHere,
+      isLate,
       isEntering: presence.isEntering,
       isExiting: presence.isExiting,
       placement: position.side,

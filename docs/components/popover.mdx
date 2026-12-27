@@ -649,8 +649,9 @@ dialog returns focus into the popover.
 
 You may render into an element that you add to the page later. A popover that is
 open already is shown as that element arrives, and does nothing to the page until
-then. A modal one takes focus then; a non-modal one only if nothing else has it.
-A Dialog, Drawer, Menu, Select or Tooltip does the same.
+then. A modal one takes focus then; a non-modal one only if focus hasn't moved
+since it opened. A Dialog, Drawer, CommandPalette, Menu, Select, DatePicker or
+Tooltip does the same.
 
 ### Without the Popover API
 

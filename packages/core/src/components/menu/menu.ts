@@ -135,6 +135,8 @@ export type MenuTriggerMode = 'press' | 'longPress';
 interface ContextOpening {
   readonly point: AnchorPoint;
   readonly returnTo: HTMLElement | null;
+  /** Its target wasn't in the page, so it had no place to measure (#701). */
+  readonly isAway?: boolean;
 }
 
 /** A context menu in CSS mode warns once without an anchor part. */
@@ -411,6 +413,7 @@ export const menu = defineBehavior({
       return {
         point: { x: box.left + box.width / 2, y: box.top + box.height / 2 },
         returnTo: focusedOutside(),
+        isAway: !target.isConnected,
       };
     };
 
@@ -510,7 +513,8 @@ export const menu = defineBehavior({
     const restoreLater = () => {
       const returnTo = returnElement();
       const popup = popupElement();
-      if (!returnTo || !popup) return;
+      // One that hasn't arrived took no focus.
+      if (!returnTo || !popup || !layer.api.isHere()) return;
       if (!props.shouldRestoreFocus()) return;
       // For what an item's action opened (Focus).
       noteReturn(popup, [returnTo]);
@@ -667,6 +671,16 @@ export const menu = defineBehavior({
       },
     );
 
+    // It arrives (#701): its target's place is known now, before it is shown,
+    // and focus goes to the item of a submenu that is open too, which another
+    // item's focus would close.
+    ctx.watch(layer.api.isHere, (isHere) => {
+      if (!isHere || !layer.api.isLate()) return;
+      if (contextOpening.get()?.isAway) placeFor(defaultOpening());
+      const key = openSubmenuKey.get();
+      if (key !== null) list.api.setTabStop(key);
+    });
+
     /**
      * A context menu asked for on the target (Context menus) opens the menu
      * at its point, or moves the open menu there, with focus on its first
@@ -744,7 +758,7 @@ export const menu = defineBehavior({
           view.removeEventListener('contextmenu', onPress, true);
         };
       },
-      () => isOpen.get(),
+      () => isOpen.get() && layer.api.isHere(),
     );
 
     // CSS mode: the anchor part sits at a context menu's point while the

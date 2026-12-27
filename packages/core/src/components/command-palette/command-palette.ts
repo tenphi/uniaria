@@ -195,13 +195,13 @@ export const commandPalette = defineBehavior({
 
     // Told of a command sooner, by an arrow key, it is a menu at once.
     const role = createDescendantHold(ctx, true);
-    const follow = (isShown: boolean) =>
-      role.hold(isShown ? MENU_DELAY : undefined);
+    const follow = (isHere: boolean) =>
+      role.hold(isHere ? MENU_DELAY : undefined);
     ctx.effect(() => {
-      follow(layer.api.isShown());
+      follow(layer.api.isHere());
       return () => role.hold();
     });
-    ctx.watch(layer.api.isShown, follow);
+    ctx.watch(layer.api.isHere, follow);
     ctx.watch(
       () => list.api.toldKey() !== null,
       (isTold) => {

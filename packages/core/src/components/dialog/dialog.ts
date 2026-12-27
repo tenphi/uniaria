@@ -295,7 +295,11 @@ export const dialog = defineBehavior({
     });
     const isShown = presence.isShown;
     // Before all that needs the page (#701).
-    const { isHere } = createArrival(ctx, { part: 'root', isShown });
+    const { isHere } = createArrival(ctx, {
+      part: 'root',
+      isOpen: () => isOpen.get(),
+      isShown,
+    });
 
     /**
      * Open, and not shown while another overlay is over it, since it was moved
@@ -337,7 +341,9 @@ export const dialog = defineBehavior({
      * render ask.
      */
     const forgetClosed = () => {
-      if (!isStopping || isOpen.get()) return;
+      if (isStopping && !isOpen.get()) forgetStop();
+    };
+    const forgetStop = () => {
       focusedAtStop = undefined;
       layer.forgetOrder();
     };
@@ -361,7 +367,11 @@ export const dialog = defineBehavior({
     ctx.watch(
       () => isOpen.get(),
       (isOpening) => {
-        if (!isOpening) stopFocus?.();
+        if (!isOpening) {
+          stopFocus?.();
+          // Nothing below runs for one that hasn't arrived.
+          if (!isHere()) forgetStop();
+        }
         if (!isOpening || !show) return;
         ctx.afterFlush(() => {
           const root = partElement(ctx, 'root');

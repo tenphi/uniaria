@@ -10,7 +10,8 @@
  * `./moved.ts`'s.
  */
 
-import { partEffect } from './types';
+import { deepActiveElement } from './shadow';
+import { partEffect, partElement } from './types';
 import type { InteractionContext } from './types';
 
 export interface Arrival {
@@ -18,7 +19,15 @@ export interface Arrival {
   isHere(): boolean;
   /** Whether it opened before its element was in the page. */
   isLate(): boolean;
+  /**
+   * Whether it is late, and focus went elsewhere since it opened. Not to an
+   * overlay that arrived with it.
+   */
+  hasGoneOn(): boolean;
 }
+
+/** What had focus from an overlay that arrived in this moment, by document. */
+const taken = new WeakMap<Document, Element | null>();
 
 /**
  * Call it before the effects that ask `isHere()`: effects run in the order they
@@ -26,32 +35,66 @@ export interface Arrival {
  */
 export function createArrival(
   ctx: InteractionContext,
-  { part, isShown }: { readonly part: string; readonly isShown: () => boolean },
+  {
+    part,
+    isOpen,
+    isShown,
+  }: {
+    readonly part: string;
+    readonly isOpen: () => boolean;
+    readonly isShown: () => boolean;
+  },
 ): Arrival {
   const isAway = ctx.state(false);
   let isLate = false;
+  let focusedAtOpen: Element | null = null;
+  // One that closed before stays away while it exits, unless it opens again.
+  const arrive = () => {
+    const element = partElement(ctx, part);
+    if (!isAway.get() || !isOpen() || !element?.isConnected) return;
+    const document = element.ownerDocument;
+    const before = deepActiveElement(document);
+    isAway.set(false);
+    const now = deepActiveElement(document);
+    if (now === before) return;
+    // The observers of those that arrive together run before this.
+    taken.set(document, now);
+    queueMicrotask(() => taken.delete(document));
+  };
   partEffect(
     ctx,
     part,
     (element) => {
       isLate = !element.isConnected;
       isAway.set(isLate);
-      return isLate
-        ? whenConnected(element, () => isAway.set(false))
-        : undefined;
+      focusedAtOpen = deepActiveElement(element.ownerDocument);
+      return isLate ? whenConnected(element, arrive) : undefined;
     },
     isShown,
   );
+  ctx.watch(isOpen, arrive);
   return {
     isHere: () => isShown() && !isAway.get(),
     isLate: () => isLate,
+    hasGoneOn() {
+      const document = partElement(ctx, part)?.ownerDocument;
+      const active = document ? deepActiveElement(document) : null;
+      return (
+        isLate &&
+        active !== null &&
+        active !== document?.body &&
+        active !== focusedAtOpen &&
+        active !== taken.get(document!)
+      );
+    },
   };
 }
 
 /**
  * Calls `onConnected` once `element` is in the page, before that is drawn. One
- * put into a shadow root that is in the page already isn't heard of until
- * something changes outside that. Returns a function that stops.
+ * put into a shadow root that is in the page already, or into another document
+ * (an iframe, a window of its own), isn't heard of until something changes in
+ * this one, outside that root. Returns a function that stops.
  */
 function whenConnected(
   element: Element,
