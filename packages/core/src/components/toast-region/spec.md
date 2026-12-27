@@ -190,6 +190,11 @@ then: hover, pause, focus, swipe and exit write to the DOM.
   until the next press elsewhere (UI SDK).
 - **Closing.** A closed toast plays its exit animation (`createPresence`),
   inert, then leaves `toasts`. The others can move up meanwhile.
+- **Moved in the page** while it has toasts, the region is shown again at once,
+  above what is open (#762). A toast that had focus has it again; focus
+  elsewhere stays there. Its time goes on, and nothing is announced again. The
+  same goes for a custom element whose host is moved. A region that comes back
+  later, as in a `<KeepAlive>`, is shown again and takes no focus.
 - **Without the Popover API** the region isn't in the top layer: it stays
   where the consumer's CSS puts it (`position: fixed`).
 - **An empty region costs nothing:** no listener, timer or measuring, and the
