@@ -192,6 +192,25 @@ test('after a native drag the browser left open, releaseInput lets the next pres
   expect(pressed).toEqual(['pointerdown']);
 });
 
+test('a key reaches the page right after focus has left it and come back', async () => {
+  // WebKit sent it to the page around, and Escape closed no dialog.
+  document.body.innerHTML = '<input aria-label="Only" />';
+  const input = document.querySelector('input')!;
+  const heard: string[] = [];
+  input.addEventListener('keydown', (event) => heard.push(event.key));
+  for (let times = 0; times < 5; times += 1) {
+    input.focus();
+    await keyboard.press('a');
+    await keyboard.tab();
+    await expect.poll(() => document.hasFocus()).toBe(false);
+    input.focus();
+    await keyboard.press('Escape');
+  }
+  expect(heard.filter((key) => key !== 'Tab').join(' ')).toBe(
+    Array.from({ length: 5 }, () => 'a Escape').join(' '),
+  );
+});
+
 test('releaseInput takes the mouse off what is next to come under it', async () => {
   // The next test often puts its own element in the same place. WebKit then
   // reported a hover nobody made, and a tooltip opened (#505).
