@@ -13,7 +13,6 @@ import {
 
 afterEach(() => document.body.replaceChildren());
 
-const ctx = { env: {} };
 const add = (html: string) => {
   document.body.insertAdjacentHTML('beforeend', html);
   return document.body.lastElementChild as HTMLInputElement;
@@ -23,7 +22,7 @@ const next = () => new Promise((resolve) => setTimeout(resolve));
 
 it("keeps the server's tick as a framework writes another default", async () => {
   const box = add('<input type="checkbox" checked>');
-  noteServed(ctx);
+  noteServed();
   // As React hydrates: `checked` stays, the default is the client's.
   box.defaultChecked = false;
   box.checked = true;
@@ -36,10 +35,10 @@ it("keeps the server's tick as a framework writes another default", async () => 
 });
 
 it('finds what comes into the page after the first look', async () => {
-  noteServed(ctx);
+  noteServed();
   await next();
   const box = add('<input type="checkbox" checked>');
-  noteServed(ctx);
+  noteServed();
   box.defaultChecked = false;
   expect(wasChecked(box)).toBe(true);
 });
@@ -48,7 +47,7 @@ it('takes no note of an input whose component has asked before', async () => {
   const box = add('<input type="checkbox">');
   expect(wasChecked(box)).toBe(false);
   await next();
-  noteServed(ctx);
+  noteServed();
   // The app changes the default of an input that a client made.
   box.defaultChecked = true;
   expect(wasChecked(box)).toBe(true);
@@ -60,21 +59,16 @@ it('a look at the radios beside does not ask for them', async () => {
   const other = add('<input type="radio" name="r" checked>');
   expect(pickedBeside(own)).toBeUndefined();
   await next();
-  noteServed(ctx);
+  noteServed();
   other.defaultChecked = false;
   other.checked = true;
   expect(isPickedEarly(other)).toBe(false);
 });
 
-it('does not look at the page for custom elements, made one by one', async () => {
+it('looks at the page once for all that hydrate together', () => {
   const search = vi.spyOn(document, 'querySelectorAll');
-  for (let at = 0; at < 3; at++) {
-    noteServed({ env: { document } });
-    await Promise.resolve();
-  }
-  expect(search).not.toHaveBeenCalled();
-  noteServed(ctx);
-  noteServed(ctx);
+  noteServed();
+  noteServed();
   expect(search).toHaveBeenCalledTimes(1);
   search.mockRestore();
 });

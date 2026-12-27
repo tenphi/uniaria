@@ -31,7 +31,6 @@ import {
   cleanedDefaultOf,
   isEdited,
   isTickedEarly,
-  noteServed,
   pickedBeside,
   wasChecked,
 } from '../../dom/edited';
@@ -161,13 +160,15 @@ function nativeDefaultOf(element: HTMLElement, kind: NativeKind): unknown {
   if (element.localName === 'select') {
     return readNative(element.cloneNode(true) as HTMLElement, kind);
   }
-  if (kind === 'checked') return wasChecked(element as HTMLInputElement);
+  if (kind === 'checked') return (element as HTMLInputElement).defaultChecked;
   if (kind === 'file') return '';
   return cleanedDefaultOf(element as HTMLInputElement);
 }
 
 /** What the control holds as long as nobody has changed it. */
 function untouchedOf(element: HTMLElement, kind: NativeKind): unknown {
+  // The server's, which its default isn't once React has hydrated it (#688).
+  if (kind === 'checked') return wasChecked(element as HTMLInputElement);
   if (kind === 'value') {
     // Nobody picks a disabled option. WebKit starts with one of a disabled
     // group, which its copy doesn't.
@@ -700,7 +701,6 @@ export const field = defineBehavior({
       if (value === undefined) return;
       bound()?.api.adoptDefault(pathOf(registered!.key), toForm(value));
     };
-    noteServed(ctx);
     // Changed before the page's scripts ran (#518, #595): read once, before
     // the binder writes the value over it. Only where this control or its label
     // was in the page before the field: Vue sets a value the way a person does.

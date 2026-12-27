@@ -48,27 +48,22 @@ const asked = new WeakSet<Element>();
 let hasSearched = false;
 
 /**
- * Notes what the server ticked, in `setup()`: React keeps `checked` as it
- * hydrates an input, and writes the client's value to its default. Where that
- * differs from the server's, as with a draft that the app has put into its form
- * by then, the input would look like one that a person changed (#688).
+ * Notes what the server ticked, for an adapter to call before its framework
+ * touches the page: React keeps `checked` as it hydrates an input, and writes
+ * the client's value to its default. Where that differs from the server's, as
+ * with a draft that the app has put into its form by then, the input would look
+ * like one that a person changed (#688). Vue and the custom elements leave the
+ * default as the server wrote it, so they need no note.
  *
  * It notes every checkbox and radio of the page: a component can't find its own
  * before it has it, as the app may give it another `id`. An input that a client
  * made is there too, but its component has asked by the time of the next search.
  * Those in a shadow root or an iframe aren't found, and only their default tells.
- *
- * Custom elements need no note: they start before a framework gets to their
- * inputs. The parser makes them one by one, with microtasks in between, so each
- * would search the page. `env.document` tells them apart, since only their
- * adapter hands one in: React's and Vue's must not, or they lose the note.
  */
-export function noteServed(ctx: {
-  readonly env: { readonly document?: unknown };
-}): void {
+export function noteServed(): void {
   const page = globalThis.document as Document | undefined;
-  // No document on a server, or a library's own.
-  if (hasSearched || ctx.env.document || !page?.querySelectorAll) return;
+  // None on a server, or a library's own.
+  if (hasSearched || !page?.querySelectorAll) return;
   hasSearched = true;
   queueMicrotask(() => (hasSearched = false));
   for (const input of page.querySelectorAll<HTMLInputElement>(

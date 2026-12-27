@@ -177,29 +177,66 @@ it('a native box with a saved default of its own tells nobody', async () => {
   expect(told()).toEqual([]);
 });
 
-it('many fields that start together look at the page once', () => {
+it('a native box takes a default that the app changes later', async () => {
+  let set!: (isOn: boolean) => void;
+  function App() {
+    const [isOn, setOn] = useState(false);
+    set = (next) => flushSync(() => setOn(next));
+    form = useForm({});
+    const { parts } = useField({ name: 'f', form });
+    return (
+      <form {...form.parts.root}>
+        <div {...parts.root}>
+          <label {...parts.label}>News</label>
+          <input type="checkbox" {...parts.control} defaultChecked={isOn} />
+        </div>
+      </form>
+    );
+  }
+  const [box] = await hydrate(<App />);
+  set(true);
+  await settle();
+  form.actions.reset();
+  await settle();
+  expect(box!.checked).toBe(true);
+  expect(form.instance.getState()).toMatchObject({
+    isDirty: false,
+    values: { f: true },
+  });
+});
+
+it('only a page that hydrates is searched, once for all', async () => {
   function Stars() {
     const { parts } = useRating({ isReadOnly: true, value: 3 });
     return <div {...parts.root} />;
   }
-  const search = vi.spyOn(Document.prototype, 'querySelectorAll');
-  const byName = vi.spyOn(Document.prototype, 'getElementsByName');
-  root = createRoot(document.body.appendChild(document.createElement('main')));
-  flushSync(() =>
-    root!.render(
-      Array.from({ length: 50 }, (_, at) => (
+  const app = (
+    <>
+      {Array.from({ length: 50 }, (_, at) => (
         <div key={at}>
           <Stars />
           <Box value="a" />
         </div>
-      )),
-    ),
+      ))}
+    </>
   );
-  const looks = search.mock.calls.filter(([selector]) =>
-    selector.includes('checkbox'),
+  const page = document.body.appendChild(document.createElement('main'));
+  page.innerHTML = renderToString(app);
+  await settle();
+  const search = vi.spyOn(Document.prototype, 'querySelectorAll');
+  const looks = () =>
+    search.mock.calls.filter(([selector]) => selector.includes('checkbox'))
+      .length;
+  const client = createRoot(
+    document.body.appendChild(document.createElement('main')),
   );
-  expect(looks).toHaveLength(1);
-  expect(byName).not.toHaveBeenCalled();
+  flushSync(() => client.render(app));
+  await settle();
+  expect(looks()).toBe(0);
+  client.unmount();
+  root = hydrateRoot(page, app);
+  await settle();
+  expect(looks()).toBe(1);
 });
 
 it('a field that gives up its name stays out of what others get', async () => {

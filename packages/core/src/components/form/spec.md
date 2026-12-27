@@ -653,8 +653,8 @@ such a value itself as it starts, and the form gets it with that: the field
 reports it once, as outside a form (#623). A field that focus has left by then
 is checked as on a blur, in silence. What the server ticked is no change, also
 where the form has another value by the time the field hydrates, as with a
-draft (#688): every checkbox and radio of the page is noted in `setup()`, before
-React writes the client's value to its default. Those in a shadow root, or in an
+draft (#688): as a component hydrates in React, every checkbox and radio of the page is noted
+before React writes the client's value to its default. Those in a shadow root, or in an
 iframe hydrated from outside, aren't found then, and the server's choice still
 wins. So does a value the user gave the
 field before it found its form, different from the field's default, and the

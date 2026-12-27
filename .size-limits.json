@@ -22,7 +22,7 @@
   "@uniaria/react/dialog": 27,
   "@uniaria/react/popover": 31,
   "@uniaria/react/tooltip": 20,
-  "@uniaria/react/listbox": 28,
+  "@uniaria/react/listbox": 32.5,
   "@uniaria/react/select": 47,
   "@uniaria/react/autocomplete": 40,
   "@uniaria/react/combobox": 52.5,

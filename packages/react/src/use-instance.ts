@@ -20,7 +20,12 @@ import type {
 } from '@uniaria/core';
 import { createInstance, isOwnerDefinition, partRecord } from '@uniaria/core';
 import type { Binder, PartProvision } from '@uniaria/core/dom';
-import { createBinder, isDevelopmentMode, warn } from '@uniaria/core/dom';
+import {
+  createBinder,
+  isDevelopmentMode,
+  noteServed,
+  warn,
+} from '@uniaria/core/dom';
 import type { SyntheticEvent } from 'react';
 import {
   useCallback,
@@ -411,6 +416,9 @@ function toReactParts<D extends AnyDefinition>(
   );
 }
 
+const subscribeToNothing = () => () => undefined;
+const nothing = () => undefined;
+
 /** `getItemProps` of a component without items. */
 const noItems: GetItemProps = (part) => {
   throw new Error(`[uniaria] this component has no item part "${part}".`);
@@ -441,6 +449,11 @@ export function useInstance<D extends AnyDefinition>(
   { items, owners }: Support,
 ): BehaviorHandle<D> {
   const id = useId();
+  // React asks for a server's snapshot only while it hydrates, also a part in a
+  // `<Suspense>` that comes later, and before it writes the client's defaults
+  // over the server's (#688). It gets the same as a client's, so nothing renders
+  // again.
+  useSyncExternalStore(subscribeToNothing, nothing, noteServed);
   const ref = useRef<Internal<D> | null>(null);
   if (ref.current?.instance.definition !== definition) {
     // The runtime types `details.event` as `unknown`: it passes on the DOM
