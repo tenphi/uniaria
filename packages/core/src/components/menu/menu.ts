@@ -136,6 +136,8 @@ export type MenuTriggerMode = 'press' | 'longPress';
 interface ContextOpening {
   readonly point: AnchorPoint;
   readonly returnTo: HTMLElement | null;
+  /** Its target wasn't in the page, so it had no place to measure (#701). */
+  readonly isAway?: boolean;
 }
 
 /** A context menu in CSS mode warns once without an anchor part. */
@@ -412,6 +414,7 @@ export const menu = defineBehavior({
       return {
         point: { x: box.left + box.width / 2, y: box.top + box.height / 2 },
         returnTo: focusedOutside(),
+        isAway: !target.isConnected,
       };
     };
 
@@ -512,16 +515,9 @@ export const menu = defineBehavior({
     /**
      * The popup while the menu is open. An app that renders it only then has
      * taken it out, and focus with it, before the menu hears that it closed.
+     * One that hasn't arrived (#701) took no focus.
      */
     let openPopup: HTMLElement | null = null;
-    partEffect(
-      ctx,
-      'root',
-      (popup) => {
-        openPopup = popup;
-      },
-      () => isOpen.get(),
-    );
 
     /**
      * Focus goes back a task later, unless something else took it by then:
@@ -530,7 +526,7 @@ export const menu = defineBehavior({
      */
     const restoreLater = () => {
       const returnTo = returnElement();
-      const popup = popupElement() ?? openPopup;
+      const popup = openPopup;
       openPopup = null;
       if (!returnTo || !popup) return;
       if (!props.shouldRestoreFocus()) return;
@@ -713,6 +709,26 @@ export const menu = defineBehavior({
       },
     );
 
+    // After the layer's own effects, which find out whether it is here.
+    partEffect(
+      ctx,
+      'root',
+      (popup) => {
+        openPopup = popup;
+      },
+      () => isOpen.get() && layer.api.isHere(),
+    );
+
+    // It arrives (#701): its target's place is known now, before it is shown,
+    // and focus goes to the item of a submenu that is open too, which another
+    // item's focus would close.
+    ctx.watch(layer.api.isHere, (isHere) => {
+      if (!isHere || !layer.api.isLate()) return;
+      if (contextOpening.get()?.isAway) placeFor(defaultOpening());
+      const key = openSubmenuKey.get();
+      if (key !== null) list.api.setTabStop(key);
+    });
+
     /**
      * A context menu asked for on the target (Context menus) opens the menu
      * at its point, or moves the open menu there, with focus on its first
@@ -790,7 +806,7 @@ export const menu = defineBehavior({
           view.removeEventListener('contextmenu', onPress, true);
         };
       },
-      () => isOpen.get(),
+      () => isOpen.get() && layer.api.isHere(),
     );
 
     // CSS mode: the anchor part sits at a context menu's point while the

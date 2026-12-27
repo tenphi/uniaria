@@ -39,6 +39,7 @@ import {
   watchLeavingView,
 } from '../../dom';
 import type { DomPartProps, PositionArea } from '../../dom';
+import { createArrival } from '../../dom/arrival';
 import { keepShown } from '../../dom/moved';
 import type { ChangeReason } from '../../runtime';
 import { bindable, defineBehavior, prop } from '../../runtime';
@@ -460,37 +461,6 @@ export const tooltip = defineBehavior({
       return driver;
     };
 
-    // Escape from anywhere while open, prevented but not stopped, so a
-    // Popover or Dialog around it stays open (Resolved questions 5).
-    partEffect(
-      ctx,
-      'root',
-      (root) => {
-        const document = root.ownerDocument;
-        const onKeyDown = (event: KeyboardEvent) => {
-          if (!isEscape(event) || event.defaultPrevented) return;
-          event.preventDefault();
-          dismiss('escape', event);
-        };
-        document.addEventListener('keydown', onKeyDown, true);
-        return () => document.removeEventListener('keydown', onKeyDown, true);
-      },
-      () => isOpen.get(),
-    );
-
-    // One open at a time, and warm while one is (Warm-up). Through the root,
-    // which the element adapter may attach after a controlled `isOpen`.
-    partEffect(
-      ctx,
-      'root',
-      (root) => {
-        const view = root.ownerDocument.defaultView;
-        if (!view) return;
-        showTooltip(view, shown);
-        return () => hideTooltip(view, shown, props.closeDelay());
-      },
-      () => isOpen.get(),
-    );
     ctx.effect(() => clearTimers);
 
     // Disabled, or nothing left to describe: closed. A driving list
@@ -525,6 +495,44 @@ export const tooltip = defineBehavior({
       shouldSkipExit: () => shouldSkipExit,
     });
     const isShown = presence.isShown;
+    // Before all that needs the page (#701).
+    const { isHere } = createArrival(ctx, {
+      part: 'root',
+      isOpen: () => isOpen.get(),
+      isShown,
+    });
+
+    // Escape from anywhere while open, prevented but not stopped, so a
+    // Popover or Dialog around it stays open (Resolved questions 5).
+    partEffect(
+      ctx,
+      'root',
+      (root) => {
+        const document = root.ownerDocument;
+        const onKeyDown = (event: KeyboardEvent) => {
+          if (!isEscape(event) || event.defaultPrevented) return;
+          event.preventDefault();
+          dismiss('escape', event);
+        };
+        document.addEventListener('keydown', onKeyDown, true);
+        return () => document.removeEventListener('keydown', onKeyDown, true);
+      },
+      () => isOpen.get() && isHere(),
+    );
+
+    // One open at a time, and warm while one is (Warm-up). Through the root,
+    // which the element adapter may attach after a controlled `isOpen`.
+    partEffect(
+      ctx,
+      'root',
+      (root) => {
+        const view = root.ownerDocument.defaultView;
+        if (!view) return;
+        showTooltip(view, shown);
+        return () => hideTooltip(view, shown, props.closeDelay());
+      },
+      () => isOpen.get() && isHere(),
+    );
 
     partEffect(
       ctx,
@@ -554,13 +562,13 @@ export const tooltip = defineBehavior({
           if (isNative && root.matches(':popover-open')) root.hidePopover();
         };
       },
-      isShown,
+      isHere,
     );
 
     const position = createPosition(ctx, {
       part: 'root',
       arrowPart: 'arrow',
-      isActive: isShown,
+      isActive: isHere,
       anchor: anchorElement,
       positionArea: props.positionArea,
       positionTryFallbacks: props.positionTryFallbacks,

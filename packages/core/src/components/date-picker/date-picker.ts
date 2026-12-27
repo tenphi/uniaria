@@ -836,7 +836,7 @@ export const datePicker = defineBehavior({
         if (focusIn(root)) return;
         (days.api.focusTarget() ?? root).focus();
       },
-      () => isOpen.get() && layer.api.isShown() && !isUnderField(),
+      () => isOpen.get() && layer.api.isHere() && !isUnderField(),
     );
 
     // A calendar rendered only while the popover is open comes a moment after

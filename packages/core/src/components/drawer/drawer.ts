@@ -212,7 +212,7 @@ export const drawer = defineBehavior({
     const sheet = createSheet(ctx, {
       part: 'root',
       handle: 'handle',
-      isShown: api.isShown,
+      isShown: api.isHere,
       isOpen: () => isOpen.get(),
       side: props.side,
       spring: props.spring,

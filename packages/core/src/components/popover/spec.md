@@ -283,6 +283,21 @@ and that wins over an explicit `aria-expanded` (probed in Chromium).
   opened anew, and is over the others, and so does one that closed and opened
   again while it was out of the page (decided by the coordinating session,
   delegated by @tenphi on 2026-12-24).
+- **Opened while its element is out of the page** (#701), as where an app renders
+  into an element that it puts in the page later: it opens as it arrives.
+  - It is shown then, over what opened meanwhile.
+  - It takes focus as ever, but a non-modal one only if focus hasn't moved since
+    it opened: the person may have gone on. Focus that an overlay took as both
+    arrived is no such move. Where focus stays elsewhere, Escape goes to the
+    overlay that has it.
+  - Until then `isOpen` is true, and it does nothing to the page: it hides, locks
+    and catches nothing. Escape on the trigger closes it, as ever. Closed before,
+    it stays closed.
+  - Its entering phase isn't held back: it plays if the element arrives within two
+    frames.
+  - One put into a shadow root that is in the page already, or into another
+    document (an iframe's, a new window's), isn't seen until something changes in
+    the page outside that.
 - **While open, modal.** Tab wraps inside. A press outside moves no focus,
   since it reaches nothing (Resolved questions 13). One that
   `shouldBlockOutsidePress` lets through and that will close the popover lets
