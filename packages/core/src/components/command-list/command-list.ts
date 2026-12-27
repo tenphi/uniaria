@@ -676,8 +676,8 @@ export const commandList = defineBehavior({
             return;
           }
           keyEvent.preventDefault();
-          editing.api.revert();
-          inputValue.set('', changeOf('clear', keyEvent));
+          editing.api.settled();
+          editing.api.changeText('', changeOf('clear', keyEvent));
           startOver();
       }
     };

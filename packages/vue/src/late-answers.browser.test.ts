@@ -8,6 +8,7 @@ import type { App } from 'vue';
 import { createApp, defineComponent, h, nextTick, ref } from 'vue';
 import { afterEach, expect, it } from 'vitest';
 
+import { useCombobox } from './combobox';
 import { useTextField } from './text-field';
 
 let app: App | undefined;
@@ -64,4 +65,57 @@ it.each([
   expect(input.value).toBe(typed);
   await answer(0);
   expect(input.value).toBe(end);
+});
+
+it('Enter chooses what is typed, as an answer comes right behind the last key (#751)', async () => {
+  const items = ['Apple', 'Fig'].map((textValue) => ({
+    key: textValue.toLowerCase(),
+    textValue,
+  }));
+  const answers: (() => void)[] = [];
+  const chosen: (readonly string[])[] = [];
+  const Field = defineComponent({
+    setup() {
+      const text = ref('');
+      const { parts, getItemProps } = useCombobox(() => ({
+        items,
+        inputValue: text.value,
+        onInputChange: (next) =>
+          void answers.push(() => (text.value = next ?? '')),
+        onValueChange: (next) => void chosen.push(next),
+      }));
+      return () =>
+        h('div', parts.root, [
+          h('input', { ...parts.input, 'aria-label': 'Fruit' }),
+          h('div', parts.popover, [
+            h(
+              'div',
+              parts.list,
+              items.map(({ key, textValue }) =>
+                h('div', getItemProps('option', key), textValue),
+              ),
+            ),
+          ]),
+        ]);
+    },
+  });
+  const container = document.createElement('div');
+  document.body.append(container);
+  app = createApp(Field);
+  app.mount(container);
+  const input = container.querySelector('input')!;
+  input.focus();
+  for (const key of 'fi') await keyboard.press(key);
+  // Due before any timer that the next letter starts.
+  setTimeout(answers.shift()!);
+  input.value = 'fig';
+  input.dispatchEvent(new InputEvent('input', { bubbles: true }));
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  await keyboard.press('Enter');
+  expect([chosen, input.value]).toEqual([[['fig']], 'Fig']);
+  for (const answer of answers) {
+    answer();
+    await nextTick();
+  }
+  expect(input.value).toBe('Fig');
 });

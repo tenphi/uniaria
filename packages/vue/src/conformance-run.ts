@@ -27,6 +27,7 @@ const REACHED = 50;
  * one wins, and scenarios are skipped with nobody the wiser.
  */
 const AHEAD: Readonly<Record<string, number>> = {
+  autocomplete: 85,
   checkbox: 81,
   'color-area': 71,
   'color-channel-field': 76,
@@ -34,7 +35,8 @@ const AHEAD: Readonly<Record<string, number>> = {
   'color-picker': 76,
   'color-slider': 77,
   'color-swatch-group': 74,
-  combobox: 70,
+  combobox: 85,
+  'command-list': 85,
   'command-palette': 58,
   'date-field': 80,
   'date-picker': 84,
@@ -52,7 +54,7 @@ const AHEAD: Readonly<Record<string, number>> = {
   slider: 81,
   splitter: 78,
   'tag-field': 82,
-  'text-field': 81,
+  'text-field': 85,
   'time-field': 80,
 };
 

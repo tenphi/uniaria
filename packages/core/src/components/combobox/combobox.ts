@@ -366,11 +366,15 @@ export const combobox = defineBehavior({
     /** The text on screen, the draft included. */
     const text = () => search.api.text();
     const setText = (next: string, change?: ChangeOptions) => {
-      if (next === text()) return;
+      const editing = search.api.editing.api;
+      if (next === editing.latest()) return;
       // The user's own change ends an input method's composition, which would
       // keep the typed text on screen (TextInput's `changeText`).
-      if (change) search.api.editing.api.changeText(next, change);
-      else props.inputValue.set(next);
+      if (change) return void editing.changeText(next, change);
+      // Asked for and noted, also where the owner holds it: `latest()` is the
+      // text asked for last, or a value that comes late leaves an older one.
+      props.inputValue.set(next, { hasPending: true });
+      editing.noteAsked(next);
     };
 
     // A value from elsewhere (the consumer, items arriving) writes its text
@@ -386,7 +390,7 @@ export const combobox = defineBehavior({
     /** An option chosen by a press or Enter (Selection). */
     const onChosen = (key: string) => {
       const change = changeOf('option', undefined, inputElement());
-      search.api.revertText();
+      search.api.typedText();
       search.actions.showAll();
       setText(
         search.api.collection().get(key)?.textValue ?? settledText(),
@@ -397,7 +401,7 @@ export const combobox = defineBehavior({
 
     /** The typed text back to the value's. */
     const revert = (change: ChangeOptions) => {
-      search.api.revertText();
+      search.api.typedText();
       search.actions.showAll();
       setText(settledText(), change);
     };
@@ -408,8 +412,7 @@ export const combobox = defineBehavior({
      * reverts (Selection, Resolved questions 3).
      */
     const settle = (change: ChangeOptions) => {
-      search.api.revertText();
-      const typed = text();
+      const typed = search.api.typedText();
       const wasFiltering = search.api.isFiltering();
       if (!wasFiltering && typed === settledText()) return;
       if (isReadOnly() || isDisabled()) return revert(change);
@@ -600,7 +603,7 @@ export const combobox = defineBehavior({
        */
       choose: (next: readonly string[], change: ChangeOptions): boolean => {
         if (isDisabled() || isReadOnly()) return false;
-        search.api.revertText();
+        search.api.typedText();
         search.actions.showAll();
         setValue(next, change);
         setText(settledText(), change);

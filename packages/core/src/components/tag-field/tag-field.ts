@@ -981,9 +981,9 @@ export const tagField = defineBehavior({
     /** The text on screen. */
     const text = () => search.api.text();
     const setText = (next: string, change: ChangeOptions) => {
-      search.api.revertText();
       // Ends an input method's composition, which would bring the text back.
-      if (next !== text()) search.api.editing.api.changeText(next, change);
+      if (next !== search.api.typedText())
+        search.api.editing.api.changeText(next, change);
     };
 
     // The hidden select (Forms): one selected option per value, with the

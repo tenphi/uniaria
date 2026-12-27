@@ -43,6 +43,7 @@ import { followForm } from '../../dom/control-form';
 import { resetAsked } from '../../dom/reset-asked';
 import type { ChangeOptions } from '../../runtime';
 import { bindable, defineBehavior, event, prop } from '../../runtime';
+import { UNANSWERED } from '../../runtime/change';
 import { answeredBy, isAlike } from './answer';
 import { caretAfter } from './caret';
 
@@ -86,10 +87,14 @@ export const textInput = defineBehavior({
     const hover = createHover(ctx, { part: 'root', isDisabled });
     const focus = createFocus(ctx, 'root', {
       onChange: (isFocused, hasStopped) => {
-        // A value the consumer never accepted goes back on blur.
+        // A value the consumer never accepted goes back on blur. One that it
+        // may still answer is remembered: its answer leaves what the person
+        // types once they are back (#750).
         if (!isFocused && !hasStopped) {
           isAnswering = false;
-          drop();
+          hasLeft = true;
+          if (isAwaited()) draft.set(undefined);
+          else drop();
         }
         ctx.emit('focusChange', isFocused);
       },
@@ -113,15 +118,43 @@ export const textInput = defineBehavior({
       pending = [];
       draft.set(undefined);
     };
+    /** When the last text was asked for, and whether in this very task. */
+    let askedAt = 0;
+    let isFresh = false;
+    /** The owner answered in the task it was asked: its silence is a refusal. */
+    let isPrompt = false;
+    /**
+     * Whether an answer may still come: for a second, since an owner that
+     * refuses in silence looks like one that is late (#750, #751).
+     */
+    const isAwaited = () =>
+      pending.length > 0 && !isPrompt && Date.now() - askedAt < UNANSWERED;
+    const push = (value: string) => {
+      pending.push(value);
+      // An owner that refuses them all.
+      if (pending.length > MOST_PENDING) pending.shift();
+      askedAt = Date.now();
+      isFresh = true;
+      setTimeout(() => (isFresh = false));
+    };
+    /** Focus left since the last text: only that second keeps what waits. */
+    let hasLeft = false;
+    const forgetLeft = () => {
+      if (hasLeft && !isAwaited()) pending = [];
+    };
 
     /** Whether the last text asked for has no answer and is another one. */
-    const isAwaitingOther = (typed: string) =>
-      pending.length > 0 && pending.at(-1) !== typed;
+    const isAwaitingOther = (typed: string) => {
+      forgetLeft();
+      return pending.length > 0 && pending.at(-1) !== typed;
+    };
 
     /** A reset asked for `value`: its answer leaves what is typed since. */
     const noteAsked = (value: string) => {
+      forgetLeft();
       if (value !== props.value.get() || pending.length > 0) {
-        pending.push(value);
+        push(value);
+        hasLeft = false;
       }
     };
 
@@ -131,15 +164,27 @@ export const textInput = defineBehavior({
     ctx.watch(
       () => props.value.get(),
       (value) => {
+        forgetLeft();
         const index = answeredBy(pending, value);
+        const isOlder = index !== -1 && index < pending.length - 1;
+        if (isFresh && !isOlder && pending.length > 0) isPrompt = true;
+        // The answer to an older text is late, also right behind a new key. A
+        // text of the owner's own says nothing.
+        else if (pending[index] === value) isPrompt = false;
         if (index === -1) return drop();
         // An owner that echoes a "C" says nothing of a "c" typed since.
         const isSame = pending[index] === value ? Object.is : isAlike;
         pending = pending.slice(index + 1);
         if (pending.length === 0) draft.set(undefined);
         // An older answer, and the newest text is that one again (a letter
-        // typed and deleted): it shows, since no other may come.
-        else if (isSame(pending.at(-1)!, value)) draft.set(value);
+        // typed and deleted): it shows, since no other may come. Not out of the
+        // field, where no blur would put it back.
+        else if (
+          holdsFocus(partElement(ctx, 'root')) &&
+          isSame(pending.at(-1)!, value)
+        ) {
+          draft.set(value);
+        }
       },
     );
 
@@ -166,11 +211,8 @@ export const textInput = defineBehavior({
       // The owner hasn't answered yet: typed back, the text it still holds is a
       // change all the same (#604).
       const hasPending = isAwaitingOther(typed);
-      if (isDrafted) {
-        pending.push(typed);
-        // An owner that refuses them all.
-        if (pending.length > MOST_PENDING) pending.shift();
-      }
+      if (isTyping) hasLeft = false;
+      if (isDrafted) push(typed);
       // A cancelled edit, here or by a composer the change passed on to,
       // puts the text from before it back in the element, a draft the
       // owner hasn't answered included (Filtering keystrokes). A
@@ -216,7 +258,17 @@ export const textInput = defineBehavior({
      */
     const changeText = (typed: string, change: ChangeOptions): TextOutcome => {
       isAnswering = false;
-      const outcome = apply(typed, change, false);
+      // While older texts wait for their answers it waits too, and shows at
+      // once, as a typed one does: else each of those answers would show. Out of
+      // the field no blur would put it back, so there it shows once it came.
+      const isLate = isAwaited();
+      const isShown = isLate && holdsFocus(partElement(ctx, 'root'));
+      const outcome = apply(typed, change, isShown);
+      if (isLate && !isShown) draft.set(undefined);
+      // Its answer leaves what is typed since. `taken` is a late owner's old
+      // text, the one it was asked for.
+      const isAsked = isLate ? outcome !== 'canceled' : outcome === 'refused';
+      if (!isShown && !isPrompt && isAsked) push(typed);
       if (outcome !== 'canceled' && isComposing.get()) {
         ctx.batch(() => {
           restoring = undefined;
@@ -461,6 +513,16 @@ export const textInput = defineBehavior({
       };
     });
 
+    /** The text asked for last while its answer may come, else the one shown. */
+    const latest = () => (isAwaited() ? pending.at(-1)! : text());
+    const revert = () => {
+      isAnswering = false;
+      ctx.batch(() => {
+        drop();
+        writeAgain();
+      });
+    };
+
     return {
       text,
       setText,
@@ -485,15 +547,20 @@ export const textInput = defineBehavior({
       isTextarea: () => partElement(ctx, 'root')?.localName === 'textarea',
       /**
        * Drops the draft and writes the value back at once: for a composer
-       * that refuses an edit (NumberField) or settles the text (Combobox).
+       * that refuses an edit (NumberField).
        */
-      revert: () => {
-        isAnswering = false;
-        ctx.batch(() => {
-          drop();
-          writeAgain();
-        });
+      revert,
+      /**
+       * The text as the person left it, for a composer that settles it
+       * (Combobox): the one asked for last while its answer may still come,
+       * also after a blur. Else what the owner refused goes back, and it is the
+       * value.
+       */
+      settled: (): string => {
+        if (!isAwaited()) revert();
+        return latest();
       },
+      latest,
       isHovered: hover.isHovered,
       isFocused: focus.isFocused,
       isFocusVisible: focus.isFocusVisible,
