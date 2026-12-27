@@ -232,8 +232,12 @@ due.addEventListener('valuechange', (event) => {
 
 The new value may come later, after a request for example. The typed text stays
 meanwhile, and the person can type on. When no answer comes for a second, the
-segments show your value again. A value you set that wasn't asked for always
-replaces what is typed.
+segments show your value again.
+
+You may answer with another date, for example to keep a limit. It replaces the date
+you were asked for, and leaves alone what was typed since. A value you set later
+than a second after the last change, or with no change waiting, replaces what is
+typed.
 
 ### Language
 

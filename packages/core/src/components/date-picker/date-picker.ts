@@ -392,7 +392,7 @@ export const datePicker = defineBehavior({
       }
       for (const end of [0, 1] as const) {
         if (isTaken === null || (isTaken && !isHalf[end])) ends[end].forget();
-        else ends[end].expect(pair[end], isShown || isHalf[end]);
+        else ends[end].expect(pair[end], change, isShown || isHalf[end]);
       }
     };
 
@@ -451,6 +451,11 @@ export const datePicker = defineBehavior({
         ),
         { parts: { root: end === 0 ? 'startInput' : 'endInput' } },
       );
+    let isAnswered = false;
+    // Before the ends hear of the value, which count their answers then.
+    ctx.watch(given, () => {
+      isAnswered = ends.some((each) => each.isAwaiting());
+    });
     /** The end typed in last: the calendar shows its month. */
     let lastTyped: End = 0;
     const input = inputFor(0);
@@ -483,6 +488,7 @@ export const datePicker = defineBehavior({
             : false,
         segments: segmentsOf,
         today: () => days.api.today(),
+        isAnswered: () => isAnswered,
       });
     }
 
@@ -838,7 +844,8 @@ export const datePicker = defineBehavior({
       if (isSamePair(latest(), late.pair)) {
         const isTaken = setPair(late.pair, late.change);
         for (const end of [0, 1] as const) {
-          if (isTaken === false) ends[end].expect(late.pair[end], true);
+          if (isTaken === false)
+            ends[end].expect(late.pair[end], late.change, true);
           else ends[end].forget();
         }
       }
