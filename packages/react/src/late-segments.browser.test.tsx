@@ -1,0 +1,242 @@
+/**
+ * What is typed in a segment while the app still owes an answer to an earlier
+ * change (#717): an answer takes nothing away that was typed since, also one
+ * with another date, as an app gives that keeps a limit. A value of the app's
+ * own replaces it. The answers are given by hand, one by one.
+ */
+
+import { keyboard, releaseInput } from '@uniaria/testing/browser';
+import { useState } from 'react';
+import type { ReactNode } from 'react';
+import { flushSync } from 'react-dom';
+import { createRoot } from 'react-dom/client';
+import type { Root } from 'react-dom/client';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { useDateField } from './date-field';
+import { useDateInput } from './date-input';
+import { useDatePicker } from './date-picker';
+import { useTimeField } from './time-field';
+
+type Value = string | null;
+type Pair = readonly [Value, Value];
+
+let root: Root;
+let container: HTMLElement;
+const asked: unknown[] = [];
+let setIt: (value: never) => void;
+
+beforeEach(() => {
+  asked.length = 0;
+  // All of it is within the second, however long the page takes.
+  vi.useFakeTimers({ toFake: ['Date'] });
+  container = document.createElement('div');
+  document.body.append(container);
+  root = createRoot(container);
+});
+afterEach(async () => {
+  vi.useRealTimers();
+  await releaseInput();
+  root.unmount();
+  container.remove();
+});
+
+const show = (node: ReactNode) => flushSync(() => root.render(node));
+/** The app sets a value, as an answer or as its own. */
+const answer = (value: Value | Pair) => flushSync(() => setIt(value as never));
+
+function useLate<T>(first: T) {
+  const [value, setValue] = useState(first);
+  setIt = setValue as never;
+  return { value, onValueChange: (next: unknown) => void asked.push(next) };
+}
+
+const segments = () => [
+  ...container.querySelectorAll<HTMLInputElement>('[data-element="Segment"]'),
+];
+const texts = () =>
+  segments()
+    .filter((each) => !each.hidden)
+    .map((each) => each.value)
+    .join('/');
+const type = async (index: number, text: string) => {
+  segments()[index]!.focus();
+  for (const char of text) await keyboard.press(char);
+};
+/** `places` of a control, as each kind renders them. */
+const inside = (
+  getItemProps: (part: 'segment', key: string) => object,
+  places: number,
+) =>
+  Array.from({ length: places }, (_, index) => (
+    <input key={index} {...getItemProps('segment', String(index))} />
+  ));
+
+function Input({ first }: { first: Value }) {
+  const ui = useDateInput({ locale: 'en-US', ...useLate(first) });
+  return <div {...ui.parts.root}>{inside(ui.getItemProps, 3)}</div>;
+}
+function Field({ first }: { first: Value }) {
+  const ui = useDateField({ locale: 'en-US', ...useLate(first) });
+  return (
+    <div {...ui.parts.root}>
+      <div {...ui.parts.wrapper}>{inside(ui.getItemProps, 3)}</div>
+    </div>
+  );
+}
+function Time({ first }: { first: Value }) {
+  const ui = useTimeField({ locale: 'en-US', ...useLate(first) });
+  return (
+    <div {...ui.parts.root}>
+      <div {...ui.parts.wrapper}>{inside(ui.getItemProps, 3)}</div>
+    </div>
+  );
+}
+/** A preset is a pick, and needs no calendar. */
+const PRESETS = [{ key: 'gala', value: '2026-12-17' }];
+const pick = () => flushSync(() => container.querySelector('button')!.click());
+function Picker({ first }: { first: Value }) {
+  const ui = useDatePicker({
+    locale: 'en-US',
+    presets: PRESETS,
+    ...useLate(first),
+  });
+  return (
+    <div {...ui.parts.root}>
+      <div {...ui.parts.wrapper}>{inside(ui.getItemProps, 3)}</div>
+      <button {...ui.getItemProps('preset', 'gala')}>Gala</button>
+    </div>
+  );
+}
+function Range({ first }: { first: Pair }) {
+  const ui = useDatePicker({
+    locale: 'en-US',
+    selectionMode: 'range',
+    ...useLate(first),
+  });
+  return (
+    <div {...ui.parts.root}>
+      <div {...ui.parts.wrapper}>{inside(ui.getItemProps, 6)}</div>
+    </div>
+  );
+}
+
+describe.each([
+  ['DateInput', Input],
+  ['DateField', Field],
+  ['DatePicker', Picker],
+])('%s, whose app lets no day pass 20', (_name, Late) => {
+  it('takes the app’s day, and keeps the year that is being typed', async () => {
+    show(<Late first="2026-04-05" />);
+    await type(0, '927');
+    await type(2, '20');
+    expect(asked).toEqual(['2026-09-05', '2026-09-27']);
+    answer('2026-09-05');
+    expect(texts()).toBe('09/27/20');
+    answer('2026-09-20');
+    expect(texts()).toBe('09/20/20');
+    await type(2, '');
+    for (const digit of '25') await keyboard.press(digit);
+    expect(asked.at(-1)).toBe('2025-09-20');
+  });
+
+  it('keeps what was asked for since the change that is answered', async () => {
+    show(<Late first="2026-04-05" />);
+    await type(0, '927');
+    // The month was refused, and the day has no answer yet.
+    answer('2026-08-05');
+    expect(texts()).toBe('08/27/2026');
+    answer('2026-08-20');
+    expect(texts()).toBe('08/20/2026');
+  });
+
+  it('shows the last answer whole, after one with another date', async () => {
+    show(<Late first="2026-04-05" />);
+    await type(0, '927');
+    await type(0, '8');
+    expect(asked).toEqual(['2026-09-05', '2026-09-27', '2026-08-27']);
+    answer('2026-09-05');
+    answer('2020-01-01');
+    expect(texts()).toBe('08/01/2020');
+    answer('2026-08-27');
+    expect(texts()).toBe('08/27/2026');
+  });
+
+  it('gives way to a value of the app’s own', async () => {
+    show(<Late first="2026-04-05" />);
+    await type(0, '9');
+    answer('2026-09-05');
+    await type(2, '20');
+    answer('2027-01-02');
+    expect(texts()).toBe('01/02/2027');
+    await type(0, '9');
+    await type(2, '20');
+    vi.setSystemTime(Date.now() + 1000);
+    answer('2028-03-04');
+    expect(texts()).toBe('03/04/2028');
+  });
+
+  it('keeps a segment emptied since', async () => {
+    show(<Late first="2026-04-05" />);
+    await type(0, '9');
+    segments()[2]!.focus();
+    await keyboard.press('Delete');
+    answer('2026-08-05');
+    expect(texts()).toBe('08/05/');
+  });
+});
+
+it('TimeField keeps the minutes that are being typed', async () => {
+  show(<Time first="09:30" />);
+  // An app that is open until 5 PM.
+  await type(0, '7p');
+  await type(1, '4');
+  expect(asked.at(-1)).toBe('19:30');
+  for (const value of asked.slice(0, -1)) answer(value as string);
+  answer('17:00');
+  expect(texts()).toBe('05/4/PM');
+  await keyboard.press('5');
+  expect(asked.at(-1)).toBe('17:45');
+});
+
+describe('a DatePicker whose pick has no answer yet', () => {
+  it('types on in the date that was picked', async () => {
+    show(<Picker first="2026-04-05" />);
+    pick();
+    await type(1, '2');
+    answer('2026-12-17');
+    expect(texts()).toBe('12/2/2026');
+    await keyboard.press('4');
+    expect(asked).toEqual(['2026-12-17', '2026-12-24']);
+  });
+
+  it('and in the one the app makes of it', async () => {
+    show(<Picker first="2026-04-05" />);
+    pick();
+    await type(1, '2');
+    answer('2027-01-17');
+    expect(texts()).toBe('01/2/2027');
+  });
+});
+
+describe('a range', () => {
+  it('keeps the start that is typed as the end is answered', async () => {
+    show(<Range first={['2026-04-05', '2026-04-10']} />);
+    await type(4, '27');
+    await type(1, '1');
+    expect(asked).toEqual([['2026-04-05', '2026-04-27']]);
+    // The app keeps ranges short, and moves the start.
+    answer(['2026-05-20', '2026-05-27']);
+    expect(texts()).toBe('05/1/2026/05/27/2026');
+  });
+
+  it('keeps the end that is typed as the start is answered', async () => {
+    show(<Range first={['2026-04-05', '2026-04-10']} />);
+    await type(0, '3');
+    await type(5, '20');
+    answer(['2026-03-20', '2026-03-22']);
+    expect(texts()).toBe('03/20/2026/03/22/20');
+    answer(['2027-01-01', '2027-01-02']);
+    expect(texts()).toBe('01/01/2027/01/02/2027');
+  });
+});
