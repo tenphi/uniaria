@@ -232,7 +232,9 @@ and React never controls the input.
   TextField writes its value again afterwards. Cube UI Kit's Form cancels the
   native reset and resets its own fields. An owner that answers late loses
   neither the reset nor what is typed right after it (composition spec, Who
-  resets a form value; #716).
+  resets a form value; #716). Nor what is typed after leaving the field and
+  coming back within a second of the last change (composition spec, TextInput;
+  #750): as focus leaves, the owner's text shows, as before.
 - **Before JavaScript.** The element adopts the input's current `value` as
   `defaultValue` on upgrade: the markup's value, or what the user typed
   before the script loaded (Resolved questions 5). In React and Vue, what

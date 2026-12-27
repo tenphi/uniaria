@@ -360,7 +360,9 @@ These rules are the TextField spec's, moved:
 - **Controlled and buffered.** While a controlled consumer hasn't answered,
   the typed text (the draft) stays on screen. An echo of a reported value
   is left alone, and any other value is written at once and drops the
-  draft. A value the consumer never takes goes back on blur. Until it has
+  draft. A value the consumer never takes goes back on blur. One it may still
+  answer is remembered for a second after the last change, so its answer leaves
+  what is typed after coming back (#750). Until it has
   answered, a text that equals the value it holds is reported too
   (`hasPending`; change details spec, Runtime changes 1).
 - **IME.** The value is never written mid-composition.
@@ -389,9 +391,18 @@ UniAria's composers also read two things from TextInput's internal `api`:
   today.
 - `revert()`, which drops the draft and has the next flush write the
   value, never mid-composition. NumberField calls it when it refuses an
-  edit and when it undoes a composition, and puts the caret back itself;
-  Combobox, through Autocomplete, wherever it drops its draft today
-  (choosing, reverting, settling, a form reset).
+  edit and when it undoes a composition, and puts the caret back itself.
+- `settled()`, for a composer that settles the text: the one the person left,
+  while the consumer may still answer it, else the value, with what the consumer
+  refused gone (#751). The consumer may answer for a second after the last
+  change, unless it is known to answer at once: then its silence is a refusal.
+  It is once it answers the newest text in the task that asked for it, and until
+  an answer to an older text shows it as late. A text of its own says nothing.
+  Combobox, through Autocomplete, reads it wherever it chooses, reverts or
+  settles, and Escape in Autocomplete and CommandList. A text these set
+  meanwhile (`changeText()`) shows at once and waits as a typed one does. Out of
+  the field it shows once the consumer has it, since no blur would put it back.
+  Decided by the coordinating session, delegated by @tenphi on 2026-12-24.
 
 ### Keyboard, focus and pointer
 
@@ -1267,14 +1278,14 @@ setup(ctx) {
 
 Combobox reads these from Autocomplete's internal `api`:
 
-| Member          | For                                                                                        |
-| --------------- | ------------------------------------------------------------------------------------------ |
-| `text()`        | The text on screen, the draft included: Escape's check, and settling after `revertText()`. |
-| `revertText()`  | Dropping the draft where Combobox drops it today.                                          |
-| `isFiltering()` | Whether a value from elsewhere writes its text in, and settling's matches.                 |
-| `matchesFor()`  | The options a typed text matches, for settling.                                            |
-| `collection()`  | Every option, matching or not: the text a value shows, and settling.                       |
-| `collator()`    | The exact match settling looks for.                                                        |
+| Member          | For                                                                                |
+| --------------- | ---------------------------------------------------------------------------------- |
+| `text()`        | The text on screen, the draft included: Escape's check.                            |
+| `typedText()`   | The text to settle, with what the consumer refused gone (TextInput's `settled()`). |
+| `isFiltering()` | Whether a value from elsewhere writes its text in, and settling's matches.         |
+| `matchesFor()`  | The options a typed text matches, for settling.                                    |
+| `collection()`  | Every option, matching or not: the text a value shows, and settling.               |
+| `collator()`    | The exact match settling looks for.                                                |
 
 And its actions: `open()` (as the button opens), `close()` and `showAll()`.
 
@@ -1284,9 +1295,9 @@ change. Its behavior changes in three places, listed in
 third argument, a press on a virtualized scroller no longer taking focus,
 and the input losing focus dropping a controlled draft (the window losing
 focus, or a control in the popover taking it), since TextInput puts a
-value the consumer hasn't taken back on blur. Settling still drops the
-draft first and reads the text after, and still skips the window losing
-focus.
+value the consumer hasn't taken back on blur. Settling reads the text the
+person left (`typedText()`; changed for #751, it dropped the draft first), and
+still skips the window losing focus.
 
 ## Runtime changes
 

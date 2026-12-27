@@ -546,8 +546,8 @@ export const autocomplete = defineBehavior({
       return isTaken;
     };
 
-    /** Drops typed text a controlled value hasn't caught up with. */
-    const revertText = () => editing.api.revert();
+    /** Drops typed text that a controlled value refused, and reads the rest. */
+    const typedText = () => editing.api.settled() ?? '';
 
     const onInputKeyDown = (keyEvent: KeyboardEvent) => {
       if (!hasList()) return;
@@ -636,8 +636,8 @@ export const autocomplete = defineBehavior({
           // around it closes.
           if (text() === '' || isReadOnly()) return;
           keyEvent.preventDefault();
-          revertText();
-          inputValue.set('', changeOf('clear', keyEvent));
+          typedText();
+          editing.api.changeText('', changeOf('clear', keyEvent));
           highlight(null, false);
           return;
       }
@@ -811,7 +811,7 @@ export const autocomplete = defineBehavior({
       text,
       onLeft: editing.api.onLeft,
       ownedBy: editing.api.ownedBy,
-      revertText,
+      typedText,
       isFiltering,
       isShown,
       isFiltered: () => filter.visible() !== null,

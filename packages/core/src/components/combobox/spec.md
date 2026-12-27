@@ -382,6 +382,13 @@ or returns nowhere (a control in the popover taking it, the window losing
 it) now drops a controlled draft the consumer hasn't answered, as
 TextField does; that still settles nothing.
 
+**An owner of `inputValue` that answers late** (#751). Enter, leaving and Escape
+go by what the person typed, not by the text that the owner still holds. The
+chosen text shows at once in the field, and no answer to an earlier text takes
+it away. This holds for a second after the last change. An owner that refuses a
+text in silence gets its own back after that, on Enter as on blur; one that is
+known to answer at once, right away. `cancel()` refuses at once.
+
 ## Pointer and touch
 
 - **A press on the input** places the caret. With `popoverTrigger: 'focus'`,

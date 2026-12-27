@@ -381,6 +381,11 @@ keep its own. Reading the property gives the current value either way:
 </Tab>
 </Tabs>
 
+You may set `inputValue` a moment later, for example after a request. Enter chooses by
+what the person sees, and your answers to earlier texts leave the chosen one on screen.
+To refuse a text, call `cancel()` on the change: if you only keep the old one, the
+typed text still counts for up to a second.
+
 Without `inputValue` or `defaultInputValue`, the text starts as the selected
 option's text.
 
