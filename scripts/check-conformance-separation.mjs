@@ -9,10 +9,14 @@
  * - Pull requests (PR_BASE set): the whole diff against PR_BASE may not touch
  *   both, unless PR_LABELS includes `conformance-approved`, which only the
  *   owner adds.
+ * - Either way, no component's phase goes down: its scenarios would be skipped
+ *   with nobody the wiser (`conformance-phases.mjs`).
  *
  * Env: COMMIT_RANGE, PR_BASE, PR_LABELS (comma-separated).
  */
 import { execFileSync } from 'node:child_process';
+
+import { loweredPhases, PHASE_FILES } from './conformance-phases.mjs';
 
 const APPROVAL_LABEL = 'conformance-approved';
 
@@ -120,12 +124,44 @@ function checkCommits(range) {
   return ok;
 }
 
-const ok = process.env.PR_BASE
-  ? checkPullRequest(process.env.PR_BASE)
-  : checkCommits(process.env.COMMIT_RANGE || 'origin/main..HEAD');
+/** Compares with where the change started, so a newer `base` says nothing. */
+function checkPhases(base) {
+  if (!commitExists(base)) return true;
 
-if (!ok) {
+  const start = git('merge-base', base, 'HEAD').trim();
+  const lowered = PHASE_FILES.flatMap((file) =>
+    loweredPhases(
+      git('show', `${start}:${file}`),
+      git('show', `HEAD:${file}`),
+    ).map(
+      ({ component, from, to }) => `  ${file}: ${component} ${from} → ${to}`,
+    ),
+  );
+
+  if (lowered.length > 0) {
+    console.error(
+      [
+        'The phase of a component went down, so scenarios that ran are skipped now.',
+        'Lost in a merge? Put the higher phase back.',
+        '',
+        ...lowered,
+        '',
+      ].join('\n'),
+    );
+  }
+
+  return lowered.length === 0;
+}
+
+const range = process.env.COMMIT_RANGE || 'origin/main..HEAD';
+const checks = process.env.PR_BASE
+  ? [checkPullRequest(process.env.PR_BASE), checkPhases(process.env.PR_BASE)]
+  : [checkCommits(range), checkPhases(range.split('..')[0])];
+
+if (checks.includes(false)) {
   process.exit(1);
 }
 
-console.log('Conformance and implementation changes are separate.');
+console.log(
+  'Conformance and implementation changes are separate, and no phase went down.',
+);
