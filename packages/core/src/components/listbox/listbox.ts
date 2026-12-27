@@ -348,6 +348,7 @@ export const listbox = defineBehavior({
       part: 'option',
       keys: () => collection().keys,
       element: optionElement,
+      canFocus: (key) => collection().isEnabled(key),
       root: () => partElement(ctx, 'list'),
       enter: enterOption,
     });

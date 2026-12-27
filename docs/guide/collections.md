@@ -154,6 +154,10 @@ button, needs another `key` than the item had. On the same element, UniAria
 takes back the attributes it wrote, and a `tabIndex={0}` of your own may go with
 them.
 
+A focused row that your app moves takes focus again. To take focus from a row in the
+same moment, call its `blur()` before you change the items. Focus that you give to
+something else stays there.
+
 A child component that renders an item keeps one root element. When it swaps
 its root in Vue, UniAria hears of the new one only once the component that owns
 the list renders again.

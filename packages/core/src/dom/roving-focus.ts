@@ -946,6 +946,7 @@ export function createRovingFocus(
     part: given.part,
     keys: () => options.collection().keys,
     element: options.element,
+    canFocus,
     root: rootElement,
     enter(active, key) {
       recovery.enter(active, key);

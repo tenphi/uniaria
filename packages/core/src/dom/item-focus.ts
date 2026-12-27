@@ -34,8 +34,9 @@
  * only while the list holds focus, and once each time, for all the items of a
  * render: a list may have thousands of items.
  */
-import { focusedElementIn, holdsFocus } from './focusable';
+import { focusFromPress, focusedElementIn, holdsFocus } from './focusable';
 import { isFocusLost } from './focus-recovery';
+import { modalityTrackerFor } from './modality';
 import type { InteractionContext, ItemInteractionContext } from './types';
 import { elementEffect, followItems } from './types';
 
@@ -44,6 +45,8 @@ export interface FocusedItemOptions {
   readonly part?: string | undefined;
   readonly keys: () => readonly string[];
   element(key: string): Element | null | undefined;
+  /** Whether the item may take focus back: not one that is disabled by now. */
+  canFocus(key: string): boolean;
   /** The element around the items, where the list has one. */
   root(): HTMLElement | null | undefined;
   /**
@@ -69,7 +72,16 @@ export function followFocusedItem(
   ctx: Pick<ItemInteractionContext, 'watchItems' | 'itemEffect'> &
     InteractionContext,
   focused: { get(): string | null; set(key: null): void },
-  { part, keys, element, root, enter, isPassing, isNested }: FocusedItemOptions,
+  {
+    part,
+    keys,
+    element,
+    canFocus,
+    root,
+    enter,
+    isPassing,
+    isNested,
+  }: FocusedItemOptions,
 ): (key: string) => void {
   followItems(ctx, focused.get);
   /**
@@ -84,16 +96,30 @@ export function followFocusedItem(
    * A render gave the focused item another element, or moved the one it has:
    * focus falls to the page then, and React gives it back only outside of a
    * shadow root (#692). The item takes it, unless something else has it.
+   *
+   * A task later: an app may change the items as it hears that focus leaves
+   * (`blur`, `change`, the list's `focusChange`), before the item hears it and
+   * before focus is where a Tab or a click sends it.
    */
-  const regain = (key: string | null) => {
-    const now = key === null ? null : element(key);
-    // An item without an element is one that left: recovery's.
-    if (!now || isKnown()) return;
-    if (key !== gone && isFocusLost(now.ownerDocument, null)) {
-      (now as HTMLElement).focus({ preventScroll: true });
-    }
-    if (!isKnown()) focused.set(null);
-  };
+  const regainLater = (key: string) =>
+    setTimeout(() => {
+      const now = element(key) as HTMLElement | null | undefined;
+      // An item without an element is one that left: recovery's.
+      if (!isLive || !now || isKnown()) return;
+      ctx.batch(() => {
+        if (
+          key !== gone &&
+          canFocus(key) &&
+          isFocusLost(now.ownerDocument, null)
+        ) {
+          // Without the ring that a script's focus shows after a click.
+          if (modalityTrackerFor(now)?.isFocusVisible() === false) {
+            focusFromPress(now);
+          } else now.focus({ preventScroll: true });
+        }
+        if (!isKnown()) focused.set(null);
+      });
+    });
   /** The keys as of the last flush. */
   let shown: readonly string[] = [];
   /** The item that a render under way took focus from, until it is over. */
@@ -161,20 +187,16 @@ export function followFocusedItem(
         ctx.batch(() => {
           // Also where it has focus: the list has to know the new element.
           look(focused.get() === previous);
-          if (focused.get() === previous) regain(previous);
+          if (focused.get() === previous) regainLater(previous);
         });
       });
     },
   );
   // The items in another order: the element is the same, so nobody tells.
-  // Asked once the render is over, since it can give focus to something else.
   ctx.watch(keys, (now) => {
     shown = now;
     const key = focused.get() ?? taken;
-    if (key === null) return;
-    queueMicrotask(() => {
-      if (isLive) ctx.batch(() => regain(key));
-    });
+    if (key !== null) regainLater(key);
   });
   /**
    * Looks once the render that moved focus is over: a microtask later, and
@@ -237,7 +259,7 @@ export function followFocusedItem(
   // Not told apart: a `blur()` in an effect or a `ref` of the render itself,
   // where the item may have lost its focus already.
   return (key) => {
-    if (keys().join() === shown.join()) {
+    if (keys() === shown || keys().join() === shown.join()) {
       gone = key;
       return;
     }

@@ -396,6 +396,7 @@ export const tabs = defineBehavior({
       part: 'tab',
       keys: () => collection().keys,
       element: tabElement,
+      canFocus: (key) => collection().isEnabled(key),
       root: () => partElement(ctx, 'list'),
       enter: enterTab,
     });

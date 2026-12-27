@@ -6,13 +6,15 @@
  * focus stays lost.
  */
 
-import { keyboard, releaseInput } from '@uniaria/testing/browser';
+import { keyboard, pointer, releaseInput } from '@uniaria/testing/browser';
 import { createApp, defineComponent, h, nextTick, shallowRef } from 'vue';
 import type { App } from 'vue';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { useListbox } from './listbox';
+import { useTabs } from './tabs';
 import { useTagGroup } from './tag-group';
+import { useTree } from './tree';
 
 let app: App | undefined;
 
@@ -164,4 +166,94 @@ describe.each(['listbox', 'tag-group'])('%s', (name) => {
       },
     );
   });
+});
+
+describe('a tree whose app sorts it as focus leaves a field in a row', () => {
+  it.each([
+    ['blur', 'Tab'],
+    ['blur', 'a click'],
+    ['change', 'Tab'],
+    ['change', 'a click'],
+  ])('on %s, by %s: focus goes on', async (event, how) => {
+    const keys = shallowRef(['a', 'b', 'c']);
+    app = createApp(
+      defineComponent(() => {
+        const ui = useTree(() => ({
+          items: keys.value.map((key) => ({ key, textValue: key })),
+        }));
+        const sort = () => {
+          keys.value = ['c', 'b', 'a'];
+        };
+        return () => [
+          h(
+            'div',
+            { ...ui.parts.root, 'aria-label': 'L' },
+            keys.value.map((key) =>
+              h('div', { key, ...ui.getItemProps('item', key) }, [
+                key,
+                key === 'b'
+                  ? h('input', {
+                      id: 'name',
+                      [event === 'blur' ? 'onBlur' : 'onChange']: sort,
+                    })
+                  : null,
+              ]),
+            ),
+          ),
+          h('button', { id: 'other' }, 'Other'),
+        ];
+      }),
+    );
+    app.mount(document.body.appendChild(document.createElement('div')));
+    await settle();
+    document.querySelector<HTMLElement>('#name')!.focus();
+    await keyboard.type('x');
+    if (how === 'Tab') await keyboard.press('Tab');
+    else await pointer.click(document.querySelector('#other')!);
+    await settle();
+    expect(keys.value).toEqual(['c', 'b', 'a']);
+    expect(document.activeElement?.id).toBe('other');
+    expect(document.querySelector('[data-focused]')).toBeNull();
+  });
+});
+
+it('a focused tab that moves and is disabled leaves focus to the shown one', async () => {
+  const items = shallowRef<
+    readonly { key: string; textValue: string; isDisabled?: boolean }[]
+  >(['a', 'b', 'c'].map((key) => ({ key, textValue: key })));
+  app = createApp(
+    defineComponent(() => {
+      const ui = useTabs(() => ({ items: items.value, defaultValue: 'a' }));
+      return () =>
+        h('div', ui.parts.root, [
+          h(
+            'div',
+            { ...ui.parts.list, 'aria-label': 'L' },
+            items.value.map(({ key }) =>
+              h(
+                'button',
+                { key, id: key, ...ui.getItemProps('tab', key) },
+                key,
+              ),
+            ),
+          ),
+        ]);
+    }),
+  );
+  app.mount(document.body.appendChild(document.createElement('div')));
+  await settle();
+  const focused = document.querySelector<HTMLElement>(
+    '[role="tab"][aria-selected="true"]',
+  )!;
+  focused.focus();
+  await settle();
+  items.value = ['b', 'c', 'a'].map((key) => ({
+    key,
+    textValue: key,
+    isDisabled: key === 'a',
+  }));
+  await settle();
+  await settle();
+  expect(focused.isConnected).toBe(true);
+  expect(document.activeElement).not.toBe(focused);
 });

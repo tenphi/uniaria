@@ -10,7 +10,7 @@ import { menuList } from '@uniaria/core/menu-list';
 import { tabs } from '@uniaria/core/tabs';
 import { tagGroup } from '@uniaria/core/tag-group';
 import { tree } from '@uniaria/core/tree';
-import { keyboard, releaseInput } from '@uniaria/testing/browser';
+import { keyboard, pointer, releaseInput } from '@uniaria/testing/browser';
 import { useState } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
@@ -44,6 +44,8 @@ interface Shown {
 
 let root: Root | undefined;
 let set!: (shown: Shown) => void;
+/** What the app does as focus leaves the list. */
+let onLeave: (() => void) | undefined;
 /** Without `flushSync`: React renders in a microtask of its own. */
 let setLater!: (shown: Shown) => void;
 const onFocusChange = vi.fn<(isFocusWithin: boolean) => void>();
@@ -53,6 +55,7 @@ afterEach(async () => {
   await releaseInput();
   root?.unmount();
   root = undefined;
+  onLeave = undefined;
   document.body.replaceChildren();
 });
 
@@ -72,7 +75,10 @@ function List({
   setLater = setShown;
   const list = useBehavior(definition, {
     items: keys.map((key) => ({ key, textValue: key })),
-    onFocusChange: (value: unknown) => onFocusChange(value as boolean),
+    onFocusChange: (value: unknown) => {
+      onFocusChange(value as boolean);
+      if (!value) onLeave?.();
+    },
   }) as unknown as BehaviorHandle<typeof tabs>;
   const { root: own, list: inner } = list.parts as unknown as Record<
     string,
@@ -214,6 +220,39 @@ describe.each(LISTS)('%s', (_name, definition, part, next) => {
         }
       },
     );
+
+    it.each(['Tab', 'a click'])(
+      '%s leaves a list whose app sorts it as focus goes',
+      async (how) => {
+        for (const shown of [
+          { keys: ['c', 'b', 'a'] },
+          { keys: ['a', 'b', 'c'], anew: ['b'] },
+        ]) {
+          const { row, state } = await show();
+          onLeave = () => set(shown);
+          // One that has no `onFocusChange` hears of it natively.
+          row('b').addEventListener('blur', onLeave, { once: true });
+          if (how === 'Tab') await keyboard.press('Tab');
+          else await pointer.click(row('other'));
+          await settle();
+          expect(state()).toEqual({ focus: 'other', marked: [] });
+          onLeave = undefined;
+          root!.unmount();
+          document.body.replaceChildren();
+        }
+      },
+    );
+
+    it('a clicked row that moves shows no ring', async () => {
+      const { row, state } = await show();
+      await pointer.click(row('a'));
+      await settle();
+      set({ keys: ['b', 'c', 'a'] });
+      set({ keys: ['a', 'b', 'c'], anew: ['a'] });
+      await settle();
+      expect(state()).toEqual({ focus: 'a', marked: ['a'] });
+      expect(row('a').matches(':focus-visible')).toBe(false);
+    });
 
     it.each(['elsewhere', 'nowhere'])(
       'a row that was gone comes back without focus, which is %s',
