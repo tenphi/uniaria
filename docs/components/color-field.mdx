@@ -1,0 +1,212 @@
+---
+title: ColorField
+description: A color as text, typed or pasted as hex, rgb(), hsl() or oklch(), that takes effect on Enter or when focus leaves.
+---
+
+import { Preview, Tab, Tabs } from '@tenphi/cookbook/components';
+
+import css from './demos/color-field.css?raw';
+import html from './demos/color-field.html?raw';
+import javascript from './demos/color-field.js?raw';
+
+A person types or pastes a color: `#7a4dbf`, `7a4dbf`, `rgb(122 77 191)` or `oklch(0.53 0.17 298)`. The
+value is always written the same way, in `format`. An empty field is `null`.
+
+It is a text field, as [TextField](./text-field.mdx), and stands alone or in a
+[ColorPicker](./color-picker.mdx).
+
+<Preview
+  title="ColorField"
+  scripts={['/demo/color-field.js']}
+  html={html}
+  css={css}
+  javascript={javascript}
+/>
+
+## Usage
+
+<Tabs label="Usage">
+<Tab label="React">
+
+```tsx
+import { useColorField } from '@uniaria/react/color-field';
+
+export function AccentColor(props: { onSave(color: string | null): void }) {
+  const field = useColorField({
+    name: 'accent',
+    defaultValue: '#7a4dbf',
+    onValueCommit: (color) => props.onSave(color),
+  });
+  return (
+    <div {...field.parts.root}>
+      <label {...field.parts.label}>Accent color</label>
+      <input {...field.parts.input} />
+      <input {...field.parts.hiddenInput} />
+    </div>
+  );
+}
+```
+
+</Tab>
+<Tab label="Vue">
+
+```vue
+<script setup lang="ts">
+import { useColorField } from '@uniaria/vue/color-field';
+
+const emit = defineEmits<{ save: [color: string | null] }>();
+
+const field = useColorField({
+  name: 'accent',
+  defaultValue: '#7a4dbf',
+  onValueCommit: (color) => emit('save', color),
+});
+</script>
+
+<template>
+  <div v-bind="field.parts.root">
+    <label v-bind="field.parts.label">Accent color</label>
+    <input v-bind="field.parts.input" />
+    <input v-bind="field.parts.hiddenInput" />
+  </div>
+</template>
+```
+
+</Tab>
+<Tab label="HTML">
+
+```html
+<uni-color-field name="accent" default-value="#7a4dbf">
+  <div data-uni="color-field">
+    <label data-element="Label">Accent color</label>
+    <input data-element="Input" />
+    <input data-element="HiddenInput" type="hidden" />
+  </div>
+</uni-color-field>
+
+<script type="module">
+  import '@uniaria/elements/color-field';
+
+  document
+    .querySelector('uni-color-field')
+    .addEventListener('valuecommit', (event) => {
+      console.log('Save', event.detail);
+    });
+</script>
+```
+
+</Tab>
+</Tabs>
+
+### When a text counts
+
+- **On Enter, and when focus leaves.** Not while a person types: `#7a4` on the way to `#7a4dbf` is a
+  color too.
+- **A text that is no color** goes back to the last color. See [what is
+  read](../api/colors.md#what-is-read).
+- **An empty text** is no color, `null`.
+- **A text nobody changed** is never read, so passing through reports nothing.
+- **Escape** puts the color's text back.
+
+### In a ColorPicker
+
+The field edits the picker's color, and needs neither `name` nor `hiddenInput`:
+
+- **Its own `format`** changes only the text it shows. The value stays in the picker's.
+- **The picker's error** and `isRequired` are told on the field, since a group can't.
+- **Enter submits the picker's form,** and nothing inside its popover.
+- **Closing the popover** takes the text, but for Escape, which first puts it back.
+
+### In a form
+
+Alone, `hiddenInput` submits the color under the field's `name`, or an empty text. Enter takes the color, and
+then submits as in any text field. If the text was no color it only goes back, so a person sees
+it before anything is sent. In a [Form](./form.mdx), the form holds the color or `null`.
+
+## Anatomy
+
+| Part          | Element               | Notes                                                                          |
+| ------------- | --------------------- | ------------------------------------------------------------------------------ |
+| `root`        | any; usually `div`    | Around the others.                                                             |
+| `label`       | `label` by default    | As [Field](./field.mdx)'s.                                                     |
+| `wrapper`     | any; usually `div`    | Optional. The box around the input: a press on it focuses the input.           |
+| `input`       | `input`               | The text. UniAria writes `dir="ltr"`, also for a right-to-left page.           |
+| `hiddenInput` | `input type="hidden"` | Optional. Submits the color of a field that stands alone.                      |
+| `description` | any                   | As Field's.                                                                    |
+| `error`       | any                   | As Field's error: hidden until `isInvalid`.                                    |
+| `errorText`   | any, inside `error`   | Optional. In a [Form](./form.mdx), UniAria writes the first error's text here. |
+
+## Props
+
+| Prop                     | Attribute                                                 | Type                                        | Default                    | Description                                                                                  |
+| ------------------------ | --------------------------------------------------------- | ------------------------------------------- | -------------------------- | -------------------------------------------------------------------------------------------- |
+| `value` / `defaultValue` | `default-value`; the `value` property makes it controlled | `string \| null`                            | `null`                     | The color, as [any text UniAria reads](../api/colors.md#what-is-read). Not used in a picker. |
+| `format`                 | `format`                                                  | `'hex' \| 'rgb' \| 'hsl' \| ColorTextSpace` | the picker's, else `'hex'` | What the text is written in. Alone, a changed color too.                                     |
+| `hasAlpha`               | `has-alpha`                                               | `boolean`                                   | `false`                    | Colors may be transparent.                                                                   |
+| `isDisabled`             | `disabled`                                                | `boolean`                                   | `false`                    | No focus and no change.                                                                      |
+| `isReadOnly`             | `readonly`                                                | `boolean`                                   | `false`                    | It takes focus and is read, and nothing changes it.                                          |
+| `picker`                 | `picker` (an id)                                          | the picker's handle, or `null`              | the picker around it       | A picker elsewhere on the page. `null`, or an empty attribute, for none.                     |
+| `isRequired`             | `required`                                                | `boolean`                                   | `false`                    | `aria-required="true"`. A [Form](./form.mdx) asks for a color.                               |
+| `isInvalid`              | `invalid`                                                 | `boolean`                                   | —                          | `aria-invalid="true"`, and the error shown and announced.                                    |
+| `labelElementType`       | — (read from the label's tag)                             | `string`                                    | `'label'`                  | The label's tag.                                                                             |
+| `labelledBy`             | `labelled-by`                                             | `string`                                    | —                          | More ids that name the input.                                                                |
+| `describedBy`            | `described-by`                                            | `string`                                    | —                          | More ids for `aria-describedby`.                                                             |
+
+In a [Form](./form.mdx), it also takes `name`, `form`, `validate` and the rest of
+[Field's props for the form](./form.mdx#field-props-for-the-form).
+
+## Events
+
+| Event         | Callback prop   | Detail           | When                                                                 |
+| ------------- | --------------- | ---------------- | -------------------------------------------------------------------- |
+| `valuechange` | `onValueChange` | `string \| null` | A typed color was taken, or a form reset. Never for a value you set. |
+| `valuecommit` | `onValueCommit` | `string \| null` | With it, but not for a reset.                                        |
+| `focuschange` | `onFocusChange` | `boolean`        | Focus entered or left the input.                                     |
+
+The first two get `(value, details)`, and `details.cancel()` refuses a change. The reason is
+`commit`, `reset`, or `action` and `clear` from an [agent](../guide/agents.md). See
+[Why a value changed](../guide/state.md#why-a-value-changed). In a picker, only the picker reports.
+
+## State
+
+| Field                                                                 | Type             | Meaning                                           |
+| --------------------------------------------------------------------- | ---------------- | ------------------------------------------------- |
+| `value`                                                               | `string \| null` | The color.                                        |
+| `text`                                                                | `string`         | What the input shows, also while a person types.  |
+| `hasPicker`                                                           | `boolean`        | It edits a picker's color.                        |
+| `isFocused`, `isFocusVisible`, `isHovered`                            | `boolean`        | The input's.                                      |
+| `isDisabled`, `isReadOnly`, `isRequired`, `isInvalid`, `isErrorShown` | `boolean`        | As [Field](./field.mdx#state)'s, or the picker's. |
+
+Typing never renders your component. Select what you need with `useColorFieldState`, or read
+`element.instance.getState()` on the custom element. See [State](../guide/state.md).
+
+## Styling
+
+| Attribute                                                         | On               | When                  |
+| ----------------------------------------------------------------- | ---------------- | --------------------- |
+| `data-uni="color-field"`                                          | root             | Always.               |
+| `data-element`                                                    | every other part | Always.               |
+| `data-empty`                                                      | every part       | There is no color.    |
+| `data-filled`                                                     | every part       | The input shows text. |
+| `data-hovered`, `data-focused`, `data-focus-visible`              | every part       | The input's.          |
+| `data-disabled`, `data-readonly`, `data-invalid`, `data-required` | every part       | As on every field.    |
+
+### Default styles
+
+The optional [`@uniaria/styles`](../guide/default-styles.md) package styles every part, as in the
+demo above. It is [TextField's look](./text-field.mdx). A sample of the color beside the input, as
+in the demo, is yours.
+
+## Keyboard
+
+| Key    | Behavior                                                                                                   |
+| ------ | ---------------------------------------------------------------------------------------------------------- |
+| Enter  | Takes the color, and then submits the form.                                                                |
+| Escape | Puts the color's text back if it was changed. Else it goes to what is around the field, such as a popover. |
+
+## Accessibility
+
+- **It is a native text input,** named, described and marked invalid as every field.
+- **Say in the description** what a person can type. A placeholder is gone once they start.
+- **Agents.** The [agent bridge](../guide/agents.md#components) lists a field that stands alone as `color-field`,
+  with `setValue` and `clear`.

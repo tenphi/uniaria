@@ -6,10 +6,10 @@
  */
 
 /** Inputs that keep Enter from submitting when there are more than one. */
-const BLOCKING =
+export const BLOCKING =
   'input:not([type]), input:is([type="text" i], [type="search" i], [type="tel" i], [type="url" i], [type="email" i], [type="password" i], [type="date" i], [type="month" i], [type="week" i], [type="time" i], [type="datetime-local" i], [type="number" i])';
 
-const SUBMIT =
+export const SUBMIT =
   'button:not([type="button" i], [type="reset" i]), input:is([type="submit" i], [type="image" i])';
 
 /** Submits the form after `event`, Enter in one of `segments`, if need be. */

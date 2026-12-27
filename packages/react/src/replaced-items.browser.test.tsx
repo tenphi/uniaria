@@ -17,7 +17,7 @@ import type { ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 import type { Root } from 'react-dom/client';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { useListbox } from './listbox';
 import { useMenu } from './menu';
@@ -57,12 +57,16 @@ const SHARE = ['email', 'copy'].map((key) => ({ key, textValue: key }));
 function Menus({
   round,
   isInside = false,
+  isDisabled = false,
 }: {
   readonly round: number;
   readonly isInside?: boolean;
+  readonly isDisabled?: boolean;
 }) {
   const file = useMenu({
-    items: FILE,
+    items: FILE.map((item) =>
+      item.key === 'share' ? { ...item, isDisabled } : item,
+    ),
     onOpenChange: (isOpen, { reason }) => told.push(`${isOpen} ${reason}`),
   });
   const share = useMenu({
@@ -101,6 +105,85 @@ function Menus({
     </>
   );
 }
+
+describe('a menu whose item gets another element as the mouse rests on it', () => {
+  const row = (text: string) =>
+    [...container.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(
+      (each) => each.textContent === text,
+    )!;
+  /**
+   * Holds the menu's delay until `endDelay()`: a busy machine can take longer
+   * than its 200 ms for what a test does meanwhile.
+   */
+  const delays = new Map<number, () => void>();
+  const endDelay = () => {
+    const [...held] = delays.values();
+    delays.clear();
+    for (const run of held) run();
+  };
+  beforeEach(() => {
+    delays.clear();
+    let count = 0;
+    const { setTimeout: start, clearTimeout: stop } = globalThis;
+    vi.spyOn(globalThis, 'setTimeout').mockImplementation(((
+      run: () => void,
+      ms?: number,
+    ) => {
+      if (ms !== 200) return start(run, ms);
+      delays.set(--count, run);
+      return count;
+    }) as never);
+    vi.spyOn(globalThis, 'clearTimeout').mockImplementation(((id?: number) => {
+      if (id === undefined || !delays.delete(id)) stop(id);
+    }) as never);
+  });
+  afterEach(() => void vi.restoreAllMocks());
+
+  const hover = async (next: ReactNode = <Menus round={1} />) => {
+    await show(<Menus round={0} />);
+    find('file').focus();
+    await keyboard.press('Enter');
+    await pointer.move(row('new'));
+    await pointer.move(row('share'));
+    await expect.poll(() => delays.size).toBe(1);
+    const old = find('share');
+    flushSync(() => root.render(next));
+    return find('share') !== old;
+  };
+
+  it('opens its submenu all the same', async () => {
+    expect(await hover()).toBe(true);
+    await pause(50);
+    endDelay();
+    await expect.poll(() => told).toContain('share true hover');
+  });
+
+  it('opens none once the mouse has left', async () => {
+    expect(await hover()).toBe(true);
+    // Onto no other item, which would end the delay by itself.
+    const away = document.createElement('p');
+    away.style.cssText = 'position: fixed; inset: auto 0 0 auto; margin: 0';
+    away.textContent = 'Away';
+    document.body.append(away);
+    await pointer.move(away);
+    await pause(50);
+    expect(delays.size).toBe(1);
+    endDelay();
+    await pause(50);
+    expect(told.join()).not.toContain('share true');
+  });
+
+  it.each([
+    ['the same', 0],
+    ['another', 1],
+  ])('opens none once it is disabled, on %s element', async (_, round) => {
+    await hover(<Menus round={round} isDisabled />);
+    await pause(50);
+    endDelay();
+    await pause(50);
+    expect(told.join()).not.toContain('share true');
+  });
+});
 
 describe('a menu whose item with an open submenu gets another element', () => {
   it('keeps the submenu open, beside the new one, and focus in it', async () => {

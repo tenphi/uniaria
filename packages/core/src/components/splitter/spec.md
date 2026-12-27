@@ -181,7 +181,9 @@ drag, `step` for an arrow, Home or End, `collapse` for Enter or a
 double-click that collapses or expands a panel, `reset` for a double-click
 that puts back a panel's default size (Resolved questions 3), `resize` for
 the space changing (the root resized, or panels came or went), and `action`. A
-canceled drag (Escape) reports the layout it started from, with `drag`.
+canceled drag (Escape) reports the layout it started from, with `drag`. While an
+earlier change waits for its answer, that is the layout asked for last, for one
+second, as Slider's (#699).
 
 ## Public state
 

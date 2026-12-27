@@ -20,7 +20,12 @@ import type {
 } from '@uniaria/core';
 import { createInstance, isOwnerDefinition, partRecord } from '@uniaria/core';
 import type { Binder, PartProvision } from '@uniaria/core/dom';
-import { createBinder, isDevelopmentMode, warn } from '@uniaria/core/dom';
+import {
+  createBinder,
+  isDevelopmentMode,
+  noteServed,
+  warn,
+} from '@uniaria/core/dom';
 import type { SyntheticEvent } from 'react';
 import {
   useCallback,
@@ -36,7 +41,9 @@ import type { ItemState } from './items';
 import type { WantedOwners } from './owners';
 import {
   NATIVE_EVENTS,
+  attributeOf,
   domEventType,
+  givenProps,
   reactEventName,
   reactPropName,
   reactPropValue,
@@ -212,12 +219,15 @@ const rendered = new Set<Internal<AnyDefinition>>();
 /** Elements whose attributes were checked against the render, in development. */
 const checked = new WeakMap<Element, object>();
 
-/** Whether `element` is new to `instance`, which has seen it from now on. */
+/**
+ * Whether `element` is new to `instance`, which has seen it from now on. Check
+ * `isDevelopmentMode` before it, so that a production bundle drops the check.
+ */
 export function isUnchecked(
   element: Element | null,
   instance: object,
 ): boolean {
-  if (!element || !isDevelopmentMode) return false;
+  if (!element) return false;
   if (checked.get(element) === instance) return false;
   checked.set(element, instance);
   return true;
@@ -249,9 +259,11 @@ export const useIsomorphicLayoutEffect =
   typeof document === 'undefined' ? useEffect : useLayoutEffect;
 
 /**
- * Notes where the element's attributes differ from the part props React just
- * rendered: the consumer wrote an attribute the binder owns, which it would
- * silently overwrite. `reportOverridden()` tells, once the definition has seen
+ * Notes where the element was given other attributes than the part props React
+ * just rendered: the consumer wrote an attribute the binder owns, which it would
+ * silently overwrite. What counts is what the JSX passed, not what the element
+ * has: a page that hydrates keeps the server's attributes, also where the client
+ * renders another state, such as a draft (#709). `reportOverridden()` tells, once the definition has seen
  * the element, since it may keep the consumer's, as Menu's trigger keeps its
  * `aria-haspopup`.
  */
@@ -265,11 +277,15 @@ export function checkOwnership<D extends AnyDefinition>(
       Readonly<Record<string, PartProps>> | undefined
   )?.[part],
 ): void {
+  const given = givenProps(element);
   for (const [name, value] of Object.entries(rendered?.attrs ?? {})) {
     // A named part keeps an id the JSX gives it after the spread, and the
     // binder points every reference at it; an item's id is made from its key.
     if (name === 'id' && key === undefined) continue;
-    const actual = element.getAttribute(name);
+    const prop = reactPropName(name);
+    const actual = given
+      ? attributeOf(prop, given[prop])
+      : element.getAttribute(name);
     if (actual === (value ?? null)) continue;
     (internal.overridden ??= []).push({ part, key, name, actual });
   }
@@ -360,7 +376,7 @@ function partCache<D extends AnyDefinition>(
     ref: (element) => {
       // Once per element: one attached again (StrictMode does) carries what
       // the binder wrote since the render.
-      if (isUnchecked(element, instance)) {
+      if (isDevelopmentMode && isUnchecked(element, instance)) {
         checkOwnership(internal, part, element!);
       }
       listenNatively(internal, part, element, latest()?.on, listener);
@@ -411,6 +427,9 @@ function toReactParts<D extends AnyDefinition>(
   );
 }
 
+const subscribeToNothing = () => () => undefined;
+const nothing = () => undefined;
+
 /** `getItemProps` of a component without items. */
 const noItems: GetItemProps = (part) => {
   throw new Error(`[uniaria] this component has no item part "${part}".`);
@@ -441,6 +460,11 @@ export function useInstance<D extends AnyDefinition>(
   { items, owners }: Support,
 ): BehaviorHandle<D> {
   const id = useId();
+  // React asks for a server's snapshot only while it hydrates, also a part in a
+  // `<Suspense>` that comes later, and before it writes the client's defaults
+  // over the server's (#688). It gets the same as a client's, so nothing renders
+  // again.
+  useSyncExternalStore(subscribeToNothing, nothing, noteServed);
   const ref = useRef<Internal<D> | null>(null);
   if (ref.current?.instance.definition !== definition) {
     // The runtime types `details.event` as `unknown`: it passes on the DOM

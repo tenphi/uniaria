@@ -31,10 +31,17 @@
  */
 
 import { isHeard } from '../runtime/change';
+import { UNANSWERED } from './owed';
 
 export interface Asked<T> {
   /** Whether the last value asked for has no answer and is another one. */
   isOther(value: T): boolean;
+  /** Whether a value waits for its answer. */
+  isPending(): boolean;
+  /** The last value asked for, while it counts (`UNANSWERED`), else the owner's. */
+  latest(): T;
+  /** Whether the value that came last answered one that waited. */
+  wasAnswer(): boolean;
   /**
    * Asks for a value: `run` gets whether an older one waits, and returns
    * whether the change stands (no `cancel()`). It waits for its answer then,
@@ -43,8 +50,11 @@ export interface Asked<T> {
    */
   ask(value: T, run: (hasPending: boolean) => boolean): boolean;
   /**
-   * The gesture is taken back: asks for the value it started from. That one is
-   * committed only where an answer on its way passed by as it started.
+   * The gesture is taken back: asks for the value it started from. That is the
+   * last one asked for, while its answer is missing for less than a second
+   * (#699): the person took back this gesture, and not the change before it.
+   * Later it is what showed. An owner that refused the earlier one would refuse
+   * it again, and the gesture would stay.
    */
   back(ask: (value: T) => void, report: () => void): void;
   /** The gesture ends, and `report` commits the value as it is then. */
@@ -69,8 +79,17 @@ export function createAsked<T>(
   },
   read: () => T,
   isSame: (a: T, b: T) => boolean = Object.is,
+  /**
+   * For a field that asks for one value at a time: another value that comes
+   * within these ms of the last request answers the oldest one alone, since an
+   * owner may keep a limit or round (NumberInput, #712).
+   */
+  soon = 0,
 ): Asked<T> {
   let waiting: T[] = [];
+  /** When the last of them was asked for, also where it waited already. */
+  let askedAt = 0;
+  let isAnswer = false;
   /** The value before the gesture's first request. */
   let origin: { readonly value: T } | null = null;
   /** The value the owner knows as done. */
@@ -83,6 +102,12 @@ export function createAsked<T>(
 
   const isOther = (value: T) =>
     waiting.length > 0 && !isSame(waiting[waiting.length - 1]!, value);
+
+  /** The last value asked for, while it counts, else `shown`. */
+  const latest = (shown: T) =>
+    waiting.length > 0 && Date.now() - askedAt < UNANSWERED
+      ? waiting[waiting.length - 1]!
+      : shown;
 
   const commit = (report: () => void) => {
     settled = read();
@@ -103,7 +128,9 @@ export function createAsked<T>(
     if (isSame(value, previous)) return;
     const isLast = !isOther(value);
     const index = waiting.findIndex((each) => isSame(each, value));
-    waiting = index === -1 ? [] : waiting.slice(index + 1);
+    const isSoon = Date.now() - askedAt < soon;
+    isAnswer = waiting.length > 0 && (index !== -1 || isSoon);
+    waiting = isAnswer ? waiting.slice(Math.max(index, 0) + 1) : [];
     const report = late;
     if (waiting.length === 0 || isLast) late = null;
     if (!report || late) return;
@@ -121,6 +148,9 @@ export function createAsked<T>(
 
   const asked: Asked<T> = {
     isOther,
+    isPending: () => waiting.length > 0,
+    latest: () => latest(read()),
+    wasAnswer: () => isAnswer,
     ask(value, run) {
       const before = read();
       const hasPending = isOther(value);
@@ -131,7 +161,8 @@ export function createAsked<T>(
       if (!isStanding || !canAnswer) return isStanding;
       late = null;
       if (waiting.length === 0 && !origin) settled = before;
-      origin ??= { value: before };
+      origin ??= { value: latest(before) };
+      askedAt = Date.now();
       // Taken at once, nothing waits.
       if (isOther(value) || (waiting.length === 0 && !isSame(read(), value))) {
         waiting = [...waiting, value].slice(-MOST);

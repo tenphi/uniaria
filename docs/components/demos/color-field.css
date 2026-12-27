@@ -1,0 +1,25 @@
+/* The page's layout. The look of the field is @uniaria/styles' default. */
+:root {
+  font:
+    1rem/1.5 system-ui,
+    sans-serif;
+}
+body {
+  display: grid;
+  gap: 1.5rem;
+  max-width: 20rem;
+  margin: 1.5rem;
+  background: var(--uni-surface-color);
+  color: var(--uni-text-color);
+}
+/* A sample of the color. */
+.swatch {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  border-radius: 4px;
+  background: var(--swatch, transparent);
+  box-shadow: inset 0 0 0 1px var(--uni-border-color);
+  /* Forced colors drop backgrounds. */
+  forced-color-adjust: none;
+}

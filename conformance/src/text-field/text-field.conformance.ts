@@ -30,6 +30,8 @@ import type {
 type MountedField = Mounted<TextFieldProps, TextFieldState>;
 
 const PHASE = { phase: 3 } as const;
+/** A form's reset while a change waits for its owner's answer (#716). */
+const LATE_RESET = { phase: 81 } as const;
 
 /** A consumer that answers later hears every text that was shown (#604). */
 const LATE = { phase: 69 } as const;
@@ -124,6 +126,12 @@ function expectOnEveryPart(
       `${attribute} on ${name}`,
     ).toBe(present);
   }
+}
+
+const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+function formOf(mounted: MountedField): HTMLFormElement {
+  return mounted.container.querySelector('form')!;
 }
 
 /** A form with the field and a reset button. */
@@ -682,6 +690,70 @@ export const textFieldConformance = defineConformance<
         expect(changes(mounted)).toEqual([]);
       },
       PHASE,
+    );
+  });
+
+  group('a reset with a change still unanswered', () => {
+    const start = async (
+      mount: Parameters<Parameters<typeof scenario>[1]>[0]['mount'],
+    ) => {
+      const mounted = await mount({
+        template: inForm(email()),
+        props: { value: 'a' },
+        events: EVENTS,
+      });
+      const input = inputOf(mounted);
+      input.value = 'ab';
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      expect(changes(mounted)).toEqual(['ab']);
+      return mounted;
+    };
+
+    scenario(
+      'is asked for once, and wins over that change',
+      async ({ mount }) => {
+        const mounted = await start(mount);
+        formOf(mounted).reset();
+        // The app holds that value still, and the change is on its way to it.
+        await expect.poll(() => changes(mounted)).toEqual(['ab', 'a']);
+        formOf(mounted).reset();
+        await wait(50);
+        expect(changes(mounted)).toEqual(['ab', 'a']);
+        for (const value of ['ab', 'a']) await mounted.setProps({ value });
+        expect(inputOf(mounted).value).toBe('a');
+      },
+      LATE_RESET,
+    );
+
+    scenario(
+      'asks for nothing a second later, since the app refused that change',
+      async ({ mount }) => {
+        const mounted = await start(mount);
+        await wait(1100);
+        formOf(mounted).reset();
+        await wait(50);
+        expect(changes(mounted)).toEqual(['ab']);
+        expect(inputOf(mounted).value).toBe('a');
+      },
+      LATE_RESET,
+    );
+
+    scenario(
+      'leaves what is typed right after it',
+      async ({ mount, keyboard }) => {
+        const mounted = await start(mount);
+        formOf(mounted).reset();
+        await expect.poll(() => changes(mounted)).toHaveLength(2);
+        const input = inputOf(mounted);
+        input.focus();
+        input.select();
+        await keyboard.press('x');
+        for (const value of ['ab', 'a']) {
+          await mounted.setProps({ value });
+          expect(input.value).toBe('x');
+        }
+      },
+      LATE_RESET,
     );
   });
 

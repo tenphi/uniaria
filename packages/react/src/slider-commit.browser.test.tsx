@@ -9,7 +9,7 @@ import { useState } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 import type { Root } from 'react-dom/client';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { SliderValue } from '@uniaria/core/slider';
 
@@ -23,6 +23,7 @@ beforeEach(() => {
   root = createRoot(container);
 });
 afterEach(async () => {
+  vi.restoreAllMocks();
   await releaseInput();
   root.unmount();
   container.remove();
@@ -175,7 +176,9 @@ it('a change that is canceled commits nothing, also once the app makes it', asyn
   expect([asked, input().value, commits]).toEqual([[75], '75', []]);
 });
 
-it('Escape goes back to a passing value, and commits it as it is where it ends', async () => {
+it('Escape goes back past a passing value, to the one asked for last', async () => {
+  // It counts for a second, which a stalled page may take.
+  vi.spyOn(Date, 'now').mockReturnValue(Date.now());
   await show({ first: 20, delay: 'by hand' });
   for (const each of [75, 30]) {
     await pointer.down(at(each));
@@ -186,9 +189,9 @@ it('Escape goes back to a passing value, and commits it as it is where it ends',
   await pointer.down(at(55));
   await keyboard.press('Escape');
   await pointer.up();
-  expect(asked).toEqual([75, 30, 55, 75]);
+  expect(asked).toEqual([75, 30, 55, 30]);
   for (const answer of answers) flushSync(answer);
-  expect([input().value, commits]).toEqual(['75', [75]]);
+  expect([input().value, commits]).toEqual(['30', [30]]);
 });
 
 describe("a screen reader's changes", () => {

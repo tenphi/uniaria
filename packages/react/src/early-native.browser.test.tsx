@@ -32,6 +32,10 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+/** A search for a picked radio, and not the one that notes every box (#688). */
+const isForPicked = (selector: string) =>
+  selector.includes('radio') && !selector.includes('checkbox');
+
 const wait = (ms = 60) => new Promise((resolve) => setTimeout(resolve, ms));
 
 async function hydrate(
@@ -139,7 +143,7 @@ describe('nobody touched it', () => {
     await wait();
     const radios = looks
       .flatMap((spy) => spy.mock.calls)
-      .filter(([selector]) => selector.includes('radio'));
+      .filter(([selector]) => isForPicked(selector));
     expect(radios).toEqual([]);
   });
 });
@@ -711,7 +715,7 @@ describe.each([false, true])(
       expect(shown()).toBe('a');
       // React hydrates once, and in Strict Mode nothing is new the second time.
       expect(
-        look.mock.calls.filter(([selector]) => selector.includes('radio')),
+        look.mock.calls.filter(([selector]) => isForPicked(selector)),
       ).toHaveLength(1);
     });
 

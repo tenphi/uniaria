@@ -48,6 +48,7 @@ import { createDrag } from './drag';
 import { focusFromPress } from './focusable';
 import { isRtl } from './locale';
 import { createAsked } from './asked';
+import { createOwed } from './owed';
 import { followForm } from './control-form';
 import { isAndroid, isIOS } from './platform';
 import type { DomPartProps, InteractionContext } from './types';
@@ -223,6 +224,15 @@ export function createArea(
   const isSame = (a: AreaValue, b: AreaValue) => a.x === b.x && a.y === b.y;
 
   const waiting = createAsked(ctx, options.value, isSame);
+  const numbersOf = (value: AreaValue) => [value.x, value.y];
+  const owed = createOwed(ctx, () => numbersOf(options.value()));
+  /** What a change of one axis starts from: the other as it was asked for. */
+  const baseOf = (axis: AreaAxisName): AreaValue => {
+    // A value of its own knows what it asked for itself.
+    if (options.onEnd) return options.value();
+    const [ofX, ofY] = owed.others(axis === 'x' ? 0 : 1);
+    return { x: ofX!, y: ofY! };
+  };
   /** Asks for `next` as it is; whether it was a change, and not cancelled. */
   const change = (next: AreaValue, details: ChangeOptions) => {
     if (
@@ -232,11 +242,13 @@ export function createArea(
     ) {
       return false;
     }
-    return waiting.ask(next, (hasPending) =>
+    const isStanding = waiting.ask(next, (hasPending) =>
       requestChange({ ...details, hasPending }, (each) =>
         options.onChange(next, each),
       ),
     );
+    if (isStanding) owed.note(numbersOf(next));
+    return isStanding;
   };
   /** Commits a gesture: what it reached, then its last value. */
   const commit = (details: ChangeOptions) => {
@@ -391,6 +403,7 @@ export function createArea(
   partEffect(ctx, options.xInput, (element) => {
     let timer: ReturnType<typeof setTimeout> | undefined;
     const onReset = () => {
+      owed.clear();
       clearTimeout(timer);
       timer = setTimeout(() => {
         const value = options.value();
@@ -448,7 +461,10 @@ export function createArea(
     hasKeys = true;
     isDragging.set(true);
     hasKeyChange.set(true);
-    change(snap(next, axis), changeOf('step', event));
+    change(
+      snap({ ...baseOf(axis), [axis]: next[axis] }, axis),
+      changeOf('step', event),
+    );
     focusInput(axis);
   };
 
@@ -461,7 +477,7 @@ export function createArea(
     const current = options.value();
     if (!isLocked() && Number.isFinite(raw)) {
       const details = changeOf('input', event, element);
-      const asked = snap({ ...current, [axis]: raw }, axis);
+      const asked = snap({ ...baseOf(axis), [axis]: raw }, axis);
       // The value heard next is this axis's alone, as after a key.
       if (!isSame(asked, current)) hasKeyChange.set(true);
       waiting.once(
@@ -485,6 +501,7 @@ export function createArea(
         const next = event.relatedTarget;
         if (next && next === input(axis === 'x' ? 'y' : 'x')) return;
         endKeys(event);
+        owed.clear();
         hasKeyChange.set(false);
       },
     }) satisfies DomPartProps['on'];

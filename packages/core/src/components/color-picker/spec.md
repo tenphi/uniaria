@@ -158,7 +158,7 @@ The pieces cost time to mount: about 4 ms for each picker in a table of them (me
 ### Clearing
 
 - **`clear` stays in the Tab order,** as FileField's, since no key does the same.
-- **Focus** then goes to the trigger. From inside the popover it goes to the popover, inline to the first control.
+- **Focus** then goes to the trigger. From inside the popover it goes to the popover, inline to the first control beside `clear`. Where `clear` is the only one, focus is left to the page.
 - **"No color" is announced,** once the value took it, as Rating does.
 
 ### Closing from a swatch
@@ -357,6 +357,10 @@ order, as in DateInput and TextInput:
 - **Any other value** empties the list.
 - **The same text twice in a row** is one entry, with the newer channels.
 - **The list holds 100 at most.** The oldest goes first.
+
+**Digits typed into a ColorChannelField** stay as the answer to an earlier color comes, whichever
+piece asked for it (#712). They go when the owner sets another color, and when the field gets
+another channel or space.
 
 **Any other color starts anew, except for the channels it doesn't have:** a gray keeps the
 hue that was there, black the hue and the saturation. The picker finds out by itself: a

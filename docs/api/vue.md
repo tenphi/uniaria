@@ -451,7 +451,7 @@ kept, and the references follow it. An option's `id`, made from its key, is
 UniAria's.
 
 In development, the first time each part element reaches UniAria, it compares
-the element's attributes with the part props Vue just rendered. When your
+what the element was given with the part props Vue just rendered. When your
 template wrote one of its attributes (a `type`, a `data-pressed`, an
 `aria-expanded` next to `v-bind`), or a parent's attributes fell through onto
 the part, it warns, unless the component keeps yours, as a menu's trigger keeps

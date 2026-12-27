@@ -379,6 +379,20 @@ shows every option (Autocomplete's `showAll()`), and an open list stays
 open, as after a pick (owner, 2026-12-08, #362). The values added are
 announced politely, once they took, from `addAnnouncement` ("Added Ana").
 
+**A controlled value that comes late** (#712). What the person typed on, the
+next tag, stays: the added text leaves the start of the input, refused parts
+go back in its place, and the caret or the selection stays where it was in the
+rest. The list filters by the rest, and opens again where it closed only
+because the two texts together matched nothing. Text put over the added one
+stays whole, also in one go (a paste, a correction). An answer that comes while
+the next tag is composed waits for the end of the word, since text written
+before would come back with it.
+
+A next addition before the answer goes on from the values asked for, and adds
+only the text typed since. That holds for a second after the last request, as
+for Slider (#699): an owner that refuses in silence looks like one that is
+late. `cancel()` refuses at once.
+
 ### Refusals
 
 - **What stays in the input.** Refused text, except a duplicate, stays as

@@ -1,0 +1,19 @@
+/* The page's layout. The look of the swatches is @uniaria/styles' default. */
+:root {
+  font:
+    1rem/1.5 system-ui,
+    sans-serif;
+}
+body {
+  display: grid;
+  gap: 1.5rem;
+  max-width: 20rem;
+  margin: 1.5rem;
+  background: var(--uni-surface-color);
+  color: var(--uni-text-color);
+}
+/* The box around the swatches: a line break between two of them is a gap. */
+[data-uni='color-swatch-group'] > div {
+  display: flex;
+  flex-wrap: wrap;
+}

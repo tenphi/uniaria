@@ -12,6 +12,7 @@ import type { Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { cdp, server } from 'vitest/browser';
 
+import { useTagField } from './tag-field';
 import { useTextField } from './text-field';
 
 let root: Root;
@@ -84,7 +85,42 @@ const show = async (
   inputOf().focus();
 };
 
+function Tags() {
+  const [value, setValue] = useState<readonly string[]>([]);
+  const { parts } = useTagField({
+    value,
+    onValueChange: (next) => void answers.push(() => setValue(next)),
+  });
+  return (
+    <div {...parts.root}>
+      <input {...parts.input} aria-label="Tags" />
+    </div>
+  );
+}
+
 describe.skipIf(server.browser !== 'chromium')('a composed word', () => {
+  it.each([
+    [['a', 'ap'], 'ap'],
+    [['に', 'にほ', 'にほん'], '日本'],
+  ])('is the next tag as the one before is added: %j', async (steps, word) => {
+    answers = [];
+    late = Infinity;
+    flushSync(() => root.render(<Tags />));
+    await wait(20);
+    inputOf().focus();
+    await commit('fig');
+    inputOf().dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }),
+    );
+    expect(answers).toHaveLength(1);
+    await compose(steps[0]!);
+    await answer();
+    for (const step of steps.slice(1)) await compose(step);
+    await commit(word);
+    await wait(20);
+    expect(inputOf().value).toBe(word);
+  });
+
   it.each([2, Infinity])(
     'loses no letter, the owner %d texts behind',
     async (behind) => {

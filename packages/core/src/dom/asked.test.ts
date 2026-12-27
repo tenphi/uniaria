@@ -1,10 +1,12 @@
-import { expect, it, vi } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 
 import { noteDropped } from '../runtime/change';
 import { createAsked } from './asked';
 
+afterEach(() => void vi.useRealTimers());
+
 /** An owner that holds `value`, and answers when told to. */
-function mount(value: string) {
+function mount(value: string, soon?: number) {
   let held = value;
   let onValue: ((value: string, previous: string) => void) | undefined;
   const asked = createAsked(
@@ -15,6 +17,8 @@ function mount(value: string) {
       effect: () => undefined,
     },
     () => held,
+    Object.is,
+    soon,
   );
   return {
     asked,
@@ -70,4 +74,35 @@ it('an owner’s own value answers all of them', () => {
   ask('20');
   answer('5');
   expect(asked.isOther('5')).toBe(false);
+});
+
+it('says whether what came was an answer', () => {
+  const { asked, ask, answer } = mount('0');
+  answer('1');
+  expect(asked.wasAnswer()).toBe(false);
+  ask('10');
+  expect(asked.isPending()).toBe(true);
+  answer('10');
+  expect([asked.wasAnswer(), asked.isPending()]).toEqual([true, false]);
+  ask('20');
+  answer('5');
+  expect([asked.wasAnswer(), asked.isPending()]).toEqual([false, false]);
+});
+
+it('soon after, another value answers the oldest alone', () => {
+  vi.useFakeTimers();
+  const { asked, ask, answer } = mount('0', 1000);
+  ask('90');
+  ask('30');
+  answer('60');
+  expect([asked.wasAnswer(), asked.isPending()]).toEqual([true, true]);
+  answer('30');
+  expect([asked.wasAnswer(), asked.isPending()]).toEqual([true, false]);
+  answer('60');
+  expect(asked.wasAnswer()).toBe(false);
+  ask('90');
+  ask('30');
+  vi.advanceTimersByTime(1500);
+  answer('5');
+  expect([asked.wasAnswer(), asked.isPending()]).toEqual([false, false]);
 });

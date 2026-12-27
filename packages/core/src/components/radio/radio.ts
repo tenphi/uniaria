@@ -18,6 +18,7 @@ import {
 } from '../../dom';
 import type { DomPartProps } from '../../dom';
 import { followForm } from '../../dom/control-form';
+import { isTickedByServer } from '../../dom/edited';
 import { followRestored, seeRestored } from '../../dom/restored';
 import type { PartProps } from '../../runtime';
 import { defineBehavior, event, prop } from '../../runtime';
@@ -182,7 +183,7 @@ export const radio = defineBehavior({
       const input = partElement(ctx, 'input') as HTMLInputElement | null;
       const value = props.value();
       if (!input?.checked && !(isLate && input?.defaultChecked)) return;
-      if (isSelected()) return;
+      if (isSelected() || isTickedByServer(input)) return;
       // Its name, written next, unchecks what the browser may have put back in
       // another radio.
       seeRestored(input);

@@ -13,7 +13,7 @@
   "@uniaria/react/field": 20.5,
   "@uniaria/react/fieldset": 10.5,
   "@uniaria/react/text-field": 30,
-  "@uniaria/react/number-field": 36,
+  "@uniaria/react/number-field": 42,
   "@uniaria/react/checkbox": 26.5,
   "@uniaria/react/checkbox-group": 23.5,
   "@uniaria/react/switch": 24,
@@ -22,7 +22,7 @@
   "@uniaria/react/dialog": 27,
   "@uniaria/react/popover": 31,
   "@uniaria/react/tooltip": 20,
-  "@uniaria/react/listbox": 28,
+  "@uniaria/react/listbox": 32.5,
   "@uniaria/react/select": 47,
   "@uniaria/react/autocomplete": 40,
   "@uniaria/react/combobox": 52.5,
@@ -35,7 +35,7 @@
   "@uniaria/react/toolbar": 15,
   "@uniaria/react/menu-list": 26,
   "@uniaria/react/menu": 45.5,
-  "@uniaria/react/tag-group": 28.5,
+  "@uniaria/react/tag-group": 33,
   "@uniaria/react/tag-field": 71,
   "@uniaria/react/tree": 37,
   "@uniaria/react/text-input": 16.5,
@@ -56,6 +56,9 @@
   "@uniaria/react/file-field": 36.5,
   "@uniaria/react/rating": 33.5,
   "@uniaria/react/color-area": 27,
-  "@uniaria/react/color-picker": 27,
-  "@uniaria/react/color-slider": 37
+  "@uniaria/react/color-picker": 44,
+  "@uniaria/react/color-slider": 37,
+  "@uniaria/react/color-field": 30.5,
+  "@uniaria/react/color-swatch-group": 31.5,
+  "@uniaria/react/color-channel-field": 44.5
 }

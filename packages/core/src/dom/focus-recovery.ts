@@ -19,6 +19,9 @@
  *   Whether focus is in the item is read in the item's own tree, so it
  *   holds in a shadow root, where the document's active element is the
  *   host.
+ * - A person who leaves goes where they want to (#726). An app may remove the
+ *   item as it hears that focus leaves, when focus is nowhere yet: whoever
+ *   moves focus on asks `wasLeft()`, or `isFocusLost()` with the item's element.
  * - Focus moves without scrolling, as Listbox's does. An item that isn't
  *   rendered, like a row a virtualized list scrolled away, is skipped,
  *   unless `focusUnrendered()` takes it: roving focus scrolls such a row
@@ -58,7 +61,50 @@ function recoverableIn(view: Window): WeakSet<Element> {
 export function markRecoverable(element: Element): void {
   const view = element.ownerDocument.defaultView;
   if (view) recoverableIn(view).add(element);
+  left.delete(element);
+  const tree = element.getRootNode();
+  if (followed.has(tree)) return;
+  followed.add(tree);
+  // Stays for the tree's life, as the modality tracker's listeners do.
+  tree.addEventListener('blur', noteLeaving, true);
+  tree.addEventListener('change', noteLeaving, true);
 }
+
+/** The elements that a person has left since they had focus last. */
+const left = new WeakSet<Node>();
+/** The documents and shadow roots with `noteLeaving()`. */
+const followed = new WeakSet<Node>();
+
+/**
+ * Notes a person who leaves an item, before the app hears of it: one
+ * that removes the item then would have focus moved on to the next item, and
+ * the person couldn't leave (#726).
+ *
+ * Between two listeners of an event of its own, the browser runs microtasks:
+ * the event is still under way in this one. After an event that a script
+ * causes, such as by removing the focused element, they run once the script is
+ * done, and the event is over. A `focus()` of a script, as a modal's for Tab,
+ * says itself where focus goes.
+ */
+function noteLeaving(event: Event): void {
+  // The items among them are asked about. The last one is the window.
+  const path = event.composedPath().slice(0, -1) as Element[];
+  const next = (event as FocusEvent).relatedTarget as Node | null | undefined;
+  if (next) {
+    // One who goes on to a control in the same item hasn't left it.
+    for (const node of path) if (!node.contains(next)) left.add(node);
+    return;
+  }
+  queueMicrotask(() => {
+    if (event.eventPhase === 0) return;
+    // A window that loses focus leaves it with its element.
+    for (const node of path) if (!holdsFocus(node)) left.add(node);
+  });
+}
+
+/** Whether a person has left the item's element since it had focus last. */
+export const wasLeft = (element: Element | null): boolean =>
+  element !== null && left.has(element);
 
 /** Whether `node` is inside an element `markRecoverable()` marked. */
 export function isRecoverable(node: Node | null): boolean {
@@ -116,12 +162,15 @@ export interface FocusRecovery {
 /**
  * Whether focus is lost as an item can't hold it any more: on the page's body,
  * nowhere, or still in `element`, the item's. Focus that went elsewhere
- * meanwhile stays there. Ask once the adapter has removed the element.
+ * meanwhile stays there, and so does focus that a person has just taken from
+ * the item: it isn't where they sent it yet. Ask once the adapter has removed
+ * the element.
  */
 export function isFocusLost(
   doc: Document | undefined,
   element: Element | null,
 ): boolean {
+  if (wasLeft(element)) return false;
   const active = doc?.activeElement;
   // Still in the item, read in its own tree: in a shadow root the document's
   // active element is the host.

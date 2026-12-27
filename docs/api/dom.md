@@ -1863,6 +1863,10 @@ It returns:
   inputs show, each saying only its own axis. On iOS and Android both stay reachable,
   and a swipe up or down on one sets it (`input`) and commits it at once,
   or for a controlled value once you pass the new value back.
+- **While you haven't answered a change,** it still counts for a second: moving one axis
+  leaves the other where it was asked to go, and Escape goes back to it. So a value
+  you refuse in silence can be asked for again in that second: cancel the change to refuse
+  it at once. With `onEnd` the value is yours, and none of this applies.
 - **In a form** its inputs show the value again after a reset, and the browser
   puts nothing back in them after Back. Resetting the value is yours.
 - **Labels** are yours: put `aria-label` or `aria-labelledby` on the area
@@ -2648,7 +2652,9 @@ It follows the data: after a change to `collection()` leaves the focused
 item out, or unable to take focus, it moves focus a microtask later, once
 the element is gone. It only moves focus that is lost (on the page's body,
 or still on the item, in a shadow root too): focus that went elsewhere
-meanwhile, such as into a dialog the removal opened, stays there.
+meanwhile, such as into a dialog the removal opened, stays there. A person who
+leaves the item with Tab or a click gets where they go, also if your app removes
+the item as it hears of it.
 
 | Option                 | Description                                                                                                                                                                                 |
 | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -4008,6 +4014,7 @@ DOM itself. You need them only to write another adapter; see
 | `UNI_HOST`                                          | The symbol a custom-element class sets to `true` to count as a UniAria host, so hosts around it leave its parts alone.                                                                                                                                                                                                                                                                                  |
 | `provideOwner(instance, element)`                   | Answers owner and link requests for `instance` that reach `element`: from inside it, or naming it by id. Returns the cleanup, which releases every child it answered.                                                                                                                                                                                                                                   |
 | `provideOnParts(instance)`                          | Provides `instance` on each of its part elements, as `provideOwner()` does, and follows them: call `update()` after handing the binder new elements, so a root rendered after mount or swapped for another answers too, and `stop()` to end. React and Vue use it; a custom element provides on its host and its root.                                                                                  |
+| `noteServed()`                                      | For the adapter of a framework that, as it hydrates, writes the client's default to a checkbox or a radio and leaves `checked` as the server's, as React does. Call it before that, for each component that hydrates: it notes what the server ticked on the page, once for all of them.                                                                                                                |
 | `requestOwner(element, wanted, onChange, ownerId?)` | Keeps `onChange` told of the owner of `wanted` (a definition, or a link key) for `element`: the element with id `ownerId` when given, else the nearest providing ancestor (for a link, the nearest UniAria host). Waits for an owner that connects later.                                                                                                                                               |
 
 The binder writes only what differs from the element: an attribute set to the

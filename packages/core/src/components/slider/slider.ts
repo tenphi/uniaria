@@ -62,6 +62,7 @@ import { followRestored } from '../../dom/restored';
 import { focusedElementIn, focusFromPress } from '../../dom/focusable';
 import { followForm } from '../../dom/control-form';
 import { createAsked } from '../../dom/asked';
+import { createOwed } from '../../dom/owed';
 import type { ChangeOptions, PartProps } from '../../runtime';
 import { bindable, defineBehavior, event, itemId, prop } from '../../runtime';
 import { formFieldProps, readFormProps } from '../field/binding';
@@ -363,10 +364,14 @@ export const slider = defineBehavior({
       return isSliderValue(value) ? value : reported();
     };
     const asked = createAsked(ctx, given, isSameGiven);
+    const owed = createOwed(ctx, values);
+    /** The values with one thumb moved, the others as they were asked for. */
+    const moved = (index: number, target: number) =>
+      moveThumb(owed.others(index), index, target, range());
     /** Asks for a value as it is; whether it took. */
     const setValue = (next: SliderValue, change: ChangeOptions): boolean => {
       let isTaken = false;
-      asked.ask(next, (hasPending) => {
+      const isStanding = asked.ask(next, (hasPending) => {
         let isCanceled = false;
         isTaken = props.value.set(next, {
           ...change,
@@ -378,6 +383,7 @@ export const slider = defineBehavior({
         });
         return !isCanceled;
       });
+      if (isStanding) owed.note(valuesOf(next, range()));
       return isTaken;
     };
     /** Whether `next` isn't what shows and was asked for last. */
@@ -453,10 +459,7 @@ export const slider = defineBehavior({
         active.set(index);
       }
       keys.event = event;
-      setValues(
-        moveThumb(current, index, target, range()),
-        changeOf('step', event),
-      );
+      setValues(moved(index, target), changeOf('step', event));
     };
 
     // A phone's screen reader sets the input and fires `input`: the value
@@ -466,9 +469,7 @@ export const slider = defineBehavior({
       if (!input || input !== inputElement(index)) return;
       const target = Number(input.value);
       if (!isLocked() && Number.isFinite(target)) {
-        changeNow(moveThumb(values(), index, target, range()), () =>
-          changeOf('input', event, input),
-        );
+        changeNow(moved(index, target), () => changeOf('input', event, input));
       }
       // What didn't take, read-only or controlled, goes back on the element.
       writeInputs();
@@ -611,10 +612,7 @@ export const slider = defineBehavior({
       } else {
         ({ index, stack } = thumbForPress(current, pressed));
         if (index !== null) {
-          setValues(
-            moveThumb(current, index, pressed, range()),
-            changeOf('press', event),
-          );
+          setValues(moved(index, pressed), changeOf('press', event));
         }
       }
       // A release before any move never reaches the drag's end: it is
@@ -670,7 +668,7 @@ export const slider = defineBehavior({
         focusThumb(current.index);
       }
       setValues(
-        moveThumb(values(), current.index, target, range()),
+        moved(current.index, target),
         changeOf(current.reason, detail.event),
       );
     };
@@ -853,6 +851,9 @@ export const slider = defineBehavior({
     );
 
     const focusWithin = createFocusWithin(ctx, { part: 'root' });
+    ctx.watch(focusWithin.isFocusWithin, (isIn) => {
+      if (!isIn) owed.clear();
+    });
 
     // Handlers per thumb, made once, so a part's handlers keep their
     // identity whichever part renders the thumb.
@@ -950,6 +951,7 @@ export const slider = defineBehavior({
       (element) => {
         let timer: ReturnType<typeof setTimeout> | undefined;
         const onReset = (resetEvent: Event) => {
+          owed.clear();
           ctx.batch(() => {
             props.value.reset({
               change: changeOf('reset', resetEvent),

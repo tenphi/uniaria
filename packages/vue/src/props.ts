@@ -57,3 +57,13 @@ export function toVueAttrs(
   }
   return result;
 }
+
+/** The attribute's text that Vue writes for a prop, or `null` for none. */
+export function attributeOf(name: string, given: unknown): string | null {
+  if (given === undefined || given === null) return null;
+  // Vue leaves out `false`, but writes it for ARIA and data attributes.
+  if (typeof given === 'boolean' && !/^(aria|data)-/.test(name)) {
+    return given ? '' : null;
+  }
+  return String(given);
+}

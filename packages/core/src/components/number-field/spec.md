@@ -46,6 +46,9 @@ optional drawn cursor stands in for the hidden one.
   input, so typing closes the tooltip, and the input carries its id after its
   own references.
 - **Custom element:** yes, `<uni-number-field>`, hosting consumer markup.
+- **For UniAria's own composites:** NumberInput's `api.follow()` tells a composer
+  of every request, also for the number that is there, and of where a scrub or a held stepper ends.
+  ColorChannelField needs it: its value is the whole color. It is internal.
 
 Not part of NumberField:
 
@@ -272,6 +275,18 @@ step the value. Each step commits at once: the value, the text and
   and announces Field's error, so a screen reader hears why. Text the user
   hasn't edited is never committed, so focus leaving the field doesn't
   correct the consumer's value; a step moves it into range.
+- **An owner that answers late** (#712; coordinating session, delegated by @tenphi
+  on 2026-12-26). Its answers to changes from before the typing leave the typed text
+  alone; any other value of its own replaces it. An owner may keep a limit or round, so
+  for a second after a change another value counts as the answer to the oldest one that
+  waits. A number typed back to the one it still holds is reported too, since the
+  change before it is on its way.
+  - **Nothing new is asked for** by text that is no number, by a composition that is
+    undone, and by a scrub that ends without a step.
+  - **A limit that is met in silence:** an owner that clamps to the number it holds
+    already gives no answer, so that change goes on waiting. An extra change to the
+    number it holds may follow, and no typed text is lost. An owner that sets numbers
+    of its own between its answers may still replace typed text.
 
 ### Formatting and locale
 
@@ -423,7 +438,9 @@ text. React Aria and Cube UI Kit have none.
 - **Ending.** Releasing the pointer ends the scrub with the value it
   reached. Escape, prevented so a dialog around stays open, and the window
   losing focus cancel it and put back the value it started from, reported
-  with the reason `scrub`, as a slider's drag does. A `pointercancel`, the
+  with the reason `scrub`, as a slider's drag does. That is the number asked
+  for last, for a second while its answer is missing (#699). A scrub that made
+  no step reports nothing, and typed text stays. A `pointercancel`, the
   field turning disabled or read-only and unmounting end it where it is.
   Under pointer lock the browser takes Escape to release the lock, and may
   keep that press from the page: the scrub then goes on unlocked until the

@@ -28,6 +28,12 @@ import { oneTimeCodeField } from '@uniaria/core/one-time-code-field';
 import { popover } from '@uniaria/core/popover';
 import { radio } from '@uniaria/core/radio';
 import { radioGroup } from '@uniaria/core/radio-group';
+import { colorArea } from '@uniaria/core/color-area';
+import { colorChannelField } from '@uniaria/core/color-channel-field';
+import { colorField } from '@uniaria/core/color-field';
+import { colorPicker } from '@uniaria/core/color-picker';
+import { colorSlider } from '@uniaria/core/color-slider';
+import { colorSwatchGroup } from '@uniaria/core/color-swatch-group';
 import { rating } from '@uniaria/core/rating';
 import { select } from '@uniaria/core/select';
 import { slider } from '@uniaria/core/slider';
@@ -69,6 +75,12 @@ const DEFINITIONS: Record<
   radio,
   'checkbox-group': checkboxGroup,
   'radio-group': radioGroup,
+  'color-area': colorArea,
+  'color-channel-field': colorChannelField,
+  'color-field': colorField,
+  'color-picker': colorPicker,
+  'color-slider': colorSlider,
+  'color-swatch-group': colorSwatchGroup,
   rating,
   field,
   fieldset,
@@ -398,6 +410,14 @@ describe('the built CSS', () => {
       // How full a bar is (Progress and Meter spec).
       '--progress-value',
       '--rating-fill',
+      // A color and its places (ColorPicker spec, Styling tokens).
+      '--color-value',
+      '--color-hue',
+      '--color-stops',
+      '--thumb-color',
+      '--swatch-color',
+      '--area-x',
+      '--area-y',
       '--meter-value',
       // A disclosure panel's height, which UniAria measures (Disclosure spec).
       '--panel-height',

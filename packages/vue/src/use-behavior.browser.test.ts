@@ -685,6 +685,45 @@ describe('development warnings', () => {
     expect(messages.some((message) => message.includes('"type"'))).toBe(true);
   });
 
+  it('tells of the template’s own attribute as a page hydrates, and not of the server’s', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {
+      // Vue's own word about the state that differs.
+    });
+    let isServer = true;
+    const told: string[][] = [];
+    for (const mine of [{}, { 'data-selected': 'mine' }]) {
+      const Toggle = defineComponent(() => {
+        // Another state on the client, as one that the app has saved.
+        const ui = useBehavior(toggleButton, { defaultSelected: !isServer });
+        return () => h('button', { ...ui.parts.root, ...mine });
+      });
+      const page = document.body.appendChild(document.createElement('main'));
+      isServer = true;
+      page.innerHTML = await renderToString(createSSRApp(Toggle));
+      isServer = false;
+      const client = createSSRApp(Toggle);
+      client.mount(page);
+      const pressed = () =>
+        page.querySelector('button')!.getAttribute('aria-pressed');
+      await expect.poll(pressed).toBe('true');
+      told.push(
+        warn.mock.calls
+          .splice(0)
+          .map(([text]) => String(text))
+          .filter((text) => text.includes('[uniaria]')),
+      );
+      client.unmount();
+      page.remove();
+    }
+    warn.mockRestore();
+    error.mockRestore();
+    expect(told).toEqual([
+      [],
+      [expect.stringContaining('but the element has "mine"')],
+    ]);
+  });
+
   it('says nothing of an attribute the definition keeps, at mount or later', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     for (const isShownFirst of [true, false]) {

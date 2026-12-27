@@ -149,6 +149,16 @@ index, another order hands an element from one item to another, and what
 belongs to the element stays on it: a press that began there, the offset of a
 drag, in Vue also the attributes of its last item.
 
+A row that stops being an item, such as one that turns into a plain "Load more"
+button, needs another `key` than the item had. On the same element, UniAria
+takes back the attributes it wrote, and a `tabIndex={0}` of your own may go with
+them.
+
+A focused row that your app moves takes focus again, unless you give focus to
+something else or call the row's `blur()`. Call it in the handler that changes the
+items: in an effect or a `ref` of that render, the row may have lost focus already, and
+takes it back.
+
 A child component that renders an item keeps one root element. When it swaps
 its root in Vue, UniAria hears of the new one only once the component that owns
 the list renders again.

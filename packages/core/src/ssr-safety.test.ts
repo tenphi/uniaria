@@ -24,8 +24,13 @@ const entries = {
   '@uniaria/core/radio': () => import('./components/radio/index'),
   '@uniaria/core/radio-group': () => import('./components/radio-group/index'),
   '@uniaria/core/color-area': () => import('./components/color-area/index'),
+  '@uniaria/core/color-channel-field': () =>
+    import('./components/color-channel-field/index'),
+  '@uniaria/core/color-field': () => import('./components/color-field/index'),
   '@uniaria/core/color-picker': () => import('./components/color-picker/index'),
   '@uniaria/core/color-slider': () => import('./components/color-slider/index'),
+  '@uniaria/core/color-swatch-group': () =>
+    import('./components/color-swatch-group/index'),
   '@uniaria/core/rating': () => import('./components/rating/index'),
   '@uniaria/core/dialog': () => import('./components/dialog/index'),
   '@uniaria/core/drawer': () => import('./components/drawer/index'),

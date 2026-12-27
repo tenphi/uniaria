@@ -103,12 +103,14 @@ it('commits nothing once the owner sets a value of its own', () => {
 });
 
 it('commits a value taken back to that shows already, though older ones wait', () => {
+  vi.useFakeTimers();
   const { commits, ask, end, set, taken } = owner();
   ask(10);
   ask(20);
   end();
-  // On its way to 20, and another gesture starts from here.
+  // On its way to 20, and another gesture starts from here, a while later.
   set(10);
+  vi.advanceTimersByTime(1000);
   ask(30);
   expect(taken()).toEqual([10]);
   // An owner that answers 20, 30 and 10 at once changes nothing.
@@ -128,8 +130,8 @@ it('a next request drops the commit that waits, a gesture without one does not',
   ask(30);
   set(20);
   expect(commits).toEqual([10]);
-  // Where the gesture began: with its first request.
-  expect(taken()).toEqual([10]);
+  // Where the gesture began: with what was asked for last.
+  expect(taken()).toEqual([20]);
 });
 
 it('a change that ends at once leaves the gesture around it its start', () => {
@@ -178,12 +180,41 @@ it.each([
   expect(commits).toEqual([20]);
 });
 
+it('a gesture goes back to what was asked for before it, for a second (#699)', () => {
+  vi.useFakeTimers();
+  for (const [after, back] of [
+    [999, 21],
+    [1000, 20],
+  ] as const) {
+    const { commits, ask, end, set, taken } = owner(20);
+    ask(21);
+    end();
+    vi.advanceTimersByTime(after);
+    ask(75);
+    expect(taken()).toEqual([back]);
+    for (const at of [21, 75, back]) set(at);
+    expect(commits).toEqual(back === 21 ? [21] : []);
+  }
+});
+
+it('answered, a change before the gesture is what it goes back to', () => {
+  const { ask, end, set, taken } = owner(20);
+  ask(21);
+  end();
+  // The owner has a limit of its own.
+  set(15);
+  ask(75);
+  expect(taken()).toEqual([15]);
+});
+
 it('a gesture that begins on a passing value commits where it ends', () => {
+  vi.useFakeTimers();
   const { commits, ask, end, set, taken } = owner();
   for (const at of [20, 10]) ask(at);
   end();
   set(20);
   // Goes on from 20, which is on its way to 10, and is taken back.
+  vi.advanceTimersByTime(1000);
   ask(30);
   expect(taken()).toEqual([20]);
   for (const at of [10, 30, 20]) set(at);

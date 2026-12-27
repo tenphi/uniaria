@@ -5,7 +5,7 @@
  */
 
 import type { ColorTextSpace } from '@uniaria/core/colors';
-import { keyboard, pointer } from '@uniaria/testing/browser';
+import { keyboard, pointer, releaseInput } from '@uniaria/testing/browser';
 import { StrictMode, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { Root } from 'react-dom/client';
@@ -26,6 +26,7 @@ beforeEach(() => {
   root = createRoot(container);
 });
 afterEach(async () => {
+  await releaseInput();
   await act(async () => root.unmount());
   container.remove();
   vi.restoreAllMocks();

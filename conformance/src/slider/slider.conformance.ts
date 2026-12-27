@@ -27,8 +27,12 @@ const TOUCH = { phase: 11, needs: ['touch'] } as const;
 const THUMBS = { phase: 29 } as const;
 /** An owner that answers after the gesture has ended (#671). */
 const LATE = { phase: 77 } as const;
+/** A form's reset while a change waits for its owner's answer (#716). */
+const LATE_RESET = { phase: 81 } as const;
 /** An owner that answers an adjustment at once, with its own value. */
 const AT_ONCE = { phase: 78 } as const;
+/** What counts as the value while an owner hasn't answered (#699). */
+const UNANSWERED = { phase: 79 } as const;
 
 const EVENTS = ['valueChange', 'valueCommit'];
 
@@ -296,6 +300,7 @@ const changes = (mounted: MountedSlider) => details(mounted, 'valueChange');
 const commits = (mounted: MountedSlider) => details(mounted, 'valueCommit');
 
 const lastOf = (list: readonly unknown[]): unknown => list[list.length - 1];
+const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** A CSS variable's percentage on an element, as a number. */
 function percent(element: HTMLElement, variable: string): number {
@@ -365,6 +370,10 @@ async function reset(
   await pointer.click(
     mounted.container.querySelector<HTMLElement>('button[type="reset"]')!,
   );
+}
+
+function formOf(mounted: MountedSlider): HTMLFormElement {
+  return mounted.container.querySelector('form')!;
 }
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 50));
@@ -1947,6 +1956,50 @@ export const sliderConformance = defineConformance<SliderProps, SliderState>(
       );
     });
 
+    group('a reset with a change still unanswered', () => {
+      const start = async (
+        mount: Parameters<Parameters<typeof scenario>[1]>[0]['mount'],
+      ) => {
+        const mounted = await mount({
+          template: formPage(),
+          props: { value: 20 },
+          events: EVENTS,
+        });
+        adjust(inputOf(mounted), '30');
+        expect(changes(mounted)).toEqual([30]);
+        return mounted;
+      };
+
+      scenario(
+        'is asked for once, and wins over that change',
+        async ({ mount }) => {
+          const mounted = await start(mount);
+          formOf(mounted).reset();
+          // The app holds that value still, and the change is on its way to it.
+          await expect.poll(() => changes(mounted)).toEqual([30, 20]);
+          formOf(mounted).reset();
+          await wait(50);
+          expect(changes(mounted)).toEqual([30, 20]);
+          for (const value of [30, 20]) await mounted.setProps({ value });
+          expect(inputOf(mounted).value).toBe('20');
+        },
+        LATE_RESET,
+      );
+
+      scenario(
+        'asks for nothing a second later, since the app refused that change',
+        async ({ mount }) => {
+          const mounted = await start(mount);
+          await wait(1100);
+          formOf(mounted).reset();
+          await wait(50);
+          expect(changes(mounted)).toEqual([30]);
+          expect(inputOf(mounted).value).toBe('20');
+        },
+        LATE_RESET,
+      );
+    });
+
     group('controlled', () => {
       scenario(
         'a controlled value moves only when the consumer passes it back',
@@ -2079,18 +2132,106 @@ export const sliderConformance = defineConformance<SliderProps, SliderState>(
           expect(lastOf(changes(mounted))).toBe(50);
           await mounted.setProps({ value: 50 });
           expect(commits(mounted)).toEqual([75, 50]);
-
-          // The first change isn't there yet, and the next one goes back.
-          await pointer.down(markAt(mounted, 75));
-          await pointer.up();
-          await pointer.down(markAt(mounted, 25));
-          await keyboard.press('Escape');
-          await pointer.up();
-          expect(lastOf(changes(mounted))).toBe(50);
-          for (const value of [75, 25, 50]) await mounted.setProps({ value });
-          expect(commits(mounted)).toEqual([75, 50]);
         },
         LATE,
+      );
+
+      scenario(
+        'Escape goes back to a change that is unanswered, for a second',
+        async ({ mount, keyboard, pointer }) => {
+          /** A key, and a press that drags; `null` once that took too long. */
+          const act = async (isLater: boolean) => {
+            const mounted = await mount({
+              template: page(),
+              props: { value: 20 },
+              events: EVENTS,
+            });
+            inputOf(mounted).focus();
+            const from = performance.now();
+            await keyboard.press('ArrowRight');
+            if (isLater) await wait(1100);
+            await pointer.down(markAt(mounted, 75));
+            if (isLater || performance.now() - from < 900) return mounted;
+            await pointer.up();
+            return null;
+          };
+          for (const isLater of [false, true]) {
+            let mounted: MountedSlider | null = null;
+            // A page can stall, and the second is over: then once more.
+            for (let tries = 0; !mounted && tries < 5; tries += 1) {
+              mounted = await act(isLater);
+            }
+            if (!mounted) throw new Error('No key and press within 900 ms.');
+            await keyboard.press('Escape');
+            await pointer.up();
+            // The person took back the drag, and not the key before it. Later,
+            // the owner has refused the key: asked for again, it would refuse
+            // again, and the drag could stay.
+            const back = isLater ? 20 : 21;
+            expect(changes(mounted)).toEqual([21, 75, back]);
+            for (const value of [21, 75, back]) {
+              await mounted.setProps({ value });
+            }
+            expect(lastOf(commits(mounted)) ?? 20).toBe(back);
+          }
+        },
+        UNANSWERED,
+      );
+
+      scenario(
+        'a thumb leaves what was asked for on the other one, for a second',
+        async ({ mount }) => {
+          const start = async (value = [20, 80]) => {
+            const mounted = await mount({
+              template: page({ isRange: true }),
+              props: { value },
+              events: EVENTS,
+            });
+            adjust(inputOf(mounted), '30');
+            return mounted;
+          };
+          const next = (mounted: MountedSlider) => {
+            mounted.clearEvents();
+            adjust(endInputOf(mounted), '60');
+            return changes(mounted);
+          };
+
+          const late = await start();
+          expect(next(late)).toEqual([[30, 60]]);
+
+          // An owner that refuses the 30 is asked for it no longer.
+          const refused = await start();
+          await wait(1100);
+          expect(next(refused)).toEqual([[20, 60]]);
+
+          // Whatever the owner sets for the thumb is its answer.
+          const answered = await start();
+          await answered.setProps({ value: [25, 80] });
+          expect(next(answered)).toEqual([[25, 60]]);
+        },
+        UNANSWERED,
+      );
+
+      scenario(
+        'an unanswered thumb is left alone once focus left the slider',
+        async ({ mount }) => {
+          const mounted = await mount({
+            template: page({ isRange: true }),
+            props: { value: [20, 80] },
+            events: EVENTS,
+          });
+          inputOf(mounted).focus();
+          adjust(inputOf(mounted), '30');
+          // The other thumb is still in the slider.
+          endInputOf(mounted).focus();
+          adjust(endInputOf(mounted), '60');
+          expect(lastOf(changes(mounted))).toEqual([30, 60]);
+          endInputOf(mounted).blur();
+          endInputOf(mounted).focus();
+          adjust(endInputOf(mounted), '70');
+          expect(lastOf(changes(mounted))).toEqual([20, 70]);
+        },
+        UNANSWERED,
       );
 
       scenario(

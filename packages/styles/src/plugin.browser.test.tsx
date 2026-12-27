@@ -58,6 +58,28 @@ function resolve(on: Element, value: string): string {
   return color;
 }
 
+// Before the schemes below: Firefox can keep the contrast of the last one for
+// seconds after its emulation ended.
+test('a component styles itself from its object, its states included', async () => {
+  // This palette under its own scheme, even when the machine prefers dark mode.
+  await emulateMedia({ colorScheme: 'light', contrast: 'no-preference' });
+  const indicator = container.querySelector('[data-element="Indicator"]');
+  if (!indicator) throw new Error('No indicator.');
+  // On such a machine the colors change through transitions. Firefox takes the
+  // change in on a later frame, so each read finishes them again.
+  const fill = () => {
+    for (const animation of document.getAnimations()) animation.finish();
+    return rgba(getComputedStyle(indicator).backgroundColor);
+  };
+  await expect
+    .poll(fill)
+    .toEqual(
+      rgba(
+        resolve(document.body, DEFAULT_PALETTE.light['#uni-accent-fill'] ?? ''),
+      ),
+    );
+});
+
 const TOKENS = ['#uni-surface', '#uni-text', '#uni-border', '#uni-accent-fill'];
 
 describe.each([
@@ -96,18 +118,3 @@ describe.each([
     );
   },
 );
-
-test('a component styles itself from its object, its states included', async () => {
-  // Ending media emulation restores the host's scheme; assert this palette
-  // under its own scheme even when the machine prefers dark mode.
-  await emulateMedia({ colorScheme: 'light', contrast: 'no-preference' });
-  const indicator = container.querySelector('[data-element="Indicator"]');
-  if (!indicator) throw new Error('No indicator.');
-  // The schemes above changed its colors, through its transitions.
-  for (const animation of document.getAnimations()) animation.finish();
-  expect(rgba(getComputedStyle(indicator).backgroundColor)).toEqual(
-    rgba(
-      resolve(document.body, DEFAULT_PALETTE.light['#uni-accent-fill'] ?? ''),
-    ),
-  );
-});

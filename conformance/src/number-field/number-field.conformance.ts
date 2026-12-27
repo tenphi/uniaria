@@ -22,6 +22,8 @@ import type {
 type MountedField = Mounted<NumberFieldProps, NumberFieldState>;
 
 const PHASE = { phase: 4 } as const;
+/** A form's reset while a change waits for its owner's answer (#716). */
+const LATE_RESET = { phase: 81 } as const;
 /** A submit by code sends what is still being typed (#603). */
 const SUBMITTED = { phase: 68 } as const;
 const TOUCH = { phase: 4, needs: ['touch'] } as const;
@@ -1683,6 +1685,70 @@ export const numberFieldConformance = defineConformance<
         expect(changes(mounted)).toEqual([6, 8]);
       },
       PHASE,
+    );
+  });
+
+  group('a reset with a change still unanswered', () => {
+    const start = async (
+      mount: Parameters<Parameters<typeof scenario>[1]>[0]['mount'],
+    ) => {
+      const mounted = await mount({
+        template: inForm(quantity()),
+        props: { value: 5 },
+        events: EVENTS,
+      });
+      inputOf(mounted).dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }),
+      );
+      expect(changes(mounted)).toEqual([6]);
+      return mounted;
+    };
+
+    scenario(
+      'is asked for once, and wins over that change',
+      async ({ mount }) => {
+        const mounted = await start(mount);
+        formOf(mounted).reset();
+        // The app holds that value still, and the change is on its way to it.
+        await expect.poll(() => changes(mounted)).toEqual([6, 5]);
+        formOf(mounted).reset();
+        await wait(50);
+        expect(changes(mounted)).toEqual([6, 5]);
+        for (const value of [6, 5]) await mounted.setProps({ value });
+        expect(inputOf(mounted).value).toBe('5');
+      },
+      LATE_RESET,
+    );
+
+    scenario(
+      'asks for nothing a second later, since the app refused that change',
+      async ({ mount }) => {
+        const mounted = await start(mount);
+        await wait(1100);
+        formOf(mounted).reset();
+        await wait(50);
+        expect(changes(mounted)).toEqual([6]);
+        expect(inputOf(mounted).value).toBe('5');
+      },
+      LATE_RESET,
+    );
+
+    scenario(
+      'leaves what is typed right after it',
+      async ({ mount, keyboard }) => {
+        const mounted = await start(mount);
+        formOf(mounted).reset();
+        await expect.poll(() => changes(mounted)).toHaveLength(2);
+        const input = inputOf(mounted);
+        input.focus();
+        input.select();
+        await keyboard.press('8');
+        for (const value of [6, 5]) {
+          await mounted.setProps({ value });
+          expect(input.value).toBe('8');
+        }
+      },
+      LATE_RESET,
     );
   });
 
