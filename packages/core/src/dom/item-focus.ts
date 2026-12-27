@@ -34,7 +34,7 @@
  * only while the list holds focus, and once each time, for all the items of a
  * render: a list may have thousands of items.
  */
-import { focusFromPress, focusedElementIn, holdsFocus } from './focusable';
+import { focusedElementIn, holdsFocus } from './focusable';
 import { isFocusLost } from './focus-recovery';
 import { modalityTrackerFor } from './modality';
 import type { InteractionContext, ItemInteractionContext } from './types';
@@ -96,29 +96,31 @@ export function followFocusedItem(
    * A render gave the focused item another element, or moved the one it has:
    * focus falls to the page then, and React gives it back only outside of a
    * shadow root (#692). The item takes it, unless something else has it.
-   *
-   * A task later: an app may change the items as it hears that focus leaves
-   * (`blur`, `change`, the list's `focusChange`), before the item hears it and
-   * before focus is where a Tab or a click sends it.
+   */
+  const regain = (key: string) => {
+    const now = element(key) as HTMLElement | null | undefined;
+    // An item whose element has left the page is recovery's, also while the
+    // list still has its key.
+    if (!now?.isConnected || isKnown()) return;
+    if (key !== gone && canFocus(key) && isFocusLost(now.ownerDocument, null)) {
+      now.focus({
+        preventScroll: true,
+        // Without the browser's ring where the focus lost showed none, as
+        // `focusFromPress()` does.
+        ...(!modalityTrackerFor(now)?.isFocusVisible() && {
+          focusVisible: false,
+        }),
+      });
+    }
+    if (!isKnown()) focused.set(null);
+  };
+  /**
+   * Once the render is over, since it can give focus to something else, and
+   * before the next frame, in which a modal takes back focus it finds lost.
    */
   const regainLater = (key: string) =>
-    setTimeout(() => {
-      const now = element(key) as HTMLElement | null | undefined;
-      // An item without an element is one that left: recovery's.
-      if (!isLive || !now || isKnown()) return;
-      ctx.batch(() => {
-        if (
-          key !== gone &&
-          canFocus(key) &&
-          isFocusLost(now.ownerDocument, null)
-        ) {
-          // Without the ring that a script's focus shows after a click.
-          if (modalityTrackerFor(now)?.isFocusVisible() === false) {
-            focusFromPress(now);
-          } else now.focus({ preventScroll: true });
-        }
-        if (!isKnown()) focused.set(null);
-      });
+    queueMicrotask(() => {
+      if (isLive) ctx.batch(() => regain(key));
     });
   /** The keys as of the last flush. */
   let shown: readonly string[] = [];
@@ -126,6 +128,11 @@ export function followFocusedItem(
   let taken: string | null = null;
   /** The item that focus left before any render: it doesn't get it back. */
   let gone: string | null = null;
+  /**
+   * Focus leaves in a callback of the list's own, such as `onAction`: what the
+   * app set there isn't flushed yet, so new keys tell nothing.
+   */
+  let isBatched = false;
   ctx.watch(focused.get, (now) => {
     if (now !== null) gone = null;
   });
@@ -239,10 +246,32 @@ export function followFocusedItem(
         top = 'host' in tree ? tree : around.ownerDocument.defaultView;
         top?.addEventListener('focusin', lookLater, { once: true });
       };
+      // A person moves focus on: between two listeners of the events that tell
+      // of it the browser runs microtasks, and focus is nowhere then, so a
+      // render that the app starts there finds it lost. This listener comes
+      // first. After a render that took focus, the keys or the element are
+      // others by the time of its microtask.
+      const above = around.getRootNode();
+      const onLeave = () => {
+        const key = focused.get();
+        const left = key === null ? null : element(key);
+        if (!left) return;
+        const before = shown;
+        isBatched = true;
+        ctx.afterFlush(() => (isBatched = false));
+        queueMicrotask(() => {
+          if (!left.isConnected || holdsFocus(left)) return;
+          if (shown === before && element(key!) === left) gone = key;
+        });
+      };
+      above.addEventListener('blur', onLeave, true);
+      above.addEventListener('change', onLeave, true);
       around.addEventListener('focusin', onFocusIn);
       // It can have come with this element, before anybody listened.
       lookLater();
       return () => {
+        above.removeEventListener('blur', onLeave, true);
+        above.removeEventListener('change', onLeave, true);
         around.removeEventListener('focusin', onFocusIn);
         top?.removeEventListener('focusin', lookLater);
       };
@@ -259,7 +288,7 @@ export function followFocusedItem(
   // Not told apart: a `blur()` in an effect or a `ref` of the render itself,
   // where the item may have lost its focus already.
   return (key) => {
-    if (keys() === shown || keys().join() === shown.join()) {
+    if (isBatched || keys() === shown || keys().join() === shown.join()) {
       gone = key;
       return;
     }

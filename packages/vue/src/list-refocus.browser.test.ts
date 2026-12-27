@@ -64,7 +64,7 @@ describe.each(['listbox', 'tag-group'])('%s', (name) => {
           return () => [
             h(
               'div',
-              { ...(box ?? tags!).parts.root, 'aria-label': 'L' },
+              { ...(box ?? tags!).parts.list, 'aria-label': 'L' },
               rows(),
             ),
             h('button', { 'data-t': 'other' }, 'Other'),
@@ -168,54 +168,66 @@ describe.each(['listbox', 'tag-group'])('%s', (name) => {
   });
 });
 
-describe('a tree whose app sorts it as focus leaves a field in a row', () => {
-  it.each([
-    ['blur', 'Tab'],
-    ['blur', 'a click'],
-    ['change', 'Tab'],
-    ['change', 'a click'],
-  ])('on %s, by %s: focus goes on', async (event, how) => {
-    const keys = shallowRef(['a', 'b', 'c']);
-    app = createApp(
-      defineComponent(() => {
-        const ui = useTree(() => ({
-          items: keys.value.map((key) => ({ key, textValue: key })),
-        }));
-        const sort = () => {
-          keys.value = ['c', 'b', 'a'];
-        };
-        return () => [
-          h(
-            'div',
-            { ...ui.parts.root, 'aria-label': 'L' },
-            keys.value.map((key) =>
-              h('div', { key, ...ui.getItemProps('item', key) }, [
-                key,
-                key === 'b'
-                  ? h('input', {
-                      id: 'name',
-                      [event === 'blur' ? 'onBlur' : 'onChange']: sort,
-                    })
-                  : null,
-              ]),
+describe.each(['a tree', 'tags'])(
+  '%s, sorted as focus leaves a field in a row',
+  (name) => {
+    it.each([
+      ['blur', 'Tab'],
+      ['blur', 'a click'],
+      ['change', 'Tab'],
+      ['change', 'a click'],
+    ])('on %s, by %s: focus goes on', async (event, how) => {
+      const keys = shallowRef(['a', 'b', 'c']);
+      app = createApp(
+        defineComponent(() => {
+          const items = () => ({
+            items: keys.value.map((key) => ({ key, textValue: key })),
+          });
+          const tree = name === 'tags' ? null : useTree(items);
+          const tags = tree ? null : useTagGroup(items);
+          const row = (key: string) =>
+            tree
+              ? tree.getItemProps('item', key)
+              : tags!.getItemProps('tag', key);
+          const sort = () => {
+            keys.value = ['c', 'b', 'a'];
+          };
+          return () => [
+            h(
+              'div',
+              {
+                ...(tree ? tree.parts.root : tags!.parts.list),
+                'aria-label': 'L',
+              },
+              keys.value.map((key) =>
+                h('div', { key, ...row(key) }, [
+                  key,
+                  key === 'b'
+                    ? h('input', {
+                        id: 'name',
+                        [event === 'blur' ? 'onBlur' : 'onChange']: sort,
+                      })
+                    : null,
+                ]),
+              ),
             ),
-          ),
-          h('button', { id: 'other' }, 'Other'),
-        ];
-      }),
-    );
-    app.mount(document.body.appendChild(document.createElement('div')));
-    await settle();
-    document.querySelector<HTMLElement>('#name')!.focus();
-    await keyboard.type('x');
-    if (how === 'Tab') await keyboard.press('Tab');
-    else await pointer.click(document.querySelector('#other')!);
-    await settle();
-    expect(keys.value).toEqual(['c', 'b', 'a']);
-    expect(document.activeElement?.id).toBe('other');
-    expect(document.querySelector('[data-focused]')).toBeNull();
-  });
-});
+            h('button', { id: 'other' }, 'Other'),
+          ];
+        }),
+      );
+      app.mount(document.body.appendChild(document.createElement('div')));
+      await settle();
+      document.querySelector<HTMLElement>('#name')!.focus();
+      await keyboard.type('x');
+      if (how === 'Tab') await keyboard.press('Tab');
+      else await pointer.click(document.querySelector('#other')!);
+      await settle();
+      expect(keys.value).toEqual(['c', 'b', 'a']);
+      expect(document.activeElement?.id).toBe('other');
+      expect(document.querySelector('[data-focused]')).toBeNull();
+    });
+  },
+);
 
 it('a focused tab that moves and is disabled leaves focus to the shown one', async () => {
   const items = shallowRef<

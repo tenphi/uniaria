@@ -23,7 +23,7 @@ const LISTS = [
 
 it.each(
   LISTS.flatMap(([name, part]) =>
-    ['blur', 'focuschange'].flatMap((event) =>
+    ['blur', 'focusout', 'focuschange'].flatMap((event) =>
       ['Tab', 'a click'].map((how) => [name, event, how, part] as const),
     ),
   ),
@@ -72,7 +72,7 @@ it('uni-listbox: focus moves on from an option that is disabled, then removed', 
     list.querySelector<HTMLElement>(`[data-key="${key}"]`)!;
   row('b').focus();
   await settle();
-  list.setAttribute('disabled-keys', '["b"]');
+  (list as { disabledKeys?: unknown }).disabledKeys = ['b'];
   row('b').remove();
   await settle();
   expect(document.activeElement).toBe(row('c'));
