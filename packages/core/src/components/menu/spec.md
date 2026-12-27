@@ -505,7 +505,9 @@ Phase 3.
   item itself.
 - **Opening.** Enter, Space, ArrowRight (ArrowLeft right to left) and a
   press open it with focus inside. A mouse or pen resting on the item for
-  200 ms opens it with focus on the item (React Aria, UI Kit).
+  200 ms opens it with focus on the item (React Aria, UI Kit). An item that a
+  render gives another element meanwhile opens it all the same, if the pointer
+  still rests on it (#692).
   Focus inside is its first enabled item, visible only from a key. Only a
   pointer that moves onto the item opens it, or closes another item's,
   so an item that comes to lie under a resting pointer, as a list opens,

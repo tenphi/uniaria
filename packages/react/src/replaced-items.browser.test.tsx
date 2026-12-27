@@ -57,12 +57,16 @@ const SHARE = ['email', 'copy'].map((key) => ({ key, textValue: key }));
 function Menus({
   round,
   isInside = false,
+  isDisabled = false,
 }: {
   readonly round: number;
   readonly isInside?: boolean;
+  readonly isDisabled?: boolean;
 }) {
   const file = useMenu({
-    items: FILE,
+    items: FILE.map((item) =>
+      item.key === 'share' ? { ...item, isDisabled } : item,
+    ),
     onOpenChange: (isOpen, { reason }) => told.push(`${isOpen} ${reason}`),
   });
   const share = useMenu({
@@ -101,6 +105,48 @@ function Menus({
     </>
   );
 }
+
+describe('a menu whose item gets another element as the mouse rests on it', () => {
+  const row = (text: string) =>
+    [...container.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(
+      (each) => each.textContent === text,
+    )!;
+  const hover = async (next: ReactNode = <Menus round={1} />) => {
+    await show(<Menus round={0} />);
+    find('file').focus();
+    await keyboard.press('Enter');
+    await pointer.move(row('new'));
+    await pointer.move(row('share'));
+    await pause(60);
+    expect(told.join()).not.toContain('share true');
+    const old = find('share');
+    flushSync(() => root.render(next));
+    return find('share') !== old;
+  };
+
+  it('opens its submenu all the same', async () => {
+    expect(await hover()).toBe(true);
+    await expect
+      .poll(() => told, { timeout: 1500 })
+      .toContain('share true hover');
+  });
+
+  it('opens none once the mouse has left', async () => {
+    expect(await hover()).toBe(true);
+    await pointer.move(find('file'));
+    await pause(600);
+    expect(told.join()).not.toContain('share true');
+  });
+
+  it.each([
+    ['the same', 0],
+    ['another', 1],
+  ])('opens none once it is disabled, on %s element', async (_, round) => {
+    await hover(<Menus round={round} isDisabled />);
+    await pause(600);
+    expect(told.join()).not.toContain('share true');
+  });
+});
 
 describe('a menu whose item with an open submenu gets another element', () => {
   it('keeps the submenu open, beside the new one, and focus in it', async () => {

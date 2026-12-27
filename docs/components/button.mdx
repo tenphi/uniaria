@@ -438,6 +438,10 @@ button pending until it settles; several settle together (see
 element, the `press` event carries `source`, `event` and `waitUntil()` as
 properties.
 
+Keep the button's element while it is pressed, with a stable `key`. If a render
+replaces it as the pointer goes down, the press can get lost, as a native button's
+`click` does.
+
 ## State
 
 | Field            | Type      | Meaning                                                                                                                    |

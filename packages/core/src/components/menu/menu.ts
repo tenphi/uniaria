@@ -970,7 +970,12 @@ export const menu = defineBehavior({
       hoverTimer = setTimeout(() => {
         hoverTimer = undefined;
         hoverKey = null;
-        if (!isOpen.get() || list.api.hoveredKey() !== key) return;
+        // A new element of the item gets no hover from a mouse that rests.
+        const isHovered =
+          list.api.hoveredKey() === key ||
+          itemElementOf(key)?.matches(':hover');
+        // It can be disabled by now, or have no submenu.
+        if (!isOpen.get() || !isHovered || !hasSubmenu(key)) return;
         ctx.batch(() =>
           submenu.open(
             changeOf('hover', pointerEvent, itemElementOf(key)),
@@ -980,7 +985,7 @@ export const menu = defineBehavior({
       }, SUBMENU_HOVER_DELAY);
     });
     ctx.watch(list.api.hoveredKey, (key) => {
-      if (key !== hoverKey) cancelHoverOpen();
+      if (key !== null && key !== hoverKey) cancelHoverOpen();
     });
     // Focus on another item closes it too.
     ctx.watch(list.api.roving.focusedKey, (key) => {
