@@ -500,13 +500,13 @@ describe('the next tag, with an owner that answers late', () => {
   const paste = (text: string) => {
     const clipboardData = new DataTransfer();
     clipboardData.setData('text/plain', text);
-    input().dispatchEvent(
-      new ClipboardEvent('paste', {
-        clipboardData,
-        bubbles: true,
-        cancelable: true,
-      }),
-    );
+    const event = new ClipboardEvent('paste', {
+      bubbles: true,
+      cancelable: true,
+    });
+    // Firefox empties the data that an event is made with.
+    Object.defineProperty(event, 'clipboardData', { value: clipboardData });
+    input().dispatchEvent(event);
   };
   beforeEach(() => {
     tags = [];
