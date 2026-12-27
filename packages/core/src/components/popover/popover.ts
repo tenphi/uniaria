@@ -825,7 +825,15 @@ export const popover = defineBehavior({
               returnFocus(targets);
             }
           }
-          if (isRemoved) requestClose('browser');
+          // Not one whose part has another element by then (#724): Vue and a page
+          // take the old one out first.
+          if (isRemoved) {
+            queueMicrotask(() => {
+              if (!isStopping && !partElement(ctx, 'root')) {
+                requestClose('browser');
+              }
+            });
+          }
         };
       },
       isShown,

@@ -177,6 +177,9 @@ and these are the only members of it consumers may call. They are
 - **Removed while open.** The browser hides it without `toggle` events, and
   focus inside falls to the body (probed). UniAria restores focus and reports
   `dismiss` with reason `'browser'`, as Dialog.
+  One whose element is only replaced, as by another `key`, stays open with the
+  new one (#724; decided by the coordinating session, delegated by @tenphi on
+  2026-12-24).
 - **With a modal Dialog.** A modal `<dialog>` makes everything outside it
   inert, including popovers in the top layer (probed), so a popover used in a
   dialog must be inside the dialog's element (no portals, so it is when its
