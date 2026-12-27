@@ -323,6 +323,9 @@ so browsers count them (React Aria writes them only while virtualized).
   returns focus to its trigger item.
 - **Tab** closes every level and focus moves on from the trigger: Popover's
   modal focus handling, with the trigger as the place Tab leaves from.
+  While an app that holds `isOpen` hasn't closed the menu, focus stays in it,
+  and moves on once it has (#763). Another key or press in between, or focus
+  that has left by then, ends that: closing then gives focus back as usual.
 - **Hover** moves focus to the item under a mouse or pen, unless focus is
   visible, as React Aria and UI Kit do, so the keyboard and the pointer
   share one focused item. It does only while focus is in the list, always

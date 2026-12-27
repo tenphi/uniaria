@@ -288,6 +288,9 @@ the list is hidden needs a real one (Resolved questions 1).
 - **While open**, focus stays in the popup. A hovering mouse moves focus to the
   option unless the keyboard is in use (`shouldFocusOnHover`). Tab closes it
   (Keyboard). The trigger keeps `aria-expanded="true"`.
+- **Tab, while an app that holds `isOpen` hasn't closed the list:** focus stays
+  in it, and moves on once it has (#763). Another key or press in between, or
+  focus that has left by then, ends that: closing then gives focus back as below.
 - **On close**, focus returns to the trigger as the closing phase starts, not
   after it, when focus is still in the popup: a key pressed during an exit
   animation would otherwise reach an option on its way out (UI Kit's fix,

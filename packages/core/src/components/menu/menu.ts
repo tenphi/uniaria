@@ -83,7 +83,7 @@ import type {
 } from '../../dom';
 import { focusedElementIn } from '../../dom/focusable';
 import { addLongPress } from '../../dom/press';
-import { tabFrom } from '../../dom/focus-scope';
+import { createTabAway } from '../../dom/tab-away';
 import { pinToPoint } from '../../dom/position';
 import { awaitReturn, noteReturn } from '../../dom/return-focus';
 import {
@@ -502,6 +502,12 @@ export const menu = defineBehavior({
       return at ? at.returnTo : triggerElement();
     };
 
+    // From where focus goes back to (Focus), else the target.
+    const tabAway = createTabAway(ctx, {
+      isOpen: () => isOpen.get(),
+      from: () => returnElement() ?? targetElement(),
+    });
+
     /**
      * Focus goes back a task later, unless something else took it by then:
      * an action that focused a field, a press outside that the menu let
@@ -553,6 +559,8 @@ export const menu = defineBehavior({
           // Its submenus close with it, through the layer stack.
           cancelHoverOpen();
           safeArea.stop();
+          if (closeReason === 'blur') tabAway.moveOn();
+          else tabAway.forget();
           restoreLater();
         }
         // A submenu tells the menu it opens from (Submenus).
@@ -1173,15 +1181,12 @@ export const menu = defineBehavior({
       }
       if (keyEvent.key !== 'Tab' || keyEvent.defaultPrevented) return;
       if (keyEvent.altKey || keyEvent.ctrlKey || keyEvent.metaKey) return;
-      // From where focus goes back to (Focus), else the target.
-      const element = returnElement() ?? targetElement();
       const popup = popupElement();
-      if (!element || !popup || !isOpen.get()) return;
+      if (!(returnElement() ?? targetElement()) || !popup || !isOpen.get()) {
+        return;
+      }
       keyEvent.preventDefault();
-      close(changeOf('blur', keyEvent));
-      // Inside an open dialog or a modal popover, Tab wraps within it, as
-      // it would from the closed trigger.
-      (tabFrom(element, popup, keyEvent.shiftKey) ?? element).focus();
+      tabAway.leave(keyEvent, popup, () => close(changeOf('blur', keyEvent)));
     };
 
     return {
