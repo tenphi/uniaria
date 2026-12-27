@@ -27,6 +27,7 @@ import {
   warn,
 } from '../../dom';
 import type { DomPartProps, PressEvent } from '../../dom';
+import { exposeOver } from '../../dom/hide-outside';
 import { isKeyIn, settleEscape } from '../../dom/layers';
 import { dialogsAround } from '../../dom/modal-dialogs';
 import { keepShown, showWaiting } from '../../dom/moved';
@@ -384,6 +385,7 @@ export const dialog = defineBehavior({
         const below = before && dialogsAround(before)[0];
         let isClosedByBrowser = false;
         let release: (() => void) | undefined;
+        let conceal: (() => void) | undefined;
         const raise = () => {
           isClosedByBrowser = false;
           // An `open` attribute in the markup opened it non-modally, or a move
@@ -396,6 +398,10 @@ export const dialog = defineBehavior({
           // On top now, also of the dialogs that opened before it came back.
           release?.();
           release = hostAnnouncer(element);
+          // A modal popover below hides the page, and what is in it, from
+          // assistive technology (#745).
+          conceal?.();
+          conceal = exposeOver(element);
         };
         const showModal = () => {
           kept.endWaiting();
@@ -412,7 +418,11 @@ export const dialog = defineBehavior({
           onWaiting: (isNow) => {
             // A move leaves its attribute, which draws it in the page.
             // `close()` would fire an event.
-            if (isNow) element.removeAttribute('open');
+            if (isNow) {
+              element.removeAttribute('open');
+              conceal?.();
+              conceal = undefined;
+            }
             ctx.batch(() => isWaiting.set(isNow));
           },
           // It would show in the page, in no top layer, until its exit ends.
@@ -500,6 +510,7 @@ export const dialog = defineBehavior({
           element.removeEventListener('close', onClose);
           document.removeEventListener('submit', onSubmit);
           release?.();
+          conceal?.();
           const isRemoved = !element.isConnected && isShown() && !isStopping;
           // Read before `close()`, which moves focus itself.
           const active = deepActiveElement(document);

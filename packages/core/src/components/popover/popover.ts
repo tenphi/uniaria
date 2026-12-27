@@ -47,7 +47,6 @@ import {
   isComposing,
   isDevelopmentMode,
   isFocusable,
-  keepVisible,
   mergeHandlers,
   partEffect,
   partElement,
@@ -63,6 +62,7 @@ import type {
   PressEvent,
 } from '../../dom';
 import { focusedElementIn, holdsFocus } from '../../dom/focusable';
+import { exposeOver } from '../../dom/hide-outside';
 import { focusInitial } from '../../dom/initial-focus';
 import { keepShown, showWaiting } from '../../dom/moved';
 import {
@@ -847,6 +847,8 @@ export const popover = defineBehavior({
       ctx.afterFlush(() => {
         if (!isOpenNow()) return;
         show?.();
+        // Something modal may have opened over it meanwhile.
+        if (!isModal()) hideAgain?.();
         if (holdsFocus(root)) return;
         // Safari focuses no button on a click: the first place stays then.
         const from = focusOrigin(root.ownerDocument);
@@ -860,25 +862,32 @@ export const popover = defineBehavior({
 
     // A modal popover hides the page from assistive technology while open
     // (never with `inert`: the page stays hoverable and scrollable, and
-    // the layer stack blocks presses); a non-modal one stays
-    // visible inside a modal around it.
+    // the layer stack blocks presses); a non-modal one is exposed over the
+    // modal ones below it, also while it exits, when focus may be in it.
+    const hiding = (hide: (root: Element) => () => void) => (root: Element) => {
+      let reveal = hide(root);
+      const again = () => {
+        reveal();
+        reveal = hide(root);
+      };
+      hideAgain = again;
+      return () => {
+        if (hideAgain === again) hideAgain = undefined;
+        reveal();
+      };
+    };
     partEffect(
       ctx,
       'root',
-      (root) => {
-        let reveal = hideOutside([root]);
-        hideAgain = () => {
-          reveal();
-          reveal = hideOutside([root]);
-        };
-        return () => {
-          hideAgain = undefined;
-          reveal();
-        };
-      },
+      hiding((root) => hideOutside([root])),
       () => isOpenNow() && isBlocking(),
     );
-    partEffect(ctx, 'root', keepVisible, () => isOpenNow() && !isModal());
+    partEffect(
+      ctx,
+      'root',
+      hiding(exposeOver),
+      () => isShown() && !isModal() && !isWaiting.get(),
+    );
 
     const position = createPosition(ctx, {
       part: 'root',

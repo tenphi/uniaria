@@ -32,6 +32,9 @@
  *   region. One bound while a call is active is exposed at once: what the
  *   call hid on the way to it is revealed, and its other children hidden
  *   instead. Unbound, it is hidden again.
+ * - An overlay that opens over a modal one and doesn't hide the page itself
+ *   (a modal `<dialog>`, a non-modal popover) is exposed the same way while
+ *   it is open (`exposeOver()`, #745).
  * - An element someone else already hid is left alone with its subtree and
  *   not tracked, so revert removes exactly what this call added.
  * - Overlapping calls share reference counts, one per attribute, kept per
@@ -116,13 +119,13 @@ interface ActiveCall {
   /** Catches up on what changed while suspended, then observes again. */
   resume(): void;
   /**
-   * Exposes a persistent layer bound while the call is active, revealing
-   * what the call hid on the way to it. Optional, so the shape stays the
-   * one copies from before persistent layers share: their calls keep
-   * hiding it.
+   * Exposes a persistent layer or an overlay that comes while the call is
+   * active, revealing what the call hid on the way to it. Optional, so the
+   * shape stays the one copies from before persistent layers share: their
+   * calls keep hiding it.
    */
   expose?(element: Element): void;
-  /** Hides a persistent layer again once nothing binds it. */
+  /** Hides what `expose()` showed again, once it is gone. */
   conceal?(element: Element): void;
 }
 
@@ -421,10 +424,29 @@ export function exposePersistentLayer(element: Element): () => void {
 }
 
 /**
+ * Exposes `element`, an overlay that opens over the modal ones, to every call
+ * active now, also when they have hidden it already. A modal overlay that
+ * opens later hides it. Returns the function that hides it again in the calls
+ * still active then.
+ */
+export function exposeOver(element: Element): () => void {
+  const view = element.ownerDocument.defaultView as StateWindow | null;
+  const calls = (view?.[KEY]?.calls ?? []).filter(
+    (call) => !call.visible.has(element),
+  );
+  for (const call of calls) call.expose?.(element);
+  return () => {
+    for (const call of view?.[KEY]?.calls ?? []) {
+      if (calls.includes(call)) call.conceal?.(element);
+    }
+  };
+}
+
+/**
  * Keeps `element` exposed when the newest active `hideOutside()` call in its
- * window sees it added later, as a non-modal popover opened from a modal
- * needs. It does not reveal an element that is already hidden. Returns a
- * function that unregisters it; with no active call there is nothing to do.
+ * window sees it added later. It does not reveal an element that is already
+ * hidden: `exposeOver()` does. Returns a function that unregisters it; with no
+ * active call there is nothing to do.
  */
 export function keepVisible(element: Element): () => void {
   const view = element.ownerDocument.defaultView as StateWindow | null;

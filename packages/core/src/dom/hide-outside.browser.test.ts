@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { hideOutside, keepVisible } from './hide-outside';
+import { exposeOver, hideOutside, keepVisible } from './hide-outside';
 
 const reverts: (() => void)[] = [];
 
@@ -464,6 +464,49 @@ describe('keepVisible', () => {
     const release = keepVisible(byId('popover'));
     expect(release).toBeTypeOf('function');
     release();
+  });
+});
+
+describe('exposeOver', () => {
+  const PAGE = `
+    <div id="modal"></div>
+    <main id="main"><p id="text"></p><div id="over"></div></main>
+    <div id="later"></div>
+  `;
+
+  it('exposes what every active call has hidden, and hides it again', () => {
+    render(PAGE);
+    const revertFirst = hide([byId('modal')]);
+    hide([byId('modal')]);
+    expect(marked()).toEqual(['main', 'later']);
+
+    const conceal = exposeOver(byId('over'));
+    expect(marked()).toEqual(['text', 'later']);
+    revertFirst();
+    expect(marked()).toEqual(['text', 'later']);
+    conceal();
+    expect(marked()).toEqual(['text', 'over', 'later']);
+  });
+
+  it('is hidden by a call that comes later, until that one reverts', () => {
+    render(PAGE);
+    const revert = hide([byId('modal')]);
+    const conceal = exposeOver(byId('over'));
+    const revertLater = hide([byId('later')]);
+    expect(marked()).toEqual(['modal', 'main', 'text']);
+    revertLater();
+    expect(marked()).toEqual(['text', 'later']);
+    revert();
+    expect(marked()).toEqual([]);
+    conceal();
+    expect(marked()).toEqual([]);
+  });
+
+  it('leaves a target of a call exposed as it lets go', () => {
+    render(PAGE);
+    hide([byId('modal'), byId('over')]);
+    exposeOver(byId('over'))();
+    expect(marked()).toEqual(['text', 'later']);
   });
 });
 
