@@ -46,5 +46,8 @@ paths:
 - Test a virtualized list in a scroller with a `max-height`, and with a list
   that scrolls by itself, as the default styles have it. A fixed height hides
   rows that take no height, and a list that scrolls inside its scroller.
+- The mouse stays where a test leaves it, and hovers what the next one
+  renders there. `packages/testing/src/test-setup.ts` takes it away after
+  each file. Between tests of one file, call `releaseInput()` in `afterEach`.
 - If one engine fails to launch locally, run the others by project name
   (`browser (chromium)`, `browser (webkit)`) and rely on CI for the rest.

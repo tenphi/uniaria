@@ -6,8 +6,9 @@
  * open so the next scenario's press starts with a `pointerdown`, a lifted
  * finger so the next scenario's mouse isn't taken for the one iOS emulates
  * after a touch, and a mouse that would hover what the next one renders.
- * The first key after focus moves to another frame waits until WebKit sends
- * keys there, and is sent again when it still reached the page around.
+ * The first key after focus moves to another frame, or back to this one, waits
+ * until the browser sends keys there, and is sent again when it still reached
+ * the page around.
  */
 
 import { modalityTracker } from '@uniaria/core/dom';
@@ -306,7 +307,24 @@ function renderingUpdate(): Promise<void> {
   });
 }
 
+/** The document that the browser is known to send keys to. */
 let routedDocument: Document | null = null;
+
+/**
+ * Keys go to this document until focus leaves its window. Focus may be back
+ * before the next key, which `hasFocus()` can't tell: that key goes astray as
+ * the first one does, in WebKit, when the page is busy.
+ */
+function routeTo(target: Document): void {
+  routedDocument = target;
+  target.defaultView?.addEventListener(
+    'blur',
+    () => {
+      if (routedDocument === target) routedDocument = null;
+    },
+    { once: true },
+  );
+}
 
 /** How often a key that went astray is sent before giving up. */
 const MAX_SENDS = 20;
@@ -378,7 +396,7 @@ const keyDown: KeyboardInput['down'] = async (key) => {
   if (target) {
     // On a loaded machine the wait isn't always enough (#538).
     await deliverKeyDown(target, press, () => commands.uniKeyUp(key));
-    routedDocument = target;
+    routeTo(target);
   } else {
     // Chromium inserts a key's text in a task after its `keydown`, so only
     // the answer tells that it is there.
