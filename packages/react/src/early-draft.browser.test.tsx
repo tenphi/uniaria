@@ -33,6 +33,7 @@ afterEach(() => {
   root?.unmount();
   root = undefined;
   gate = undefined;
+  vi.restoreAllMocks();
   document.body.replaceChildren();
 });
 
@@ -275,6 +276,9 @@ describe.each(FIELDS)(
       before?: (inputs: Inputs) => void,
     ) => {
       const onChange = vi.fn();
+      const warn = vi
+        .spyOn(console, 'warn')
+        .mockImplementation(() => undefined);
       const app = (
         <Page held={held} draft={next}>
           <Field onChange={onChange} />
@@ -294,11 +298,20 @@ describe.each(FIELDS)(
       open();
       await settle();
       expect(inputs.every((input) => input.isConnected)).toBe(true);
-      return { inputs, calls: onChange.mock.calls.map(([value]) => value) };
+      // The app overrides nothing: its server had another value (#709).
+      const warnings = warn.mock.calls
+        .map(([text]) => String(text))
+        .filter((text) => text.includes('[uniaria]'));
+      return {
+        inputs,
+        calls: onChange.mock.calls.map(([value]) => value),
+        warnings,
+      };
     };
 
     it('keeps the draft, and tells nobody', async () => {
-      const { inputs, calls } = await hydrate(draft);
+      const { inputs, calls, warnings } = await hydrate(draft);
+      expect(warnings).toEqual([]);
       const { value, isTouched } = form.instance.getState().fields.f!;
       expect({ value, isTouched, calls, shown: shown(inputs) }).toEqual({
         value: draft,
@@ -309,7 +322,8 @@ describe.each(FIELDS)(
     });
 
     it("tells a person's own change once, and keeps it", async () => {
-      const { inputs, calls } = await hydrate(held, change);
+      const { inputs, calls, warnings } = await hydrate(held, change);
+      expect(warnings).toEqual([]);
       const { value, isTouched } = form.instance.getState().fields.f!;
       expect({ value, isTouched, calls, shown: shown(inputs) }).toEqual({
         value: changed,

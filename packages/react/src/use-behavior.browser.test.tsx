@@ -286,6 +286,46 @@ describe('development warnings', () => {
     );
   });
 
+  it('tells of the JSX’s own attribute as a page hydrates, and not of the server’s', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {
+      // React's own word about the state that differs.
+    });
+    let isServer = true;
+    function Toggle({ mine }: { mine?: string }) {
+      // Another state on the client, as one that the app has saved.
+      const ui = useBehavior(toggleButton, { defaultSelected: !isServer });
+      return (
+        <button
+          {...ui.parts.root}
+          {...(mine === undefined ? {} : { 'data-selected': mine })}
+        />
+      );
+    }
+    const told: string[][] = [];
+    for (const mine of [undefined, 'mine']) {
+      const page = document.body.appendChild(document.createElement('main'));
+      isServer = true;
+      page.innerHTML = renderToString(<Toggle mine={mine} />);
+      isServer = false;
+      const root = hydrateRoot(page, <Toggle mine={mine} />, {
+        onRecoverableError: () => undefined,
+      });
+      const pressed = () =>
+        page.querySelector('button')!.getAttribute('aria-pressed');
+      await expect.poll(pressed).toBe('true');
+      told.push(warn.mock.calls.splice(0).map(([text]) => String(text)));
+      root.unmount();
+      page.remove();
+    }
+    warn.mockRestore();
+    error.mockRestore();
+    expect(told).toEqual([
+      [],
+      [expect.stringContaining('but the element has "mine"')],
+    ]);
+  });
+
   it('says nothing of an attribute the definition keeps, at mount or later', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     function Actions({ isShown }: { isShown: boolean }) {

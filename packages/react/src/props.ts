@@ -133,6 +133,29 @@ export function reactPropName(attribute: string): string {
   return ATTRIBUTES[attribute] ?? attribute;
 }
 
+/**
+ * The props a render gave the element, which React keeps on it under a key of
+ * its own; none where React has another way.
+ */
+export function givenProps(
+  element: Element,
+): Readonly<Record<string, unknown>> | undefined {
+  const key = Object.keys(element).find((each) =>
+    each.startsWith('__reactProps$'),
+  );
+  return key === undefined
+    ? undefined
+    : (element as unknown as Record<string, Record<string, unknown>>)[key];
+}
+
+/** The attribute's text that React writes for a prop, or `null` for none. */
+export function attributeOf(name: string, given: unknown): string | null {
+  if (typeof given === 'boolean' && BOOLEANS.has(name)) {
+    return given ? '' : null;
+  }
+  return given === undefined || given === null ? null : String(given);
+}
+
 /** The React value for an attribute value: `''` on a boolean prop is `true`. */
 export function reactPropValue(name: string, value: string): string | boolean {
   return value === '' && BOOLEANS.has(name) ? true : value;
