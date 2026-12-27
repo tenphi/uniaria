@@ -45,6 +45,8 @@ import type { SelectItem, SelectProps, SelectState } from './types';
 type MountedSelect = Mounted<SelectProps, SelectState>;
 
 const PHASE = { phase: 4 } as const;
+/** Tab in one whose `isOpen` the app holds (#763). */
+const HELD = { phase: 87 } as const;
 /** `isExiting` in the public state (#643). */
 const EXITING = { phase: 70 } as const;
 const TOUCH = { phase: 4, needs: ['touch'] } as const;
@@ -999,6 +1001,59 @@ export const selectConformance = defineConformance<SelectProps, SelectState>(
           expect(opens(mounted)).toEqual([true, false, true, false]);
         },
         PHASE,
+      );
+
+      scenario(
+        'an app that holds isOpen and answers Tab later: focus waits in the list, then moves on; Shift+Tab to before the trigger',
+        async ({ mount, keyboard }) => {
+          const mounted = await mount({
+            template: fruit(),
+            props: { items: FRUIT, isOpen: false },
+            events: EVENTS,
+          });
+          for (const [isBackward, id] of [
+            [false, 'after'],
+            [true, 'before'],
+          ] as const) {
+            trigger(mounted).focus();
+            await keyboard.press('Enter');
+            await mounted.setProps({ isOpen: true });
+            await expect.poll(() => focusedKey(mounted)).toBe('apple');
+            await keyboard.tab({ isBackward });
+            expect(isOpen(mounted)).toBe(true);
+            expect(focusedKey(mounted)).toBe('apple');
+            await mounted.setProps({ isOpen: false });
+            await closed(mounted);
+            await expect.poll(() => active(mounted)).toBe(byId(mounted, id));
+          }
+          expect(changes(mounted)).toEqual([]);
+          expect(opens(mounted)).toEqual([true, false, true, false]);
+        },
+        HELD,
+      );
+
+      scenario(
+        'an app that refuses Tab keeps focus in the list, and Escape gives it to the trigger then',
+        async ({ mount, keyboard }) => {
+          const mounted = await mount({
+            template: fruit(),
+            props: { items: FRUIT, isOpen: false },
+            events: EVENTS,
+          });
+          trigger(mounted).focus();
+          await mounted.setProps({ isOpen: true });
+          await expect.poll(() => focusedKey(mounted)).toBe('apple');
+          await keyboard.tab();
+          await pause(100);
+          expect(isOpen(mounted)).toBe(true);
+          expect(focusedKey(mounted)).toBe('apple');
+          await keyboard.press('Escape');
+          expect(opens(mounted)).toEqual([false, false]);
+          await mounted.setProps({ isOpen: false });
+          await closed(mounted);
+          await expect.poll(() => active(mounted)).toBe(trigger(mounted));
+        },
+        HELD,
       );
 
       scenario(
