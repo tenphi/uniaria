@@ -19,7 +19,7 @@ import type {
   TemplateElement,
   TemplateNode,
 } from '@uniaria/testing';
-import { expect } from 'vitest';
+import { expect, vi } from 'vitest';
 
 import type {
   TextFieldProps,
@@ -35,6 +35,9 @@ const LATE_RESET = { phase: 81 } as const;
 
 /** A consumer that answers later hears every text that was shown (#604). */
 const LATE = { phase: 69 } as const;
+
+/** Texts whose owner hasn't answered yet as focus leaves (#750). */
+const ON_ITS_WAY = { phase: 85 } as const;
 
 /** The catch-up with UI SDK (owner, 2026-12-08, #362). */
 const CATCH_UP = { phase: 24 } as const;
@@ -261,6 +264,16 @@ function refusing(isRefused: (value: string) => boolean): {
 function isNotDigits(value: string): boolean {
   return !/^\d*$/.test(value);
 }
+
+/** Runs `act` within the second an answer counts for, however slow the page is. */
+const inTime = async (act: () => Promise<void>) => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  try {
+    await act();
+  } finally {
+    vi.useRealTimers();
+  }
+};
 
 export const textFieldConformance = defineConformance<
   TextFieldProps,
@@ -551,6 +564,34 @@ export const textFieldConformance = defineConformance<
         expect(mounted.state().value).toBe('hello');
       },
       PHASE,
+    );
+
+    scenario(
+      'controlled: what is typed after leaving and coming back stays, as the answer to the text before comes',
+      async ({ mount, keyboard }) => {
+        await inTime(async () => {
+          const mounted = await mount({
+            template: email(),
+            props: { value: '' },
+            events: EVENTS,
+          });
+          const input = inputOf(mounted);
+          input.focus();
+          await typeText(keyboard, 'a');
+          input.blur();
+          expect(input.value).toBe('');
+          input.focus();
+          await typeText(keyboard, 'b');
+          await mounted.setProps({ value: 'a' });
+          expect(input.value).toBe('b');
+          await typeText(keyboard, 'c');
+          expect(changes(mounted)).toEqual(['a', 'b', 'bc']);
+          await mounted.setProps({ value: 'b' });
+          await mounted.setProps({ value: 'bc' });
+          expect(input.value).toBe('bc');
+        });
+      },
+      ON_ITS_WAY,
     );
 
     scenario(

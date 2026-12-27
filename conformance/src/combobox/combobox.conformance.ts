@@ -21,7 +21,8 @@
  * questions 13), phase 13. Its list is non-modal, so a press outside it
  * still acts. The fuzzy filter joined on 2026-12-08 (owner, #362): the
  * open list's matches ranked best first, the keys following the ranking,
- * and settling on the one option whose letters the text holds, phase 24.
+ * and settling on the one option whose letters the text holds, phase 24. An
+ * owner of the text that still has to answer what was typed: phase 85.
  *
  * Every scenario passes `items`; reading them from markup is the element's
  * own test.
@@ -40,7 +41,7 @@ import type {
   TemplateElement,
   TemplateNode,
 } from '@uniaria/testing';
-import { expect } from 'vitest';
+import { expect, vi } from 'vitest';
 
 import { HELD_EXIT, expectExitInState } from '../exit';
 import type { ComboboxItem, ComboboxProps, ComboboxState } from './types';
@@ -61,6 +62,8 @@ const PRESENTATION = { phase: 13 } as const;
 const FUZZY = { phase: 24 } as const;
 /** No count while nobody is in the field (#576). */
 const UNATTENDED = { phase: 59 } as const;
+/** Texts whose owner hasn't answered yet (#751). */
+const ON_ITS_WAY = { phase: 85 } as const;
 
 /** The named parts every template renders and the state attributes reach. */
 const PARTS = [
@@ -509,6 +512,16 @@ async function openWith(
   await keyboard.press(key);
   await expect.poll(() => isOpen(mounted)).toBe(true);
 }
+
+/** Runs `act` within the second an answer counts for, however slow the page is. */
+const inTime = async (act: () => Promise<void>) => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  try {
+    await act();
+  } finally {
+    vi.useRealTimers();
+  }
+};
 
 export const comboboxConformance = defineConformance<
   ComboboxProps,
@@ -1780,6 +1793,32 @@ export const comboboxConformance = defineConformance<
         expect(shownKeys(mounted)).toEqual(['banana']);
       },
       PHASE,
+    );
+
+    scenario(
+      'Enter chooses what was typed while its owner still has to answer, and no answer takes the text away',
+      async ({ mount, keyboard }) => {
+        for (const last of [['Enter'], ['ArrowDown', 'Enter']]) {
+          await inTime(async () => {
+            const mounted = await mount({
+              template: fruit(),
+              props: { items: FRUIT, inputValue: '' },
+              events: EVENTS,
+            });
+            input(mounted).focus();
+            for (const key of ['c', 'h', ...last]) await keyboard.press(key);
+            expect(changes(mounted)).toEqual([['cherry']]);
+            const asked = texts(mounted) as string[];
+            expect(asked).toEqual(['c', 'ch', 'Cherry']);
+            for (const inputValue of asked) {
+              expect(input(mounted).value).toBe('Cherry');
+              await mounted.setProps({ inputValue });
+            }
+            expect(input(mounted).value).toBe('Cherry');
+          });
+        }
+      },
+      ON_ITS_WAY,
     );
   });
 
