@@ -27,12 +27,14 @@
     "./src/color-field.ts",
     "./src/color-picker.ts",
     "./src/color-slider.ts",
+    "./src/color-swatch-group.ts",
     "./src/rating.ts",
     "./dist/radio-group.js",
     "./dist/color-area.js",
     "./dist/color-field.js",
     "./dist/color-picker.js",
     "./dist/color-slider.js",
+    "./dist/color-swatch-group.js",
     "./dist/rating.js",
     "./src/dialog.ts",
     "./dist/dialog.js",
@@ -329,6 +331,11 @@
       "uniaria-source": "./src/color-slider.ts",
       "types": "./dist/color-slider.d.ts",
       "default": "./dist/color-slider.js"
+    },
+    "./color-swatch-group": {
+      "uniaria-source": "./src/color-swatch-group.ts",
+      "types": "./dist/color-swatch-group.d.ts",
+      "default": "./dist/color-swatch-group.js"
     },
     "./rating": {
       "uniaria-source": "./src/rating.ts",

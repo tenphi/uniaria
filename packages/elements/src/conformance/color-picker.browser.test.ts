@@ -4,6 +4,7 @@ import '../color-area';
 import '../color-field';
 import '../color-picker';
 import '../color-slider';
+import '../color-swatch-group';
 import { runComponent } from '../conformance-run';
 
 runComponent('color-picker');

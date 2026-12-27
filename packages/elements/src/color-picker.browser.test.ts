@@ -7,7 +7,7 @@
  * - **A Form's check:** the picker and its popover are one field.
  */
 
-import { keyboard, pointer } from '@uniaria/testing/browser';
+import { keyboard, pointer, releaseInput } from '@uniaria/testing/browser';
 import { afterEach, expect, it } from 'vitest';
 
 import './color-area';
@@ -15,7 +15,10 @@ import './color-picker';
 import './color-slider';
 import './form';
 
-afterEach(() => document.body.replaceChildren());
+afterEach(async () => {
+  await releaseInput();
+  document.body.replaceChildren();
+});
 
 const slider = (channel: string) => `
   <uni-color-slider channel="${channel}">

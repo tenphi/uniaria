@@ -398,6 +398,14 @@ describe('alpha', () => {
     move(hsb, { brightness: 80 });
     expect(asked).toEqual(['#8252cc']);
   });
+
+  it('without it, the same color set again keeps the text’s own', () => {
+    const { kept, asked } = setup('#ff000080');
+    expect(kept.set(parseColor('#ff0000'))).toBe(false);
+    expect(asked).toEqual([]);
+    // Alpha may be turned on later: then the text's counts.
+    expect(kept.color()?.alpha).toBeCloseTo(0.5, 2);
+  });
 });
 
 describe('focus leaves', () => {

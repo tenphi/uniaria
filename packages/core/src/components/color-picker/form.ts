@@ -67,6 +67,9 @@ export function followColorForm(
                 beforeReport: writeHidden,
               });
             });
+            // Refused or canceled, the form sends what the owner holds. One
+            // that takes it has the binder write it with its render.
+            writeHidden(value.get());
           },
           // Before anything on the form reads the value.
           submit: settle,
