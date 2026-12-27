@@ -61,6 +61,7 @@ import {
 } from '../../dom';
 import type { DomItemPartProps, DomPartProps } from '../../dom';
 import { isFocusLost, markRecoverable } from '../../dom/focus-recovery';
+import { holdsFocus } from '../../dom/focusable';
 import { followFocusedItem } from '../../dom/item-focus';
 import { createPlainItemPress } from '../../dom/press';
 import type { ChangeOptions, ItemPartProps, PartProps } from '../../runtime';
@@ -343,10 +344,11 @@ export const listbox = defineBehavior({
       // Recovery moves focus on from it once it leaves (below).
       markRecoverable(element);
     };
-    followFocusedItem(ctx, focusedKey, {
+    const noteLeft = followFocusedItem(ctx, focusedKey, {
       part: 'option',
       keys: () => collection().keys,
       element: optionElement,
+      canFocus: (key) => collection().isEnabled(key),
       root: () => partElement(ctx, 'list'),
       enter: enterOption,
     });
@@ -613,6 +615,7 @@ export const listbox = defineBehavior({
         focusout(focusEvent, key) {
           const element = optionElement(key);
           if (!element || focusEvent.target !== element) return;
+          noteLeft(key);
           // Chromium reports a focused option's removal as focus leaving
           // for nowhere while the option is still connected. The
           // collection watch below, run once the removal is read, must
@@ -623,7 +626,7 @@ export const listbox = defineBehavior({
               if (
                 focusedKey.get() === key &&
                 element.isConnected &&
-                element.ownerDocument.activeElement !== element
+                !holdsFocus(element)
               ) {
                 ctx.batch(() => focusedKey.set(null));
               }

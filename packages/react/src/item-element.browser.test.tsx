@@ -152,16 +152,14 @@ describe.each([
   ['', (node: ReactNode) => node],
   [' in StrictMode', (node: ReactNode) => <StrictMode>{node}</StrictMode>],
 ] as const)('a focused item gets another element%s', (_mode, wrap) => {
-  // The browser takes focus off a removed element. A menu, whose focus is a
-  // trap, gives it back. The others tell once that it left: as the element
-  // goes where that fires a `focusout` (Chromium), else as focus comes to
-  // something outside (Firefox, WebKit).
+  // The browser takes focus off a removed element, and the item takes it again
+  // (#692). Nobody is told that it left, until it goes to something outside.
   it.each([
-    ['an option', Options, false, ['focus false']],
-    ['a tab', TabRow, false, []],
-    ['a menu item', Menu, true, []],
-    ['a tag', Tags, false, ['focus false']],
-  ] as const)('%s', async (_name, List, isFocusedAgain, left) => {
+    ['an option', Options, ['focus false']],
+    ['a tab', TabRow, []],
+    ['a menu item', Menu, null],
+    ['a tag', Tags, ['focus false']],
+  ] as const)('%s', async (_name, List, left) => {
     const container = document.createElement('div');
     document.body.append(container);
     root = createRoot(container);
@@ -179,21 +177,18 @@ describe.each([
     renders = 0;
     await show(1);
     expect(row('b')).not.toBe(old);
-    expect(left).toEqual(expect.arrayContaining(told));
+    expect(told).toEqual([]);
     expect(renders).toBe(_mode === '' ? 1 : 2);
     expect(KEYS.map((key) => row(key).tabIndex)).toEqual([-1, 0, -1]);
-    if (isFocusedAgain) {
-      await expect.poll(() => document.activeElement === row('b')).toBe(true);
-      expect(row('b').hasAttribute('data-focused')).toBe(true);
-      return;
-    }
-    expect(document.activeElement).not.toBe(row('b'));
-    // No ring where focus is not (#607).
-    expect(row('b').hasAttribute('data-focused')).toBe(false);
+    await expect.poll(() => document.activeElement === row('b')).toBe(true);
+    expect(row('b').hasAttribute('data-focused')).toBe(true);
+    // A menu's focus is a trap.
+    if (left === null) return;
     const outside = document.createElement('button');
     document.body.append(outside);
     outside.focus();
     await settle();
     expect(told).toEqual(left);
+    expect(row('b').hasAttribute('data-focused')).toBe(false);
   });
 });
