@@ -82,13 +82,15 @@ export const colorArea = defineBehavior({
         if (change.reason === 'step' || change.reason === 'input') {
           // Both move one axis: the other stays where it was asked to go. Where
           // neither moves, a swipe's input tells which. Home and End are x's.
+          // Only inputs moved before the start can move both at once.
           const isY =
             y !== shown.y ||
             (x === shown.x &&
               change.reason === 'input' &&
               (change.event as Event | undefined)?.target ===
                 partElement(ctx, 'yInput'));
-          delete to[isY ? 'saturation' : 'brightness'];
+          if (!isY) delete to.brightness;
+          else if (x === shown.x) delete to.saturation;
         }
         if (change.reason === 'step') {
           holder().step(

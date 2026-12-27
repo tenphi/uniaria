@@ -129,7 +129,9 @@ function runLine(view: Window): void {
     const wait = () => (left-- > 0 ? queueMicrotask(wait) : next());
     wait();
   };
-  next();
+  // Not at once: a custom element can start before its owner is defined, in
+  // the same task, and would ask as if it had none.
+  queueMicrotask(next);
 }
 
 /** How the window's page was loaded. A window without a layout (jsdom) can't tell. */
