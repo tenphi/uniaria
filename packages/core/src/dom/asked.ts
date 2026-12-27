@@ -31,6 +31,7 @@
  */
 
 import { isHeard } from '../runtime/change';
+import { UNANSWERED } from './owed';
 
 export interface Asked<T> {
   /** Whether the last value asked for has no answer and is another one. */
@@ -43,8 +44,11 @@ export interface Asked<T> {
    */
   ask(value: T, run: (hasPending: boolean) => boolean): boolean;
   /**
-   * The gesture is taken back: asks for the value it started from. That one is
-   * committed only where an answer on its way passed by as it started.
+   * The gesture is taken back: asks for the value it started from. That is the
+   * last one asked for, while its answer is missing for less than a second
+   * (#699): the person took back this gesture, and not the change before it.
+   * Later it is what showed. An owner that refused the earlier one would refuse
+   * it again, and the gesture would stay.
    */
   back(ask: (value: T) => void, report: () => void): void;
   /** The gesture ends, and `report` commits the value as it is then. */
@@ -71,6 +75,8 @@ export function createAsked<T>(
   isSame: (a: T, b: T) => boolean = Object.is,
 ): Asked<T> {
   let waiting: T[] = [];
+  /** When the last of them was asked for. */
+  let askedAt = 0;
   /** The value before the gesture's first request. */
   let origin: { readonly value: T } | null = null;
   /** The value the owner knows as done. */
@@ -131,7 +137,9 @@ export function createAsked<T>(
       if (!isStanding || !canAnswer) return isStanding;
       late = null;
       if (waiting.length === 0 && !origin) settled = before;
-      origin ??= { value: before };
+      const isFresh = waiting.length > 0 && Date.now() - askedAt < UNANSWERED;
+      origin ??= { value: isFresh ? waiting[waiting.length - 1]! : before };
+      askedAt = Date.now();
       // Taken at once, nothing waits.
       if (isOther(value) || (waiting.length === 0 && !isSame(read(), value))) {
         waiting = [...waiting, value].slice(-MOST);

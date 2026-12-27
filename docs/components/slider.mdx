@@ -320,6 +320,11 @@ can commit twice: the value it had reached when it ended, then the last value
 it asked for, once you pass that back. The last commit is the right one, so
 saving each is safe.
 
+For a second, what was asked for counts though you haven't answered: Escape goes
+back to it, and moving one thumb leaves the other where it was asked to go. So an
+app that refuses a value in silence can be asked for it again in that second. Call
+`cancel()` on a change to refuse it at once.
+
 Escape during a drag puts the value back as it was, also one off its step, and reports
 it with the reason `drag`, without a commit. So does the window losing focus
 mid-drag (another window, a system dialog). A drag the browser cancels (a

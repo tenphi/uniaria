@@ -1863,6 +1863,10 @@ It returns:
   inputs show, each saying only its own axis. On iOS and Android both stay reachable,
   and a swipe up or down on one sets it (`input`) and commits it at once,
   or for a controlled value once you pass the new value back.
+- **While you haven't answered a change,** it still counts for a second: moving one axis
+  leaves the other where it was asked to go, and Escape goes back to it. So a value
+  you refuse in silence can be asked for again in that second: cancel the change to refuse
+  it at once. With `onEnd` the value is yours, and none of this applies.
 - **In a form** its inputs show the value again after a reset, and the browser
   puts nothing back in them after Back. Resetting the value is yours.
 - **Labels** are yours: put `aria-label` or `aria-labelledby` on the area
