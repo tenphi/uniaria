@@ -178,7 +178,8 @@ Step 2.
 - **It is also dropped** when the calendar turns disabled or read-only, takes
   another `selectionMode`, or can't have that day as an end any more; by a form's
   reset; and by a value set from outside. A range the calendar asked for that only
-  arrives now is no such value, so a new first end stays.
+  arrives now is no such value, so a new first end stays. Nor is the answer to a
+  change that a composer asked for, such as DatePicker's typed dates (#737).
 - **Days that would make a range too short, too long or run over an unavailable
   day** can't be picked while one end is picked. They keep focus, so the arrows go
   on past them.

@@ -176,6 +176,10 @@ Settled while building:
     of that change as it was is the other date's.
   - **A limit that is met in silence:** a consumer that already holds the date it limits to
     gives no answer. The segments then show its date after that second.
+  - **An empty date refused in silence** looks like a late answer too. What is typed in that
+    second builds on the empty date, and is gone when the old one is back. A consumer that
+    takes no empty date refuses it with `cancel()`: what is typed next then builds on the
+    date it kept.
 - **Invalid.** `problem` always says what is wrong. Outside a form, a date
   outside the limits or an unavailable one is invalid at once, and half a date
   isn't. In a form, the form says when errors show.

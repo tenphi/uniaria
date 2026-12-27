@@ -454,9 +454,12 @@ export const datePicker = defineBehavior({
       );
     /** For each end, the change of the other one that a value answers. */
     let answered: readonly (Request | undefined)[] = [];
+    /** Whether the value answers a change at all, for the calendar. */
+    let isAnswer = false;
     // Before the ends hear of the value, which count their answers then.
     ctx.watch(given, (pair, previous) => {
       const due = ends.map((each) => each.due());
+      isAnswer = due.some((each) => each !== undefined);
       // At once, it answers the last change: one of the other date, if any,
       // was met in silence.
       const isFresh = ends.map((each) => each.isFresh());
@@ -689,6 +692,9 @@ export const datePicker = defineBehavior({
         },
       },
     );
+
+    // A range half picked stays as a change made before it is answered (#737).
+    days.api.answersOf(() => isAnswer);
 
     // Opening and closing.
     const from = ctx.state<From>('dialog');

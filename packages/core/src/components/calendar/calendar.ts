@@ -533,11 +533,14 @@ export const calendar = defineBehavior({
       if (place !== null) focusPlace(place);
     });
     ctx.watchItems(layout);
+    // A composer asks for values too, and tells which one answers those
+    // (`api.answersOf()`).
+    let isAnswer = () => false;
     // A value set from outside takes the tab stop, unless focus is on a day.
     ctx.watch(values, (dates) => {
       // It replaces a range half picked too, unless it is the one asked for
       // before, which the consumer shows only now.
-      if (dates.join() !== asked) range.drop();
+      if (dates.join() !== asked && !isAnswer()) range.drop();
       asked = null;
       if (roving.focusedKey() !== null) return;
       remembered.set(null);
@@ -1038,6 +1041,8 @@ export const calendar = defineBehavior({
       /** Whether a range may run from one day to the other, by its rules. */
       allowsRange: range.allows,
       onPicked: (listener: () => void) => void (onPicked = listener),
+      /** Whether the value that has just come answers a composer's change. */
+      answersOf: (read: () => boolean) => void (isAnswer = read),
       /** Sets the value as picks would: the agent bridge's path. */
       setValue(given: unknown): boolean {
         const dates = listOf(given);

@@ -178,7 +178,9 @@ Settled while building:
   its way build on the picked date, and an arrow key steps from the number that shows
   (#717).
 - **The first end of a range is dropped** by Escape, clear, a preset, and as the picker
-  closes. The value stays.
+  closes. The value stays. An answer to a change made before it, typed, cleared or a
+  preset's, leaves it alone, and a value of the consumer's own drops it (#737; decided by
+  the coordinating session, delegated by @tenphi on 2026-12-24).
 - **The date that is there already** closes it too, and reports no value.
 - **A pick closes it whatever the consumer answers,** as in Select: the segments and
   the button show the value there is. A controlled `isOpen` stays open until the

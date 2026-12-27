@@ -239,6 +239,11 @@ you were asked for, and leaves alone what was typed since. A value you set later
 than a second after the last change, or with no change waiting, replaces what is
 typed.
 
+To take no empty date, call `cancel()` on the change, or `event.preventDefault()` on
+the element's event. The field shows your date again
+at once, and what is typed next builds on it. If you only keep the old value, the
+field waits a second for your answer, and what is typed meanwhile is lost.
+
 ### Language
 
 The order of the segments, the separators, the digits and the names follow the
