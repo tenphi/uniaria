@@ -267,6 +267,41 @@ it('a DatePicker cleared after half a date starts empty', async () => {
   expect(texts()).toBe('07//');
 });
 
+it.each([
+  ['Clear', clear],
+  [
+    'a segment that is emptied',
+    async () => {
+      await type(1, '');
+      await keyboard.press('Delete');
+    },
+  ],
+])('an app that cancels an empty date: %s', async (_name, empty) => {
+  function Required() {
+    const [value, setValue] = useState<Value>('2026-04-05');
+    const ui = useDatePicker({
+      locale: 'en-US',
+      value,
+      onValueChange(next, details) {
+        asked.push(next);
+        if (next === null) details.cancel();
+        else setValue(next as Value);
+      },
+    });
+    return (
+      <div {...ui.parts.root}>
+        <div {...ui.parts.wrapper}>{inside(ui.getItemProps, 3)}</div>
+        <button {...ui.parts.clear} data-testid="clear" />
+      </div>
+    );
+  }
+  show(<Required />);
+  await empty();
+  expect([asked, texts()]).toEqual([[null], '04/05/2026']);
+  await type(0, '7');
+  expect([asked.at(-1), texts()]).toEqual(['2026-07-05', '07/05/2026']);
+});
+
 describe('a range', () => {
   it('keeps the start that is typed as the end is answered', async () => {
     show(<Range first={['2026-04-05', '2026-04-10']} />);
@@ -535,4 +570,108 @@ it('a clear that had to wait has its second from when the app is asked', async (
   // It lets no field be empty.
   answer('2026-12-24');
   expect(texts()).toBe('12/2/2026');
+});
+
+describe('a range picked while an earlier change has no answer yet (#737)', () => {
+  const places = (count: number) =>
+    Array.from({ length: count }, (_, index) => String(index));
+  let openIt: () => void;
+  function Trip() {
+    const [isOpen, setOpen] = useState(false);
+    openIt = () => flushSync(() => setOpen(true));
+    const ui = useDatePicker({
+      locale: 'en-US',
+      selectionMode: 'range',
+      isOpen,
+      presets: [{ key: 'gala', value: ['2026-04-02', '2026-04-03'] }],
+      ...useLate<Pair | null>(['2026-04-05', '2026-04-10']),
+    });
+    return (
+      <div {...ui.parts.root}>
+        <div {...ui.parts.wrapper}>{inside(ui.getItemProps, 6)}</div>
+        <button {...ui.parts.clear} data-testid="clear" />
+        <div {...ui.parts.popover}>
+          <button {...ui.getItemProps('preset', 'gala')} data-testid="gala" />
+          <div {...ui.parts.calendar}>
+            <table {...ui.getItemProps('grid', '0')}>
+              <tbody>
+                {places(6).map((week) => (
+                  <tr key={week} {...ui.getItemProps('week', week)}>
+                    {places(7).map((_, at) => {
+                      const key = String(Number(week) * 7 + at);
+                      return (
+                        <td key={key} {...ui.getItemProps('day', key)}>
+                          <span {...ui.getItemProps('dayNumber', key)} />
+                        </td>
+                      );
+                    })}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    );
+  }
+  const press = (selector: string) =>
+    flushSync(() => container.querySelector<HTMLElement>(selector)!.click());
+  const pressDay = (day: number) =>
+    press(`[data-element="Day"][aria-label$=" April ${day}, 2026"]`);
+
+  const CHANGES: [string, () => unknown, Pair | null][] = [
+    ['typing', () => type(1, '7'), ['2026-04-07', '2026-04-10']],
+    ['Clear', clear, null],
+    [
+      'a preset',
+      () => press('[data-testid=gala]'),
+      ['2026-04-02', '2026-04-03'],
+    ],
+  ];
+
+  it.each(CHANGES)(
+    'keeps its first day as %s is answered',
+    async (_name, change, given) => {
+      show(<Trip />);
+      await change();
+      expect(asked).toEqual([given]);
+      openIt();
+      pressDay(12);
+      answer(given as Pair);
+      pressDay(14);
+      expect(asked.at(-1)).toEqual(['2026-04-12', '2026-04-14']);
+    },
+  );
+
+  it('also by an answer with other dates', async () => {
+    show(<Trip />);
+    await type(1, '7');
+    openIt();
+    pressDay(12);
+    answer(['2026-04-08', '2026-04-11']);
+    pressDay(14);
+    expect(asked.at(-1)).toEqual(['2026-04-12', '2026-04-14']);
+  });
+
+  it('gives way to a value of the app’s own', () => {
+    show(<Trip />);
+    openIt();
+    pressDay(12);
+    answer(['2026-04-20', '2026-04-21']);
+    pressDay(14);
+    expect(asked).toEqual([]);
+    pressDay(16);
+    expect(asked).toEqual([['2026-04-14', '2026-04-16']]);
+  });
+
+  it('gives way to one that comes after that second', async () => {
+    show(<Trip />);
+    await type(1, '7');
+    openIt();
+    pressDay(12);
+    later(1000);
+    answer(['2026-04-20', '2026-04-21']);
+    pressDay(14);
+    expect(asked).toHaveLength(1);
+  });
 });
