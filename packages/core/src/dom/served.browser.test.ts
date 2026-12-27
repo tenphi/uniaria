@@ -1,6 +1,6 @@
 /** Which `checked` counts as the server's (#688). */
 
-import { afterEach, expect, it } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 
 import {
   isPickedEarly,
@@ -64,4 +64,17 @@ it('a look at the radios beside does not ask for them', async () => {
   other.defaultChecked = false;
   other.checked = true;
   expect(isPickedEarly(other)).toBe(false);
+});
+
+it('does not look at the page for custom elements, made one by one', async () => {
+  const search = vi.spyOn(document, 'querySelectorAll');
+  for (let at = 0; at < 3; at++) {
+    noteServed({ env: { document } });
+    await Promise.resolve();
+  }
+  expect(search).not.toHaveBeenCalled();
+  noteServed(ctx);
+  noteServed(ctx);
+  expect(search).toHaveBeenCalledTimes(1);
+  search.mockRestore();
 });

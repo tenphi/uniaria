@@ -44,8 +44,8 @@ export const isEdited = (control: TextControl): boolean =>
 const served = new WeakMap<Element, boolean>();
 /** The inputs a component has asked about: what comes later is no server's. */
 const asked = new WeakSet<Element>();
-/** The pages searched just now, once for all that are made together. */
-const searched = new Set<Document>();
+/** The page was searched just now, once for all that are made together. */
+let hasSearched = false;
 
 /**
  * Notes what the server ticked, in `setup()`: React keeps `checked` as it
@@ -57,16 +57,19 @@ const searched = new Set<Document>();
  * before it has it, as the app may give it another `id`. An input that a client
  * made is there too, but its component has asked by the time of the next search.
  * Those in a shadow root or an iframe aren't found, and only their default tells.
+ *
+ * Custom elements hand in their document, and need no note: they start before
+ * a framework gets to their inputs. The parser makes them one by one, with
+ * microtasks in between, so each would search the page.
  */
 export function noteServed(ctx: {
   readonly env: { readonly document?: unknown };
 }): void {
-  const page = (ctx.env.document ?? globalThis.document) as
-    Document | undefined;
-  // None on a server, or a library's own.
-  if (!page?.querySelectorAll || searched.has(page)) return;
-  if (searched.size === 0) queueMicrotask(() => searched.clear());
-  searched.add(page);
+  const page = globalThis.document as Document | undefined;
+  // No document on a server, or a library's own.
+  if (hasSearched || ctx.env.document || !page?.querySelectorAll) return;
+  hasSearched = true;
+  queueMicrotask(() => (hasSearched = false));
   for (const input of page.querySelectorAll<HTMLInputElement>(
     'input[type="checkbox"], input[type="radio"]',
   )) {
