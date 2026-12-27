@@ -7,9 +7,9 @@
  * that was typed; the clear button and presets; a Form, spoken output and the
  * agent bridge.
  *
- * Phase 47, and 80 for an owner that answers late while segments are typed in.
- * Every scenario here is skipped until the implementation raises the adapters
- * to it.
+ * Phase 47, 80 for an owner that answers late while segments are typed in, and
+ * 84 for one that does while a range is picked. Every scenario here is skipped
+ * until the implementation raises the adapters to it.
  *
  * Every scenario sets `today` and `locale`. Today is Wednesday, December 23,
  * 2026. A range's end starts at place 3, and at 7 with a time.
@@ -35,6 +35,8 @@ type AnyMounted = Pick<MountedPicker, 'container'>;
 const PHASE = { phase: 47 } as const;
 /** An answer to an earlier change, with another value than the one asked for (#717). */
 const ANSWERED = { phase: 80 } as const;
+/** An answer to an earlier change, between the two presses of a range (#737). */
+const HALF_PICKED = { phase: 84 } as const;
 
 const COMPONENT = 'date-picker';
 const EVENTS = ['valueChange', 'openChange'];
@@ -550,6 +552,40 @@ export const datePickerFullConformance = defineConformance<
         });
       },
       ANSWERED,
+    );
+
+    scenario(
+      'one half picked keeps its first day as an earlier change is answered, and gives way to a value of its owner',
+      async ({ mount, keyboard, pointer }) => {
+        const isHalf = (mounted: MountedPicker) =>
+          mounted.part('calendar').hasAttribute('data-selecting');
+        await inTime(async () => {
+          const mounted = await mount({
+            template: TEMPLATE,
+            props: { ...RANGE, value: [START, END] },
+            events: EVENTS,
+          });
+          segment(mounted, 1).focus();
+          await typeText(keyboard, '14');
+          expect(changes(mounted)).toEqual([['2026-12-14', END]]);
+          await open(mounted, keyboard);
+          await pointer.click(day(mounted, '2026-12-08'));
+          await mounted.setProps({ value: ['2026-12-14', END] });
+          expect(shown(mounted)).toBe('12/14/2026');
+          expect(isHalf(mounted)).toBe(true);
+          await pointer.click(day(mounted, '2026-12-10'));
+          expect(changes(mounted).at(-1)).toEqual(['2026-12-08', '2026-12-10']);
+          await mounted.setProps({ value: ['2026-12-08', '2026-12-10'] });
+          await closed(mounted);
+          // Nothing waits for an answer now.
+          await open(mounted, keyboard);
+          await pointer.click(day(mounted, '2026-12-21'));
+          expect(isHalf(mounted)).toBe(true);
+          await mounted.setProps({ value: [START, END] });
+          expect(isHalf(mounted)).toBe(false);
+        });
+      },
+      HALF_PICKED,
     );
 
     scenario(
