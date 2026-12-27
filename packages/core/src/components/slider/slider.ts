@@ -63,6 +63,7 @@ import { focusedElementIn, focusFromPress } from '../../dom/focusable';
 import { followForm } from '../../dom/control-form';
 import { createAsked } from '../../dom/asked';
 import { createOwed } from '../../dom/owed';
+import { resetAsked } from '../../dom/reset-asked';
 import type { ChangeOptions, PartProps } from '../../runtime';
 import { bindable, defineBehavior, event, itemId, prop } from '../../runtime';
 import { formFieldProps, readFormProps } from '../field/binding';
@@ -385,6 +386,12 @@ export const slider = defineBehavior({
       });
       if (isStanding) owed.note(valuesOf(next, range()));
       return isTaken;
+    };
+    /** A form's reset asked for `value`: a change counts from it (#716). */
+    const noteReset = (value: SliderValue | undefined) => {
+      if (value === undefined) return;
+      asked.reset(value);
+      owed.note(valuesOf(value, range()));
     };
     /** Whether `next` isn't what shows and was asked for last. */
     const isChange = (next: readonly number[]) =>
@@ -965,11 +972,15 @@ export const slider = defineBehavior({
         const onReset = (resetEvent: Event) => {
           owed.clear();
           ctx.batch(() => {
-            props.value.reset({
-              change: changeOf('reset', resetEvent),
-              fallback: initial,
-              isEqual: sameValue,
-            });
+            resetAsked(
+              props.value,
+              {
+                change: changeOf('reset', resetEvent),
+                fallback: initial,
+                isEqual: sameValue,
+              },
+              noteReset,
+            );
           });
           // The native reset runs after this event and puts back each
           // input's value attribute, so the values are written again after.

@@ -350,6 +350,9 @@ that the control has at that moment, once no listener can cancel it any more.
   component mounted with.
 - Either way, the change callback gets the value it goes back to, unless
   that is the value now.
+- **An owner that answers late** is asked for it although it is the value now,
+  while a change it was told of less than a second ago hasn't arrived. That
+  change is on its way and would win over the reset.
 - **Composed and controlled**, in a definition composed with
   [`ctx.use()`](#composition) whose composer passes the value, `reset()`
   changes and reports nothing and returns the value now: the value is the

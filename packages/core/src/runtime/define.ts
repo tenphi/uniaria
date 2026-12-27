@@ -183,7 +183,9 @@ export interface Bindable<T> {
    * default set later still applies. Controlled, it only asks for
    * `default<Name>`, or without one `options.fallback`. Either way the
    * change callback gets the value it goes back to, unless that is the
-   * value now. In a definition composed with `ctx.use()`, a controlled value
+   * value now. A controlled value whose owner was told of another one less
+   * than a second ago is asked for all the same: that one is on its way
+   * (#716). In a definition composed with `ctx.use()`, a controlled value
    * is the composer's, which resets it, so this returns the value now and
    * does nothing (composition spec, Runtime changes 4).
    */

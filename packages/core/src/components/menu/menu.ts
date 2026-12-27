@@ -65,6 +65,7 @@ import {
   createSafeArea,
   getSettings,
   isComposing,
+  isDevelopmentMode,
   isRtl,
   mergeHandlers,
   partEffect,
@@ -83,7 +84,7 @@ import type {
 } from '../../dom';
 import { focusedElementIn } from '../../dom/focusable';
 import { addLongPress } from '../../dom/press';
-import { tabFrom } from '../../dom/focus-scope';
+import { createTabAway } from '../../dom/tab-away';
 import { pinToPoint } from '../../dom/position';
 import { awaitReturn, noteReturn } from '../../dom/return-focus';
 import {
@@ -505,6 +506,12 @@ export const menu = defineBehavior({
       return at ? at.returnTo : triggerElement();
     };
 
+    // From where focus goes back to (Focus), else the target.
+    const tabAway = createTabAway(
+      ctx,
+      () => returnElement() ?? targetElement(),
+    );
+
     /**
      * The popup while the menu is open. An app that renders it only then has
      * taken it out, and focus with it, before the menu hears that it closed.
@@ -564,12 +571,36 @@ export const menu = defineBehavior({
           // Its submenus close with it, through the layer stack.
           cancelHoverOpen();
           safeArea.stop();
+          if (closeReason === 'blur') tabAway.moveOn();
+          else tabAway.forget();
           restoreLater();
         }
         // A submenu tells the menu it opens from (Submenus).
         registration?.parent.submenuOpenChange(registration.key, isNowOpen);
       },
     );
+    // Beside the menu it opens from, it looks right until that closes: what
+    // has focus in it isn't in that menu then, so focus is lost (#768).
+    if (isDevelopmentMode) {
+      let hasWarned = false;
+      partEffect(
+        ctx,
+        'root',
+        (popup) => {
+          const nested = submenuAt();
+          const item = nested?.parent.itemElementOf(nested.key);
+          if (hasWarned || !item?.isConnected || !popup.isConnected) return;
+          if (containsDeep(item, popup)) return;
+          hasWarned = true;
+          warn(
+            `menu: the popup of a submenu must be inside its item, '${nested!.key}'. ` +
+              'Elsewhere, focus is lost when the menu closes. Render it in that item.',
+          );
+        },
+        () => isOpen.get(),
+      );
+    }
+
     // Open from the start (`defaultOpen`, a consumer's `isOpen` on mount),
     // which the watch above never sees change: placed as open() would once
     // started. Popover falls back to the trigger, but a submenu's anchor is
@@ -1204,15 +1235,12 @@ export const menu = defineBehavior({
       }
       if (keyEvent.key !== 'Tab' || keyEvent.defaultPrevented) return;
       if (keyEvent.altKey || keyEvent.ctrlKey || keyEvent.metaKey) return;
-      // From where focus goes back to (Focus), else the target.
-      const element = returnElement() ?? targetElement();
       const popup = popupElement();
-      if (!element || !popup || !isOpen.get()) return;
+      if (!(returnElement() ?? targetElement()) || !popup || !isOpen.get()) {
+        return;
+      }
       keyEvent.preventDefault();
-      close(changeOf('blur', keyEvent));
-      // Inside an open dialog or a modal popover, Tab wraps within it, as
-      // it would from the closed trigger.
-      (tabFrom(element, popup, keyEvent.shiftKey) ?? element).focus();
+      tabAway.leave(keyEvent, popup, () => close(changeOf('blur', keyEvent)));
     };
 
     return {

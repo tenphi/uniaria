@@ -6,6 +6,7 @@
 
 import { keyboard, pointer, releaseInput } from '@uniaria/testing/browser';
 import { StrictMode, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 import type { Root } from 'react-dom/client';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -95,13 +96,15 @@ describe.each([
     root = createRoot(
       document.body.appendChild(document.createElement('main')),
     );
-    root.render(
-      isStrict ? (
-        <StrictMode>
+    flushSync(() =>
+      root!.render(
+        isStrict ? (
+          <StrictMode>
+            <Overlay />
+          </StrictMode>
+        ) : (
           <Overlay />
-        </StrictMode>
-      ) : (
-        <Overlay />
+        ),
       ),
     );
     await pause();

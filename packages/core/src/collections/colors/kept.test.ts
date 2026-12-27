@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { createKeptColor } from './kept';
 import { colorName } from './name';
@@ -463,4 +463,34 @@ it('another `format` asks nothing, and the next change is written in it', () => 
   move(hsb, { brightness: 50 });
   expect(at(hsb)).toEqual([10, 0, 50]);
   expect(asked).toEqual(['#bfbfbf', 'rgb(128 128 128)']);
+});
+
+it('a gray that a reset asked for keeps its hue, however late it comes', () => {
+  vi.useFakeTimers();
+  try {
+    const { kept, move, arrive, at } = setup('#ff0000', { owner: 'late' });
+    move(hsb, { hue: 240 });
+    kept.owe('#808080');
+    expect(kept.last().text).toBe('#808080');
+    vi.advanceTimersByTime(1000);
+    // Refused, as it seems: a step counts from what shows.
+    expect(kept.last().text).toBe('#ff0000');
+    arrive('#808080');
+    expect(at(hsb)).toEqual([240, 0, 50]);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it('a change after a reset still counts once the reset seems refused', () => {
+  vi.useFakeTimers();
+  try {
+    const { kept, move } = setup('#ff0000', { owner: 'late' });
+    kept.owe('#808080');
+    move(rgb, { red: 129 });
+    vi.advanceTimersByTime(1000);
+    expect(kept.last().text).toBe('#818080');
+  } finally {
+    vi.useRealTimers();
+  }
 });

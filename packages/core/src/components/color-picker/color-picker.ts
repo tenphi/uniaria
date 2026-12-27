@@ -227,7 +227,13 @@ export const colorPicker = defineBehavior({
       for (const typing of typings) typing.drop();
     };
 
-    followColorForm(ctx, { value: props.value, writeHidden, settle, drop });
+    followColorForm(ctx, {
+      value: props.value,
+      writeHidden,
+      noteAsked: holder.noteAsked,
+      settle,
+      drop,
+    });
 
     /** A disabled or read-only picker keeps its color. */
     const isLocked = () => isDisabled() || isReadOnly();

@@ -40,6 +40,7 @@ import { isEdited } from '../../dom/edited';
 import { holdsFocus } from '../../dom/focusable';
 import { followRestored, runEarly } from '../../dom/restored';
 import { followForm } from '../../dom/control-form';
+import { resetAsked } from '../../dom/reset-asked';
 import type { ChangeOptions } from '../../runtime';
 import { bindable, defineBehavior, event, prop } from '../../runtime';
 import { answeredBy, isAlike } from './answer';
@@ -113,6 +114,17 @@ export const textInput = defineBehavior({
       draft.set(undefined);
     };
 
+    /** Whether the last text asked for has no answer and is another one. */
+    const isAwaitingOther = (typed: string) =>
+      pending.length > 0 && pending.at(-1) !== typed;
+
+    /** A reset asked for `value`: its answer leaves what is typed since. */
+    const noteAsked = (value: string) => {
+      if (value !== props.value.get() || pending.length > 0) {
+        pending.push(value);
+      }
+    };
+
     // An answer to a reported value keeps the draft until the one to the latest
     // arrives; any other value, from outside, wins. Also mid-composition, where
     // nothing is written: a phone's keyboard composes nearly every word.
@@ -153,7 +165,7 @@ export const textInput = defineBehavior({
       const isDrafted = isControlled && isTyping;
       // The owner hasn't answered yet: typed back, the text it still holds is a
       // change all the same (#604).
-      const hasPending = pending.length > 0 && typed !== text();
+      const hasPending = isAwaitingOther(typed);
       if (isDrafted) {
         pending.push(typed);
         // An owner that refuses them all.
@@ -352,7 +364,8 @@ export const textInput = defineBehavior({
       placed = null;
       // Typing a selected character over itself changes nothing, and some
       // browsers repeat the committed text after `compositionend`.
-      if (typed === before) return;
+      // Not where a reset asked for another text, and this one still shows.
+      if (typed === before && !isAwaitingOther(typed)) return;
       const caret = element.selectionStart;
       if (apply(typed, changeOf('input', event), true) !== 'canceled') {
         restoring = undefined;
@@ -427,11 +440,14 @@ export const textInput = defineBehavior({
       let timer: ReturnType<typeof setTimeout> | undefined;
       const onReset = (resetEvent: Event) => {
         ctx.batch(() => {
-          drop();
-          props.value.reset({
-            fallback: initial,
-            change: changeOf('reset', resetEvent),
-          });
+          // The answers on their way still come, before the one to the reset.
+          if (props.value.isControlled()) draft.set(undefined);
+          else drop();
+          resetAsked(
+            props.value,
+            { fallback: initial, change: changeOf('reset', resetEvent) },
+            noteAsked,
+          );
         });
         // The native reset runs after this event and puts back the value
         // attribute, so the value is written again after it.
@@ -449,6 +465,7 @@ export const textInput = defineBehavior({
       text,
       setText,
       changeText,
+      noteAsked,
       onLeft,
       ownedBy,
       /** Has it take no text that the browser puts back (a one-time code). */

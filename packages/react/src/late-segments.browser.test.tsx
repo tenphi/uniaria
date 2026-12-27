@@ -66,9 +66,17 @@ const texts = () =>
     .filter((each) => !each.hidden)
     .map((each) => each.value)
     .join('/');
+/**
+ * An answer comes in a later task than the key that asked for it. The field sets
+ * a timer to know that, which runs before this one.
+ */
+const press = async (key: string) => {
+  await keyboard.press(key);
+  await new Promise<void>((resolve) => setTimeout(resolve));
+};
 const type = async (index: number, text: string) => {
   segments()[index]!.focus();
-  for (const char of text) await keyboard.press(char);
+  for (const char of text) await press(char);
 };
 /** `places` of a control, as each kind renders them. */
 const inside = (
@@ -155,7 +163,7 @@ describe.each([
     answer('2026-09-20');
     expect(texts()).toBe('09/20/20');
     await type(2, '');
-    for (const digit of '25') await keyboard.press(digit);
+    for (const digit of '25') await press(digit);
     expect(asked.at(-1)).toBe('2025-09-20');
   });
 
@@ -199,7 +207,7 @@ describe.each([
     show(<Late first="2026-04-05" />);
     await type(0, '9');
     segments()[2]!.focus();
-    await keyboard.press('Delete');
+    await press('Delete');
     answer('2026-08-05');
     expect(texts()).toBe('08/05/');
   });
@@ -209,10 +217,10 @@ describe.each([
     vi.restoreAllMocks();
     show(<Late first="2026-04-05" />);
     await type(0, '');
-    await keyboard.press('Delete');
+    await press('Delete');
     await type(0, '7');
     await type(1, '');
-    await keyboard.press('Delete');
+    await press('Delete');
     expect(asked).toEqual([null, '2026-07-05', null]);
     answer(null);
     expect(texts()).toBe('07//2026');
@@ -231,7 +239,7 @@ it('TimeField keeps the minutes that are being typed', async () => {
   for (const value of asked.slice(0, -1)) answer(value as string);
   answer('17:00');
   expect(texts()).toBe('05/4/PM');
-  await keyboard.press('5');
+  await press('5');
   expect(asked.at(-1)).toBe('17:45');
 });
 
@@ -242,7 +250,7 @@ describe('a DatePicker whose pick has no answer yet', () => {
     await type(1, '2');
     answer('2026-12-17');
     expect(texts()).toBe('12/2/2026');
-    await keyboard.press('4');
+    await press('4');
     expect(asked).toEqual(['2026-12-17', '2026-12-24']);
   });
 
@@ -258,7 +266,7 @@ describe('a DatePicker whose pick has no answer yet', () => {
 it('a DatePicker cleared after half a date starts empty', async () => {
   show(<Picker first="2026-04-05" />);
   await type(1, '');
-  await keyboard.press('Delete');
+  await press('Delete');
   expect([asked, texts()]).toEqual([[null], '04//2026']);
   clear();
   await type(0, '7');
@@ -273,7 +281,7 @@ it.each([
     'a segment that is emptied',
     async () => {
       await type(1, '');
-      await keyboard.press('Delete');
+      await press('Delete');
     },
   ],
 ])('an app that cancels an empty date: %s', async (_name, empty) => {
@@ -382,7 +390,7 @@ describe('an app that answers at once, and keeps a limit', () => {
       '12/27/2026',
     ]);
     // The next step goes on from there.
-    await keyboard.press('ArrowDown');
+    await press('ArrowDown');
     expect(asked.at(-1)).toBe('2025-12-27');
   });
 
@@ -417,7 +425,7 @@ describe('a change that is taken back, with an exact app', () => {
     show(<Field first="2026-04-05" />);
     await type(1, '7');
     await type(1, '');
-    await keyboard.press('Delete');
+    await press('Delete');
     await type(1, '7');
     expect(asked).toEqual(['2026-04-07', null, '2026-04-07']);
     expect(answerAll()).toEqual(Array(3).fill('04/07/2026'));
@@ -427,12 +435,12 @@ describe('a change that is taken back, with an exact app', () => {
     show(<Picker first="2026-04-10" />);
     await type(1, '');
     for (const key of ['ArrowUp', 'ArrowUp', 'ArrowDown']) {
-      await keyboard.press(key);
+      await press(key);
     }
     answer('2026-04-11');
     answer('2026-04-12');
     expect(texts()).toBe('04/11/2026');
-    await keyboard.press('ArrowDown');
+    await press('ArrowDown');
     answer('2026-04-11');
     expect([asked.at(-1), texts()]).toEqual(['2026-04-10', '04/10/2026']);
   });
@@ -447,7 +455,7 @@ describe('a range whose app moves the other date', () => {
     async (_end, year, day, digits, half, filled) => {
       show(<Range first={['2026-04-05', '2026-04-10']} />);
       await type(year, '');
-      await keyboard.press('Delete');
+      await press('Delete');
       expect(asked).toEqual([half]);
       answer(half);
       await type(day, digits);
@@ -522,7 +530,7 @@ it.each([
     show(<WithTime />);
     pick();
     await type(3, '');
-    await keyboard.press('ArrowUp');
+    await press('ArrowUp');
     expect(texts()).toBe(text);
   },
 );

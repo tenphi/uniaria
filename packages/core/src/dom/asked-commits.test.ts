@@ -1,6 +1,6 @@
 /** When `createAsked` commits a gesture, and what a next one changes (#671). */
 
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { noteDropped } from '../runtime/change';
 import { createAsked } from './asked';
@@ -365,4 +365,116 @@ it('stopped right after such a change, it leaves no timer and hears no answer', 
   // Started again elsewhere: a value of the owner's own.
   set(50);
   expect(commits).toEqual([]);
+});
+
+/** 100 was committed last, and a form's reset asked for 20 (#716). */
+const afterReset = (isAnswered: boolean) => {
+  const all = owner(20);
+  all.ask(100);
+  all.end();
+  all.set(100);
+  all.asked.reset({ at: 20 });
+  if (isAnswered) all.set(20);
+  expect(all.commits.splice(0)).toEqual([100]);
+  return all;
+};
+
+describe.each([
+  ['answered', true],
+  ['unanswered', false],
+])('after a reset that is %s', (_, isAnswered) => {
+  it.each([
+    ['a change back to the value committed last commits it', [100], [100]],
+    ['another change commits that one', [99], [99]],
+    ['a drag away and back to its value commits nothing', [50, 20], []],
+    ['nothing commits nothing', [], []],
+  ])('%s', (_name, steps, expected) => {
+    const { ask, end, set, commits } = afterReset(isAnswered);
+    for (const at of steps) ask(at);
+    end();
+    if (!isAnswered) set(20);
+    for (const at of steps) set(at);
+    expect(commits).toEqual(expected);
+  });
+
+  it('a change that ends at once commits that one', () => {
+    const { once, set, commits } = afterReset(isAnswered);
+    once(99);
+    if (!isAnswered) set(20);
+    set(99);
+    expect(commits).toEqual([99]);
+  });
+
+  it('a drag that is taken back goes back to its value', () => {
+    const { ask, taken, set, commits } = afterReset(isAnswered);
+    ask(50);
+    expect(taken()).toEqual([20]);
+    if (!isAnswered) set(20);
+    for (const at of [50, 20]) set(at);
+    expect(commits).toEqual([]);
+  });
+});
+
+it('a reset answered in the middle of a drag isn’t committed as it ends', () => {
+  const { ask, end, set, commits } = afterReset(false);
+  ask(99);
+  set(20);
+  end();
+  expect(commits).toEqual([]);
+  set(99);
+  expect(commits).toEqual([99]);
+});
+
+it('back to the reset’s value after a commit is committed', () => {
+  const { ask, end, set, commits } = afterReset(false);
+  for (const at of [100, 20]) {
+    ask(at);
+    end();
+  }
+  for (const at of [20, 100, 20]) set(at);
+  expect(commits).toEqual([100, 20]);
+});
+
+it('a reset counts no longer once the owner set a value of its own', () => {
+  const { ask, end, set, commits } = afterReset(true);
+  set(70);
+  ask(20);
+  end();
+  set(20);
+  expect(commits).toEqual([20]);
+});
+
+it('a commit after a reset is what the next one compares with', () => {
+  const { ask, end, set, commits } = afterReset(false);
+  for (const at of [99, 20]) {
+    ask(at);
+    end();
+  }
+  for (const at of [20, 99, 20]) set(at);
+  expect(commits.at(-1) ?? 20).toBe(20);
+  ask(99);
+  end();
+  set(99);
+  ask(20);
+  end();
+  set(20);
+  expect(commits.slice(-2)).toEqual([99, 20]);
+});
+
+it('a reset drops a commit that waits', () => {
+  const { ask, end, set, asked, commits } = owner(20);
+  ask(100);
+  end();
+  asked.reset({ at: 20 });
+  set(100);
+  set(20);
+  expect(commits).toEqual([]);
+});
+
+it('a reset in the middle of a gesture leaves the gesture its start', () => {
+  const { ask, asked, set, taken } = owner(20);
+  ask(50);
+  set(50);
+  asked.reset({ at: 10 });
+  expect(taken()).toEqual([20]);
 });

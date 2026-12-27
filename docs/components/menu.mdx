@@ -394,7 +394,9 @@ button too, such as a "More" button that opens another menu.
 
 A menu inside an item of another, with no trigger or target of its own, is
 that item's submenu. Name the item with `triggerKey`, or leave it out and
-the item it sits in names it. The outer menu marks the item with
+the item it sits in names it. Render its popup inside that item: elsewhere,
+such as beside the outer popup, focus is lost when the menu closes, and
+development warns. The outer menu marks the item with
 `aria-haspopup="menu"` and `aria-expanded`, and opens the submenu beside
 it:
 
