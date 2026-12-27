@@ -228,6 +228,8 @@ ignored; probed), as React Aria and UI Kit also leave it off.
   no native `close` event. Moving the host of a custom element stops the dialog
   and starts it again: that fires one, and settles `openForResult()` with
   `unmount`. Announcements go to the dialog on top, never to one that waits.
+- **Opened while its element is out of the page** (#701): it opens as it arrives, by
+  Popover's rule, and takes focus. `showModal()` would throw before.
 - **While open.** Focus stays in the dialog: Tab wraps (Keyboard), and the
   page is inert. A press on the backdrop moves focus to the dialog element
   (native; probed), which keeps it inside.
