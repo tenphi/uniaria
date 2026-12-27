@@ -162,7 +162,7 @@ it.each(MOVES)('in a picker, it keeps %s', async (_what, moves, shown) => {
 const pad = defineBehavior({
   name: 'pad',
   parts: ['root', 'thumb', 'xInput', 'yInput'],
-  props: { value: bindable<AreaValue>({ x: 0.5, y: 0.25 }) },
+  props: { value: bindable<AreaValue>({ x: 0.3, y: 0.7 }) },
   events: { valueCommit: event<AreaValue>() },
   setup: (ctx) =>
     createArea(ctx, {
@@ -182,9 +182,13 @@ const pad = defineBehavior({
 });
 
 it.each([
-  [[0.7, null], { x: 0.7, y: 0.25 }],
-  [[null, 0.4], { x: 0.5, y: 0.4 }],
-  [[0.7, 0.4], { x: 0.7, y: 0.4 }],
+  [[0.8, null], { x: 0.8, y: 0.7 }],
+  [[null, 0.4], { x: 0.3, y: 0.4 }],
+  [[0.8, 0.4], { x: 0.8, y: 0.4 }],
+  // The ends that the native Home and End go to.
+  [[0, null], { x: 0, y: 0.7 }],
+  [[null, 1], { x: 0.3, y: 1 }],
+  [[1, 1], { x: 1, y: 1 }],
   [[], undefined],
 ])('an area of your own moved to %o', async (moves, value) => {
   function Pad() {
@@ -202,7 +206,7 @@ it.each([
     );
   }
   const shown = await hydrate(<Pad />, moves);
-  const { x, y } = value ?? { x: 0.5, y: 0.25 };
+  const { x, y } = value ?? { x: 0.3, y: 0.7 };
   expect(shown).toEqual([x, y]);
   expect(all(told)).toEqual(value ? [value] : []);
   expect(all(saved)).toEqual(value ? [value] : []);

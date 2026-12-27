@@ -363,3 +363,37 @@ it.each([
   expect(inputs.map((input) => Number(input.value))).toEqual(shown);
   expect(changes).toHaveLength(moves.some((to) => to !== null) ? 1 : 0);
 });
+
+it.each([
+  [
+    'color-area',
+    '#7a4dbf',
+    '<div data-element="Thumb"><input data-element="XInput" /><input data-element="YInput" type="range" /></div>',
+  ],
+  [
+    'slider',
+    30,
+    '<div data-element="Track"><div data-element="Thumb"><input data-element="Input" /></div></div>',
+  ],
+])(
+  'letters in the input of a %s, whose markup has no type, are no change',
+  async (tag, value, parts) => {
+    const name = `early-${crypto.randomUUID()}-${tag}`;
+    document.body.innerHTML = `<${name} default-value="${value}"><div data-uni="${tag}">${parts}</div></${name}>`;
+    const host = document.body.firstElementChild as HTMLElement & {
+      value: unknown;
+    };
+    const changes: unknown[] = [];
+    for (const type of ['valuechange', 'valuecommit']) {
+      host.addEventListener(type, (event) =>
+        changes.push((event as CustomEvent).detail),
+      );
+    }
+    document.querySelector('input')!.value = 'abc';
+    const Element = customElements.get(`uni-${tag}`)!;
+    customElements.define(name, class extends Element {});
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(changes).toEqual([]);
+    expect(host.value).toBe(value);
+  },
+);
