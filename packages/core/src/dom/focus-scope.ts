@@ -138,9 +138,9 @@ export function containingScopeOf(node: Element): HTMLElement | null {
 }
 
 /**
- * Whether `node` is outside every open scope that contains focus, with one
- * open: in the page behind a modal popover, which hides it from readers and
- * leaves it focusable.
+ * Whether an open scope that contains focus shuts `node` out: in the page, or
+ * in the dialog, behind a modal popover, which hides it from readers and leaves
+ * it focusable.
  */
 export function isShutOut(node: Element): boolean {
   const view = node.ownerDocument.defaultView;
@@ -149,9 +149,17 @@ export function isShutOut(node: Element): boolean {
   const containing = [...registry.scopes].filter(
     ({ options }) => options.isActive() && options.shouldContain?.(),
   );
+  const [around, others] = [true, false].map((isAround) =>
+    containing.filter(
+      (scope) => isInChildScope(registry, node, scope) === isAround,
+    ),
+  ) as [Scope[], Scope[]];
   return (
-    containing.length > 0 &&
-    !containing.some((scope) => isInChildScope(registry, node, scope)) &&
+    others.length > 0 &&
+    // One around it counts, unless another one is open over that.
+    !around.some(
+      (scope) => !others.some((other) => isAncestor(scope, other)),
+    ) &&
     !isInPersistentLayerApart(node, [])
   );
 }
@@ -218,14 +226,24 @@ function activate(element: HTMLElement, options: FocusScopeOptions) {
   const shouldRestoreOwn = () => options.shouldRestoreFocus?.() ?? false;
 
   // The innermost scope around it in the DOM, else the active one (a popover
-  // placed elsewhere, opened from inside a dialog).
+  // placed elsewhere, opened from inside a dialog). Also when both are in that
+  // scope, as two popovers in a dialog: the active one holds focus, and lets
+  // it go only to its children (#753).
   let parent: Scope | null = null;
   for (const other of registry.scopes) {
     if (other.element !== element && isInScope(element, other)) {
       if (!parent || isInScope(other.element, parent)) parent = other;
     }
   }
-  parent ??= registry.active;
+  const { active: current } = registry;
+  if (
+    !parent ||
+    (current &&
+      isAncestor(parent, current) &&
+      current.options.shouldContain?.())
+  ) {
+    parent = current;
+  }
 
   const roots = rootsAround(element);
   /**
