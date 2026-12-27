@@ -502,7 +502,9 @@ export const slider = defineBehavior({
       isNew = false;
       if (isLocked()) return;
       const moved = inputNumbers().map((target, index) =>
-        target !== null && isEdited(inputElement(index)!) ? target : null,
+        Number.isFinite(target) && isEdited(inputElement(index)!)
+          ? target
+          : null,
       );
       if (moved.every((target) => target === null)) return;
       askInTurn(inputElement(0)!, () => {

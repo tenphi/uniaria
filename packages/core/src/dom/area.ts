@@ -442,7 +442,10 @@ export function createArea(
     const moved = held();
     for (const axis of ['x', 'y'] as const) {
       const each = input(axis);
-      if (each && !isEdited(each)) delete moved[axis];
+      // Without its type in the markup, it was a text box until now.
+      if (each && !(isEdited(each) && Number.isFinite(moved[axis]))) {
+        delete moved[axis];
+      }
     }
     const first = input('x') ?? input('y');
     if (isLocked() || !first || Object.keys(moved).length === 0) return;

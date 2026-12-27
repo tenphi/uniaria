@@ -31,14 +31,28 @@ export const cleanedDefaultOf = (control: TextControl): string =>
  * Whether the control's value isn't its default any more. The browser cleans
  * a default (line breaks, the spaces around an email address, a number out
  * of a range's bounds), which is no change, so the value is compared with
- * what a new control shows for the same default. A range cleans it by the
- * bounds it has at that moment, which come before or after it (Vue sets the
- * default first), so either order counts as untouched.
+ * what a new control shows for the same default, whether that came before
+ * or after what the browser cleans it by.
+ *
+ * A range tells more surely: a value that somebody set stays when the default
+ * changes. Its bounds and its default can come in any order (Vue sets the
+ * default first), and a range's own 0 to 100 turns a 0.3 into the 0 that Home
+ * gives.
  */
-export const isEdited = (control: TextControl): boolean =>
-  control.value !== control.defaultValue &&
-  control.value !== shownDefault(control, true) &&
-  control.value !== shownDefault(control);
+export function isEdited(control: TextControl): boolean {
+  const { value, defaultValue } = control;
+  if (value === defaultValue || value === shownDefault(control)) return false;
+  if (control.type !== 'range') return value !== shownDefault(control, true);
+  const hasDefault = control.hasAttribute('value');
+  // Two others, since one can be cleaned to the same value.
+  const isDefault = ['', '1e9'].some((other) => {
+    control.defaultValue = other;
+    return control.value !== value;
+  });
+  control.defaultValue = defaultValue;
+  if (!hasDefault) control.removeAttribute('value');
+  return !isDefault;
+}
 
 /** What the server's HTML had as `checked`, before a framework changed it. */
 const served = new WeakMap<Element, boolean>();
