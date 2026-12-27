@@ -3,7 +3,7 @@
  * focus moves on from the trigger, as in one that keeps its own.
  */
 
-import { keyboard, releaseInput } from '@uniaria/testing/browser';
+import { keyboard, pointer, releaseInput } from '@uniaria/testing/browser';
 import { StrictMode, useState } from 'react';
 import type { ReactNode } from 'react';
 import { flushSync } from 'react-dom';
@@ -13,6 +13,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { useDialog } from './dialog';
 import { useMenu } from './menu';
+import { usePopover } from './popover';
 import { useSelect } from './select';
 
 const KEYS = ['a', 'b', 'c'];
@@ -22,6 +23,7 @@ const ITEMS = KEYS.map((key) => ({ key, textValue: key }));
 let answer: number | null;
 let onAsked: () => void;
 let close: () => void;
+let act: { close(): void };
 let root: Root | undefined;
 
 beforeEach(() => {
@@ -60,11 +62,19 @@ function useHeld() {
 interface Props {
   /** The app renders the popup only while it is open. */
   readonly isOwn?: boolean;
+  /** The app renders the items only while it is open. */
+  readonly areItemsOwn?: boolean;
 }
 
-function Select({ isOwn }: Props) {
+const items = (
+  areItemsOwn: boolean | undefined,
+  { isOpen }: { readonly isOpen: boolean },
+) => (!areItemsOwn || isOpen ? KEYS : []);
+
+function Select({ isOwn, areItemsOwn }: Props) {
   const held = useHeld();
-  const { parts, getItemProps } = useSelect({ items: ITEMS, ...held });
+  const { parts, getItemProps, actions } = useSelect({ items: ITEMS, ...held });
+  act = actions;
   return (
     <div {...parts.root}>
       <span {...parts.label}>Letter</span>
@@ -73,8 +83,9 @@ function Select({ isOwn }: Props) {
       </button>
       {(!isOwn || held.isOpen) && (
         <div {...parts.popover}>
+          <p id="text">Text</p>
           <div {...parts.list}>
-            {KEYS.map((key) => (
+            {items(areItemsOwn, held).map((key) => (
               <div key={key} {...getItemProps('option', key)} data-t={key}>
                 {key}
               </div>
@@ -86,9 +97,10 @@ function Select({ isOwn }: Props) {
   );
 }
 
-function Menu({ isOwn }: Props) {
+function Menu({ isOwn, areItemsOwn }: Props) {
   const held = useHeld();
-  const { parts, getItemProps } = useMenu({ items: ITEMS, ...held });
+  const { parts, getItemProps, actions } = useMenu({ items: ITEMS, ...held });
+  act = actions;
   return (
     <>
       <button {...parts.trigger} id="trigger">
@@ -96,8 +108,9 @@ function Menu({ isOwn }: Props) {
       </button>
       {(!isOwn || held.isOpen) && (
         <div {...parts.root}>
+          <p id="text">Text</p>
           <div {...parts.list}>
-            {KEYS.map((key) => (
+            {items(areItemsOwn, held).map((key) => (
               <div key={key} {...getItemProps('item', key)} data-t={key}>
                 {key}
               </div>
@@ -199,14 +212,22 @@ describe.each([
     expect(focused()).toBe('trigger');
   });
 
-  it('leaves focus where the app puts it as it closes', async () => {
+  // A field before it takes focus before the popup hears that it closed.
+  it.each([
+    ['before', false],
+    ['before', true],
+    ['after', false],
+    ['after', true],
+  ])('leaves focus in a field %s it (own: %s)', async (place, isOwn) => {
     function App() {
       const [isAsked, setAsked] = useState(false);
       onAsked = () => setAsked(true);
+      const field = isAsked && <input id="new" aria-label="New" autoFocus />;
       return (
         <>
-          <Widget isOwn />
-          {isAsked && <input id="new" aria-label="New" autoFocus />}
+          {place === 'before' && field}
+          <Widget isOwn={isOwn} />
+          {place === 'after' && field}
         </>
       );
     }
@@ -215,6 +236,89 @@ describe.each([
     await keyboard.tab();
     await settle();
     expect(focused()).toBe('new');
+  });
+
+  it('moves on when only its items are rendered while it is open', async () => {
+    await show(<Widget areItemsOwn />);
+    await open();
+    await keyboard.tab();
+    await settle();
+    expect(focused()).toBe('after');
+  });
+
+  it.each([false, true])(
+    'stays on the trigger with nowhere to go (own: %s)',
+    async (isOwn) => {
+      await show(<Widget isOwn={isOwn} />, false);
+      await open();
+      await keyboard.tab();
+      await settle();
+      expect(focused()).toBe('trigger');
+    },
+  );
+
+  it('leaves focus in what the app opens over it meanwhile', async () => {
+    function Pop() {
+      const { parts } = usePopover({ defaultOpen: true, isNonModal: true });
+      return (
+        <div {...parts.root} id="pop" aria-label="Pop">
+          <input aria-label="In" />
+        </div>
+      );
+    }
+    function App() {
+      const [isAsked, setAsked] = useState(false);
+      onAsked = () => setAsked(true);
+      return (
+        <>
+          <Widget />
+          {isAsked && <Pop />}
+        </>
+      );
+    }
+    answer = null;
+    await show(<App />);
+    await open();
+    await keyboard.tab();
+    await vi.waitFor(() => expect(focused()).toBe('pop'));
+    close();
+    await settle();
+    expect(focused()).toBe('pop');
+  });
+
+  it('a press in between counts, and closing goes to the trigger', async () => {
+    answer = null;
+    await show(<Widget />);
+    await open();
+    await keyboard.tab();
+    await pointer.click($('text'));
+    close();
+    await settle();
+    expect(focused()).toBe('trigger');
+  });
+
+  it('moves on in a closed shadow root', async () => {
+    answer = 50;
+    const host = document.body.appendChild(document.createElement('div'));
+    const shadow = host.attachShadow({ mode: 'closed' });
+    root = createRoot(shadow.appendChild(document.createElement('main')));
+    flushSync(() =>
+      root!.render(
+        <>
+          <Widget />
+          <input id="after" aria-label="After" />
+        </>,
+      ),
+    );
+    await settle();
+    shadow.getElementById('trigger')!.focus();
+    await keyboard.press('Enter');
+    await vi.waitFor(() =>
+      expect((shadow.activeElement as HTMLElement).dataset.t).toBe('a'),
+    );
+    await keyboard.tab();
+    await settle(150);
+    expect(shadow.activeElement?.id).toBe('after');
   });
 
   it('listens to nothing once it closed, or was refused and unmounted', async () => {
@@ -248,6 +352,16 @@ describe.each([
     await keyboard.tab();
     await settle(150);
     expect(left()).toBe(idle);
+    // Refused, and then closed for another reason.
+    answer = null;
+    await open();
+    await keyboard.tab();
+    await settle();
+    answer = 0;
+    act.close();
+    await settle();
+    expect(focused()).toBe('trigger');
+    expect(left()).toBe(idle);
     answer = null;
     await open();
     await keyboard.tab();
@@ -277,7 +391,38 @@ describe.each([
   });
 });
 
-it('a context menu moves on from where focus was', async () => {
+it('with nowhere to go, a menu that gives no focus back still does for Tab', async () => {
+  function Own() {
+    const { parts, getItemProps } = useMenu({
+      items: ITEMS,
+      shouldRestoreFocus: false,
+    });
+    return (
+      <>
+        <button {...parts.trigger} id="trigger">
+          Letters
+        </button>
+        <div {...parts.root}>
+          <div {...parts.list}>
+            <div {...getItemProps('item', 'a')} data-t="a">
+              a
+            </div>
+          </div>
+        </div>
+      </>
+    );
+  }
+  await show(<Own />, false);
+  await open();
+  await keyboard.tab();
+  await settle();
+  expect(focused()).toBe('trigger');
+});
+
+it.each([
+  ['where focus was', true],
+  ['its target, with no focus before', false],
+])('a context menu moves on from %s', async (_, hadFocus) => {
   function Context() {
     const held = useHeld();
     const { parts, getItemProps } = useMenu({ items: ITEMS, ...held });
@@ -300,7 +445,7 @@ it('a context menu moves on from where focus was', async () => {
   }
   answer = 100;
   await show(<Context />);
-  $('field').focus();
+  if (hadFocus) $('field').focus();
   $('field').dispatchEvent(
     new MouseEvent('contextmenu', {
       bubbles: true,
