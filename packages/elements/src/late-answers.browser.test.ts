@@ -106,3 +106,35 @@ it('the next tag stays as the one before is added (#712)', async () => {
   }
   expect(shown).toEqual(['apki', 'ki']);
 });
+
+it('a tag that the page writes its own way leaves the input (#735)', async () => {
+  document.body.innerHTML = `<uni-tag-field allows-custom-value>
+    <div data-uni="tag-field"><input data-element="Input" aria-label="Tags">
+    </div></uni-tag-field>`;
+  const host = document.querySelector<UniTagFieldElement>('uni-tag-field')!;
+  host.value = ['KIWI'];
+  const asked: string[][] = [];
+  // It answers at once.
+  host.addEventListener('valuechange', (event) => {
+    const next = (event as CustomEvent<string[]>).detail;
+    asked.push(next);
+    host.value = [...new Set(next.map((each) => each.toUpperCase()))];
+  });
+  const input = document.querySelector('input')!;
+  input.focus();
+  const type = async (text: string) => {
+    for (const key of text) await keyboard.press(key);
+    await keyboard.press('Enter');
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  };
+  await type('Fig');
+  expect(input.value).toBe('');
+  await type('ab');
+  expect(asked).toEqual([
+    ['KIWI', 'Fig'],
+    ['KIWI', 'FIG', 'ab'],
+  ]);
+  // One that it has already is refused, and its text stays.
+  await type('kiwi');
+  expect(input.value).toBe('kiwi');
+});

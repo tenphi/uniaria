@@ -391,7 +391,43 @@ before would come back with it.
 A next addition before the answer goes on from the values asked for, and adds
 only the text typed since. That holds for a second after the last request, as
 for Slider (#699): an owner that refuses in silence looks like one that is
-late. `cancel()` refuses at once.
+late. `cancel()` refuses at once. Removing, picking and clearing go on from
+the values asked for in the same way (#731), so a tag removed before the answer
+takes no added one with it.
+
+**An owner that writes tags its own way** (#735; decided by the coordinating
+session, delegated by @tenphi on 2026-12-24), such as `RED FIG` for `Red Fig`.
+An addition took when the answer:
+
+- holds the tag as asked for, or
+- holds more tags than showed right before it, within that second.
+
+Else it is refused, and its text stays. Nothing compares letters, since case,
+accents and separators differ per language and per owner.
+
+| Owner                                  | `Kiwi`, then `Red Fig` | Result  |
+| -------------------------------------- | ---------------------- | ------- |
+| Upper case, a slug, sorted, ids        | `KIWI`, `RED FIG`      | took    |
+| Drops the oldest, the tag as asked for | `Red Fig`              | took    |
+| Tidies its tags, and refuses           | `KIWI`                 | refused |
+| Only sorts, or keeps its value         | `Kiwi`                 | refused |
+| Drops the oldest, and rewrites         | `red-fig`              | refused |
+
+- **Several in one change** (a paste): with as many more tags as were asked
+  for, all of the text leaves. With fewer, the ones held as asked for leave,
+  and the others stay.
+- **Several changes that wait:** an answer is the oldest one's, and that of
+  every change it also holds. A refused text stays in front of the next tag.
+
+Known limits:
+
+- The last row: an owner that drops a tag and rewrites the new one leaves the
+  text. Rewriting in `normalizeTag` avoids it, as the value is then asked for
+  as the owner writes it.
+- An owner that rewrites, refuses, and skips an answer while several changes
+  wait: one more tag counts for the oldest, whichever it was. `cancel()` tells.
+- More tags of the owner's own, set while an addition waits, count as its
+  answer.
 
 ### Refusals
 

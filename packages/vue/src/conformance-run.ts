@@ -49,7 +49,7 @@ const AHEAD: Readonly<Record<string, number>> = {
   select: 70,
   slider: 79,
   splitter: 78,
-  'tag-field': 70,
+  'tag-field': 82,
   'time-field': 80,
 };
 

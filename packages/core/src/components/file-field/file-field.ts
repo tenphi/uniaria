@@ -390,7 +390,6 @@ export const fileField = defineBehavior({
       const isTaken = props.value.set(next, change);
       const isControlled = props.value.isControlled();
       if (!isTaken || isControlled) writeInput();
-      pending.clear();
       pending.after(next, isTaken, isControlled, () => onTaken?.());
       return isTaken;
     };
