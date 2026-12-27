@@ -7,8 +7,8 @@
  * finger so the next scenario's mouse isn't taken for the one iOS emulates
  * after a touch, and a mouse that would hover what the next one renders.
  * The first key after focus moves to another frame, or back to this one, waits
- * until the browser sends keys there, and is sent again when it still reached the
- * page around.
+ * until the browser sends keys there, and is sent again when it still reached
+ * the page around.
  */
 
 import { modalityTracker } from '@uniaria/core/dom';
