@@ -4,8 +4,8 @@
  *
  * A change of one number asks for the whole value. Made from what shows, it
  * would take back a change of another number that is still on its way. So the
- * others keep what was asked for on them, for a second, or until the owner sets
- * that number to anything new.
+ * others keep what was asked for on them last, for a second, or until the owner
+ * answers it.
  *
  * Only a second, since an owner that refuses in silence looks like one that is
  * late: it would be asked for the refused number again with each change.
@@ -17,39 +17,62 @@ export const UNANSWERED = 1000;
 export interface Owed {
   /** The value to change the number at `index` of: the others as asked for. */
   others(index?: number): readonly number[];
-  /** `next` was asked for as `shown` showed. */
-  note(next: readonly number[], shown: readonly number[]): void;
-  /** Focus left, or the value was put back: only what shows counts. */
+  /** `next` was asked for. */
+  note(next: readonly number[]): void;
+  /** Focus left, or the value was reset: only what shows counts. */
   clear(): void;
 }
 
-export function createOwed(read: () => readonly number[]): Owed {
-  let entries = new Map<
+/** For an owner that refuses everything. */
+const MOST = 100;
+
+export function createOwed(
+  ctx: {
+    watch<V>(read: () => V, callback: (value: V, previous: V) => void): void;
+  },
+  read: () => readonly number[],
+): Owed {
+  /** For each number what was asked for on it, the oldest first. */
+  let waiting = new Map<
     number,
-    { readonly value: number; readonly shown: number; readonly at: number }
+    readonly { readonly value: number; readonly at: number }[]
   >();
-  const others: Owed['others'] = (index) =>
-    read().map((value, at) => {
-      const entry = entries.get(at);
-      const counts =
-        entry !== undefined &&
-        at !== index &&
-        entry.shown === value &&
-        Date.now() - entry.at < UNANSWERED;
-      return counts ? entry.value : value;
+  let shown = read();
+  // A drag asks for many values, and an owner that is late answers them one by
+  // one: a number that arrives answers its own request and those before it. Any
+  // other number answers all of them.
+  const take = () => {
+    const now = read();
+    now.forEach((value, index) => {
+      const asked = waiting.get(index);
+      if (!asked || value === shown[index]) return;
+      const at = asked.findIndex((each) => each.value === value);
+      waiting.set(index, at === -1 ? [] : asked.slice(at + 1));
     });
+    shown = now;
+  };
+  // An owner may take a value back: the answer is seen when it comes.
+  ctx.watch(() => read().join(), take);
+  const others: Owed['others'] = (index) => {
+    take();
+    return shown.map((value, at) => {
+      const last = at === index ? undefined : waiting.get(at)?.at(-1);
+      return last && Date.now() - last.at < UNANSWERED ? last.value : value;
+    });
+  };
   return {
     others,
-    note(next, shown) {
+    note(next) {
       const before = others();
       next.forEach((value, index) => {
         // The second counts from the last change of this one.
         if (value === before[index]) return;
-        entries.set(index, { value, shown: shown[index]!, at: Date.now() });
+        const asked = waiting.get(index) ?? [];
+        waiting.set(index, [...asked, { value, at: Date.now() }].slice(-MOST));
       });
     },
     clear() {
-      entries = new Map();
+      waiting = new Map();
     },
   };
 }

@@ -225,7 +225,7 @@ export function createArea(
 
   const waiting = createAsked(ctx, options.value, isSame);
   const numbersOf = (value: AreaValue) => [value.x, value.y];
-  const owed = createOwed(() => numbersOf(options.value()));
+  const owed = createOwed(ctx, () => numbersOf(options.value()));
   /** What a change of one axis starts from: the other as it was asked for. */
   const baseOf = (axis: AreaAxisName): AreaValue => {
     // A value of its own knows what it asked for itself.
@@ -242,13 +242,12 @@ export function createArea(
     ) {
       return false;
     }
-    const shown = numbersOf(options.value());
     const isStanding = waiting.ask(next, (hasPending) =>
       requestChange({ ...details, hasPending }, (each) =>
         options.onChange(next, each),
       ),
     );
-    if (isStanding) owed.note(numbersOf(next), shown);
+    if (isStanding) owed.note(numbersOf(next));
     return isStanding;
   };
   /** Commits a gesture: what it reached, then its last value. */
@@ -325,7 +324,6 @@ export function createArea(
       }
       // As it was, even off the step grid, like a color's saturation.
       else waiting.back((start) => change(start, details), report);
-      owed.clear();
       return;
     }
     commit(changeOf(current.reason, event));

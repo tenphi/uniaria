@@ -699,6 +699,53 @@ describe('createArea while its owner has not answered (#699)', () => {
     ]);
   });
 
+  describe('with its answers given one by one', () => {
+    const start = { x: 0.2, y: 0.8 };
+    /** Refuses in silence, until it `answers`. */
+    const area = () => {
+      // All of it is within the second, however long the page takes.
+      vi.useFakeTimers({ toFake: ['Date'] });
+      let now = start;
+      const accept = () => now;
+      const mounted = mount({ value: start, controlled: { accept } });
+      const { instance, changes } = mounted;
+      const answer = (x: number) => {
+        now = { ...now, x };
+        instance.setProps({ ...instance.getProps(), value: now });
+        instance.sync();
+      };
+      return { ...mounted, answer, last: () => asked(changes).at(-1) };
+    };
+
+    it('a value that it has taken back stays back', () => {
+      const { xInput, yInput, answer, last } = area();
+      swipe(xInput, '0.3');
+      answer(0.3);
+      answer(0.2);
+      swipe(yInput, '0.6');
+      expect(last()).toEqual([0.2, 0.6]);
+    });
+
+    it('an answer to one step leaves the later ones waiting', () => {
+      const { xInput, yInput, answer, last } = area();
+      for (const x of ['0.4', '0.35', '0.3']) swipe(xInput, x);
+      answer(0.4);
+      swipe(yInput, '0.6');
+      expect(last()).toEqual([0.3, 0.6]);
+    });
+
+    it('Escape in a drag leaves the axes where they were asked to go', () => {
+      const { root, xInput, yInput, at, last } = area();
+      swipe(xInput, '0.3');
+      pointer('pointerdown', at(0.7, 0.7), root);
+      key(xInput, 'Escape');
+      pointer('pointerup', at(0.7, 0.7));
+      expect(last()).toEqual([0.3, 0.8]);
+      swipe(yInput, '0.6');
+      expect(last()).toEqual([0.3, 0.6]);
+    });
+  });
+
   it('and not once the owner set that axis, whatever to', async () => {
     const accept = ({ y }: AreaValue) => ({ x: 0.4, y });
     const { xInput, yInput, changes } = mount({ controlled: { accept } });

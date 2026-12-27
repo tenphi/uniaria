@@ -364,14 +364,13 @@ export const slider = defineBehavior({
       return isSliderValue(value) ? value : reported();
     };
     const asked = createAsked(ctx, given, isSameGiven);
-    const owed = createOwed(values);
+    const owed = createOwed(ctx, values);
     /** The values with one thumb moved, the others as they were asked for. */
     const moved = (index: number, target: number) =>
       moveThumb(owed.others(index), index, target, range());
     /** Asks for a value as it is; whether it took. */
     const setValue = (next: SliderValue, change: ChangeOptions): boolean => {
       let isTaken = false;
-      const shown = values();
       const isStanding = asked.ask(next, (hasPending) => {
         let isCanceled = false;
         isTaken = props.value.set(next, {
@@ -384,7 +383,7 @@ export const slider = defineBehavior({
         });
         return !isCanceled;
       });
-      if (isStanding) owed.note(valuesOf(next, range()), shown);
+      if (isStanding) owed.note(valuesOf(next, range()));
       return isTaken;
     };
     /** Whether `next` isn't what shows and was asked for last. */
@@ -575,7 +574,6 @@ export const slider = defineBehavior({
           follower.onEnd(change, true);
           asked.end(report);
         } else asked.back((start) => setValue(start, change), report);
-        owed.clear();
         return;
       }
       commit(changeOf(current.reason, event));

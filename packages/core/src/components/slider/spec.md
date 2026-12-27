@@ -162,8 +162,9 @@ delegated by @tenphi on 2026-12-24), what was asked for counts for one second:
 - **Escape** goes back to the last value asked for before the drag's first change: the
   person took back the drag, and not the key before it. Later it goes back to what shows.
 - **A thumb leaves the others** where they were asked to go. The second counts from the
-  last change of each. It ends earlier when the owner sets that thumb to anything new,
-  when focus leaves the slider, on Escape and on a reset.
+  last change of each. It ends earlier once the owner answers that change, with the number
+  or with any other, when focus leaves the slider and on a reset. In a drag, an answer to
+  one step leaves the later ones waiting.
 - **Only a second,** since an owner that refuses in silence looks like one that is late:
   asked again for the value it refused, it would refuse the drag's end or the other
   thumb's change with it. For that second it still can.
