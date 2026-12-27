@@ -241,6 +241,8 @@ const FIELDS: Kind[] = [
 ];
 
 let form!: FormHandle;
+/** The shell's effects ran, so the draft is in the form. */
+let isShellReady = false;
 function Gate({ children }: { readonly children: ReactElement }) {
   if (gate) use(gate);
   return children;
@@ -255,7 +257,10 @@ function Page({
   readonly children: ReactElement;
 }) {
   form = useForm({ defaultValues: { f: held } });
-  useEffect(() => form.actions.setValue('f', draft), [draft]);
+  useEffect(() => {
+    form.actions.setValue('f', draft);
+    isShellReady = true;
+  }, [draft]);
   return (
     <OwnerProvider owner={form}>
       <form {...form.parts.root}>
@@ -293,9 +298,14 @@ describe.each(FIELDS)(
       let open!: () => void;
       gate = new Promise((resolve) => (open = resolve));
       before?.(inputs);
+      isShellReady = false;
       root = hydrateRoot(box, app, { onRecoverableError: () => undefined });
-      await settle();
+      // React decides when it hydrates, so no time is long enough.
+      await expect.poll(() => isShellReady).toBe(true);
+      expect(form.instance.getState().fields.f).toBeUndefined();
       open();
+      await expect.poll(() => form.instance.getState().fields.f).toBeDefined();
+      // For what must not happen after it.
       await settle();
       expect(inputs.every((input) => input.isConnected)).toBe(true);
       // The app overrides nothing: its server had another value (#709).
