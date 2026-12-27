@@ -542,6 +542,14 @@ Typed text leaves the input only once the values took: while `value` is
 controlled, once your new value arrives. If you keep the old value, the text
 stays where it was.
 
+Your value may come late, for example after a server answered:
+
+- **What was typed since stays:** only the added tag's text leaves the input.
+- **Several tags typed before your answer** are all in the next value you get.
+- **To refuse a tag, call `cancel()`** on the change. If you only keep the old
+  value, UniAria waits for your answer for a second, and a tag typed in that
+  time is asked for together with the refused one.
+
 ### Translations
 
 The texts a screen reader hears and the refusal messages are English by
