@@ -6,6 +6,10 @@
 import { keyboard, releaseInput } from '@uniaria/testing/browser';
 import { afterEach, expect, it } from 'vitest';
 
+import './number-field';
+import type { UniNumberFieldElement } from './number-field';
+import './tag-field';
+import type { UniTagFieldElement } from './tag-field';
 import './text-field';
 import type { UniTextFieldElement } from './text-field';
 
@@ -49,4 +53,56 @@ it.each([
   expect(input.value).toBe(typed);
   await answer(0);
   expect(input.value).toBe(end);
+});
+
+it('a number typed since stays as the answer to the one before comes (#712)', async () => {
+  document.body.innerHTML = `<uni-number-field><div data-uni="number-field">
+    <input data-element="Input" aria-label="Seats"></div></uni-number-field>`;
+  const host =
+    document.querySelector<UniNumberFieldElement>('uni-number-field')!;
+  host.value = 5;
+  const asked: number[] = [];
+  host.addEventListener('valuechange', (event) => {
+    asked.push(Number((event as CustomEvent).detail));
+  });
+  const input = document.querySelector('input')!;
+  input.focus();
+  const type = async (text: string) => {
+    input.select();
+    for (const key of text) await keyboard.press(key);
+  };
+  await type('100');
+  await keyboard.press('Enter');
+  await type('20');
+  host.value = asked[0]!;
+  await Promise.resolve();
+  expect([asked, input.value]).toEqual([[100], '20']);
+  // Another one is the page's own.
+  host.value = 3;
+  await Promise.resolve();
+  expect(input.value).toBe('3');
+});
+
+it('the next tag stays as the one before is added (#712)', async () => {
+  document.body.innerHTML = `<uni-tag-field allows-custom-value>
+    <div data-uni="tag-field"><input data-element="Input" aria-label="Tags">
+    </div></uni-tag-field>`;
+  const host = document.querySelector<UniTagFieldElement>('uni-tag-field')!;
+  host.value = [];
+  const asked: string[][] = [];
+  host.addEventListener('valuechange', (event) => {
+    asked.push((event as CustomEvent<string[]>).detail);
+  });
+  const input = document.querySelector('input')!;
+  input.focus();
+  for (const key of ['f', 'i', 'g', 'Enter']) await keyboard.press(key);
+  for (const key of ['a', 'p', ',', 'k', 'i']) await keyboard.press(key);
+  expect(asked).toEqual([['fig'], ['fig', 'ap']]);
+  const shown: string[] = [];
+  for (const value of asked) {
+    host.value = value;
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    shown.push(input.value);
+  }
+  expect(shown).toEqual(['apki', 'ki']);
 });

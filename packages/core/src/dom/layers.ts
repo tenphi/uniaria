@@ -116,6 +116,11 @@ export interface LayerOptions {
    */
   isModal?(): boolean;
   /**
+   * It was moved, and isn't shown until those over it have closed
+   * (`./moved.ts`): Escape goes to the topmost one a person sees.
+   */
+  isWaiting?(): boolean;
+  /**
    * Whether a press outside on `target` that closes the layer is blocked:
    * it reaches nothing else, and any button closes the layer. A press that
    * closes several layers is blocked when one of them blocks it, even
@@ -137,21 +142,29 @@ export interface Layer {
    * so focus the press moves outside is no reason to pull it back.
    */
   isClosingPress(): boolean;
+  /** It closed while its instance had stopped, so it opens anew. */
+  forgetOrder(): void;
 }
 
 interface Entry {
   readonly element: HTMLElement;
+  /** When it opened, which gives its place in the stack. */
+  readonly order: number;
   readonly options: LayerOptions;
   dismiss(reason: DismissReason): void;
 }
 
 interface Stack {
   readonly entries: Entry[];
+  /** How many layers have opened. */
+  opened?: number;
   /** The layers the press in progress will close, top down. */
   pressed: Entry[] | null;
   stopListening: (() => void) | null;
   /** Escape key events already handled (`settleEscape()`). */
   escapes?: WeakSet<Event>;
+  /** Hears of each layer that closed (`dom/moved.ts`). */
+  onClosed?: Set<(element: Element) => void>;
 }
 
 const KEY = Symbol.for('@uniaria/layers/v1');
@@ -186,13 +199,13 @@ export function isKeyIn(event: KeyboardEvent, element: Element): boolean {
   );
 }
 
-/** Closes the top layer for an Escape inside it, once per event. */
+/** Closes the top layer that is shown for an Escape inside it, once per event. */
 function onEscape(stack: Stack, event: KeyboardEvent): void {
   const escapes = (stack.escapes ??= new WeakSet());
   if (escapes.has(event)) return;
   escapes.add(event);
   if (!isEscape(event) || event.defaultPrevented) return;
-  const top = stack.entries[stack.entries.length - 1];
+  const top = stack.entries.findLast((each) => !each.options.isWaiting?.());
   if (!top || !isKeyIn(event, top.element)) return;
   if (top.options.isKeyboardDismissDisabled?.()) return;
   if (hasNativeOverlayIn(stack, top.element)) return;
@@ -487,6 +500,14 @@ export function layerElements(view: Window | null): readonly Element[] {
   return stack?.entries.map((entry) => entry.element) ?? [];
 }
 
+/** Calls `onClosed` for each layer of the window that leaves the stack. */
+export function watchLayers(
+  view: Window,
+  onClosed: (element: Element) => void,
+): void {
+  (stackFor(view).onClosed ??= new Set()).add(onClosed);
+}
+
 /** Whether `element` is the topmost open layer in its window. */
 export function isTopLayer(element: HTMLElement): boolean {
   const view = element.ownerDocument.defaultView;
@@ -500,23 +521,37 @@ export function createLayer(
   options: LayerOptions,
 ): Layer {
   let current: { readonly stack: Stack; readonly entry: Entry } | null = null;
+  /**
+   * When it opened. One that stops while open comes back at that place, as
+   * when a custom element's host is moved (#622), whichever starts first.
+   * One that closed, or that has another element now, is shown over the others,
+   * so it gets a new one.
+   */
+  let order = 0;
+  // Set by the last cleanup on `stop()`, which runs before the others.
+  let isStopping = false;
 
   const open = (element: HTMLElement) => {
     const view = element.ownerDocument.defaultView;
     if (!view) return;
     const stack = stackFor(view);
+    if (order === 0) order = stack.opened = (stack.opened ?? 0) + 1;
     const entry: Entry = {
       element,
+      order,
       options,
       dismiss: (reason) => ctx.batch(() => options.onDismiss(reason)),
     };
-    stack.entries.push(entry);
+    const place = stack.entries.findIndex((each) => each.order > entry.order);
+    if (place === -1) stack.entries.push(entry);
+    else stack.entries.splice(place, 0, entry);
     stack.stopListening ??= listen(view, stack);
     current = { stack, entry };
 
     const onFocusOut = (event: FocusEvent) => {
       const next = event.relatedTarget as Element | null;
-      if (!next) return;
+      // Hidden by something around it, as the dialog it is in: no one left it.
+      if (!next || !element.checkVisibility()) return;
       // A host stands for what takes focus in its root, and only the `focusin`
       // that comes next tells what that is.
       if (next.shadowRoot && !containsDeep(element, next)) {
@@ -547,11 +582,13 @@ export function createLayer(
       const index = stack.entries.indexOf(entry);
       const above = index === -1 ? [] : stack.entries.slice(index + 1);
       if (index !== -1) stack.entries.splice(index, 1);
+      stack.onClosed?.forEach((tell) => tell(element));
       if (stack.entries.length === 0) {
         stack.pressed = null;
         // Not before a press it blocks has ended.
         stack.stopListening?.();
       }
+      if (!isStopping || !options.isOpen()) order = 0;
       // Stopping or swapping elements while open closes no one.
       if (options.isOpen()) return;
       // A layer without a source (a dialog) closes only when it sits inside.
@@ -569,8 +606,18 @@ export function createLayer(
   };
 
   partEffect(ctx, options.part, open, options.isOpen);
+  ctx.effect(() => {
+    isStopping = false;
+    if (!options.isOpen()) order = 0;
+    return () => {
+      isStopping = true;
+    };
+  });
 
   return {
+    forgetOrder() {
+      order = 0;
+    },
     isClosingPress: () =>
       current?.stack.pressed?.includes(current.entry) ?? false,
   };

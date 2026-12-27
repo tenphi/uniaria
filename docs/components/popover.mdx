@@ -868,8 +868,9 @@ first extra, which follows the trigger, and the popover closes.
 ## Accessibility
 
 - **Focus on open.** Focus goes to the first element marked `autofocus` or
-  `data-autofocus`, else to the popover itself, so a screen reader reads its
-  name first. With `shouldFocusOnOpen` off, focus stays where it is.
+  `data-autofocus`, also when it is rendered only as the popover opens, else to
+  the popover itself, so a screen reader reads its name first. With
+  `shouldFocusOnOpen` off, focus stays where it is.
 - **While a modal popover is open**, Tab wraps inside it. A press outside
   moves no focus. One that `shouldBlockOutsidePress` lets through and that
   closes the popover lets focus go where the press puts it; focus that

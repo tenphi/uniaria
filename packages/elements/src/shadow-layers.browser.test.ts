@@ -14,6 +14,7 @@ import './button';
 import './dialog';
 import './drawer';
 import './listbox';
+import './menu';
 import './popover';
 import './toast-region';
 import type { UniToastRegionElement } from './toast-region';
@@ -231,6 +232,7 @@ describe.each(PLACES)('in %s', (place) => {
         await pause();
         await keyboard.press('Escape');
         await expect.poll(() => over.isOpen).toBe(false);
+        await expect.poll(focused).toBe('over-trigger');
         await pause();
       }
     },
@@ -396,4 +398,32 @@ describe.each(PLACES)('in %s', (place) => {
       expect(find<Overlay>('over').isOpen).toBe(true);
     },
   );
+});
+
+describe.each(PLACES)('in %s', (place) => {
+  it('a menu gives focus back to its trigger as it closes', async () => {
+    const { find } = put(
+      place,
+      `<uni-menu id="menu"><button data-uni-part="menu-trigger" id="menu-trigger">Open</button>
+        <div data-uni="menu" id="menu-root"><div data-element="List"><div data-element="Item" data-key="a" id="item">A</div></div></div></uni-menu>`,
+    );
+    find('menu-trigger').focus();
+    await keyboard.press('Enter');
+    await pause();
+    expect(focused()).toMatch(/item/);
+    await keyboard.press('Escape');
+    await pause();
+    expect(find<Overlay>('menu').isOpen).toBe(false);
+    expect(focused()).toBe('menu-trigger');
+  });
+
+  it('a marked field that comes late takes focus in a dialog', async () => {
+    const { find } = put(place, dialog('over', ''));
+    find<Overlay>('over').open();
+    await Promise.resolve();
+    find('over-root').innerHTML =
+      '<button>Own</button><input id="field" data-autofocus aria-label="F" />';
+    await pause();
+    expect(focused()).toBe('field');
+  });
 });

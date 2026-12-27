@@ -12,7 +12,10 @@
  *   when a segment is finished, so a year on its way never shows up.
  * - **A change asked for** may be answered later by a consumer that controls
  *   the value, or never. The draft stays on screen meanwhile (`asked`), and
- *   goes when another value comes, or none does in a while.
+ *   goes when none comes in a while. Another value than the one asked for is an
+ *   answer too, for a second, since a consumer may keep a limit: it takes the
+ *   place of what was asked for, and of nothing typed since (#717). Later, or
+ *   with nothing asked for, it is the consumer's own and replaces all of it.
  * - **Every edit is UniAria's.** `beforeinput` is prevented and the text
  *   written by the binder. What a browser writes on its own (an input
  *   method, autofill, digits typed before the page's script ran) is read
@@ -100,6 +103,25 @@ interface Draft {
   readonly cycle: HourCycle;
 }
 
+/** A value the consumer was asked for. */
+export interface Request {
+  readonly value: string | null;
+  readonly change: ChangeOptions;
+  /** The segments it was made of. */
+  readonly fields: Fields;
+  /**
+   * What they are now, if nothing was typed since: an answer to an older one
+   * may have changed some.
+   */
+  readonly shows: Fields;
+  readonly cycle: HourCycle;
+  /** When it was made, in `turns`. */
+  readonly turn: number;
+}
+
+/** Counts edits and requests: a range's two dates tell which came first. */
+let turns = 0;
+
 /** How long a change the consumer controls is waited for, in ms. */
 const WAIT = 1000;
 
@@ -179,6 +201,11 @@ export interface JoinOptions {
   segments(): readonly HTMLInputElement[];
   /** The day an empty segment starts at; the clock's without it. */
   today?(): ISODate;
+  /**
+   * The change of another one that the value that has just come answers: the
+   * consumer may move the start of a range as it answers the end.
+   */
+  answered?(): Request | undefined;
 }
 
 export type SegmentsApi = ReturnType<typeof setupSegments>;
@@ -347,7 +374,13 @@ export function setupSegments(
 
   // Asking for a change.
   /** Values asked for that the consumer hasn't answered yet, in order. */
-  let asked: (string | null)[] = [];
+  let asked: Request[] = [];
+  /** When the last of them was asked for. */
+  let askedAt = 0;
+  /** When a segment was edited last, in `turns`. */
+  let editedAt = 0;
+  /** The last was asked for in this very task. */
+  let isFresh = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
   /** A change went unanswered while a segment was being typed in. */
   let isOverdue = false;
@@ -364,6 +397,12 @@ export function setupSegments(
     owed = null;
     clearTimeout(timer);
   };
+  /**
+   * The request whose answer is due about now: the oldest one, or at once, in
+   * the task it was made in, the last. Those before were met in silence then.
+   */
+  const due = (): Request | undefined =>
+    Date.now() - askedAt < WAIT ? asked.at(isFresh ? -1 : 0) : undefined;
   /** Shows the value again. */
   const goBack = () => {
     stopAsking();
@@ -372,6 +411,9 @@ export function setupSegments(
   const giveUp = () => {
     // Never under the person's hands: once the segment is finished.
     if (draft.get()?.typing) isOverdue = true;
+    // It has answered: several changes at once, and the last asked for a value
+    // that an older one had asked for too. No date, mostly, for half a one.
+    else if (!owed && asked.length > 0 && latest() === known) stopAsking();
     else if (!askOwed()) goBack();
   };
   /** Asks for the change that waited, unless the value is it already. */
@@ -383,43 +425,145 @@ export function setupSegments(
     ask(change);
     return true;
   };
-  /** Drops a draft that shows what the value does. */
+  /**
+   * Drops a draft that shows what the value does, unless answers are due that
+   * may change the value under it: 11, 12 and 11 again.
+   */
   const settleDraft = () => {
     const latest = draft.get();
-    if (!latest || latest.typing) return;
+    if (!latest || latest.typing || asked.length > 0) return;
     const value = valueOf(fields());
     if (value !== null && value === current()) draft.set(null);
   };
+  /** `from` with `next` where it is as `before`, so not typed since. */
+  const follow = (from: Fields, before: Fields, next: Fields): Fields => {
+    const result: Record<string, number | null | undefined> = { ...from };
+    for (const type of names().types) {
+      if (numberIn(type, from) === numberIn(type, before)) {
+        result[type] = next[type];
+      }
+    }
+    return result as Fields;
+  };
+  /**
+   * Takes the answer to a request: `next` is what its segments are then. What was
+   * typed since stays, in the draft and in the requests made after it.
+   */
+  const takeAnswer = (before: Fields, next: Fields) => {
+    const { cycle } = names();
+    asked = asked.map((each) => ({
+      ...each,
+      fields: model.recast(each.fields, each.cycle, cycle),
+      shows: follow(model.recast(each.shows, each.cycle, cycle), before, next),
+      cycle,
+    }));
+    const latest = draft.get();
+    if (!latest) return;
+    const { typing } = latest;
+    const taken = follow(fields(), before, next);
+    draft.set({
+      fields: typing
+        ? { ...taken, [typing.type]: fields()[typing.type] }
+        : taken,
+      typing,
+      cycle: names().cycle,
+    });
+  };
+  let hasStarted = false;
   ctx.effect(() => {
+    // Another value came while it was out of the page.
+    if (hasStarted && known !== current()) draft.set(null);
+    hasStarted = true;
     known = current();
     return stopAsking;
   });
   ctx.watch(current, (value) => {
     if (value === known) return;
+    const previous = known;
     known = value;
-    const answered = asked.findIndex((each) => inSegments(each) === value);
-    if (answered < 0) {
-      stopAsking();
-      draft.set(null);
+    const answered = asked.findIndex(
+      (each) => inSegments(each.value) === value,
+    );
+    const { cycle } = names();
+    if (answered >= 0) {
+      const request = asked[answered]!;
+      asked.splice(0, answered + 1);
+      takeAnswer(
+        model.recast(request.shows, request.cycle, cycle),
+        model.recast(request.fields, request.cycle, cycle),
+      );
+      if (asked.length === 0 && !askOwed()) stopAsking();
+      settleDraft();
       return;
     }
-    asked.splice(0, answered + 1);
-    if (asked.length === 0 && !askOwed()) stopAsking();
-    settleDraft();
+    const other = joined?.answered?.();
+    if (!other && due()) {
+      if (isFresh) asked.splice(0, asked.length - 1);
+      // An answer to each of the others may still come.
+      const { shows, cycle: from, change } = asked.shift()!;
+      takeAnswer(model.recast(shows, from, cycle), fieldsOf(value));
+      if (asked.length > 0) return;
+      if (askOwed()) return;
+      stopAsking();
+      settleDraft();
+      // What was typed since asked for nothing, such as half a date after half
+      // a date: over the consumer's value it is a change.
+      if (draft.get() && !draft.get()!.typing) ask(change);
+      return;
+    }
+    // Of the other date of a range, whose answer may move this one. Without
+    // anything typed or asked for here since, all of it gives way.
+    const since = Math.max(editedAt, asked.at(-1)?.turn ?? 0);
+    if (other && since > other.turn) {
+      takeAnswer(fieldsOf(previous), fieldsOf(value));
+      settleDraft();
+      const rest = asked.length === 0 ? draft.get() : null;
+      if (rest && !rest.typing) ask(other.change);
+      return;
+    }
+    stopAsking();
+    draft.set(null);
   });
 
   /** A value as `current()` has it. */
   const inSegments = (value: string | null) => valueOf(fieldsOf(value));
   /** What was asked for last, while its answer is awaited. */
   const latest = (): string | null | undefined =>
-    owed ? undefined : asked.at(-1);
+    owed ? undefined : asked.at(-1)?.value;
+  /**
+   * What an edit builds on: the draft, or without one the date that was asked
+   * for, such as a picked one, though the segments don't show it yet.
+   */
+  const base = (): Fields => {
+    const awaited = draft.get() || owed ? undefined : asked.at(-1);
+    return awaited
+      ? model.recast(awaited.fields, awaited.cycle, names().cycle)
+      : fields();
+  };
+  const request = (
+    value: string | null,
+    change: ChangeOptions,
+    shows = fields(),
+  ) => {
+    asked.push({
+      value,
+      change,
+      fields: shows,
+      shows,
+      cycle: names().cycle,
+      turn: ++turns,
+    });
+    askedAt = Date.now();
+    isFresh = true;
+    setTimeout(() => (isFresh = false));
+  };
 
   /** Asks for the value the segments make now, if it is another one. */
   const ask = (change: ChangeOptions) => {
     const value = valueOf(fields());
     // February 31 waits: the month or the year may be typed next.
     if (value === null && isWhole(fields(), names().types)) return;
-    const last = asked.length > 0 ? inSegments(asked.at(-1)!) : current();
+    const last = asked.length > 0 ? inSegments(asked.at(-1)!.value) : current();
     if (value === last) return isOverdue ? goBack() : settleDraft();
     if (value === current()) {
       owed = change;
@@ -427,7 +571,7 @@ export function setupSegments(
     }
     owed = null;
     let isCanceled = false;
-    asked.push(value);
+    request(value, change);
     const isTaken = props.value.set(value, {
       ...change,
       cancel() {
@@ -448,13 +592,14 @@ export function setupSegments(
   };
   const edit = (next: Fields, typing: Typing | null, change: ChangeOptions) => {
     draft.set({ fields: next, typing, cycle: names().cycle });
+    editedAt = ++turns;
     if (!typing) ask(change);
   };
 
   /** The segments, with the digits being typed taken as a number. */
   const finished = (): Fields => {
     const typing = draft.get()?.typing;
-    if (!typing) return fields();
+    if (!typing) return base();
     return model.take(fields(), typing.type, typing.text, names().cycle);
   };
   /** The same, for more typing in `place`: its own digits aren't finished. */
@@ -672,7 +817,15 @@ export function setupSegments(
     letters = '';
     const place = typeAt(index)!;
     const { cycle } = names();
-    const before = finished();
+    // From the number that shows, over the rest as it was asked for. The hour
+    // and AM/PM go together.
+    const before = draft.get()
+      ? finished()
+      : {
+          ...finished(),
+          ...(place === 'hour' && { dayPeriod: fields().dayPeriod }),
+          [place]: fields()[place],
+        };
     let next: Fields;
     if (event.key === 'Home' || event.key === 'End') {
       if (place === 'year') return;
@@ -1055,17 +1208,14 @@ export function setupSegments(
      * preset's. An edit of the other end builds on it meanwhile. The segments
      * show the value there is, or with `isShown` the one awaited.
      */
-    expect(value: string | null, isShown = false) {
+    expect(value: string | null, change: ChangeOptions, isShown = false) {
       const next = inSegments(value);
       const last = latest();
+      const isNew =
+        next !== (last === undefined ? current() : inSegments(last));
       owed = null;
-      if (next !== (last === undefined ? current() : inSegments(last))) {
-        asked.push(value);
-      }
       // There already, so the draft that shows it stays.
       if (next === current()) known = next;
-      clearTimeout(timer);
-      if (asked.length > 0) timer = setTimeout(() => ctx.batch(giveUp), WAIT);
       if (!isShown) draft.set(null);
       else if (valueOf(fields()) !== next) {
         draft.set({
@@ -1074,7 +1224,22 @@ export function setupSegments(
           cycle: names().cycle,
         });
       }
+      const shows = draft.get() ? fields() : fieldsOf(value);
+      if (isNew) request(value, change, shows);
+      // Asked for already, by an edit that left half a date: the next edit
+      // builds on this one.
+      else if (asked.length > 0) {
+        asked.push({ ...asked.pop()!, fields: shows, shows });
+      }
+      clearTimeout(timer);
+      if (asked.length === 0) return;
+      // Also for one that had to wait, and is reported only now.
+      askedAt = Date.now();
+      timer = setTimeout(() => ctx.batch(giveUp), WAIT);
     },
+    due,
+    /** Whether it asked in this very task, so an answer now is to that. */
+    isFresh: () => isFresh,
     /** Takes what is typed, as leaving does: before a form reads it. */
     settle: (event?: Event) => finish(changeOf('commit', event), true),
     /** Joins it to the others of its field: a composer's `setup()` calls it. */

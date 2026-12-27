@@ -18,6 +18,7 @@ import { useColorSwatchGroup } from './color-swatch-group';
 import { useField } from './field';
 import type { FormHandle } from './form';
 import { useForm } from './form';
+import { countStarts, hydrated } from './hydration.fixture';
 import { OwnerProvider } from './owner';
 import { useRadio } from './radio';
 import { useRadioGroup } from './radio-group';
@@ -44,13 +45,15 @@ const settle = () => new Promise((resolve) => setTimeout(resolve, 60));
 const useSaved = <T,>(server: T, saved: T): T =>
   useState(() => (isServer ? server : saved))[0];
 
-async function hydrate(app: ReactElement): Promise<HTMLInputElement[]> {
+async function hydrate(content: ReactElement): Promise<HTMLInputElement[]> {
+  const app = countStarts(content);
   const page = document.createElement('main');
   isServer = true;
   page.innerHTML = renderToString(app);
   isServer = false;
   document.body.append(page);
   root = hydrateRoot(page, app, { onRecoverableError: () => undefined });
+  await hydrated(app);
   await settle();
   return [...page.querySelectorAll('input')];
 }
@@ -294,7 +297,8 @@ it('only a page that hydrates is searched, once for all', async () => {
     </>
   );
   const page = document.body.appendChild(document.createElement('main'));
-  page.innerHTML = renderToString(app);
+  const served = countStarts(app);
+  page.innerHTML = renderToString(served);
   await settle();
   const search = vi.spyOn(Document.prototype, 'querySelectorAll');
   const looks = () =>
@@ -307,7 +311,8 @@ it('only a page that hydrates is searched, once for all', async () => {
   await settle();
   expect(looks()).toBe(0);
   client.unmount();
-  root = hydrateRoot(page, app);
+  root = hydrateRoot(page, served);
+  await hydrated(served);
   await settle();
   expect(looks()).toBe(1);
 });

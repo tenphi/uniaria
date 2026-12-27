@@ -174,7 +174,9 @@ Settled while building:
 - **A consumer that answers late** loses nothing. While one date is asked for and not
   stored yet, a change of the other builds on it, whether it was typed, picked, cleared
   or a preset's. After about a second without an answer, or when the change is
-  prevented, it builds on the value again.
+  prevented, it builds on the value again. Digits typed after a pick that is still on
+  its way build on the picked date, and an arrow key steps from the number that shows
+  (#717).
 - **The first end of a range is dropped** by Escape, clear, a preset, and as the picker
   closes. The value stays.
 - **The date that is there already** closes it too, and reports no value.
@@ -207,7 +209,8 @@ DateField's in the segments and Calendar's in the grid, and:
   building). An unavailable day takes focus, as in Calendar. It was "the first day
   that can be picked": for a birthday with a `maxValue` in the past, that is a day
   in 1900, far from the month Calendar shows. With no day at all, the dialog itself.
-- **On close,** back to where it was: the trigger or the segment. If that is gone,
+- **On close,** back to where it was: the trigger or the segment, also in a dialog
+  and with a calendar that goes before the popover has faded out. If that is gone,
   the first empty segment. Focus that has moved on stays where it is.
 - **The calendar's month** starts over each time it opens: the value's month,
   else `defaultMonth`, else today's. A month that changes this way is reported.

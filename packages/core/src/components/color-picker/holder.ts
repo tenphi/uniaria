@@ -101,6 +101,8 @@ export interface ColorHolder {
   view(): ColorView;
   /** The colors asked for that the owner hasn't answered, the oldest first. */
   pending(): readonly (string | null)[];
+  /** Whether the color that came last answered one that was asked for. */
+  wasAnswer(): boolean;
   /** What the value is written in. */
   format(): ColorFormat;
   gamut(): ColorGamut;
@@ -291,6 +293,7 @@ export function createColorHolder(
     value: value.get,
     view,
     pending: () => kept.pending(),
+    wasAnswer: asked.wasAnswer,
     format,
     gamut: () => gamutOf(format()),
     hasAlpha,

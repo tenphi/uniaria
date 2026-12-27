@@ -669,8 +669,21 @@ const isShown = useDialogState(
   settings,
   (state) => state.isOpen || state.isExiting,
 );
-return <dialog {...settings.parts.root}>{isShown && <SettingsForm />}</dialog>;
+return (
+  <dialog {...settings.parts.root}>
+    <h2 {...settings.parts.title}>Settings</h2>
+    {isShown && (
+      <label>
+        Name <input name="name" data-autofocus />
+      </label>
+    )}
+  </dialog>
+);
 ```
+
+A field marked with `data-autofocus` takes focus here too, when it is rendered
+with the opening. Content that loads later, such as a lazy component, leaves
+focus where it is.
 
 On the custom element, read `element.instance.getState()`. See
 [State](../guide/state.md).
@@ -762,7 +775,8 @@ it closes.
 - **Focus on open.** Focus goes to the first element marked `autofocus` or
   `data-autofocus` that can take it, else to the dialog itself, so a screen
   reader reads its name and description first and nothing is activated by
-  surprise. Focus is visible when the dialog opened from the keyboard.
+  surprise. Content rendered only while the dialog is open counts too (see
+  [State](#state)). Focus is visible when the dialog opened from the keyboard.
 - **Focus on close**, after the exit animation: the trigger, when there is
   one and it can take focus; else the element focused before the dialog
   opened; else the dialog below, for a nested one. When that element was in

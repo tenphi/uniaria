@@ -838,6 +838,7 @@ export const autocomplete = defineBehavior({
       showAll: () => filtering.set('off'),
       hasList,
       type,
+      afterTyping,
       isMultiple: () => props.selectionMode() === 'multiple',
       /**
        * Sets the value at once: the agent bridge's path (agent bridge

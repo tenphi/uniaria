@@ -94,3 +94,6 @@ group }) => …)` in `conformance/src/<name>/`. They name the component by
   (a form with a file field) names the one it waits for, as the third argument
   of `defineConformance`: `{ phaseOf: 'file-field' }`. Without it, another
   change to `form` would turn its scenarios on too early.
+  A component's phase never goes down: a merge that dropped one line of
+  `AHEAD` left four scenarios skipped, and nobody saw it (#681), so
+  `pnpm check:conformance` and CI fail for it.

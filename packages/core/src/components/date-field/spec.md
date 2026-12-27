@@ -165,6 +165,17 @@ Settled while building:
   segments show the value again, once no segment has unfinished digits. Answers
   to changes that were asked for never touch the digits being typed. Any other
   value from outside replaces them. A cancelled change goes back at once.
+- **An answer with another date** (#717; decided by the coordinating session, delegated
+  by @tenphi on 2026-12-24). A consumer may keep a limit, so for a second after a change
+  another value counts as the answer to the oldest one that waits. It takes the place of
+  what that change asked for, and of nothing typed or asked for since, in any segment. In a
+  range, the same goes for the date that nobody changed.
+  - **An answer at once,** in the task of the change, is to the last change: a limit met in
+    silence before leaves nothing that waits.
+  - **In a range,** the oldest change counts over both dates. An answer that leaves the date
+    of that change as it was is the other date's.
+  - **A limit that is met in silence:** a consumer that already holds the date it limits to
+    gives no answer. The segments then show its date after that second.
 - **Invalid.** `problem` always says what is wrong. Outside a form, a date
   outside the limits or an unavailable one is invalid at once, and half a date
   isn't. In a form, the form says when errors show.

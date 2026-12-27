@@ -7,8 +7,9 @@
  * that was typed; the clear button and presets; a Form, spoken output and the
  * agent bridge.
  *
- * Phase 47. Every scenario here is skipped until the implementation raises
- * the adapters to it.
+ * Phase 47, and 80 for an owner that answers late while segments are typed in.
+ * Every scenario here is skipped until the implementation raises the adapters
+ * to it.
  *
  * Every scenario sets `today` and `locale`. Today is Wednesday, December 23,
  * 2026. A range's end starts at place 3, and at 7 with a time.
@@ -22,7 +23,7 @@ import type {
   TemplateElement,
   TemplateNode,
 } from '@uniaria/testing';
-import { expect } from 'vitest';
+import { expect, vi } from 'vitest';
 
 import { dateNameOf } from '../calendar/fixtures';
 import type { FormProps, FormState } from '../form/types';
@@ -32,6 +33,8 @@ type MountedPicker = Mounted<FullDatePickerProps, FullDatePickerState>;
 type AnyMounted = Pick<MountedPicker, 'container'>;
 
 const PHASE = { phase: 47 } as const;
+/** An answer to an earlier change, with another value than the one asked for (#717). */
+const ANSWERED = { phase: 80 } as const;
 
 const COMPONENT = 'date-picker';
 const EVENTS = ['valueChange', 'openChange'];
@@ -220,6 +223,25 @@ const selectedDays = (mounted: MountedPicker) =>
     .parts('day')
     .filter((each) => each.getAttribute('aria-selected') === 'true')
     .map((each) => mounted.state().dates[Number(each.dataset.key)]);
+
+/**
+ * Runs `act` within the second an answer counts for, however slow the page is:
+ * its clock stands still, and a timer of that second never ends.
+ */
+const inTime = async (act: () => Promise<void>) => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  const start = globalThis.setTimeout;
+  const hold = vi
+    .spyOn(globalThis, 'setTimeout')
+    .mockImplementation(((run: () => void, ms?: number) =>
+      ms === 1000 ? 0 : start(run, ms)) as typeof setTimeout);
+  try {
+    await act();
+  } finally {
+    hold.mockRestore();
+    vi.useRealTimers();
+  }
+};
 
 export const datePickerFullConformance = defineConformance<
   FullDatePickerProps,
@@ -480,6 +502,54 @@ export const datePickerFullConformance = defineConformance<
         await expect.poll(() => mounted.state().month).toBe('2027-03');
       },
       PHASE,
+    );
+
+    scenario(
+      'digits typed after a pick that is on its way build on that pick',
+      async ({ mount, keyboard }) => {
+        await inTime(async () => {
+          const mounted = await mount({
+            template: TEMPLATE,
+            props: { ...RANGE, value: [START, END] },
+            events: EVENTS,
+          });
+          await open(mounted, keyboard);
+          await keyboard.press('Enter');
+          await keyboard.press('ArrowRight');
+          await keyboard.press('Enter');
+          await closed(mounted);
+          segment(mounted, 5).focus();
+          await typeText(keyboard, '20');
+          await mounted.setProps({ value: [START, '2026-12-16'] });
+          expect(shown(mounted, 3)).toBe('12/16/20');
+          await typeText(keyboard, '27');
+          expect(changes(mounted).at(-1)).toEqual([START, '2027-12-16']);
+        });
+      },
+      ANSWERED,
+    );
+
+    scenario(
+      'an answer to one date leaves the digits typed in the other',
+      async ({ mount, keyboard }) => {
+        await inTime(async () => {
+          const mounted = await mount({
+            template: TEMPLATE,
+            props: { ...RANGE, value: [START, END] },
+            events: EVENTS,
+          });
+          segment(mounted, 4).focus();
+          await typeText(keyboard, '28');
+          segment(mounted, 1).focus();
+          await typeText(keyboard, '2');
+          expect(changes(mounted)).toEqual([[START, '2026-12-28']]);
+          // Its owner keeps ranges short, and moves the start.
+          await mounted.setProps({ value: ['2027-01-20', '2027-01-28'] });
+          expect(shown(mounted)).toBe('01/2/2027');
+          expect(shown(mounted, 3)).toBe('01/28/2027');
+        });
+      },
+      ANSWERED,
     );
 
     scenario(

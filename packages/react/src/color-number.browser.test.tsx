@@ -85,7 +85,7 @@ function Picker({ first, isLate = false, children }: PickerProps) {
     },
   });
   return (
-    <form>
+    <form onSubmit={(event) => event.preventDefault()}>
       <OwnerProvider owner={picker}>
         <div {...picker.parts.root}>
           <button {...picker.parts.clear}>Clear</button>
@@ -204,4 +204,169 @@ it('clear, the first control of an inline picker, gives focus to the next', asyn
   await keyboard.press('Enter');
   await expect.poll(() => asked).toEqual([null]);
   await expect.poll(() => document.activeElement).toBe(input());
+});
+
+it.each([false, true])(
+  'digits typed while the app answers late stay (in a picker: %s)',
+  async (isInPicker) => {
+    function Red() {
+      const [value, setValue] = useState<Value>('#404040');
+      const { parts } = useColorChannelField({
+        channel: 'red',
+        value,
+        onValueChange(next) {
+          asked.push(next);
+          answers.push(() => setValue(next));
+        },
+      });
+      return (
+        <div {...parts.root}>
+          <input {...parts.input} data-name="red" />
+        </div>
+      );
+    }
+    show(
+      isInPicker ? (
+        <Picker first="#404040" isLate>
+          <Channel />
+        </Picker>
+      ) : (
+        <Red />
+      ),
+    );
+    const answer = () => flushSync(answers.shift()!);
+    await type('1');
+    await keyboard.press('Enter');
+    await type('12');
+    answer();
+    expect(input().value).toBe('12');
+    await keyboard.press('Enter');
+    await type('120');
+    answer();
+    expect(input().value).toBe('120');
+    await keyboard.press('Enter');
+    // The number that the app still holds, while 120 has no answer.
+    await type('12');
+    await keyboard.press('Enter');
+    await type('120');
+    await keyboard.press('Enter');
+    while (answers.length > 0) answer();
+    expect(asked).toEqual([
+      '#014040',
+      '#0c4040',
+      '#784040',
+      '#0c4040',
+      '#784040',
+    ]);
+    expect(input().value).toBe('120');
+  },
+);
+
+it('the number that shows is asked for, while another field’s color has no answer', async () => {
+  show(
+    <Picker first="#404040" isLate>
+      <Text />
+      <Channel />
+    </Picker>,
+  );
+  await type('#ff0000', 'text');
+  await keyboard.press('Enter');
+  await type('64');
+  await keyboard.press('Enter');
+  for (const answer of answers) flushSync(answer);
+  expect([asked[0], asked.length, input().value]).toEqual(['#ff0000', 2, '64']);
+});
+
+/** A color of its own, whose app answers late. */
+function LateRed({
+  channel = 'red',
+  space,
+}: {
+  readonly channel?: string;
+  readonly space?: 'hsb' | 'hsl';
+}) {
+  const [value, setValue] = useState<Value>('#404040');
+  const { parts } = useColorChannelField({
+    channel,
+    space,
+    value,
+    onValueChange(next) {
+      asked.push(next);
+      answers.push(() => setValue(next));
+    },
+  });
+  return (
+    <div {...parts.root}>
+      <input {...parts.input} data-name="red" />
+    </div>
+  );
+}
+const answerNext = () => flushSync(answers.shift()!);
+
+it('digits typed after several steps stay through their answers', async () => {
+  show(<LateRed />);
+  input().focus();
+  await keyboard.press('ArrowUp');
+  await keyboard.press('ArrowUp');
+  expect(asked).toHaveLength(2);
+  input().select();
+  await keyboard.press('1');
+  answerNext();
+  await keyboard.press('2');
+  answerNext();
+  await keyboard.press('0');
+  expect(input().value).toBe('120');
+  await keyboard.press('Enter');
+  expect(asked.at(-1)).toBe('#784040');
+});
+
+it('digits stay through the answer to another field’s color', async () => {
+  show(
+    <Picker first="#404040" isLate>
+      <Text />
+      <Channel />
+    </Picker>,
+  );
+  await type('#ff0000', 'text');
+  await keyboard.press('Enter');
+  await type('20');
+  answerNext();
+  expect(input().value).toBe('20');
+  // The same digit over the one that shows is typing too.
+  await keyboard.press('Enter');
+  expect(asked.at(-1)).toBe('#140000');
+});
+
+it('one digit typed over the same is asked for, another color on its way', async () => {
+  show(
+    <Picker first="#054040" isLate>
+      <Text />
+      <Channel />
+    </Picker>,
+  );
+  await type('#ff0000', 'text');
+  await keyboard.press('Enter');
+  await type('5');
+  answerNext();
+  expect(input().value).toBe('5');
+  await keyboard.press('Enter');
+  expect(asked.at(-1)).toBe('#050000');
+});
+
+it.each([
+  ['another', <LateRed />, <LateRed channel="green" />, '64'],
+  [
+    'the same of another space',
+    <LateRed channel="saturation" space="hsb" />,
+    <LateRed channel="saturation" space="hsl" />,
+    '0%',
+  ],
+])('digits typed for one channel are none for %s', async (...given) => {
+  const [, before, after, shown] = given;
+  show(before);
+  await type('20');
+  show(after);
+  expect(input().value).toBe(shown);
+  input().blur();
+  expect(asked).toEqual([]);
 });

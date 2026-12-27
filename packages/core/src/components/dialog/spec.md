@@ -213,11 +213,21 @@ ignored; probed), as React Aria and UI Kit also leave it off.
   2. the dialog itself (`tabindex="-1"`), so a screen reader reads its name
      and description first and no action is focused by surprise.
 
+  Content rendered only while it is open comes after that, from the same state
+  change (#645). A marked element that comes with it, within two frames, still
+  takes focus from the root, once. Not after a key, a press or focus that
+  moved on, and not for what loads later (decided by the coordinating session,
+  delegated by @tenphi on 2026-12-24).
+
   Natively Chromium and WebKit focus the first focusable element and differ
   on `autofocus` on the `<dialog>` (Chromium ignores it; probed), so UniAria
   sets the focus itself right after `showModal()`. Focus is visible when
   the dialog was opened from the keyboard, following the modality tracker.
 
+- **Moved in the page while open** (#622): shown again by Popover's rules, with
+  no native `close` event. Moving the host of a custom element stops the dialog
+  and starts it again: that fires one, and settles `openForResult()` with
+  `unmount`. Announcements go to the dialog on top, never to one that waits.
 - **While open.** Focus stays in the dialog: Tab wraps (Keyboard), and the
   page is inert. A press on the backdrop moves focus to the dialog element
   (native; probed), which keeps it inside.

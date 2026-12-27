@@ -12,6 +12,7 @@
  */
 
 import { settleFocus } from '../../dom/focusable';
+import { focusInitial } from '../../dom/initial-focus';
 import {
   changeOf,
   createFocusScope,
@@ -20,7 +21,6 @@ import {
   createScrollLock,
   hostAnnouncer,
   isDevelopmentMode,
-  isFocusable,
   isTopLayer,
   partEffect,
   partElement,
@@ -29,6 +29,7 @@ import {
 import type { DomPartProps, PressEvent } from '../../dom';
 import { isKeyIn, settleEscape } from '../../dom/layers';
 import { dialogsAround } from '../../dom/modal-dialogs';
+import { keepShown, showWaiting } from '../../dom/moved';
 import {
   focusOrigin,
   forgetReturn,
@@ -86,15 +87,6 @@ const flag = (isOn: boolean): string | undefined => (isOn ? '' : undefined);
 /** Ids joined for an `aria-*` reference; `undefined` when there are none. */
 const references = (...ids: (string | undefined)[]): string | undefined =>
   ids.filter(Boolean).join(' ') || undefined;
-
-/** The marked element to focus on open, else the dialog (Resolved questions 2). */
-function initialFocus(root: HTMLElement): HTMLElement {
-  const marked = root.querySelectorAll<HTMLElement>(
-    '[autofocus], [data-autofocus]',
-  );
-  for (const element of marked) if (isFocusable(element)) return element;
-  return root;
-}
 
 /** The method a submission uses: the submitter's `formmethod` wins. */
 function methodOf(form: HTMLFormElement, submitter: HTMLElement | null) {
@@ -164,6 +156,7 @@ export const dialog = defineBehavior({
       returnValue = '';
       closing = null;
       isParentClose = false;
+      forgetClosed();
       isOpen.set(true, change);
     };
 
@@ -301,23 +294,31 @@ export const dialog = defineBehavior({
     });
     const isShown = presence.isShown;
 
-    createScrollLock(ctx, { part: 'root', isActive: isShown });
+    /**
+     * Open, and not shown while another overlay is over it, since it was moved
+     * (#622). It leaves the page usable meanwhile.
+     */
+    const isWaiting = ctx.state(false);
+    const isBlocking = () => isShown() && !isWaiting.get();
+
+    createScrollLock(ctx, { part: 'root', isActive: isBlocking });
     // Before the dialog takes focus, so the scope is active when it does.
     createFocusScope(ctx, {
       part: 'root',
       isActive: isShown,
-      shouldContain: () => true,
+      shouldContain: () => !isWaiting.get(),
     });
     // Off the stack while exiting: the dialog still prevents Escape, and the
     // inert page takes no press.
-    createLayer(ctx, {
+    const layer = createLayer(ctx, {
       part: 'root',
       isOpen: () => isOpen.get(),
-      isDismissable: props.isDismissable,
+      isDismissable: () => props.isDismissable() && !isWaiting.get(),
       isKeyboardDismissDisabled: () => !canEscape(),
       // The inert page takes no press, and a press on the backdrop closes
       // only the top dialog.
-      isModal: () => true,
+      isModal: () => !isWaiting.get(),
+      isWaiting: isWaiting.get,
       // Never 'blur': closing on blur is off. 'parent' when a dialog or
       // popover it sits in closes, which would hide it while still modal.
       // There is no source: a dialog a menu item opened outlives the menu.
@@ -327,6 +328,44 @@ export const dialog = defineBehavior({
 
     // Set by the last cleanup on `stop()`, which runs before the others.
     let isStopping = false;
+    /**
+     * Closed while it is out of the page, it opens anew later, and isn't the
+     * one that stopped any more. No watcher runs then, so opening it and each
+     * render ask.
+     */
+    const forgetClosed = () => {
+      if (!isStopping || isOpen.get()) return;
+      focusedAtStop = undefined;
+      layer.forgetOrder();
+    };
+    /** Shows it as a modal dialog, while it is open or exiting. */
+    let show: (() => void) | null = null;
+    let stopFocus: (() => void) | undefined;
+    const takeFocus = (element: HTMLElement) => {
+      stopFocus?.();
+      stopFocus = focusInitial(element);
+    };
+    /**
+     * What had focus inside as it stopped while open, as a custom element does
+     * when its host is moved, and starts again.
+     */
+    let focusedAtStop: HTMLElement | null | undefined;
+    /** What had focus as it opened, also over such a stop. */
+    let before: HTMLElement | null = null;
+    let isFromKey = false;
+    // Opened again before its exit ended, and out of the top layer: it left
+    // the page meanwhile (#622).
+    ctx.watch(
+      () => isOpen.get(),
+      (isOpening) => {
+        if (!isOpening) stopFocus?.();
+        if (!isOpening || !show) return;
+        ctx.afterFlush(() => {
+          const root = partElement(ctx, 'root');
+          if (isOpen.get() && !root?.matches(':modal')) show?.();
+        });
+      },
+    );
 
     partEffect(
       ctx,
@@ -335,28 +374,66 @@ export const dialog = defineBehavior({
         const element = root as HTMLDialogElement;
         if (typeof element.showModal !== 'function') return;
         const document = element.ownerDocument;
-        const before = focusOrigin(document);
+        if (focusedAtStop === undefined) {
+          before = focusOrigin(document);
+          isFromKey = keyOrigin === before;
+        }
         forgetReturn(element);
-        const isFromKey = keyOrigin === before;
         keyOrigin = undefined;
         // A dialog opened from inside another returns focus there at last.
         const below = before && dialogsAround(before)[0];
         let isClosedByBrowser = false;
-        const show = () => {
+        let release: (() => void) | undefined;
+        const raise = () => {
           isClosedByBrowser = false;
-          // An `open` attribute in the markup opened it non-modally.
-          if (element.open && !element.matches(':modal')) element.close();
+          // An `open` attribute in the markup opened it non-modally, or a move
+          // left it so. `close()` would fire a `close` event, and it doesn't.
+          if (element.open && !element.matches(':modal')) {
+            element.removeAttribute('open');
+          }
+          if (element.open) return;
+          element.showModal();
+          // On top now, also of the dialogs that opened before it came back.
+          release?.();
+          release = hostAnnouncer(element);
+        };
+        const showModal = () => {
+          kept.endWaiting();
           settleFocus(document, () => {
-            if (!element.open) element.showModal();
-            initialFocus(element).focus();
+            raise();
+            takeFocus(element);
           });
         };
-        show();
+        const kept = keepShown(element, {
+          isOpen: () => isOpen.get(),
+          isOnTop: () => element.matches(':modal'),
+          show: raise,
+          isBlocking: true,
+          onWaiting: (isNow) => {
+            // A move leaves its attribute, which draws it in the page.
+            // `close()` would fire an event.
+            if (isNow) element.removeAttribute('open');
+            ctx.batch(() => isWaiting.set(isNow));
+          },
+          // It would show in the page, in no top layer, until its exit ends.
+          hide: () => {
+            if (element.open) element.close(returnValue);
+          },
+          focus: () => takeFocus(element),
+        });
+        const resumed = focusedAtStop;
+        focusedAtStop = undefined;
+        // Still exiting as it comes back to the page (#622): it isn't shown
+        // again, so nothing plays, and it ends in a frame.
+        if (isOpen.get()) {
+          if (resumed === undefined) showModal();
+          else kept.resume(resumed);
+        }
+        show = showModal;
         // A custom element may get its title after its root: check later.
         const nameCheck = isDevelopmentMode
           ? setTimeout(() => checkNames(element))
           : undefined;
-        const release = hostAnnouncer(element);
 
         // UniAria prevents every Escape that reaches the dialog, so the browser
         // never closes it on its own (probed): on the window, after a widget
@@ -383,10 +460,12 @@ export const dialog = defineBehavior({
         // `close()` finds the dialog open again or the listener gone.
         const onClose = (closeEvent: Event) => {
           if (closeEvent.target !== element || element.open) return;
+          // Of the stop before it came back under another one.
+          if (kept.isWaiting()) return;
           isClosedByBrowser = true;
           requestClose('browser', '', closeEvent);
           // Controlled and still open: open it again, as a refused toggle.
-          if (isOpen.get()) show();
+          if (isOpen.get()) showModal();
         };
         // After the consumer's handlers, which may prevent it to validate:
         // the document is above every React root.
@@ -408,6 +487,11 @@ export const dialog = defineBehavior({
         document.addEventListener('submit', onSubmit);
 
         return () => {
+          const isAway = isStopping && isOpen.get();
+          const focused = kept.stop(isAway);
+          if (isAway) focusedAtStop = focused;
+          stopFocus?.();
+          show = null;
           clearTimeout(nameCheck);
           view?.removeEventListener('keydown', onKeyDown);
           element.removeEventListener('pointerdown', forget, true);
@@ -415,7 +499,7 @@ export const dialog = defineBehavior({
           element.removeEventListener('cancel', onCancel);
           element.removeEventListener('close', onClose);
           document.removeEventListener('submit', onSubmit);
-          release();
+          release?.();
           const isRemoved = !element.isConnected && isShown() && !isStopping;
           // Read before `close()`, which moves focus itself.
           const active = deepActiveElement(document);
@@ -428,6 +512,8 @@ export const dialog = defineBehavior({
             !containsDeep(triggerElement, active) &&
             !(isClosedByBrowser && active === before);
           if (element.open) element.close(returnValue);
+          // One it was opened from may have been moved, and takes focus back.
+          showWaiting(view);
           keyOrigin = undefined;
           // The trigger, else where focus was, else the dialog below
           // (Resolved questions 6).
@@ -443,7 +529,7 @@ export const dialog = defineBehavior({
               // Nothing to return.
             } else if (isStopping) {
               queueMicrotask(() => {
-                if (!element.open) returnFocus(targets);
+                if (isStopping && !element.open) returnFocus(targets);
               });
             } else {
               returnFocus(targets);
@@ -456,6 +542,7 @@ export const dialog = defineBehavior({
     );
     ctx.effect(() => {
       isStopping = false;
+      if (!isOpen.get()) focusedAtStop = undefined;
       return () => {
         isStopping = true;
       };
@@ -502,6 +589,7 @@ export const dialog = defineBehavior({
       isRendered,
       isEntering: presence.isEntering,
       isExiting: presence.isExiting,
+      forgetClosed,
       /** Open, or closed and still exiting. */
       isShown,
       /** Opens it from a key, not the trigger (CommandPalette's shortcut). */
@@ -557,6 +645,7 @@ export const dialog = defineBehavior({
     };
   },
   connect({ props, ids, api }) {
+    api.forgetClosed();
     const state = {
       'data-open': flag(props.isOpen.get()),
       'data-entering': flag(api.isEntering()),

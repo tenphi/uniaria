@@ -58,6 +58,11 @@ export interface FocusScopeOptions {
   /** When the scope ends with focus inside, focus returns to the element it came from. */
   shouldRestoreFocus?(): boolean;
   /**
+   * It ends soon, as while its popover fades out, and focus is given back then.
+   * A scope around it leaves focus lost inside to that.
+   */
+  isClosing?(): boolean;
+  /**
    * Where Tab out of a scope that doesn't contain goes on from, instead of
    * the element focus came from: a popover opened with focus in a field
    * before its trigger still sits right after the trigger.
@@ -130,6 +135,25 @@ export function containingScopeOf(node: Element): HTMLElement | null {
     if (!found || isInScope(scope.element, found)) found = scope;
   }
   return found?.element ?? null;
+}
+
+/**
+ * Whether `node` is outside every open scope that contains focus, with one
+ * open: in the page behind a modal popover, which hides it from readers and
+ * leaves it focusable.
+ */
+export function isShutOut(node: Element): boolean {
+  const view = node.ownerDocument.defaultView;
+  if (!view) return false;
+  const registry = registryFor(view);
+  const containing = [...registry.scopes].filter(
+    ({ options }) => options.isActive() && options.shouldContain?.(),
+  );
+  return (
+    containing.length > 0 &&
+    !containing.some((scope) => isInChildScope(registry, node, scope)) &&
+    !isInPersistentLayerApart(node, [])
+  );
 }
 
 function isInAnyScope(registry: Registry, node: Node | null): boolean {
@@ -276,6 +300,16 @@ function activate(element: HTMLElement, options: FocusScopeOptions) {
       const isTalkBack =
         (modality === 'virtual' || modality === null) && isAndroidChrome(view);
       const active = focusedNow();
+      const inner = registry.active;
+      if (
+        active === document.body &&
+        inner?.options.isClosing?.() &&
+        registry.scopes.has(inner) &&
+        isAncestor(scope, inner)
+      ) {
+        refocusSoon(target);
+        return;
+      }
       if (
         isTalkBack ||
         !active ||
@@ -423,6 +457,10 @@ function activate(element: HTMLElement, options: FocusScopeOptions) {
       const current = focusedNow();
       // Something else took focus on purpose meanwhile.
       if (current !== document.body && !containsDeep(element, current)) return;
+      // It started again, as a custom element moved in the page does.
+      for (const { element: other } of registry.scopes) {
+        if (other === element) return;
+      }
       for (const step of path) {
         if (step.nodeToRestore?.isConnected) {
           restoreFocus(step.nodeToRestore, { preventScroll: true });
