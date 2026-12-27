@@ -57,10 +57,10 @@
  * A modal `<dialog>` makes the outside inert natively; this is for modal
  * overlays that are not dialogs (a modal popover).
  *
- * In shadow roots (#620) it hides what is beside a target in each root around
- * it, and what is added there later. What a target shows through a slot stays
- * exposed. What is added later to other roots isn't seen: their host is
- * hidden as a whole.
+ * In shadow roots (#620) it hides what is beside a target, or beside what is
+ * exposed later, in each root around it, and what is added there later. What a
+ * target shows through a slot stays exposed. What is added later to other
+ * roots isn't seen: their host is hidden as a whole.
  */
 
 import { persistentLayersIn } from './persistent-layer';
@@ -250,15 +250,20 @@ export function hideOutside(
     return false;
   };
 
-  /** The roots the targets are in, closed ones too, but for the document. */
-  const targetRoots = [...new Set(targets.flatMap(rootsAround))].filter(
-    (each) => each.nodeType === 11,
-  ) as ShadowRoot[];
+  /** The roots the exposed are in, closed ones too, but for the document. */
+  const shownRoots = new Set<ShadowRoot>();
+  const addRoots = (element: Element) => {
+    for (const each of rootsAround(element)) {
+      if (each.nodeType === 11) shownRoots.add(each as ShadowRoot);
+    }
+  };
+  targets.forEach(addRoots);
 
   /** The children, and with a shadow root what is in that first. */
   const childrenOf = (element: Element): Element[] => {
     const shadow =
-      element.shadowRoot ?? targetRoots.find(({ host }) => host === element);
+      element.shadowRoot ??
+      [...shownRoots].find(({ host }) => host === element);
     return [...(shadow?.children ?? []), ...element.children];
   };
 
@@ -299,6 +304,8 @@ export function hideOutside(
   const expose = (element: Element) => {
     if (!containsDeep(root, element)) return;
     visibleElements.add(element);
+    addRoots(element);
+    if (state.calls.at(-1) === call) observe();
     const path: Element[] = [];
     for (
       let current: Element | null = element;
@@ -327,11 +334,13 @@ export function hideOutside(
     }
   };
 
+  // From the root, since `expose()` revealed what is around it too. An older
+  // call catches up as it resumes: until then a newer one hides the page, or
+  // exposes the element itself (a popover that turned modal).
   const conceal = (element: Element) => {
-    if (!visibleElements.delete(element)) return;
-    const parent = parentElementAcross(element);
-    if (!parent || !containsDeep(root, element) || isCovered(parent)) return;
-    visit(element);
+    if (visibleElements.delete(element) && state.calls.at(-1) === call) {
+      walk(root);
+    }
   };
 
   /**
@@ -368,6 +377,9 @@ export function hideOutside(
   };
 
   const observer = new view.MutationObserver(onMutations);
+  const observe = () => {
+    for (const each of [root, ...shownRoots]) observer.observe(each, OBSERVE);
+  };
   const call: ActiveCall = {
     visible: visibleElements,
     hidden: hiddenElements,
@@ -377,8 +389,7 @@ export function hideOutside(
     suspend: () => observer.disconnect(),
     resume: () => {
       walk(root);
-      for (const each of [root, ...targetRoots])
-        observer.observe(each, OBSERVE);
+      observe();
     },
     expose,
     conceal,
@@ -424,16 +435,19 @@ export function exposePersistentLayer(element: Element): () => void {
 }
 
 /**
- * Exposes `element`, an overlay that opens over the modal ones, to every call
+ * Exposes `element`, an overlay that opens over the modal ones, to the calls
  * active now, also when they have hidden it already. A modal overlay that
  * opens later hides it. Returns the function that hides it again in the calls
  * still active then.
  */
 export function exposeOver(element: Element): () => void {
   const view = element.ownerDocument.defaultView as StateWindow | null;
-  const calls = (view?.[KEY]?.calls ?? []).filter(
-    (call) => !call.visible.has(element),
+  const all = view?.[KEY]?.calls ?? [];
+  // Inside what a call exposes, it shows with that, whatever older calls hid.
+  const holder = all.findLastIndex((call) =>
+    [...call.visible].some((visible) => containsDeep(visible, element)),
   );
+  const calls = all.slice(holder + 1);
   for (const call of calls) call.expose?.(element);
   return () => {
     for (const call of view?.[KEY]?.calls ?? []) {

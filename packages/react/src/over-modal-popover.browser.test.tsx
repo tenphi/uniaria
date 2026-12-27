@@ -4,13 +4,14 @@
  */
 
 import type { PopoverProps } from '@uniaria/core/popover';
-import { releaseInput } from '@uniaria/testing/browser';
+import { keyboard, releaseInput } from '@uniaria/testing/browser';
 import type { ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 import type { Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
+import { useCombobox } from './combobox';
 import { useCommandPalette } from './command-palette';
 import { useDatePicker } from './date-picker';
 import { useDialog } from './dialog';
@@ -38,11 +39,13 @@ const hasFocus = (id: string) => $(id).contains(document.activeElement);
 
 interface OverlayProps {
   readonly name: string;
+  readonly children?: ReactNode;
 }
 const ITEMS = [{ key: 'a', textValue: 'a' }];
 
 function Pop({
   name,
+  children,
   ...props
 }: OverlayProps & Pick<PopoverProps, 'isNonModal' | 'isDismissable'>) {
   const { parts } = usePopover(props);
@@ -51,6 +54,7 @@ function Pop({
       <button {...parts.trigger} id={`open-${name}`} />
       <div {...parts.root} id={name} aria-label={name}>
         <input aria-label={name} />
+        {children}
       </div>
     </>
   );
@@ -271,40 +275,58 @@ it('the modal popover closes first: nothing stays hidden', async () => {
 });
 
 describe('moved in the page', () => {
-  it.each([
-    ['dialog', Dlg],
-    ['non-modal popover', Tip],
-  ])('into something hidden, a %s stays readable', async (_name, Over) => {
-    await show(
-      <>
-        <Pop name="A" />
-        <section id="from">
-          <Over name="B" />
-        </section>
-        <section id="to">
-          <p id="beside">Beside</p>
-        </section>
-      </>,
-    );
-    await open('A');
-    await open('B');
-    $('to').append($('B'));
-    await pause();
-    expect(isShown('B')).toBe(true);
-    expect(readable('A', 'B', 'page', 'beside')).toEqual(['A', 'B']);
-    await close('B');
-    expect(readable('A', 'B', 'page', 'beside')).toEqual(['A']);
-    // Where React looks for it.
-    $('from').append($('B'));
-  });
+  type Move = (node: Element, before: null) => void;
+  const append: Move = (node) => $('to').append(node);
+  // It stays in the top layer then, where the browser has it.
+  const moveBefore: Move = (node, before) => {
+    const to = $('to') as HTMLElement & { moveBefore?: Move };
+    if (to.moveBefore) to.moveBefore(node, before);
+    else append(node, before);
+  };
 
-  it('a dialog that waits for a later one is hidden until it is shown', async () => {
+  it.each([
+    ['dialog', Dlg, append],
+    ['non-modal popover', Tip, append],
+    ['dialog, with moveBefore(),', Dlg, moveBefore],
+    ['non-modal popover, with moveBefore(),', Tip, moveBefore],
+  ])(
+    'into something hidden, a %s stays readable',
+    async (_name, Over, move) => {
+      await show(
+        <>
+          <Pop name="A" />
+          <section id="from">
+            <Over name="B" />
+          </section>
+          <section id="to">
+            <p id="beside">Beside</p>
+          </section>
+        </>,
+      );
+      await open('A');
+      await open('B');
+      move($('B'), null);
+      await pause();
+      expect(isShown('B')).toBe(true);
+      expect(readable('A', 'B', 'page', 'beside')).toEqual(['A', 'B']);
+      await close('B');
+      expect(readable('A', 'B', 'page', 'beside')).toEqual(['A']);
+      // Where React looks for it.
+      $('from').append($('B'));
+    },
+  );
+
+  it.each([
+    ['dialog', <Dlg key="1" name="B" />],
+    [
+      'non-modal popover',
+      <Pop key="2" name="B" isNonModal isDismissable={false} />,
+    ],
+  ])('a %s that waits is hidden until it is shown', async (_name, node) => {
     await show(
       <>
         <Pop name="A" />
-        <section id="row">
-          <Dlg name="B" />
-        </section>
+        <section id="row">{node}</section>
         <Dlg name="C" />
       </>,
     );
@@ -318,5 +340,188 @@ describe('moved in the page', () => {
     await close('C');
     expect(isShown('B')).toBe(true);
     expect(readable('A', 'B', 'C')).toEqual(['A', 'B']);
+  });
+});
+
+describe('opened inside a modal popover that is over another one', () => {
+  /** A menu with a submenu, and what else is in it. */
+  function Actions() {
+    const file = useMenu({
+      items: [...ITEMS, { key: 'share', textValue: 'share' }],
+    });
+    const share = useMenu({ items: ITEMS, menu: file, triggerKey: 'share' });
+    return (
+      <>
+        <button {...file.parts.trigger} id="open-B" />
+        <div {...file.parts.root} id="B">
+          <div {...file.parts.list}>
+            <div {...file.getItemProps('item', 'a')}>
+              <span id="beside">a</span>
+            </div>
+            <div {...file.getItemProps('item', 'share')}>
+              <span id="open-C">share</span>
+              <div {...share.parts.root} id="C">
+                <div {...share.parts.list}>
+                  <div {...share.getItemProps('item', 'a')}>a</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </>
+    );
+  }
+  function Combo() {
+    const { parts, getItemProps } = useCombobox({ items: ITEMS });
+    return (
+      <div {...parts.root}>
+        <input {...parts.input} aria-label="C" />
+        <button {...parts.button} id="open-C" />
+        <div {...parts.popover} id="C">
+          <div {...parts.list}>
+            <div {...getItemProps('option', 'a')}>a</div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+  const inside = (node: ReactNode) => (
+    <Pop name="B">
+      <p id="beside">Beside</p>
+      {node}
+    </Pop>
+  );
+
+  it.each([
+    ['submenu', <Actions key="1" />],
+    ['ComboBox', inside(<Combo />)],
+    ['Dialog', inside(<Dlg name="C" />)],
+    ['non-modal popover', inside(<Tip name="C" />)],
+  ])('a %s leaves the rest of it readable', async (name, node) => {
+    await show(
+      <>
+        <Pop name="A" />
+        {node}
+      </>,
+    );
+    await open('A');
+    await open('B');
+    expect(readable('B', 'beside', 'page')).toEqual(['B', 'beside']);
+    await open('C');
+    // A ComboBox's list is modal, and hides what is beside its field.
+    if (name !== 'ComboBox') {
+      expect(readable('B', 'beside', 'C')).toEqual(['B', 'beside', 'C']);
+    }
+    await keyboard.press('Escape');
+    await pause();
+    expect([isShown('B'), isShown('C')]).toEqual([true, false]);
+    expect(readable('A', 'B', 'beside', 'page')).toEqual(['B', 'beside']);
+    await close('B');
+    await open('B');
+    expect(readable('A', 'B', 'beside', 'page')).toEqual(['B', 'beside']);
+    await close('B');
+    await close('A');
+    expect(readable('A', 'B', 'beside', 'page')).toHaveLength(4);
+  });
+});
+
+describe('a popover that turns modal, and back', () => {
+  const both = (isNonModal: boolean) => (
+    <>
+      <Pop name="A" />
+      <section id="from">
+        <Pop name="B" isNonModal={isNonModal} />
+      </section>
+      <section id="to">
+        <p id="beside">Beside</p>
+      </section>
+    </>
+  );
+
+  it.each([true, false])('non-modal first: %s', async (isNonModal) => {
+    const readableNow = () => readable('A', 'B', 'page', 'beside');
+    const of = (isNon: boolean) => (isNon ? ['A', 'B'] : ['B']);
+    await show(both(isNonModal));
+    await open('A');
+    await open('B');
+    expect(readableNow()).toEqual(of(isNonModal));
+    await show(both(!isNonModal));
+    expect(readableNow()).toEqual(of(!isNonModal));
+    // Into something hidden, by the rule it has now.
+    $('to').append($('B'));
+    await pause();
+    expect(isShown('B')).toBe(true);
+    expect(readableNow()).toEqual(of(!isNonModal));
+    $('from').append($('B'));
+    await pause();
+    await show(both(isNonModal));
+    expect(readableNow()).toEqual(of(isNonModal));
+    await close('B');
+    expect(readableNow()).toEqual(['A']);
+    await close('A');
+    expect(readableNow()).toHaveLength(4);
+  });
+});
+
+it('text around it is hidden again once it has closed', async () => {
+  await show(
+    <>
+      <Pop name="A" />
+      <section id="around">
+        Some text
+        <Dlg name="B" />
+      </section>
+    </>,
+  );
+  await open('A');
+  await open('B');
+  await close('B');
+  expect(readable('A', 'around')).toEqual(['A']);
+});
+
+describe('while it exits', () => {
+  const FADE = `
+    @keyframes fade { to { opacity: 0; } }
+    #B[data-exiting] { animation: fade 1s; }`;
+
+  it.each([
+    ['non-modal popover', <Tip key="1" name="B" />],
+    ['modal popover', <Pop key="2" name="B" />],
+    ['dialog', <Dlg key="3" name="B" />],
+  ])('a %s is readable, since focus is in it', async (_name, node) => {
+    await show(
+      <>
+        <style>{FADE}</style>
+        <Pop name="A" />
+        {node}
+      </>,
+    );
+    await open('A');
+    await open('B');
+    await keyboard.press('Escape');
+    await pause();
+    expect($('B').hasAttribute('data-exiting')).toBe(true);
+    expect([hasFocus('B'), isReadable('B')]).toEqual([true, true]);
+    await expect.poll(() => isShown('B'), { timeout: 3000 }).toBe(false);
+    expect(readable('A', 'B', 'page')).toEqual(['A']);
+  });
+
+  it('it opens again over a modal popover that came meanwhile', async () => {
+    await show(
+      <>
+        <style>{FADE}</style>
+        <Pop name="A" />
+        <Pop name="B" isNonModal isDismissable={false} />
+        <Pop name="C" />
+      </>,
+    );
+    await open('A');
+    await open('B');
+    $('open-B').click();
+    await open('C');
+    expect(readable('B', 'C')).toEqual(['C']);
+    await open('B');
+    expect($('B').hasAttribute('data-exiting')).toBe(false);
+    expect(readable('B', 'C')).toEqual(['B', 'C']);
   });
 });

@@ -386,6 +386,12 @@ export const dialog = defineBehavior({
         let isClosedByBrowser = false;
         let release: (() => void) | undefined;
         let conceal: (() => void) | undefined;
+        // A modal popover below hides the page, and what is in it, from
+        // assistive technology (#745).
+        const reveal = () => {
+          conceal?.();
+          conceal = exposeOver(element);
+        };
         const raise = () => {
           isClosedByBrowser = false;
           // An `open` attribute in the markup opened it non-modally, or a move
@@ -398,10 +404,7 @@ export const dialog = defineBehavior({
           // On top now, also of the dialogs that opened before it came back.
           release?.();
           release = hostAnnouncer(element);
-          // A modal popover below hides the page, and what is in it, from
-          // assistive technology (#745).
-          conceal?.();
-          conceal = exposeOver(element);
+          reveal();
         };
         const showModal = () => {
           kept.endWaiting();
@@ -414,6 +417,8 @@ export const dialog = defineBehavior({
           isOpen: () => isOpen.get(),
           isOnTop: () => element.matches(':modal'),
           show: raise,
+          // `moveBefore()` keeps it on top.
+          onMoved: reveal,
           isBlocking: true,
           onWaiting: (isNow) => {
             // A move leaves its attribute, which draws it in the page.

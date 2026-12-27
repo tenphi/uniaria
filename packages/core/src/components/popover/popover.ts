@@ -862,8 +862,8 @@ export const popover = defineBehavior({
 
     // A modal popover hides the page from assistive technology while open
     // (never with `inert`: the page stays hoverable and scrollable, and
-    // the layer stack blocks presses); a non-modal one is exposed over the
-    // modal ones below it, also while it exits, when focus may be in it.
+    // the layer stack blocks presses). A non-modal one is exposed over the
+    // modal ones below it, and so is any while it exits: focus may be in it.
     const hiding = (hide: (root: Element) => () => void) => (root: Element) => {
       let reveal = hide(root);
       const again = () => {
@@ -886,7 +886,7 @@ export const popover = defineBehavior({
       ctx,
       'root',
       hiding(exposeOver),
-      () => isShown() && !isModal() && !isWaiting.get(),
+      () => isShown() && !(isOpenNow() && isModal()) && !isWaiting.get(),
     );
 
     const position = createPosition(ctx, {
