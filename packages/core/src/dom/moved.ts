@@ -25,6 +25,7 @@
 
 import { isFocusable, settleFocus } from './focusable';
 import { layerElements, watchLayers } from './layers';
+import { isInPersistentLayer } from './persistent-layer';
 import {
   containsDeep,
   deepActiveElement,
@@ -136,7 +137,7 @@ const isInTopLayer = (element: Element) => {
 const overlays = new WeakMap<Element, ShownOverlay>();
 
 /** Whether `element` is an open overlay that comes back in a moment. */
-const isAway = (element: Element) => {
+export const isAway = (element: Element): boolean => {
   const overlay = overlays.get(element);
   return overlay !== undefined && overlay.isOpen() && !overlay.isOnTop();
 };
@@ -264,7 +265,8 @@ export function keepShown(
       before !== doc.body &&
       (containsDeep(root, before) ||
         !(
-          isTaking ||
+          // A toast region isn't hidden with the page.
+          (isTaking && !isInPersistentLayer(before)) ||
           overlay.isBlocking ||
           // One below took it a moment ago, and only because nothing had it.
           (isBack && last !== null && taken.get(doc) === before)
