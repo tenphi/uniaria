@@ -7,10 +7,9 @@
  * on the consumer's next render, after the request's batch, so the commit
  * waits for it: it reports once the value arrives as asked, and drops when
  * another one arrives (the value it started from, in a new reference,
- * included) or the next change clears it. A change that goes on from one that
- * waits doesn't: then several wait, and a value answers those before it too. A
- * cancelled or refused change commits nothing, as the controlled-values rule
- * asks: never assume a requested change took effect. So the value asked for, set by the
+ * included) or the next change starts. A cancelled or refused change
+ * commits nothing, as the controlled-values rule asks: never assume a
+ * requested change took effect. So the value asked for, set by the
  * consumer later on its own, isn't this commit.
  */
 
@@ -35,9 +34,7 @@ export interface PendingCommit<T> {
     isControlled: boolean,
     report: () => void,
   ): void;
-  /** Whether the commit of this very value still waits. */
-  has(requested: T): boolean;
-  /** Drops the commits still waiting: another change starts. */
+  /** Drops a commit still waiting: another change starts. */
   clear(): void;
 }
 
@@ -48,29 +45,27 @@ export function createPendingCommit<T>(
   },
   { read, isSame }: PendingCommitOptions<T>,
 ): PendingCommit<T> {
-  let waiting: readonly {
+  let waiting: {
     readonly requested: T;
     readonly report: () => void;
-  }[] = [];
+  } | null = null;
   ctx.watch(read, (value) => {
-    // Another value is the consumer's own, or a refusal: not these commits.
-    const index = waiting.findIndex((each) => isSame(value, each.requested));
-    const answered = waiting[index];
-    waiting = answered ? waiting.slice(index + 1) : [];
-    answered?.report();
+    const pending = waiting;
+    if (!pending) return;
+    waiting = null;
+    // Another value is the consumer's own, or a refusal: not this commit.
+    if (isSame(value, pending.requested)) pending.report();
   });
   return {
     after(requested, isTaken, isControlled, report) {
-      if (isTaken) {
-        waiting = [];
-        report();
-      } else if (isControlled) {
-        waiting = [...waiting, { requested, report }];
+      waiting = null;
+      if (isTaken) report();
+      else if (isControlled) {
+        waiting = { requested, report };
       }
     },
-    has: (requested) => waiting.some((each) => each.requested === requested),
     clear() {
-      waiting = [];
+      waiting = null;
     },
   };
 }

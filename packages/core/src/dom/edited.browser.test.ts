@@ -3,7 +3,7 @@
  * cleaned.
  */
 
-import { afterEach, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 
 import { isEdited } from './edited';
 
@@ -56,4 +56,65 @@ it.each([
   const control = parse(html);
   control.value = value;
   expect(isEdited(control)).toBe(true);
+});
+
+describe('a range, whatever its attributes and the order they came in', () => {
+  const RANGES = [
+    [null, null, null],
+    ['0', '1', '0.01'],
+    ['-1', '1', '0.01'],
+    ['0', '360', '1'],
+    ['-50', '50', '5'],
+    ['10', '20', '0.5'],
+    ['0', '1', 'any'],
+    [null, null, '0.01'],
+  ] as const;
+  const DEFAULTS = [null, '0', '0.3', '0.7', '1', '-0.4', '50.4', '264', '-20'];
+  const ORDERS = [
+    ['type', 'min', 'max', 'step', 'value'],
+    ['type', 'value', 'min', 'max', 'step'],
+    ['value', 'min', 'max', 'step', 'type'],
+    ['type', 'max', 'value', 'min', 'step'],
+  ] as const;
+  const all = RANGES.flatMap(([min, max, step]) =>
+    DEFAULTS.flatMap((value) =>
+      ORDERS.map((order) => () => {
+        const range = document.createElement('input');
+        const set = { type: 'range', min, max, step, value };
+        for (const name of order) {
+          if (set[name] !== null) range.setAttribute(name, set[name]);
+        }
+        return range;
+      }),
+    ),
+  );
+
+  it('is edited once somebody moved it to an end, and stays as it was', () => {
+    const missed: string[] = [];
+    for (const make of all) {
+      for (const to of ['-1e9', '1e9']) {
+        const range = make();
+        const { outerHTML } = range;
+        const before = range.value;
+        range.value = to;
+        const { value } = range;
+        // At its default, or where a new one shows it, nobody can tell.
+        const fresh = parse(outerHTML).value;
+        if (value === before || value === fresh || value === range.defaultValue)
+          continue;
+        const is = isEdited(range);
+        if (!is) missed.push(`${outerHTML} from ${before} to ${value}`);
+        expect([range.value, range.outerHTML]).toEqual([value, outerHTML]);
+      }
+    }
+    expect(missed).toEqual([]);
+  });
+
+  it('is not while nobody has', () => {
+    const wrong = all
+      .map((make) => make())
+      .filter((range) => isEdited(range))
+      .map((range) => range.outerHTML);
+    expect(wrong).toEqual([]);
+  });
 });

@@ -38,6 +38,8 @@
  *   once held keys are let go, and after each swipe, as Slider's
  *   `valueCommit` does, and only when it changed. A swipe on a controlled
  *   value commits once the value arrives as asked (`./asked.ts`).
+ * - **Before the start.** An input moved in a page the server rendered counts
+ *   as a swipe, once for both axes (#728), as Slider's thumbs do (#518).
  */
 
 import type { ChangeDetails, ChangeOptions } from '../runtime';
@@ -45,12 +47,14 @@ import { changeOf, requestChange } from './change';
 import { createBaseStyle } from './base-style';
 import { decimalsOf } from './decimals';
 import { createDrag } from './drag';
+import { isEdited, isWrittenAt } from './edited';
 import { focusFromPress } from './focusable';
 import { isRtl } from './locale';
 import { createAsked } from './asked';
 import { createOwed } from './owed';
 import { followForm } from './control-form';
 import { isAndroid, isIOS } from './platform';
+import { followRestored } from './restored';
 import type { DomPartProps, InteractionContext } from './types';
 import { mergeHandlers, partEffect, partElement } from './types';
 
@@ -155,6 +159,9 @@ const OVERLAY = createBaseStyle({
   'pointer-events': 'none',
 });
 
+/** The axes whose input was moved, and where to. */
+type Moved = Partial<Record<AreaAxisName, number>>;
+
 interface Axis {
   readonly min: number;
   readonly max: number;
@@ -255,6 +262,10 @@ export function createArea(
     options.onEnd?.(details, false);
     waiting.end(() => options.onCommit?.(options.value(), details));
   };
+
+  /** `--area-x` from the inline start and `--area-y` from the top. */
+  const placeOf = (value: number, axis: AreaAxisName) =>
+    percent(axis === 'x' ? fractionOf(value, x()) : 1 - fractionOf(value, y()));
 
   /** What a screen reader hears for one axis. */
   const textOf = (value: AreaValue, axis: AreaAxisName) => {
@@ -398,6 +409,73 @@ export function createArea(
     endKeys();
   });
 
+  const writeInputs = () => {
+    const value = options.value();
+    for (const axis of ['x', 'y'] as const) {
+      const each = input(axis);
+      if (each) each.value = String(value[axis]);
+    }
+  };
+
+  /** Takes where a person or the browser left the inputs, with no event. */
+  const takeInputs = (moved: Moved) => {
+    const next: { x: number; y: number } = { ...options.value() };
+    for (const axis of ['x', 'y'] as const) {
+      const to = moved[axis];
+      if (to !== undefined) next[axis] = snap({ x: to, y: to })[axis];
+    }
+    const element = input(moved.x === undefined ? 'y' : 'x')!;
+    const details = changeOf('input', undefined, element);
+    waiting.once(
+      () => change(next, details),
+      () => options.onCommit?.(options.value(), details),
+    );
+  };
+  const held = (): Moved => {
+    const [ofX, ofY] = [input('x'), input('y')];
+    return {
+      ...(ofX && { x: Number(ofX.value) }),
+      ...(ofY && { y: Number(ofY.value) }),
+    };
+  };
+  // Read once, before the binder writes the value over it.
+  let isNew = true;
+  ctx.effect(() => {
+    if (!isNew) return;
+    isNew = false;
+    const moved = held();
+    const area = partElement(ctx, options.area) as HTMLElement | null;
+    for (const axis of ['x', 'y'] as const) {
+      const each = input(axis);
+      if (!each) continue;
+      const to = moved[axis]!;
+      if (
+        // Without its type in the markup, it was a text box until now.
+        !Number.isFinite(to) ||
+        isWrittenAt(area, `--area-${axis}`, placeOf(to, axis)) ||
+        !isEdited(each)
+      ) {
+        delete moved[axis];
+      }
+    }
+    const first = input('x') ?? input('y');
+    if (isLocked() || !first || Object.keys(moved).length === 0) return;
+    askInTurn(first, () => takeInputs(moved));
+  });
+  // Put back by the browser after the start (#583).
+  const askInTurn = followRestored(ctx, () => input('x'), {
+    held,
+    value: options.value,
+    // An area can't tell who holds its value: each takes its turn.
+    hasOwner: () => true,
+    take(moved) {
+      if (!isLocked()) takeInputs(moved);
+      // What didn't take goes back on the elements.
+      writeInputs();
+    },
+    write: writeInputs,
+  });
+
   // A native reset runs after its event and gives the inputs the middle of
   // their range (#641): the next swipe would start there.
   partEffect(ctx, options.xInput, (element) => {
@@ -405,13 +483,7 @@ export function createArea(
     const onReset = () => {
       owed.clear();
       clearTimeout(timer);
-      timer = setTimeout(() => {
-        const value = options.value();
-        for (const axis of ['x', 'y'] as const) {
-          const each = input(axis);
-          if (each) each.value = String(value[axis]);
-        }
-      });
+      timer = setTimeout(writeInputs);
     };
     const stopReset = followForm(element, { reset: onReset });
     return () => {
@@ -517,10 +589,12 @@ export function createArea(
     const value = options.value();
     return { x: fractionOf(value.x, x()), y: fractionOf(value.y, y()) };
   };
-  /** `--area-x` from the inline start and `--area-y` from the top. */
   const position = () => {
-    const at = fractions();
-    return { '--area-x': percent(at.x), '--area-y': percent(1 - at.y) };
+    const value = options.value();
+    return {
+      '--area-x': placeOf(value.x, 'x'),
+      '--area-y': placeOf(value.y, 'y'),
+    };
   };
   const stateAttrs = () => ({
     'data-disabled': isDisabled() ? '' : undefined,

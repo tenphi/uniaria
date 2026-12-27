@@ -11,7 +11,7 @@
  */
 
 import { defineConformance } from '@uniaria/testing';
-import { expect } from 'vitest';
+import { expect, vi } from 'vitest';
 
 import {
   byId,
@@ -38,6 +38,19 @@ import {
   told,
 } from './fixtures';
 import type { CommandListProps, CommandListState } from './types';
+
+/** Texts whose owner hasn't answered yet (#751). */
+const ON_ITS_WAY = { phase: 85 } as const;
+
+/** Runs `act` within the second an answer counts for, however slow the page is. */
+const inTime = async (act: () => Promise<void>) => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  try {
+    await act();
+  } finally {
+    vi.useRealTimers();
+  }
+};
 
 export const commandListHighlightConformance = defineConformance<
   CommandListProps,
@@ -651,6 +664,32 @@ export const commandListHighlightConformance = defineConformance<
         expect(highlighted(mounted)).toBe('new-file');
       },
       PHASE,
+    );
+
+    scenario(
+      'Escape empties the text for good, though its owner still has to answer what was typed',
+      async ({ mount, keyboard, pointer }) => {
+        await inTime(async () => {
+          const mounted = await mount({
+            template: list(),
+            props: { items: COMMANDS, inputValue: '' },
+            events: EVENTS,
+          });
+          await pointer.moveOutside(mounted.part('root'));
+          input(mounted).focus();
+          await typeText(keyboard, 'bi');
+          await keyboard.press('Escape');
+          const asked = details(mounted, 'inputChange') as string[];
+          expect(asked).toEqual(['b', 'bi', '']);
+          for (const inputValue of asked) {
+            expect(input(mounted).value).toBe('');
+            await mounted.setProps({ inputValue });
+          }
+          expect(input(mounted).value).toBe('');
+          expect(highlighted(mounted)).toBe('new-file');
+        });
+      },
+      ON_ITS_WAY,
     );
 
     scenario(

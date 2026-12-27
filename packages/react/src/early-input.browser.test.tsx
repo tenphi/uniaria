@@ -702,6 +702,43 @@ describe('a slider moved', () => {
     expect(onValueCommit).toHaveBeenCalledTimes(1);
   });
 
+  it.each([
+    [0.3, 1, 0.01, 0],
+    [0.7, 1, 0.01, 1],
+    [264, 360, 1, 100],
+    [264, 360, 1, null],
+  ])(
+    'one at %d of %d in steps of %d keeps a move to %d',
+    async (value, max, step, to) => {
+      const onValueChange = vi.fn();
+      function Amount() {
+        const { parts } = useSlider({
+          defaultValue: value,
+          maxValue: max,
+          step,
+          onValueChange,
+        });
+        return (
+          <div {...parts.root}>
+            <span {...parts.label}>Amount</span>
+            <div {...parts.track}>
+              <div {...parts.thumb}>
+                <input {...parts.input} />
+              </div>
+            </div>
+          </div>
+        );
+      }
+      const input = await hydrate(<Amount />, (range) => {
+        if (to !== null) range.value = String(to);
+      });
+      expect(input.value).toBe(String(to ?? value));
+      expect(onValueChange.mock.calls.map(([next]) => next)).toEqual(
+        to === null ? [] : [to],
+      );
+    },
+  );
+
   it('reports nothing when nobody moved it', async () => {
     const onValueChange = vi.fn();
     const onValueCommit = vi.fn();
