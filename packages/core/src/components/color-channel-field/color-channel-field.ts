@@ -244,10 +244,17 @@ export const colorChannelField = defineBehavior({
     input.api.ownedBy(() => field.hasOwner());
     input.api.follow({
       onScrubEnd: letGo,
+      isPending: () => holder().pending().length > 0,
+      wasAnswer: () => holder().wasAnswer(),
       onHoldEnd(change) {
         if (held?.by === 'stepper') letGo(change);
       },
     });
+    // Digits typed for one channel are none for another.
+    ctx.watch(
+      () => `${channel().space.name} ${channel().key}`,
+      () => void input.api.revertTyped(),
+    );
     // Disabling it or stopping ends what is held, as finished.
     const isLocked = () => field.isDisabled() || field.isReadOnly();
     ctx.watch(isLocked, (isOff) => {

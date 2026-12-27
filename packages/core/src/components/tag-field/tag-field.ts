@@ -299,6 +299,8 @@ interface Addition {
    */
   taken: string | null;
   isTypedSince: boolean;
+  /** Its answer came while a word was composed, and waits for the word's end. */
+  isHeld: boolean;
   /** What goes back in the input in its place. */
   readonly refused: readonly TagFieldShownRejection[];
   readonly say: () => void;
@@ -1251,11 +1253,14 @@ export const tagField = defineBehavior({
      * the value counts.
      */
     const lastAddition = () => {
-      additions = additions.filter((each) => pending.has(each.requested));
+      additions = additions.filter(
+        (each) => each.isHeld || pending.has(each.requested),
+      );
       const last = additions[additions.length - 1];
       if (last && Date.now() - last.at < UNANSWERED) return last;
       pending.clear();
-      additions = [];
+      // The text of a held one is still in the input.
+      additions = additions.filter((each) => each.isHeld);
       return undefined;
     };
     /** The addition whose text `typed` still starts with. */
@@ -1272,21 +1277,51 @@ export const tagField = defineBehavior({
       head = '',
     ) => {
       const now = read();
-      const caretNow = inputElement()?.selectionStart ?? now.length;
+      const field = inputElement();
+      const caretNow = field?.selectionStart ?? now.length;
+      // What is selected of the rest stays so.
+      const selected = Math.max(
+        0,
+        (field?.selectionEnd ?? caretNow) - Math.max(caretNow, length),
+      );
       const after = rejoin(refused, now.slice(length), caretNow - length);
       setText(head + after.text, change);
       const caret = head.length + after.caret;
       ctx.afterFlush(() => {
         const input = inputElement();
         if (input && input.ownerDocument.activeElement === input) {
-          input.setSelectionRange(caret, caret);
+          input.setSelectionRange(caret, caret + selected);
         }
       });
       return head + after.text;
     };
 
+    // Written mid-composition, the text would come back with the whole word. So
+    // an answer that comes while the next tag is composed waits for its end.
+    let isComposed = false;
+    let held: readonly (() => void)[] = [];
+    let wordTimer: ReturnType<typeof setTimeout> | undefined;
+    ctx.effect(() => () => clearTimeout(wordTimer));
+    /** The word is done: a task later, after its last `input` in any engine. */
+    const endWord = () => {
+      isComposed = false;
+      if (held.length === 0) return;
+      clearTimeout(wordTimer);
+      wordTimer = setTimeout(() => {
+        const runs = held;
+        held = [];
+        // Each on its own: the next one reads the text that this one leaves.
+        for (const run of runs) ctx.batch(run);
+      });
+    };
+
     /** An addition took: its text leaves, and what was typed since stays. */
     const settle = (addition: Addition, change: ChangeOptions) => {
+      if (isComposed && addition.isTypedSince) {
+        addition.isHeld = true;
+        held = [...held, () => settle(addition, change)];
+        return;
+      }
       const count = additions.indexOf(addition) + 1;
       const done = additions.slice(0, count);
       additions = additions.slice(count);
@@ -1338,6 +1373,7 @@ export const tagField = defineBehavior({
         at: Date.now(),
         taken,
         isTypedSince: false,
+        isHeld: false,
         refused,
         say,
       };
@@ -1773,19 +1809,37 @@ export const tagField = defineBehavior({
             countSeparators(textBefore, delimiters)
         : countSeparators(inserted, delimiters) > 0;
     };
+    /**
+     * Where the text begins that an edit put in: put over an added tag in one
+     * go, it is new, also where it starts with the same letters. A phone
+     * composes on from the word that is there, which isn't over it.
+     */
+    const editedFrom = (inputEvent: Event, now: string): number => {
+      const { inputType = '' } = inputEvent as Partial<InputEvent>;
+      if (inputType.includes('Composition')) return now.length;
+      const inserted = insertedBy(inputEvent);
+      if (inserted === undefined) {
+        return now.startsWith(textBefore) ? textBefore.length : 0;
+      }
+      return (inputElement()?.selectionStart ?? now.length) - inserted.length;
+    };
     let compositionTimer: ReturnType<typeof setTimeout> | undefined;
     ctx.effect(() => () => clearTimeout(compositionTimer));
     // Edited text clears a refusal; text arriving with a delimiter adds
     // the parts before the last one (Adding tags).
     const onInput = (inputEvent: Event) => {
       const now = read();
+      const from = editedFrom(inputEvent, now);
       for (const each of additions) {
         each.isTypedSince = true;
-        if (each.taken !== null && !now.startsWith(each.taken)) {
-          each.taken = null;
-        }
+        const { taken } = each;
+        if (taken === null) continue;
+        if (from < taken.length || !now.startsWith(taken)) each.taken = null;
       }
-      if ((inputEvent as InputEvent).isComposing) return;
+      if ((inputEvent as InputEvent).isComposing) {
+        isComposed = true;
+        return;
+      }
       const input = inputElement();
       if (!input || !canEdit()) return;
       // The composition's own `input`, where it follows its end.
@@ -1799,6 +1853,7 @@ export const tagField = defineBehavior({
     // Some engines send the composition's last `input` before its end, as
     // composing, so its end adds, a task later; others send it after.
     const onCompositionEnd = (compositionEvent: CompositionEvent) => {
+      endWord();
       clearTimeout(compositionTimer);
       const delimiters = props.delimiters();
       if (countSeparators(compositionEvent.data ?? '', delimiters) === 0) {

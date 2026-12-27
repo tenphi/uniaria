@@ -195,6 +195,10 @@ function scrubCursor(
 export interface NumberInputFollower {
   /** A scrub ended. Taken back, by Escape or a window that lost focus. */
   onScrubEnd(change: ChangeOptions, isTakenBack: boolean): void;
+  /** Whether a change of its value waits for an answer, whoever asked. */
+  isPending(): boolean;
+  /** Whether its value that came last answered one that waited. */
+  wasAnswer(): boolean;
   /**
    * A stepper was let go. Called and not watched as state: a screen reader's
    * click presses and lets go at once, so no state would show it.
@@ -395,7 +399,8 @@ export const numberInput = defineBehavior({
     ctx.watch(committed, () => {
       // Nothing is asked for while text is typed, so an answer is to a change
       // from before the typing, which stays (#712).
-      if (draft.get() === undefined || !asked.wasAnswer()) forget();
+      const wasAnswer = asked.wasAnswer() || follower?.wasAnswer();
+      if (draft.get() === undefined || !wasAnswer) forget();
     });
     ctx.watch(options, forget);
     ctx.watch(locale, () => {
@@ -627,7 +632,10 @@ export const numberInput = defineBehavior({
         draft.set(before.typed);
       });
       input.value = text();
-      input.setSelectionRange(before.start, before.end);
+      // Another number may have come since: the caret is at its end then.
+      if (input.value === before.value) {
+        input.setSelectionRange(before.start, before.end);
+      }
       editing.api.revert();
     };
 
@@ -689,11 +697,12 @@ export const numberInput = defineBehavior({
       // Typed over the same digits, the text is no change to TextInput. While
       // an answer is on its way it is typing all the same (#712).
       const onInput = (event: Event) => {
-        if (draft.get() !== undefined || !asked.isPending()) return;
+        if (draft.get() !== undefined) return;
+        if (!asked.isPending() && !follower?.isPending()) return;
         const { isComposing: isComposed, inputType } = event as InputEvent;
         // A composition's end is `onCompositionEnd`'s: some engines send this
-        // after it.
-        if (isComposed || inputType === 'insertCompositionText') return;
+        // after it, and WebKit by names of its own.
+        if (isComposed || inputType.includes('Composition')) return;
         if (!isPartial(input.value)) return;
         type(input.value);
       };

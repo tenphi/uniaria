@@ -258,6 +258,28 @@ describe('nothing new is asked for, and the number on its way comes', () => {
     ends();
   });
 
+  it.each([false, true])(
+    'by one given up, WebKit’s last event after its end: %s',
+    async (isAfter) => {
+      composition('compositionstart', '');
+      composed('5に', 'に');
+      const last = () => composed('5', '', 'deleteCompositionText', false);
+      if (!isAfter) last();
+      composition('compositionend', '');
+      if (isAfter) last();
+      await keyboard.press('Tab');
+      ends();
+    },
+  );
+
+  it('by one that the answer came into, and the caret is at its end', async () => {
+    composition('compositionstart', '');
+    answer();
+    compositionEnds('に', '5に');
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect([input().value, input().selectionStart]).toEqual(['100', 3]);
+  });
+
   it('by a composition that was a number on its way', async () => {
     compose('1a', '1a', '1');
     expect(input().value).toBe('5');
@@ -277,6 +299,41 @@ describe('nothing new is asked for, and the number on its way comes', () => {
     expect([asked, input().value]).toEqual([[100], '100']);
   });
 });
+
+const composition = (type: string, data: string) =>
+  input().dispatchEvent(new CompositionEvent(type, { data, bubbles: true }));
+const composed = (
+  value: string,
+  data: string,
+  inputType = 'insertCompositionText',
+  isComposing = true,
+) => {
+  input().value = value;
+  const event = new InputEvent('input', { data, isComposing, bubbles: true });
+  // Chromium empties the names that only WebKit has.
+  Object.defineProperty(event, 'inputType', { value: inputType });
+  input().dispatchEvent(event);
+};
+type End = (text: string, before: string, word: string) => void;
+/** How each ends a word: the text with it, the text without, and the word. */
+const ENGINES: readonly [string, End][] = [
+  ['Chromium', (_text, _before, word) => composition('compositionend', word)],
+  [
+    'Firefox',
+    (text, _before, word) => {
+      composition('compositionend', word);
+      composed(text, word, 'insertCompositionText', false);
+    },
+  ],
+  [
+    'WebKit',
+    (text, before, word) => {
+      composed(before, '', 'deleteCompositionText', false);
+      composed(text, word, 'insertFromComposition', false);
+      composition('compositionend', word);
+    },
+  ],
+];
 
 const compositionEnds = (data: string, text: string, step?: string) => {
   const box = input();
@@ -548,6 +605,98 @@ describe('the next tag, with an owner that answers late', () => {
     await keys('figs');
     answer();
     expect(input().value).toBe('figs');
+  });
+
+  it.each([
+    ['a word that corrects it', 'figs'],
+    ['a paste', 'figure'],
+  ])('%s, put over the last one in one go, stays whole', async (_, text) => {
+    showTags();
+    await keys('fig');
+    await enter();
+    input().select();
+    // One `input` event for all of it.
+    document.execCommand('insertText', false, text);
+    expect(input().value).toBe(text);
+    answer();
+    expect(input().value).toBe(text);
+    await enter();
+    expect(tags[1]).toEqual(['fig', text]);
+  });
+
+  it.each([
+    ['a part', 5, 8, [2, 5]],
+    ['all', 0, 8, [0, 5]],
+    ['a part of both', 2, 6, [0, 3]],
+  ])('keeps what is selected of it: %s', async (_, start, end, selected) => {
+    showTags();
+    await keys('fig');
+    await enter();
+    await keys('apple');
+    input().setSelectionRange(start, end);
+    answer();
+    expect([input().value, caret()]).toEqual(['apple', selected]);
+  });
+
+  it('composed on from the last one, as a phone does, is the rest', async () => {
+    showTags();
+    await keys('fig');
+    await enter();
+    composition('compositionstart', 'fig');
+    composed('figs', 'figs');
+    composition('compositionend', 'figs');
+    answer();
+    expect(input().value).toBe('s');
+  });
+
+  it.each([
+    ['on from it', 'figap', 'ap'],
+    ['over it', 'kiwi', 'kiwi'],
+  ])('written %s by a script', async (_, text, rest) => {
+    showTags();
+    await keys('fig');
+    await enter();
+    input().value = text;
+    input().dispatchEvent(new Event('input', { bubbles: true }));
+    answer();
+    expect(input().value).toBe(rest);
+  });
+
+  describe.each(ENGINES)('composed, as %s sends it', (_, end) => {
+    const begin = (text: string) => {
+      composition('compositionstart', '');
+      composed(`fig${text}`, text);
+    };
+    const task = () => new Promise((resolve) => setTimeout(resolve, 20));
+    beforeEach(async () => {
+      showTags();
+      await keys('fig');
+      await enter();
+      begin('a');
+      answer();
+      // Written now, the word would come twice.
+      expect(input().value).toBe('figa');
+      composed('figap', 'ap');
+      end('figap', 'fig', 'ap');
+    });
+
+    it('goes on once the word is done', async () => {
+      await task();
+      expect([input().value, caret()]).toEqual(['ap', [2, 2]]);
+      await enter();
+      expect(tags).toEqual([['fig'], ['fig', 'ap']]);
+    });
+
+    it('is a tag of its own with Enter right after the word', async () => {
+      input().dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }),
+      );
+      expect(tags).toEqual([['fig'], ['fig', 'ap']]);
+      await task();
+      answer();
+      await task();
+      expect(input().value).toBe('');
+    });
   });
 
   it('starts empty where nothing was', async () => {
