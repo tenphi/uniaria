@@ -396,6 +396,9 @@ export function setupSegments(
   const giveUp = () => {
     // Never under the person's hands: once the segment is finished.
     if (draft.get()?.typing) isOverdue = true;
+    // It has answered: several changes at once, and the last asked for a value
+    // that an older one had asked for too. No date, mostly, for half a one.
+    else if (!owed && asked.length > 0 && latest() === known) stopAsking();
     else if (!askOwed()) goBack();
   };
   /** Asks for the change that waited, unless the value is it already. */
@@ -1181,8 +1184,12 @@ export function setupSegments(
           cycle: names().cycle,
         });
       }
-      if (isNew) {
-        request(value, change, draft.get() ? fields() : fieldsOf(value));
+      const shows = draft.get() ? fields() : fieldsOf(value);
+      if (isNew) request(value, change, shows);
+      // Asked for already, by an edit that left half a date: the next edit
+      // builds on this one.
+      else if (asked.length > 0) {
+        asked.push({ ...asked.pop()!, fields: shows, shows });
       }
       clearTimeout(timer);
       if (asked.length > 0) timer = setTimeout(() => ctx.batch(giveUp), WAIT);
