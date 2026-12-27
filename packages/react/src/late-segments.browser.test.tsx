@@ -69,6 +69,9 @@ const texts = () =>
 const type = async (index: number, text: string) => {
   segments()[index]!.focus();
   for (const char of text) await keyboard.press(char);
+  // An answer comes in a later task than what asked for it. The field sets a
+  // timer to know that, which runs before this one.
+  await new Promise<void>((resolve) => setTimeout(resolve));
 };
 /** `places` of a control, as each kind renders them. */
 const inside = (
