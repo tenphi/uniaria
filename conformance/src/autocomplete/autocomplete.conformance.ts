@@ -20,7 +20,8 @@
  * delayed `data-loading` and the count waiting for the load, phase 12.
  * The fuzzy filter joined on 2026-12-08 (owner, #362): the options that
  * hold the typed letters in order, ranked best first, in groups too, with
- * the keys following the ranking, phase 24.
+ * the keys following the ranking, phase 24. An owner of the text that still
+ * has to answer what was typed: phase 85.
  *
  * Popup mode is for definitions that compose Autocomplete, and Combobox's
  * suite covers it. Every scenario passes `items`; reading them from markup
@@ -40,7 +41,7 @@ import type {
   TemplateElement,
   TemplateNode,
 } from '@uniaria/testing';
-import { expect } from 'vitest';
+import { expect, vi } from 'vitest';
 
 import type {
   AutocompleteItem,
@@ -60,6 +61,8 @@ const WRAPPER = { phase: 11 } as const;
 const LOADING = { phase: 12 } as const;
 /** The fuzzy filter (owner, 2026-12-08, #362). */
 const FUZZY = { phase: 24 } as const;
+/** Texts whose owner hasn't answered yet (#751). */
+const ON_ITS_WAY = { phase: 85 } as const;
 
 /** The named parts every template renders and the state attributes reach. */
 const PARTS = ['root', 'label', 'input', 'list', 'empty', 'error'];
@@ -523,6 +526,16 @@ function paste(mounted: MountedAutocomplete, text: string): void {
   );
 }
 
+/** Runs `act` within the second an answer counts for, however slow the page is. */
+const inTime = async (act: () => Promise<void>) => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  try {
+    await act();
+  } finally {
+    vi.useRealTimers();
+  }
+};
+
 export const autocompleteConformance = defineConformance<
   AutocompleteProps,
   AutocompleteState
@@ -729,6 +742,30 @@ export const autocompleteConformance = defineConformance<
   });
 
   group('typing and filtering', () => {
+    scenario(
+      'Escape empties the text for good, though its owner still has to answer what was typed',
+      async ({ mount, keyboard }) => {
+        await inTime(async () => {
+          const mounted = await mount({
+            template: fruit(),
+            props: { items: FRUIT, inputValue: '' },
+            events: EVENTS,
+          });
+          input(mounted).focus();
+          for (const key of ['c', 'h', 'Escape']) await keyboard.press(key);
+          const asked = texts(mounted) as string[];
+          expect(asked).toEqual(['c', 'ch', '']);
+          for (const inputValue of asked) {
+            expect(input(mounted).value).toBe('');
+            await mounted.setProps({ inputValue });
+          }
+          expect(input(mounted).value).toBe('');
+          expect(shownKeys(mounted)).toEqual(FRUIT.map(({ key }) => key));
+        });
+      },
+      ON_ITS_WAY,
+    );
+
     scenario(
       'typing filters the options, with nothing highlighted and the value kept',
       async ({ mount, keyboard }) => {
