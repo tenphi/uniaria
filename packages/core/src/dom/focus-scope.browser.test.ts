@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { userEvent } from 'vitest/browser';
 
 import { createInstance, defineBehavior, prop } from '../runtime';
-import { createFocusScope } from './focus-scope';
+import { createFocusScope, isShutOut } from './focus-scope';
 
 const scoped = defineBehavior({
   name: 'scoped',
@@ -352,5 +352,53 @@ describe('createFocusScope auto-focus', () => {
     expect(active()).toBeUndefined();
     set({ isOpen: true });
     expect(active()).toBe('a');
+  });
+});
+
+describe('isShutOut', () => {
+  const shutOut = (...ids: string[]) => ids.filter((id) => isShutOut(byId(id)));
+
+  it('is what is behind the top one, in the page and in the one below (#753)', () => {
+    render(`
+      <button id="page">Page</button>
+      <div id="outer">
+        <button id="behind">Behind</button>
+        <div id="inner"><button id="inside">Inside</button></div>
+      </div>`);
+    expect(shutOut('page', 'behind', 'inside')).toEqual([]);
+    scope('outer', { shouldContain: true });
+    expect(shutOut('page', 'behind', 'inside')).toEqual(['page']);
+    byId('behind').focus();
+    scope('inner', { shouldContain: true });
+    expect(shutOut('page', 'behind', 'inside')).toEqual(['page', 'behind']);
+  });
+
+  it('is what is behind one inside another, while focus is around both', () => {
+    render(`
+      <div id="outer">
+        <button id="focused">Focused</button>
+        <div id="middle">
+          <button id="behind">Behind</button>
+          <div id="inner"><button id="inside">Inside</button></div>
+        </div>
+      </div>`);
+    scope('outer', { shouldContain: true });
+    byId('focused').focus();
+    scope('middle', { shouldContain: true });
+    scope('inner', { shouldContain: true });
+    expect(shutOut('focused', 'behind', 'inside')).toEqual([
+      'focused',
+      'behind',
+    ]);
+  });
+
+  it('is nothing in one beside another that never had focus', () => {
+    render(`
+      <button id="page">Page</button>
+      <div id="below"><button id="under">Under</button></div>
+      <div id="top"><button id="inside">Inside</button></div>`);
+    scope('below', { shouldContain: true });
+    scope('top', { shouldContain: true });
+    expect(shutOut('page', 'inside')).toEqual(['page']);
   });
 });
