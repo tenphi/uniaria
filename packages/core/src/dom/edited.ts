@@ -58,9 +58,10 @@ let hasSearched = false;
  * made is there too, but its component has asked by the time of the next search.
  * Those in a shadow root or an iframe aren't found, and only their default tells.
  *
- * Custom elements hand in their document, and need no note: they start before
- * a framework gets to their inputs. The parser makes them one by one, with
- * microtasks in between, so each would search the page.
+ * Custom elements need no note: they start before a framework gets to their
+ * inputs. The parser makes them one by one, with microtasks in between, so each
+ * would search the page. `env.document` tells them apart, since only their
+ * adapter hands one in: React's and Vue's must not, or they lose the note.
  */
 export function noteServed(ctx: {
   readonly env: { readonly document?: unknown };
