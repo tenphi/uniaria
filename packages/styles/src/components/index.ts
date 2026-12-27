@@ -63,6 +63,12 @@ import {
 } from './popover';
 import { radioStyles } from './radio';
 import { radioGroupStyles } from './radio-group';
+import { colorAreaStyles } from './color-area';
+import { colorChannelFieldStyles } from './color-channel-field';
+import { colorFieldStyles } from './color-field';
+import { colorPickerStyles } from './color-picker';
+import { colorSliderStyles } from './color-slider';
+import { colorSwatchGroupStyles } from './color-swatch-group';
 import { ratingStyles } from './rating';
 import { selectStyles } from './select';
 import { sliderStyles } from './slider';
@@ -106,6 +112,12 @@ export const COMPONENTS = {
   radio: { styles: radioStyles },
   'checkbox-group': { styles: checkboxGroupStyles },
   'radio-group': { styles: radioGroupStyles },
+  'color-area': { styles: colorAreaStyles },
+  'color-channel-field': { styles: colorChannelFieldStyles },
+  'color-field': { styles: colorFieldStyles },
+  'color-picker': { styles: colorPickerStyles },
+  'color-slider': { styles: colorSliderStyles },
+  'color-swatch-group': { styles: colorSwatchGroupStyles },
   rating: { styles: ratingStyles },
   field: { styles: fieldStyles },
   fieldset: { styles: fieldsetStyles },

@@ -25,6 +25,7 @@ import type {
   DomPartProps,
 } from '../../dom';
 import { focusFromPress } from '../../dom/focusable';
+import { isPickedEarly } from '../../dom/edited';
 import { followRestored } from '../../dom/restored';
 import type { ChangeOptions, PartProps } from '../../runtime';
 import { bindable, defineBehavior, event, prop } from '../../runtime';
@@ -384,8 +385,7 @@ export const rating = defineBehavior({
     const seen = new WeakSet<Element>();
     ctx.itemEffect('input', (key, element) => {
       const input = element as HTMLInputElement;
-      const isPicked =
-        !seen.has(input) && input.checked && !input.defaultChecked;
+      const isPicked = !seen.has(input) && isPickedEarly(input);
       seen.add(input);
       if (input.defaultChecked || isPicked) adoptMarkup();
       // Picked before the instance started, in a page the server rendered,

@@ -24,13 +24,19 @@
     "./dist/radio.js",
     "./src/radio-group.ts",
     "./src/color-area.ts",
+    "./src/color-channel-field.ts",
+    "./src/color-field.ts",
     "./src/color-picker.ts",
     "./src/color-slider.ts",
+    "./src/color-swatch-group.ts",
     "./src/rating.ts",
     "./dist/radio-group.js",
     "./dist/color-area.js",
+    "./dist/color-channel-field.js",
+    "./dist/color-field.js",
     "./dist/color-picker.js",
     "./dist/color-slider.js",
+    "./dist/color-swatch-group.js",
     "./dist/rating.js",
     "./src/dialog.ts",
     "./dist/dialog.js",
@@ -313,6 +319,16 @@
       "types": "./dist/color-area.d.ts",
       "default": "./dist/color-area.js"
     },
+    "./color-channel-field": {
+      "uniaria-source": "./src/color-channel-field.ts",
+      "types": "./dist/color-channel-field.d.ts",
+      "default": "./dist/color-channel-field.js"
+    },
+    "./color-field": {
+      "uniaria-source": "./src/color-field.ts",
+      "types": "./dist/color-field.d.ts",
+      "default": "./dist/color-field.js"
+    },
     "./color-picker": {
       "uniaria-source": "./src/color-picker.ts",
       "types": "./dist/color-picker.d.ts",
@@ -322,6 +338,11 @@
       "uniaria-source": "./src/color-slider.ts",
       "types": "./dist/color-slider.d.ts",
       "default": "./dist/color-slider.js"
+    },
+    "./color-swatch-group": {
+      "uniaria-source": "./src/color-swatch-group.ts",
+      "types": "./dist/color-swatch-group.d.ts",
+      "default": "./dist/color-swatch-group.js"
     },
     "./rating": {
       "uniaria-source": "./src/rating.ts",

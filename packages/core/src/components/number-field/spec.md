@@ -46,6 +46,9 @@ optional drawn cursor stands in for the hidden one.
   input, so typing closes the tooltip, and the input carries its id after its
   own references.
 - **Custom element:** yes, `<uni-number-field>`, hosting consumer markup.
+- **For UniAria's own composites:** NumberInput's `api.follow()` tells a composer
+  of every request, also for the number that is there, and of where a scrub or a held stepper ends.
+  ColorChannelField needs it: its value is the whole color. It is internal.
 
 Not part of NumberField:
 

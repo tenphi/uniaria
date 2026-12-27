@@ -1,17 +1,24 @@
 /**
- * What one pointer move writes to the page in a `<uni-color-picker>` with an
- * area, a hue slider and an alpha slider: three pieces hear of one color, and
- * each writes only what changed for it.
+ * `<uni-color-picker>` where its conformance scenarios can't go.
+ *
+ * - **What one pointer move writes** with an area, a hue slider and an alpha
+ *   slider: three pieces hear of one color, and each writes only what changed.
+ * - **An inline picker** has the popover's code, and none of its work.
+ * - **A Form's check:** the picker and its popover are one field.
  */
 
-import { pointer } from '@uniaria/testing/browser';
+import { keyboard, pointer, releaseInput } from '@uniaria/testing/browser';
 import { afterEach, expect, it } from 'vitest';
 
 import './color-area';
 import './color-picker';
 import './color-slider';
+import './form';
 
-afterEach(() => document.body.replaceChildren());
+afterEach(async () => {
+  await releaseInput();
+  document.body.replaceChildren();
+});
 
 const slider = (channel: string) => `
   <uni-color-slider channel="${channel}">
@@ -130,4 +137,84 @@ it('a move on the area writes each piece’s changes only', async () => {
     'picker Root --color-value',
   ];
   expect(times).toEqual(Object.fromEntries(each.map((one) => [one, moves])));
+});
+
+it('a Form checks it once focus left the picker and its popover', async () => {
+  document.body.innerHTML = `
+    <uni-form><form data-uni="form">
+      <uni-color-picker name="accent" required>
+        <div data-uni="color-picker">
+          <span data-element="Label">Accent color</span>
+          <button data-element="Trigger" type="button"></button>
+          <div data-element="Popover">${slider('hue')}</div>
+          <p data-element="Error"><span data-element="ErrorText"></span></p>
+          <input data-element="HiddenInput" type="hidden">
+        </div>
+      </uni-color-picker>
+      <button id="after" type="button">After</button>
+    </form></uni-form>`;
+  const find = (selector: string) =>
+    document.querySelector<HTMLElement>(selector)!;
+  const trigger = find('[data-element="Trigger"]');
+  const isShown = () => !find('[data-element="Error"]').hidden;
+  await Promise.resolve();
+  trigger.focus();
+  await keyboard.press('Enter');
+  await expect
+    .poll(() => document.activeElement)
+    .toBe(find('[data-element="Popover"]'));
+  await keyboard.press('Tab');
+  expect(document.activeElement).toBe(find('.hue input'));
+  expect(isShown()).toBe(false);
+  await keyboard.press('Escape');
+  await expect.poll(() => document.activeElement).toBe(trigger);
+  expect(isShown()).toBe(false);
+  await keyboard.press('Tab');
+  expect(document.activeElement).toBe(find('#after'));
+  await expect.poll(isShown).toBe(true);
+});
+
+it('without a trigger nothing of the popover runs', async () => {
+  const mount = async (inner: string) => {
+    const place = document.createElement('div');
+    place.innerHTML = `<uni-color-picker><div data-uni="color-picker">
+      <span data-element="Label">Accent color</span>${inner}</div></uni-color-picker>`;
+    document.body.append(place);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  };
+  const POPOVER =
+    '<button data-element="Trigger"></button><div data-element="Popover"></div>';
+  // What a page shares is made by the first ones.
+  await mount('');
+  await mount(POPOVER);
+  const heard: string[] = [];
+  const { addEventListener } = EventTarget.prototype;
+  EventTarget.prototype.addEventListener = function (
+    this: EventTarget,
+    type: string,
+    ...rest: [never, never]
+  ) {
+    const isElement = this instanceof Element;
+    if (!type.startsWith('uni-')) {
+      heard.push(
+        `${isElement ? (this.getAttribute('data-element') ?? 'root') : 'page'} ${type}`,
+      );
+    }
+    addEventListener.call(this, type, ...rest);
+  };
+  try {
+    await mount('');
+    // The picker's own: whether focus is inside, and which form it has now.
+    expect(heard).toEqual([
+      'root focusin',
+      'root focusout',
+      'root focusin',
+      'root click',
+    ]);
+    heard.length = 0;
+    await mount(POPOVER);
+    expect(heard).toContain('Popover beforetoggle');
+  } finally {
+    EventTarget.prototype.addEventListener = addEventListener;
+  }
 });

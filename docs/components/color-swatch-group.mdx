@@ -1,0 +1,263 @@
+---
+title: ColorSwatchGroup
+description: Fixed colors to choose from, each a native radio button named by its color, alone or in a color picker.
+---
+
+import { Preview, Tab, Tabs } from '@tenphi/cookbook/components';
+
+import css from './demos/color-swatch-group.css?raw';
+import html from './demos/color-swatch-group.html?raw';
+import javascript from './demos/color-swatch-group.js?raw';
+
+A person chooses one of your colors. Each swatch is a native radio button underneath, so keys, forms
+and screen readers work as in a [RadioGroup](./radio-group.mdx). The value is a color such as
+`#7a4dbf`, or `null` for none. The group stands alone or in a [ColorPicker](./color-picker.mdx).
+
+It follows the WAI-ARIA [radio group pattern](https://www.w3.org/WAI/ARIA/apg/patterns/radio/). Enter
+selects too, which the pattern doesn't have.
+
+<Preview
+  title="ColorSwatchGroup"
+  scripts={['/demo/color-swatch-group.js']}
+  html={html}
+  css={css}
+  javascript={javascript}
+/>
+
+## Usage
+
+<Tabs label="Usage">
+<Tab label="React">
+
+```tsx
+import { useColorSwatchGroup } from '@uniaria/react/color-swatch-group';
+
+const COLORS = [
+  { key: '#7a4dbf', textValue: 'Brand' },
+  { key: '#d93025' },
+  { key: '#0b8043' },
+];
+
+export function AccentColor(props: { onSave(color: string | null): void }) {
+  const group = useColorSwatchGroup({
+    items: COLORS,
+    name: 'accent',
+    onValueChange: (color) => props.onSave(color),
+  });
+  return (
+    <div {...group.parts.root}>
+      <span {...group.parts.label}>Accent color</span>
+      {COLORS.map(({ key }) => (
+        <span key={key} {...group.getItemProps('swatch', key)}>
+          <input {...group.getItemProps('input', key)} />
+        </span>
+      ))}
+    </div>
+  );
+}
+```
+
+</Tab>
+<Tab label="Vue">
+
+```vue
+<script setup lang="ts">
+import { useColorSwatchGroup } from '@uniaria/vue/color-swatch-group';
+
+const COLORS = [
+  { key: '#7a4dbf', textValue: 'Brand' },
+  { key: '#d93025' },
+  { key: '#0b8043' },
+];
+const emit = defineEmits<{ save: [color: string | null] }>();
+
+const group = useColorSwatchGroup({
+  items: COLORS,
+  name: 'accent',
+  onValueChange: (color) => emit('save', color),
+});
+</script>
+
+<template>
+  <div v-bind="group.parts.root">
+    <span v-bind="group.parts.label">Accent color</span>
+    <span
+      v-for="{ key } in COLORS"
+      :key="key"
+      v-bind="group.getItemProps('swatch', key)"
+    >
+      <input v-bind="group.getItemProps('input', key)" />
+    </span>
+  </div>
+</template>
+```
+
+</Tab>
+<Tab label="HTML">
+
+```html
+<uni-color-swatch-group name="accent" default-value="#7a4dbf">
+  <div data-uni="color-swatch-group">
+    <span data-element="Label">Accent color</span>
+    <span data-element="Swatch" data-key="#7a4dbf" data-text-value="Brand">
+      <input data-element="Input" data-key="#7a4dbf" type="radio" />
+    </span>
+    <span data-element="Swatch" data-key="#d93025">
+      <input data-element="Input" data-key="#d93025" type="radio" />
+    </span>
+  </div>
+</uni-color-swatch-group>
+
+<script type="module">
+  import '@uniaria/elements/color-swatch-group';
+
+  document
+    .querySelector('uni-color-swatch-group')
+    .addEventListener('valuechange', (event) => {
+      console.log('Save', event.detail);
+    });
+</script>
+```
+
+</Tab>
+</Tabs>
+
+### Swatches
+
+A swatch's key is its color, as you write it. In a custom element that is `data-key`, on the swatch and
+on its input.
+
+- **Colors are compared as colors.** The value `rgb(122 77 191)` selects the swatch `#7a4dbf`.
+- **A value that is no swatch** selects none, and stays.
+- **Each color is there once.** Two of the same, or a key that is no color, bring a warning in
+  development.
+- **Name them** with `textValue`, or `data-text-value` on the element: "Brand" says more than the
+  color's own name, "dark vibrant purple", which it gets otherwise.
+
+### In a ColorPicker
+
+The swatches edit the picker's color, and need no `name`. With `shouldCloseOnSelect` on the picker, a
+press, Space or Enter on a swatch closes its popover, also on the chosen one. Arrow keys only select.
+`data-autofocus` on the group's root puts focus on the chosen swatch as the popover opens, or on the first.
+
+## Anatomy
+
+| Part          | Element              | Notes                                                                                                   |
+| ------------- | -------------------- | ------------------------------------------------------------------------------------------------------- |
+| `root`        | any; usually `div`   | Around the others. `role="radiogroup"`.                                                                 |
+| `label`       | `span` by default    | As [Field](./field.mdx)'s.                                                                              |
+| `swatch`      | any; usually `span`  | One per color: `getItemProps('swatch', '#7a4dbf')`. Gets `position: relative` and `isolation: isolate`. |
+| `input`       | `input type="radio"` | Inside its swatch, with the same key. UniAria lays it invisibly over the swatch.                        |
+| `description` | any                  | As Field's.                                                                                             |
+| `error`       | any                  | As Field's error: hidden until `isInvalid`.                                                             |
+| `errorText`   | any, inside `error`  | Optional. In a [Form](./form.mdx), UniAria writes the first error's text here.                          |
+
+## Props
+
+| Prop                     | Attribute                                                 | Type                                        | Default              | Description                                                                                  |
+| ------------------------ | --------------------------------------------------------- | ------------------------------------------- | -------------------- | -------------------------------------------------------------------------------------------- |
+| `items`                  | — (read from the swatches)                                | `readonly Item[]`                           | `[]`                 | The colors, in order.                                                                        |
+| `getKey`                 | — (property only)                                         | `(item) => string`                          | `item.key`           | An item's color.                                                                             |
+| `getTextValue`           | — (property only)                                         | `(item) => string`                          | `item.textValue`     | Its name.                                                                                    |
+| `isItemDisabled`         | — (property only)                                         | `(item) => boolean`                         | `item.isDisabled`    | Whether it can't be chosen.                                                                  |
+| `disabledKeys`           | `disabled-keys` (JSON)                                    | `readonly string[]`                         | `[]`                 | The same, by key.                                                                            |
+| `value` / `defaultValue` | `default-value`; the `value` property makes it controlled | `string \| null`                            | `null`               | The color, as [any text UniAria reads](../api/colors.md#what-is-read). Not used in a picker. |
+| `format`                 | `format`                                                  | `'hex' \| 'rgb' \| 'hsl' \| ColorTextSpace` | `'hex'`              | What a changed color is written in.                                                          |
+| `hasAlpha`               | `has-alpha`                                               | `boolean`                                   | `false`              | Colors may be transparent.                                                                   |
+| `isDisabled`             | `disabled`                                                | `boolean`                                   | `false`              | No focus and no change.                                                                      |
+| `isReadOnly`             | `readonly`                                                | `boolean`                                   | `false`              | It takes focus and is read, and nothing changes it.                                          |
+| `locale`                 | `locale`                                                  | `string`                                    | the page's           | The language of the numbers.                                                                 |
+| `getColorName`           | — (property only)                                         | `(color, details) => string`                | English              | [Names in your language](./color-picker.mdx#in-another-language).                            |
+| `picker`                 | `picker` (an id)                                          | the picker's handle, or `null`              | the picker around it | A picker elsewhere on the page. `null`, or an empty attribute, for none.                     |
+| `isRequired`             | `required`                                                | `boolean`                                   | `false`              | `aria-required="true"` on the group.                                                         |
+| `isInvalid`              | `invalid`                                                 | `boolean`                                   | —                    | `aria-invalid="true"` on the group, and the error shown and announced.                       |
+| `labelElementType`       | — (read from the label's tag)                             | `string`                                    | `'span'`             | The label's tag.                                                                             |
+| `labelledBy`             | `labelled-by`                                             | `string`                                    | —                    | More ids that name the group.                                                                |
+| `describedBy`            | `described-by`                                            | `string`                                    | —                    | More ids for `aria-describedby`.                                                             |
+
+In a [Form](./form.mdx), it also takes `name`, `form`, `validate` and the rest of
+[Field's props for the form](./form.mdx#field-props-for-the-form).
+
+## Events
+
+| Event         | Callback prop   | Detail           | When                                                             |
+| ------------- | --------------- | ---------------- | ---------------------------------------------------------------- |
+| `valuechange` | `onValueChange` | `string \| null` | A swatch was chosen, or a form reset. Never for a value you set. |
+| `valuecommit` | `onValueCommit` | `string \| null` | With it, but not for a reset.                                    |
+
+Both get `(value, details)`, with the color in `format`, and `details.cancel()` refuses a change. The reason is `press`,
+`navigation` (an arrow key), `reset` or `action` (an agent). See [Why a value
+changed](../guide/state.md#why-a-value-changed). In a picker, only the picker reports.
+
+## State
+
+| Field                                                                 | Type             | Meaning                                           |
+| --------------------------------------------------------------------- | ---------------- | ------------------------------------------------- |
+| `value`                                                               | `string \| null` | The color.                                        |
+| `selectedKey`                                                         | `string \| null` | The swatch that has it.                           |
+| `hasPicker`                                                           | `boolean`        | It edits a picker's color.                        |
+| `isDisabled`, `isReadOnly`, `isRequired`, `isInvalid`, `isErrorShown` | `boolean`        | As [Field](./field.mdx#state)'s, or the picker's. |
+
+Choosing a swatch doesn't render your component. Select what you need with `useColorSwatchGroupState`, or
+read `element.instance.getState()` on the custom element. See [State](../guide/state.md).
+
+## Styling
+
+| Attribute or variable                                             | On                     | When                                                            |
+| ----------------------------------------------------------------- | ---------------------- | --------------------------------------------------------------- |
+| `data-uni="color-swatch-group"`                                   | root                   | Always.                                                         |
+| `data-element`                                                    | every other part       | Always.                                                         |
+| `--swatch-color`                                                  | a swatch               | Its color.                                                      |
+| `data-selected`                                                   | a swatch and its radio | It is the color.                                                |
+| `data-hovered`, `data-focused`, `data-focus-visible`              | a swatch and its radio | Its own.                                                        |
+| `data-empty`                                                      | every part             | There is no color.                                              |
+| `data-disabled`, `data-readonly`, `data-invalid`, `data-required` | every part             | As on every field. On a swatch, `data-disabled` is its own too. |
+
+```css
+[data-uni='color-swatch-group'] [data-element='Swatch'] {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--swatch-color);
+  /* Forced colors drop backgrounds. */
+  forced-color-adjust: none;
+}
+[data-uni='color-swatch-group'] [data-element='Swatch'][data-selected] {
+  box-shadow:
+    0 0 0 2px var(--uni-surface-color, #fff),
+    0 0 0 4px var(--swatch-color);
+}
+[data-uni='color-swatch-group'] [data-element='Swatch'][data-focus-visible] {
+  outline: 2px solid var(--uni-focus-ring-color, Highlight);
+  outline-offset: 5px;
+}
+[data-uni='color-swatch-group'] [data-element='Swatch'][data-disabled] {
+  opacity: 0.4;
+}
+```
+
+Show the chosen one by more than its color, such as the ring above. A swatch needs 24 pixels, for a
+finger. The radio is laid over it with inline styles, and an inline style of yours wins.
+
+### Default styles
+
+The optional [`@uniaria/styles`](../guide/default-styles.md) package styles every part, as in the
+demo above. A swatch is 24 pixels in a cell as large as a control, and the chosen one has a ring
+in the color of the text. A checkerboard shows through a transparent color. In forced colors the
+swatches keep their colors.
+
+## Keyboard
+
+| Key          | Behavior                                                            |
+| ------------ | ------------------------------------------------------------------- |
+| Tab          | Goes to the chosen swatch, and then leaves.                         |
+| Arrow keys   | Select the next or the previous swatch. From the last to the first. |
+| Space, Enter | Select the swatch in focus.                                         |
+
+In a right-to-left page, Arrow Left and Arrow Right swap.
+
+## Accessibility
+
+- **Each swatch is said by its name:** "Brand, radio button, 1 of 6".
+- **Agents.** The [agent bridge](../guide/agents.md#components) lists a group that stands alone as
+  `color-swatch-group`. `setValue` takes a color's text.

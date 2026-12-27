@@ -1,0 +1,27 @@
+/* The page's layout. The look of the fields is @uniaria/styles' default. */
+:root {
+  font:
+    1rem/1.5 system-ui,
+    sans-serif;
+}
+body {
+  display: grid;
+  gap: 1.5rem;
+  max-width: 20rem;
+  margin: 1.5rem;
+  background: var(--uni-surface-color);
+  color: var(--uni-text-color);
+}
+/* A sample of the color. */
+.swatch {
+  height: 32px;
+  border-radius: 8px;
+  background: var(--color-value);
+  /* Forced colors drop backgrounds. */
+  forced-color-adjust: none;
+}
+.channels {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
