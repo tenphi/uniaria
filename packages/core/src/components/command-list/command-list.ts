@@ -781,7 +781,7 @@ export const commandList = defineBehavior({
       if (isPageNew) count.sayAgain();
     });
     const isLoadingShown = createLoadingDelay(ctx, props);
-    createTextReset(ctx, inputValue);
+    createTextReset(ctx, inputValue, editing.api.noteAsked);
 
     // The empty part describes the list while it is empty, once rendered.
     const hasEmpty = ctx.state(false);

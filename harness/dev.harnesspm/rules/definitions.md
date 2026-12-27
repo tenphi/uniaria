@@ -200,7 +200,11 @@ paths:
   one set after mount included; controlled, the change callback asks for
   `default<Name>`, or without one the value the component mounted with.
   Either way the change callback reports the value unless it is the value
-  now. Never restore a value captured at mount on an uncontrolled bindable:
+  now. A controlled value counts as another one while its owner was told of
+  another less than a second ago and hasn't taken it: that one is on its way
+  and would win over the reset. So an app that refuses in silence may get one
+  more `reset` with the value it holds (#716; decided by the coordinating
+  session, delegated by @tenphi on 2026-12-24). Never restore a value captured at mount on an uncontrolled bindable:
   a custom element's default often arrives as a property after it connects.
   A composed definition's bindable that its composer passes a value to
   doesn't reset: `reset()` returns the current value and reports nothing,

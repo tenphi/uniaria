@@ -325,6 +325,11 @@ so browsers count them (React Aria writes them only while virtualized).
   returns focus to its trigger item.
 - **Tab** closes every level and focus moves on from the trigger: Popover's
   modal focus handling, with the trigger as the place Tab leaves from.
+  While an app that holds `isOpen` hasn't closed the menu, focus stays in it,
+  and moves on once it has (#763). Another key or press in between, or focus
+  that has left by then, ends that: closing then gives focus back as usual.
+  So does a scroll that takes the trigger out of view, and then focus goes
+  nowhere (Popover, Resolved questions 10).
 - **Hover** moves focus to the item under a mouse or pen, unless focus is
   visible, as React Aria and UI Kit do, so the keyboard and the pointer
   share one focused item. It does only while focus is in the list, always
@@ -496,6 +501,9 @@ Phase 3.
   id) or the nearest `<uni-menu>` on elements. Without `triggerKey`, the
   key of the item its popup sits in names the item in every adapter. A
   `menu` with a `target` is never a submenu either.
+  A popup rendered outside its item, as beside the root popup, isn't
+  supported: focus is lost when the menu closes. Development warns once as
+  such a submenu opens (#768).
 - **Trigger item.** The parent writes the item's `aria-haspopup`,
   `aria-expanded` and `aria-controls` (the submenu registers through the
   owner link); the submenu has no `trigger` part, so nothing is bound

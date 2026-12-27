@@ -263,6 +263,51 @@ describe('with something open', () => {
   };
 });
 
+it('a moved dialog that waits under a popover has no toasts until it is back', async () => {
+  function Dialog() {
+    const { parts } = useDialog({ defaultOpen: true });
+    return (
+      <dialog {...parts.root} aria-label="Dialog">
+        <Region id="inner" />
+      </dialog>
+    );
+  }
+  let close!: () => void;
+  function Pop() {
+    const [isOpen, setOpen] = useState(true);
+    close = () => flushSync(() => setOpen(false));
+    const { parts } = usePopover({ isOpen, onOpenChange: setOpen });
+    return (
+      <div {...parts.root} aria-label="Pop">
+        <button>In</button>
+      </div>
+    );
+  }
+  await mount(
+    <>
+      <Region id="page" />
+      <Dialog />
+    </>,
+  );
+  const other = createRoot(
+    document.body.appendChild(document.createElement('div')),
+  );
+  flushSync(() => other.render(<Pop />));
+  await settle();
+  queue.add({ title: 'Saved', duration: null });
+  await settle();
+  const shown = () => ['#page', '#inner'].map((each) => isShown(each));
+  expect(shown()).toEqual([false, true]);
+  await vi.waitFor(() => expect(read()).toEqual(['Saved']));
+  move();
+  await settle();
+  expect(shown()).toEqual([true, false]);
+  close();
+  await settle();
+  expect(shown()).toEqual([false, true]);
+  other.unmount();
+});
+
 it('`moveBefore()` keeps it shown: nothing is done', async ({ skip }) => {
   if (!('moveBefore' in Element.prototype)) skip();
   await mount(<Region />);

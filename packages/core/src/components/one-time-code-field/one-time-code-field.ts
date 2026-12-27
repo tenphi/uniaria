@@ -24,6 +24,7 @@ import {
 } from '../../dom';
 import type { DomItemPartProps, DomPartProps } from '../../dom';
 import { followForm } from '../../dom/control-form';
+import { resetAsked } from '../../dom/reset-asked';
 import { isPutBack } from '../../dom/restored';
 import { createOwnAttributes } from '../../dom/own-attributes';
 import type { ChangeDetails, PartProps } from '../../runtime';
@@ -367,11 +368,17 @@ export const oneTimeCodeField = defineBehavior({
         reset(resetEvent) {
           sent = undefined;
           sentCodes.clear();
-          props.value.reset({
-            readDefault: clean,
-            fallback: initial,
-            change: changeOf('reset', resetEvent),
-          });
+          ctx.batch(() =>
+            resetAsked(
+              props.value,
+              {
+                readDefault: clean,
+                fallback: initial,
+                change: changeOf('reset', resetEvent),
+              },
+              text.api.noteAsked,
+            ),
+          );
         },
       });
     });

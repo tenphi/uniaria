@@ -24,7 +24,7 @@
  */
 
 import { createAgent } from '@uniaria/core/agent';
-import { defineConformance, h } from '@uniaria/testing';
+import { defineConformance, h, nested } from '@uniaria/testing';
 import type {
   KeyboardInput,
   Mounted,
@@ -64,6 +64,8 @@ interface Inputs {
 const PHASE = { phase: 17 } as const;
 /** Tab in one whose `isOpen` the app holds (#763). */
 const HELD = { phase: 87 } as const;
+/** One the app opens over a modal popover (#772). */
+const OVER = { phase: 88 } as const;
 /** `isExiting` in the public state (#643). */
 const EXITING = { phase: 70 } as const;
 /** Scenarios phase 17's implementation fails, written with step 2. */
@@ -1026,6 +1028,60 @@ export const menuConformance = defineConformance<MenuProps, MenuState>(
         },
         HELD,
       );
+
+      for (const [how, key] of [
+        ['Escape', 'Escape'],
+        ['the app', null],
+      ] as const) {
+        scenario(
+          `a menu the app opens over a modal popover, closed by ${how}: focus goes back to where it was in the popover`,
+          async ({ mount, keyboard }) => {
+            const mounted = await mount({
+              template: [
+                ...menu(),
+                nested(
+                  'popover',
+                  { labelledBy: 'filters' },
+                  h('button', { part: 'trigger', id: 'filters' }, 'Filters'),
+                  h(
+                    'div',
+                    { part: 'root' },
+                    h('button', { id: 'first' }, 'First'),
+                    h('button', { id: 'second' }, 'Second'),
+                  ),
+                ),
+              ],
+              props: { items: ACTIONS, isOpen: false },
+              events: EVENTS,
+            });
+            const second = byId(mounted, 'second');
+            byId(mounted, 'filters').focus();
+            await keyboard.press('Enter');
+            await expect
+              .poll(() => second.matches(':popover-open *'))
+              .toBe(true);
+            // Not its first place, where it would put focus by itself.
+            await expect
+              .poll(() =>
+                second.closest('[popover]')!.contains(activeElement(mounted)),
+              )
+              .toBe(true);
+            second.focus();
+
+            await mounted.setProps({ isOpen: true });
+            await expect.poll(() => focused(mounted)).toBe('rename');
+            if (key) {
+              await keyboard.press(key);
+              expect(opens(mounted)).toEqual([false]);
+            }
+            await mounted.setProps({ isOpen: false });
+            await closed(mounted);
+            await expect.poll(() => activeElement(mounted)).toBe(second);
+            expect(second.matches(':popover-open *')).toBe(true);
+          },
+          OVER,
+        );
+      }
 
       scenario(
         'a press outside closes the menu and reaches nothing else; focus goes back to the trigger',

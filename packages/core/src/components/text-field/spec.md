@@ -230,7 +230,9 @@ and React never controls the input.
   with, as in React Aria, and keeps its value until the consumer accepts. The
   native reset runs after the event and puts back the `value` attribute, so
   TextField writes its value again afterwards. Cube UI Kit's Form cancels the
-  native reset and resets its own fields.
+  native reset and resets its own fields. An owner that answers late loses
+  neither the reset nor what is typed right after it (composition spec, Who
+  resets a form value; #716).
 - **Before JavaScript.** The element adopts the input's current `value` as
   `defaultValue` on upgrade: the markup's value, or what the user typed
   before the script loaded (Resolved questions 5). In React and Vue, what

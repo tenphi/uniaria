@@ -195,6 +195,11 @@ then: hover, pause, focus, swipe and exit write to the DOM.
   elsewhere stays there. Its time goes on, and nothing is announced again. The
   same goes for a custom element whose host is moved. A region that comes back
   later, as in a `<KeepAlive>`, is shown again and takes no focus.
+- **Out of the page,** a region shows nobody anything, so it has no toasts (#762):
+  an app may render it into an element that it appends later. They wait with
+  their time stopped, unannounced, or are in another region of the queue that is
+  in the page. The region gets them as it arrives, above what is open, and takes
+  no focus.
 - **Without the Popover API** the region isn't in the top layer: it stays
   where the consumer's CSS puts it (`position: fixed`).
 - **An empty region costs nothing:** no listener, timer or measuring, and the
