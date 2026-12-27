@@ -281,7 +281,9 @@ export const popover = defineBehavior({
      */
     const requestClose = (reason: PopoverDismissReason, event?: unknown) => {
       if (!isOpenNow()) return;
-      isClosedByScroll = reason === 'scroll';
+      // Gone with the overlay around it, nothing was scrolled.
+      isClosedByScroll =
+        reason === 'scroll' && sourceElement()?.checkVisibility() === true;
       ctx.batch(() => {
         ctx.emit('dismiss', { reason });
         isOpen.set(false, changeOf(reason, event, partElement(ctx, 'root')));

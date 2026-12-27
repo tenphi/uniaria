@@ -3,7 +3,7 @@
 import { keyboard, releaseInput } from '@uniaria/testing/browser';
 import { afterEach, expect, it } from 'vitest';
 import type { App } from 'vue';
-import { createApp, defineComponent, h, nextTick, ref } from 'vue';
+import { createApp, defineComponent, h, nextTick, onUpdated, ref } from 'vue';
 
 import { useDialog } from './dialog';
 import { usePopover } from './popover';
@@ -117,3 +117,40 @@ it('a dialog over a modal popover stays readable with another element (#745)', a
   expect([isShown('A'), isShown('B')]).toEqual([true, true]);
   expect(['A', 'B', 'page'].filter(isReadable)).toEqual(['A', 'B']);
 });
+
+it.each([
+  ['dialog', useDialog, 'dialog'],
+  ['popover', usePopover, 'div'],
+] as const)(
+  'an open %s reports nothing when all of it goes right after its element',
+  async (_name, use, tag) => {
+    const isThere = ref(true);
+    const told: string[] = [];
+    app = createApp(
+      defineComponent({
+        setup() {
+          const { parts } = use({
+            defaultOpen: true,
+            onOpenChange: (next, { reason }) => {
+              told.push(`${next} ${reason}`);
+            },
+          });
+          // In the same update, before the overlay could tell.
+          onUpdated(() => app!.unmount());
+          return () =>
+            isThere.value
+              ? h(tag, { ...parts.root, id: 'A', 'aria-label': 'A' })
+              : undefined;
+        },
+      }),
+    );
+    document.body.append(page);
+    app.mount(page);
+    await pause();
+    expect(isShown('A')).toBe(true);
+    isThere.value = false;
+    await pause();
+    app = undefined;
+    expect([$('A'), told]).toEqual([null, []]);
+  },
+);

@@ -658,7 +658,10 @@ Decided by @tenphi on 2026-10-16, each as recommended; question 13 on
     in script mode UniAria recomputes as it scrolls. (a) Follow the
     trigger, and close with reason `'scroll'` (without restoring focus, which
     would scroll the page back) when the trigger is scrolled out of view,
-    found with an IntersectionObserver. (b) Close when any scroll container of
+    found with an IntersectionObserver. Focus does go back where the trigger
+    itself is hidden, as with the overlay around it: nothing was scrolled
+    (decided by the coordinating session, delegated by @tenphi on
+    2026-12-24). (b) Close when any scroll container of
     the trigger scrolls, as UI Kit and React Aria's non-modal popovers do. (c)
     Follow only, as Zag; Chromium then hides it when the trigger leaves a
     scroll container and WebKit doesn't (probed). Decided: (a).
