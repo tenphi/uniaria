@@ -90,7 +90,11 @@ function noteLeaving(event: Event): void {
   // The items among them are asked about. The last one is the window.
   const path = event.composedPath().slice(0, -1) as Element[];
   const next = (event as FocusEvent).relatedTarget as Node | null | undefined;
-  for (const node of path) if (next && !node.contains(next)) left.add(node);
+  if (next) {
+    // One who goes on to a control in the same item hasn't left it.
+    for (const node of path) if (!node.contains(next)) left.add(node);
+    return;
+  }
   queueMicrotask(() => {
     if (event.eventPhase === 0) return;
     // A window that loses focus leaves it with its element.

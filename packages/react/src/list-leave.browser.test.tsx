@@ -188,3 +188,73 @@ describe.each(LISTS)('%s', (_name, definition, part, following) => {
     );
   });
 });
+
+describe.each([
+  ['tag-group', tagGroup, 'tag'],
+  ['tree', tree, 'item'],
+] as const)('%s', (_name, definition, part) => {
+  // Focus hasn't left the row, so it moves on as the row goes.
+  it.each([
+    ['Tab', 'its button'],
+    ['Shift+Tab', 'the row'],
+  ])('a row removed as %s goes from its field to %s', async (how) => {
+    let remove!: () => void;
+    let next: string | undefined;
+    function Rows() {
+      const [keys, setKeys] = useState(['a', 'b', 'c']);
+      remove = () => flushSync(() => setKeys(['a', 'c']));
+      const list = useBehavior(definition as AnyDefinition, {
+        items: keys.map((key) => ({ key, textValue: key })),
+      }) as unknown as BehaviorHandle<typeof tabs>;
+      const { root: own, list: inner } = list.parts as unknown as Record<
+        string,
+        object
+      >;
+      const rows = keys.map((key) => (
+        <div key={key} {...list.getItemProps(part as 'tab', key)} data-t={key}>
+          {key === 'b' ? (
+            <>
+              <input data-t="field" />
+              <button data-t="button">Go</button>
+            </>
+          ) : (
+            key
+          )}
+        </div>
+      ));
+      return (
+        <div {...own} aria-label="L">
+          {inner ? (
+            <div {...inner} aria-label="L">
+              {rows}
+            </div>
+          ) : (
+            rows
+          )}
+        </div>
+      );
+    }
+    root = createRoot(
+      document.body.appendChild(document.createElement('main')),
+    );
+    flushSync(() => root!.render(<Rows />));
+    await settle();
+    const field = document.querySelector<HTMLElement>('[data-t="field"]')!;
+    field.focus();
+    await settle();
+    field.addEventListener(
+      'blur',
+      (event) => {
+        next = (event.relatedTarget as HTMLElement | null)?.dataset.t;
+        remove();
+      },
+      { once: true },
+    );
+    if (how === 'Shift+Tab') await keyboard.down('Shift');
+    await keyboard.press('Tab');
+    if (how === 'Shift+Tab') await keyboard.up('Shift');
+    await settle();
+    expect(next).toBe(how === 'Tab' ? 'button' : 'b');
+    expect((document.activeElement as HTMLElement).dataset.t).toBe('c');
+  });
+});
