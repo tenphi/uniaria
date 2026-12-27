@@ -11,7 +11,8 @@
  * - **A step counts from the last color asked for,** so a saturation set right
  *   after a hue doesn't take the hue back while the owner is late. Once focus
  *   leaves (`leave()`), it counts from the value again: a color that was
- *   refused isn't asked for twice. The list stays, so a late answer still
+ *   refused isn't asked for twice. So does one that a form's reset asked for,
+ *   after a second without an answer. The list stays, so a late answer still
  *   finds its channels.
  * - **Known limit:** an owner that answers several changes at once, and black
  *   for two of them with different hues, can bring back the first one's hue:
@@ -21,6 +22,7 @@
  * knows no component, so a slider on its own bundles no picker.
  */
 
+import { UNANSWERED } from '../../runtime/change';
 import { clamp } from './convert';
 import { hsb, hsl } from './spaces';
 import { formatColor, gamutOf, isSame, parseColor } from './text';
@@ -72,6 +74,8 @@ export interface ColorView {
 export interface KeptColor {
   /** The owner's value, as it starts and whenever it is another text. */
   arrive(text: string | null): void;
+  /** `text` was asked for elsewhere, by a form's reset: it waits like the rest. */
+  owe(text: string | null): void;
   /**
    * What a value shows before it arrives: a render reads it, and may be thrown
    * away. Changes nothing.
@@ -116,9 +120,16 @@ export function createKeptColor({
   let waiting: readonly Entry[] = [];
   /** Whether a step counts from the value, whatever was asked for. */
   let hasLeft = false;
+  /** What a reset asked for: without an answer in time, it was refused. */
+  let owed: { readonly entry: Entry; readonly at: number } | undefined;
   /** What a step counts from: the last color asked for, or the value. */
-  const last = () =>
-    (hasLeft ? undefined : waiting[waiting.length - 1]) ?? shown;
+  const last = () => {
+    const newest = waiting[waiting.length - 1];
+    if (!newest || hasLeft) return shown;
+    const isRefused =
+      newest === owed?.entry && Date.now() - owed.at >= UNANSWERED;
+    return isRefused ? shown : newest;
+  };
 
   /** A color in `format`, which says whether two values are the same one. */
   const keyOf = (color: Color | null): string | null =>
@@ -267,6 +278,15 @@ export function createKeptColor({
     },
     arrive(text) {
       [shown, waiting] = answer(text);
+    },
+    owe(text) {
+      if (text === shown.text && waiting.length === 0) return;
+      const color = text === null ? null : parseColor(text, format());
+      const entry = { text, color, channels: follow(color, last()) };
+      waiting = [...waiting, entry].slice(-MOST);
+      owed = { entry, at: Date.now() };
+      // Also after a click on the Reset button, which took focus away.
+      hasLeft = false;
     },
     // The value that is here already stays, whatever waits for an answer.
     at: (text) => viewOf(text === shown.text ? shown : answer(text)[0]),

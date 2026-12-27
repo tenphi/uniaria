@@ -30,6 +30,7 @@
 import { changeOf, partEffect, partElement } from '../../dom';
 import type { DomPartProps } from '../../dom';
 import { followForm } from '../../dom/control-form';
+import { resetAsked } from '../../dom/reset-asked';
 import type { ChangeDetails, PartProps } from '../../runtime';
 import { bindable, defineBehavior, event, prop } from '../../runtime';
 import { formFieldProps, heldReader, readFormProps } from '../field/binding';
@@ -256,12 +257,19 @@ export const numberField = defineBehavior({
     partEffect(ctx, 'input', (element) => {
       if (initial === undefined) initial = input.api.committed();
       const onReset = (event: Event) => {
-        props.value.reset({
-          change: changeOf('reset', event),
-          fallback: initial,
-          readDefault: input.api.numberOf,
-          beforeReport: writeHidden,
-        });
+        // Batched, a page that answers at once does so after it was noted.
+        ctx.batch(() =>
+          resetAsked(
+            props.value,
+            {
+              change: changeOf('reset', event),
+              fallback: initial,
+              readDefault: input.api.numberOf,
+              beforeReport: writeHidden,
+            },
+            input.api.noteAsked,
+          ),
+        );
       };
       return followForm(element, { reset: onReset });
     });

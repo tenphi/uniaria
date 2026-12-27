@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { hideOutside, keepVisible } from './hide-outside';
+import { exposeOver, hideOutside, keepVisible } from './hide-outside';
 
 const reverts: (() => void)[] = [];
 
@@ -464,6 +464,94 @@ describe('keepVisible', () => {
     const release = keepVisible(byId('popover'));
     expect(release).toBeTypeOf('function');
     release();
+  });
+});
+
+describe('exposeOver', () => {
+  const PAGE = `
+    <div id="modal"></div>
+    <main id="main"><p id="text"></p><div id="over"></div></main>
+    <div id="later"></div>
+  `;
+
+  it('exposes what every active call has hidden, and hides it again', () => {
+    render(PAGE);
+    const revertFirst = hide([byId('modal')]);
+    hide([byId('modal')]);
+    expect(marked()).toEqual(['main', 'later']);
+
+    const conceal = exposeOver(byId('over'));
+    expect(marked()).toEqual(['text', 'later']);
+    revertFirst();
+    expect(marked()).toEqual(['text', 'later']);
+    conceal();
+    // With what is around it, which may have text of its own.
+    expect(marked()).toEqual(['main', 'text', 'later']);
+  });
+
+  it('is hidden by a call that comes later, until that one reverts', () => {
+    render(PAGE);
+    const revert = hide([byId('modal')]);
+    const conceal = exposeOver(byId('over'));
+    const revertLater = hide([byId('later')]);
+    expect(marked()).toEqual(['modal', 'main', 'text']);
+    revertLater();
+    expect(marked()).toEqual(['text', 'later']);
+    revert();
+    expect(marked()).toEqual([]);
+    conceal();
+    expect(marked()).toEqual([]);
+  });
+
+  it('leaves a target of a call exposed as it lets go', () => {
+    render(PAGE);
+    hide([byId('modal'), byId('over')]);
+    exposeOver(byId('over'))();
+    expect(marked()).toEqual(['text', 'later']);
+  });
+
+  it('leaves the rest of a newer target exposed, for something inside it', () => {
+    render(`
+      <div id="modal"></div>
+      <div id="newer"><p id="text"></p><div id="over"></div></div>
+    `);
+    const revert = hide([byId('modal')]);
+    const revertNewer = hide([byId('newer')]);
+    const conceal = exposeOver(byId('over'));
+    expect(marked()).toEqual(['modal']);
+    conceal();
+    expect(marked()).toEqual(['modal']);
+    revertNewer();
+    expect(marked()).toEqual(['newer']);
+    revert();
+    expect(marked()).toEqual([]);
+  });
+
+  it('leaves it exposed as it lets go after a newer call made it a target', () => {
+    render(PAGE);
+    hide([byId('modal')]);
+    const conceal = exposeOver(byId('over'));
+    const revertNewer = hide([byId('over')]);
+    conceal();
+    expect(marked()).toEqual(['modal', 'text', 'later']);
+    revertNewer();
+    expect(marked()).toEqual(['main', 'text', 'later']);
+  });
+
+  it('hides what is beside it in a closed shadow root', async () => {
+    render('<div id="modal"></div><div id="host"></div>');
+    const shadow = byId('host').attachShadow({ mode: 'closed' });
+    shadow.innerHTML = '<p id="beside"></p><div id="over"></div>';
+    const inShadow = () =>
+      [...shadow.querySelectorAll('[aria-hidden]')].map(({ id }) => id);
+    hide([byId('modal')]);
+    const conceal = exposeOver(shadow.querySelector('#over')!);
+    expect([marked(), inShadow()]).toEqual([[], ['beside']]);
+    shadow.append(element('p', 'added'));
+    await tick();
+    expect(inShadow()).toEqual(['beside', 'added']);
+    conceal();
+    expect(marked()).toEqual(['host']);
   });
 });
 
