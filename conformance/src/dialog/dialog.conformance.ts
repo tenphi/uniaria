@@ -9,13 +9,22 @@
  * makes itself, nested dialogs, public state, render counts and spoken
  * output. Phase 4.
  *
+ * Phase 86 (#753): in a dialog, a modal popover that an app opens by code over
+ * another one takes focus, as it does in the page.
+ *
  * Not here: removing an open `<dialog>` from the page (a template can't
  * remove a part; the element tests cover it) and the live announcer moving
  * into an open dialog (nothing a scenario can do announces; the announcer's
  * own tests cover it).
  */
 
-import { defineConformance, h, nested, partName } from '@uniaria/testing';
+import {
+  defineConformance,
+  h,
+  nested,
+  partName,
+  partSelector,
+} from '@uniaria/testing';
 import type {
   KeyboardInput,
   Mounted,
@@ -29,6 +38,9 @@ import type { DialogDismissEvent, DialogProps, DialogState } from './types';
 type MountedDialog = Mounted<DialogProps, DialogState>;
 
 const PHASE = { phase: 4 } as const;
+
+/** Two popovers in it, one opened over the other (#753). */
+const SECOND = { phase: 86 } as const;
 
 const PARTS = ['trigger', 'root', 'title', 'description', 'close'];
 
@@ -1283,6 +1295,60 @@ export const dialogConformance = defineConformance<DialogProps, DialogState>(
           expect(isPageScrollLocked(mounted)).toBe(false);
         },
         PHASE,
+      );
+
+      scenario(
+        'a popover opened by code over another one in the dialog takes focus and keeps Tab; focus goes back to the first one as it closes',
+        async ({ mount, pointer, keyboard }) => {
+          const popover = (name: string) =>
+            nested(
+              'popover',
+              {},
+              h('button', { part: 'trigger' }, name),
+              h(
+                'div',
+                { part: 'root', 'aria-label': name },
+                h('input', { id: `${name}-first`, 'aria-label': 'First' }),
+                h('input', { id: `${name}-last`, 'aria-label': 'Last' }),
+              ),
+            );
+          const mounted = await mount({
+            template: confirm({ content: [popover('size'), popover('hint')] }),
+            events: EVENTS,
+          });
+          const inPopovers = (part: string) => [
+            ...mounted.container.querySelectorAll<HTMLElement>(
+              partSelector('popover', part),
+            ),
+          ];
+          const [size, hint] = inPopovers('root');
+          const [openSize, openHint] = inPopovers('trigger');
+          const isOpen = (element: Element) => element.matches(':popover-open');
+          await pointer.click(mounted.part('trigger'));
+          openSize!.click();
+          await expect.poll(() => isOpen(size!)).toBe(true);
+          byId(mounted, 'size-first').focus();
+          mounted.clearEvents();
+
+          openHint!.click();
+          await expect.poll(() => isOpen(hint!)).toBe(true);
+          await expect
+            .poll(() => hint!.contains(activeElement(mounted)))
+            .toBe(true);
+          byId(mounted, 'hint-last').focus();
+          await keyboard.press('Tab');
+          expect(activeElement(mounted)).toBe(byId(mounted, 'hint-first'));
+
+          await keyboard.press('Escape');
+          await expect.poll(() => isOpen(hint!)).toBe(false);
+          expect(isOpen(size!)).toBe(true);
+          await expect
+            .poll(() => size!.contains(activeElement(mounted)))
+            .toBe(true);
+          expect(isModal(root(mounted))).toBe(true);
+          expect(mounted.events).toEqual([]);
+        },
+        SECOND,
       );
     });
 
