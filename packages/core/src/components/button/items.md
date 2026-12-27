@@ -346,7 +346,8 @@ their own (root AGENTS.md → Composition between instances: collections stay da
   the anchor, and its text is measured and copied (The trigger's text).
 - **Moving on.** Moving to another option while it's open moves it there at
   once if that option's text is cut off (the page is warm), and closes it
-  otherwise.
+  otherwise. It stays there while the pointer rests on that option, also when
+  the pointer crossed the space between two options on its way.
 - **Presses and typing.** A press on an option closes it, as a press on a
   trigger does, until the pointer leaves that option. Typing (typeahead, or
   Autocomplete's input) closes it until focus or the highlight moves with a
