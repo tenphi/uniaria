@@ -19,6 +19,9 @@
  * scenarios from before that need a press outside to act pass
  * `shouldBlockOutsidePress: false`.
  *
+ * Phase 85 (#745): what an app opens by code over a modal popover, from
+ * outside it, is there for a screen reader too, though the page isn't.
+ *
  * Phase 35, from the inline popover spec (approved 2026-10-26), built with
  * the native markup spec (#448): the two scenarios that check the whole
  * public state include its `isInline`.
@@ -66,6 +69,8 @@ const BLOCKING = { phase: 13 } as const;
  * spec, so phase 35, which the adapters reach with both.
  */
 const WHOLE_STATE = { phase: 35 } as const;
+/** What opens over a modal popover, from outside it (#745). */
+const OVER = { phase: 85 } as const;
 const BLOCKING_TOUCH = { phase: 13, needs: ['touch'] } as const;
 
 const PARTS = ['trigger', 'root', 'arrow', 'title', 'description', 'close'];
@@ -1972,6 +1977,159 @@ export const popoverConformance = defineConformance<PopoverProps, PopoverState>(
           expect(mounted.events).toEqual([]);
         },
         PHASE,
+      );
+    });
+
+    group('opened by code over a modal popover, from outside it', () => {
+      const session = nested(
+        'dialog',
+        {},
+        h('button', { part: 'trigger', class: 'sc-other' }, 'Session'),
+        h(
+          'dialog',
+          { part: 'root' },
+          h('h2', { part: 'title' }, 'Your session ends soon'),
+          h('button', { part: 'close' }, 'Stay'),
+        ),
+      );
+      const tip = nested(
+        'popover',
+        { isNonModal: true },
+        h('button', { part: 'trigger', class: 'sc-other' }, 'Tip'),
+        h(
+          'div',
+          { part: 'root', class: 'sc-pop', 'aria-label': 'Tip' },
+          h('button', { id: 'tip' }, 'Next'),
+        ),
+      );
+
+      /** Opens the popover, then the other one as an app's own code would. */
+      const openBoth = async (
+        mounted: MountedPopover,
+        opener: HTMLElement,
+        over: HTMLElement,
+        isOpen: () => boolean,
+      ) => {
+        const popover = mounted.parts('root')[0]!;
+        mounted.parts('trigger')[0]!.click();
+        await expect.poll(() => isInTopLayer(popover)).toBe(true);
+        await expect
+          .poll(() => isHiddenFromAssistiveTechnology(over))
+          .toBe(true);
+        opener.click();
+        await expect.poll(isOpen).toBe(true);
+        return popover;
+      };
+
+      const expectPageHidden = (
+        mounted: MountedPopover,
+        opener: HTMLElement,
+      ) => {
+        for (const element of [byId(mounted, 'page'), opener]) {
+          expect(isHiddenFromAssistiveTechnology(element)).toBe(true);
+        }
+      };
+
+      /** Nothing of the scenario is hidden any more, but for the arrow. */
+      const expectNothingHidden = async (mounted: MountedPopover) => {
+        await expect
+          .poll(() =>
+            [
+              ...mounted.container.querySelectorAll('[aria-hidden="true"]'),
+            ].filter((element) => partName(element, 'popover') !== 'arrow'),
+          )
+          .toEqual([]);
+        expect(isHiddenFromAssistiveTechnology(mounted.container)).toBe(false);
+      };
+
+      scenario(
+        'a Dialog is exposed while it is open, and the page stays hidden until the popover closes',
+        async ({ mount }) => {
+          const mounted = await mount({ template: [...size(), session] });
+          const dialog = mounted.container.querySelector('dialog')!;
+          const opener = mounted.container.querySelector<HTMLElement>(
+            partSelector('dialog', 'trigger'),
+          )!;
+          const popover = await openBoth(
+            mounted,
+            opener,
+            dialog,
+            () => dialog.open,
+          );
+          await expect
+            .poll(() => isHiddenFromAssistiveTechnology(dialog))
+            .toBe(false);
+          expect(dialog.contains(activeElement(mounted))).toBe(true);
+          expectPageHidden(mounted, opener);
+
+          dialog.querySelector('button')!.click();
+          await expect.poll(() => dialog.open).toBe(false);
+          await expect
+            .poll(() => isHiddenFromAssistiveTechnology(dialog))
+            .toBe(true);
+          expect(isInTopLayer(popover)).toBe(true);
+          expect(isHiddenFromAssistiveTechnology(popover)).toBe(false);
+          expectPageHidden(mounted, opener);
+
+          mounted.parts('trigger')[0]!.click();
+          await closed(popover);
+          await expectNothingHidden(mounted);
+        },
+        OVER,
+      );
+
+      scenario(
+        'a non-modal popover is exposed beside the popover, and the page stays hidden until the popover closes',
+        async ({ mount }) => {
+          const mounted = await mount({ template: [...size(), tip] });
+          const over = mounted.parts('root')[1]!;
+          const opener = mounted.parts('trigger')[1]!;
+          const popover = await openBoth(mounted, opener, over, () =>
+            isInTopLayer(over),
+          );
+          await expect
+            .poll(() => isHiddenFromAssistiveTechnology(over))
+            .toBe(false);
+          expect(over.contains(activeElement(mounted))).toBe(true);
+          expect(isHiddenFromAssistiveTechnology(popover)).toBe(false);
+          expectPageHidden(mounted, opener);
+
+          opener.click();
+          await closed(over);
+          await expect
+            .poll(() => isHiddenFromAssistiveTechnology(over))
+            .toBe(true);
+          expect(isInTopLayer(popover)).toBe(true);
+          expectPageHidden(mounted, opener);
+
+          mounted.parts('trigger')[0]!.click();
+          await closed(popover);
+          await expectNothingHidden(mounted);
+        },
+        OVER,
+      );
+
+      scenario(
+        'the popover closes first: the page and what is still open are exposed',
+        async ({ mount }) => {
+          const mounted = await mount({ template: [...size(), tip] });
+          const over = mounted.parts('root')[1]!;
+          const popover = await openBoth(
+            mounted,
+            mounted.parts('trigger')[1]!,
+            over,
+            () => isInTopLayer(over),
+          );
+          await expect
+            .poll(() => isHiddenFromAssistiveTechnology(over))
+            .toBe(false);
+
+          mounted.parts('trigger')[0]!.click();
+          await closed(popover);
+          expect(isInTopLayer(over)).toBe(true);
+          await expectNothingHidden(mounted);
+        },
+        OVER,
       );
     });
 
