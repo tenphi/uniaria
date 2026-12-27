@@ -42,7 +42,7 @@ import type {
 } from '../../dom';
 import { focusedElementIn, holdsFocus } from '../../dom/focusable';
 import { followForm } from '../../dom/control-form';
-import { tabFrom } from '../../dom/focus-scope';
+import { createTabAway } from '../../dom/tab-away';
 import { followRestored } from '../../dom/restored';
 import type {
   ChangeDetails,
@@ -286,6 +286,7 @@ export const select = defineBehavior({
       if (!isOpen.get()) openEdge = 'first';
     };
     const close = (change?: ChangeOptions) => {
+      closeReason = change?.reason ?? null;
       isOpen.set(false, change);
     };
 
@@ -293,6 +294,7 @@ export const select = defineBehavior({
     // of view, and focusing it would scroll the page back (Popover spec,
     // Resolved questions 10).
     let closeReason: ChangeDetails['reason'] | null = null;
+    const tabAway = createTabAway(ctx, () => triggerElement());
     // Before Popover's, so they run first in a flush: the list's tab stop is
     // set before Popover focuses the list on open, and focus is back on the
     // trigger before Popover hides the list on close.
@@ -304,6 +306,8 @@ export const select = defineBehavior({
           openEdge = 'first';
           return;
         }
+        if (closeReason === 'blur') tabAway.moveOn();
+        else tabAway.forget();
         // As the closing phase starts, not after it (Focus; CUB-4839).
         const popup = partElement(ctx, 'popover');
         const trigger = triggerElement();
@@ -557,14 +561,10 @@ export const select = defineBehavior({
     const onPopoverKeyDown = (keyEvent: KeyboardEvent) => {
       if (keyEvent.key !== 'Tab' || keyEvent.defaultPrevented) return;
       if (keyEvent.altKey || keyEvent.ctrlKey || keyEvent.metaKey) return;
-      const element = triggerElement();
       const popup = partElement(ctx, 'popover');
-      if (!element || !popup || !isOpen.get()) return;
+      if (!triggerElement() || !popup || !isOpen.get()) return;
       keyEvent.preventDefault();
-      close(changeOf('blur', keyEvent));
-      // Inside an open dialog or a modal popover, Tab wraps within it, as
-      // it would from the closed trigger.
-      (tabFrom(element, popup, keyEvent.shiftKey) ?? element).focus();
+      tabAway.leave(keyEvent, popup, () => close(changeOf('blur', keyEvent)));
     };
 
     /** A press on the label focuses the trigger as the keyboard would. */
