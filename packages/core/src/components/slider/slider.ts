@@ -56,7 +56,7 @@ import {
   warn,
 } from '../../dom';
 import type { DomHandlers, DomPartProps, DragDetail } from '../../dom';
-import { isEdited } from '../../dom/edited';
+import { isEdited, isWrittenAt } from '../../dom/edited';
 import { createBaseStyle } from '../../dom/base-style';
 import { followRestored } from '../../dom/restored';
 import { focusedElementIn, focusFromPress } from '../../dom/focusable';
@@ -493,6 +493,9 @@ export const slider = defineBehavior({
         const input = inputElement(index);
         return input ? Number(input.value) : null;
       });
+    const positionOf = (value: number | undefined) =>
+      value === undefined ? undefined : `${percentOf(value, range())}%`;
+
     // An input moved before the instance started, in a page the server
     // rendered, or restored by the browser: read once, before the binder
     // writes the value over it, and counts as an adjustment (#518).
@@ -502,7 +505,14 @@ export const slider = defineBehavior({
       isNew = false;
       if (isLocked()) return;
       const moved = inputNumbers().map((target, index) =>
-        Number.isFinite(target) && isEdited(inputElement(index)!)
+        target !== null &&
+        Number.isFinite(target) &&
+        !isWrittenAt(
+          thumbElement(index),
+          '--slider-position',
+          positionOf(target),
+        ) &&
+        isEdited(inputElement(index)!)
           ? target
           : null,
       );
@@ -1028,9 +1038,6 @@ export const slider = defineBehavior({
         ? (props.startThumbLabel() ?? 'Minimum')
         : (props.endThumbLabel() ?? 'Maximum');
     };
-    const positionOf = (value: number | undefined) =>
-      value === undefined ? undefined : `${percentOf(value, range())}%`;
-
     // Each takes what `shared()` returned, so connect() computes it once.
     type Shared = ReturnType<typeof shared>;
     const thumbProps = (
