@@ -11,6 +11,7 @@ import { calendar } from '@uniaria/core/calendar';
 import { checkbox } from '@uniaria/core/checkbox';
 import { checkboxGroup } from '@uniaria/core/checkbox-group';
 import { colorArea } from '@uniaria/core/color-area';
+import { colorChannelField } from '@uniaria/core/color-channel-field';
 import { colorField } from '@uniaria/core/color-field';
 import { colorPicker } from '@uniaria/core/color-picker';
 import { colorSlider } from '@uniaria/core/color-slider';
@@ -65,6 +66,7 @@ registerDefinitions([
   checkbox,
   checkboxGroup,
   colorArea,
+  colorChannelField,
   colorField,
   colorPicker,
   colorSlider,

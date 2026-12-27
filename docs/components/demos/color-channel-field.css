@@ -1,0 +1,56 @@
+/* The page's own look. @uniaria/styles gives these no default yet. */
+:root {
+  font:
+    1rem/1.5 system-ui,
+    sans-serif;
+}
+body {
+  display: grid;
+  gap: 1.5rem;
+  max-width: 20rem;
+  margin: 1.5rem;
+  background: var(--uni-surface-color);
+  color: var(--uni-text-color);
+}
+[data-uni='color-picker'],
+[data-uni='color-channel-field'] {
+  display: grid;
+  gap: 4px;
+}
+.swatch {
+  height: 32px;
+  border-radius: 8px;
+  background: var(--color-value);
+  forced-color-adjust: none;
+}
+.channels {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+[data-uni='color-channel-field'] [data-element='Wrapper'] {
+  display: flex;
+  border: 1px solid var(--uni-border-color, #888);
+  border-radius: 8px;
+}
+[data-uni='color-channel-field'] [data-element='Wrapper'][data-focus-visible] {
+  outline: 2px solid var(--uni-focus-ring-color, Highlight);
+  outline-offset: 1px;
+}
+[data-uni='color-channel-field'] :is(input, button) {
+  min-width: 24px;
+  min-height: 32px;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+}
+[data-uni='color-channel-field'] input {
+  flex: 1;
+  width: 0;
+  padding-inline: 8px 0;
+}
+[data-uni='color-channel-field'] button {
+  padding: 0;
+}

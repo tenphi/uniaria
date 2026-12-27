@@ -185,6 +185,21 @@ function scrubCursor(
   };
 }
 
+/**
+ * A component whose value is more than this number, such as ColorChannelField's
+ * color (`api.follow()`). It hears of every request, also of one for the number
+ * that is there, and puts back its own value.
+ */
+export interface NumberInputFollower {
+  /** A scrub ended. Taken back, by Escape or a window that lost focus. */
+  onScrubEnd(change: ChangeOptions, isTakenBack: boolean): void;
+  /**
+   * A stepper was let go. Called and not watched as state: a screen reader's
+   * click presses and lets go at once, so no state would show it.
+   */
+  onHoldEnd(change: ChangeOptions): void;
+}
+
 export const numberInput = defineBehavior({
   name: 'number-input',
   parts: [
@@ -329,12 +344,17 @@ export const numberInput = defineBehavior({
     // differ: after a form reset, and after a value the consumer didn't take.
     const resync = ctx.state(0);
     const writeAgain = () => resync.set(resync.get() + 1);
+    let follower: NumberInputFollower | undefined;
+    /** Whether `value` is a change, or a follower's to judge. */
+    const isChange = (value: number | null) =>
+      follower !== undefined || !Object.is(value, committed());
     /**
      * Reports a new value. A controlled value the consumer didn't take, or a
      * cancelled one, goes back after.
      */
     const report = (value: number | null, change: ChangeOptions) => {
-      if (!props.value.set(value, change) || props.value.isControlled()) {
+      const options = follower ? { ...change, hasPending: true } : change;
+      if (!props.value.set(value, options) || props.value.isControlled()) {
         writeAgain();
       }
     };
@@ -440,7 +460,7 @@ export const numberInput = defineBehavior({
       const after = format(value);
       ctx.batch(() => {
         draft.set(undefined);
-        if (!Object.is(value, committed())) report(value, change);
+        if (isChange(value)) report(value, change);
       });
       if (after !== before && !isQuiet) say(after);
     };
@@ -705,6 +725,7 @@ export const numberInput = defineBehavior({
           onPressEnd: (event: PressEvent) => {
             held.set(null);
             repeatPress.onPressEnd(event);
+            follower?.onHoldEnd(changeOf('step', event));
           },
           onPress: (event: PressEvent) => {
             if (event.pointerType === 'touch') focusOnPress(event);
@@ -817,7 +838,7 @@ export const numberInput = defineBehavior({
             );
       // Announced once, when the scrub ends.
       draft.set(undefined);
-      if (!Object.is(next, committed())) report(next, changeOf('scrub', event));
+      if (isChange(next)) report(next, changeOf('scrub', event));
     };
 
     /** A control inside the scrub area keeps its own press and click. */
@@ -870,13 +891,16 @@ export const numberInput = defineBehavior({
         // controlled value still shows the scrubbed one until it renders.
         if (detail.cause === 'escape' || detail.cause === 'blur') {
           draft.set(undefined);
-          if (!Object.is(started.value, committed())) {
+          if (follower) {
+            follower.onScrubEnd(changeOf('scrub', detail.event), true);
+          } else if (!Object.is(started.value, committed())) {
             report(started.value, changeOf('scrub', detail.event));
           }
           return;
         }
         const after = text();
         if (after !== started.text) say(after);
+        follower?.onScrubEnd(changeOf('scrub', detail.event), false);
       },
     });
 
@@ -1008,6 +1032,18 @@ export const numberInput = defineBehavior({
         max: max() ?? null,
         step: step() ?? null,
       }),
+      /** Whether a stepper is held down. */
+      isHeld: () => held.get() !== null,
+      follow(next: NumberInputFollower) {
+        follower = next;
+      },
+      /** Puts back the number's text, and says whether another was typed. */
+      revertTyped(): boolean {
+        const typedText = draft.get();
+        if (typedText === undefined) return false;
+        draft.set(undefined);
+        return typedText !== text();
+      },
       /** Takes the typed text as the value, as leaving the input does. */
       takeTyped: () => ctx.batch(commitDraft),
       /** The bounds and step as props give them, for a form's checks. */

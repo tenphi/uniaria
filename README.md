@@ -23,7 +23,7 @@ Documentation: [uniaria.tenphi.me](https://uniaria.tenphi.me).
 The components are Button, ToggleButton, Field, Fieldset, TextField (inputs
 and textareas), OneTimeCodeField, FileField, Checkbox, CheckboxGroup, Switch, RadioGroup, Rating, Dialog, Drawer, Popover,
 Tooltip, ToastRegion, NumberField, Listbox, Select, Autocomplete, Combobox,
-MenuList, Menu, CommandList, CommandPalette, Form, Tabs, Tree, TagGroup, TagField, Slider, ColorPicker, ColorArea, ColorSlider, ColorField, ColorSwatchGroup, Progress, Meter, Calendar, DateField, TimeField,
+MenuList, Menu, CommandList, CommandPalette, Form, Tabs, Tree, TagGroup, TagField, Slider, ColorPicker, ColorArea, ColorSlider, ColorField, ColorChannelField, ColorSwatchGroup, Progress, Meter, Calendar, DateField, TimeField,
 DatePicker, Splitter,
 Toolbar, Disclosure and DisclosureGroup, at React Aria-level accessibility.
 

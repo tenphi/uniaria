@@ -85,6 +85,11 @@
       "types": "./dist/color-area.d.ts",
       "default": "./dist/color-area.js"
     },
+    "./color-channel-field": {
+      "uniaria-source": "./src/color-channel-field.ts",
+      "types": "./dist/color-channel-field.d.ts",
+      "default": "./dist/color-channel-field.js"
+    },
     "./color-field": {
       "uniaria-source": "./src/color-field.ts",
       "types": "./dist/color-field.d.ts",

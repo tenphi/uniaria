@@ -30,8 +30,9 @@ export const REACHED = 50;
  */
 const AHEAD: Readonly<Record<string, number>> = {
   'color-area': 71,
+  'color-channel-field': 76,
   'color-field': 73,
-  'color-picker': 74,
+  'color-picker': 76,
   'color-slider': 77,
   'color-swatch-group': 74,
   combobox: 70,

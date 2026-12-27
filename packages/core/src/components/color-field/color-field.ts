@@ -213,7 +213,12 @@ export const colorField = defineBehavior({
       },
     });
     // The picker's form reads its value, so the picker asks for the text.
-    partEffect(ctx, 'input', () => picker()?.onSettle(settle), hasPicker);
+    partEffect(
+      ctx,
+      'input',
+      () => picker()?.onSettle(settle, () => draft.set(null)),
+      hasPicker,
+    );
 
     const onKeyDown = (keyEvent: KeyboardEvent) => {
       if (keyEvent.defaultPrevented || isComposing(keyEvent)) return;

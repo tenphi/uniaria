@@ -1,0 +1,207 @@
+/**
+ * A ColorChannelField whose app holds the color: a number that is typed, as
+ * `color-typing.browser.test.tsx` has it for a color's text, a screen reader's
+ * click, and what the picker around it does to the typing.
+ */
+
+import { keyboard, releaseInput } from '@uniaria/testing/browser';
+import { useState } from 'react';
+import type { ReactNode } from 'react';
+import { flushSync } from 'react-dom';
+import { createRoot } from 'react-dom/client';
+import type { Root } from 'react-dom/client';
+import { afterEach, beforeEach, expect, it } from 'vitest';
+
+import { useColorChannelField } from './color-channel-field';
+import { useColorField } from './color-field';
+import { useColorPicker } from './color-picker';
+import { OwnerProvider } from './owner';
+
+type Value = string | null;
+
+let root: Root;
+let container: HTMLElement;
+beforeEach(() => {
+  container = document.createElement('div');
+  document.body.append(container);
+  root = createRoot(container);
+});
+afterEach(async () => {
+  await releaseInput();
+  root.unmount();
+  container.remove();
+});
+
+const input = (label = 'red') =>
+  container.querySelector<HTMLInputElement>(`[data-name="${label}"]`)!;
+/** Types over what is there, with real keys. */
+const type = async (text: string, label?: string) => {
+  input(label).focus();
+  input(label).select();
+  await keyboard.type(text);
+  expect(input(label).value).toBe(text);
+};
+
+function Channel({ channel = 'red' }: { channel?: string }) {
+  const { parts } = useColorChannelField({ channel });
+  return (
+    <div {...parts.root}>
+      <input {...parts.input} data-name={channel} />
+    </div>
+  );
+}
+function Text() {
+  const { parts } = useColorField();
+  return (
+    <div {...parts.root}>
+      <input {...parts.input} data-name="text" aria-label="Color" />
+    </div>
+  );
+}
+
+const asked: Value[] = [];
+const commits: Value[] = [];
+const answers: (() => void)[] = [];
+beforeEach(() => {
+  for (const list of [asked, commits, answers]) list.length = 0;
+});
+
+interface PickerProps {
+  readonly first: Value;
+  /** Whether `answers` give the app's answers. */
+  readonly isLate?: boolean;
+  readonly children: ReactNode;
+}
+/** An app that holds the color of an inline picker, in a form. */
+function Picker({ first, isLate = false, children }: PickerProps) {
+  const [value, setValue] = useState<Value>(first);
+  const picker = useColorPicker({
+    name: 'accent',
+    value,
+    onValueChange(next) {
+      asked.push(next);
+      if (isLate) answers.push(() => setValue(next));
+      else setValue(next);
+    },
+  });
+  return (
+    <form>
+      <OwnerProvider owner={picker}>
+        <div {...picker.parts.root}>
+          <button {...picker.parts.clear}>Clear</button>
+          {children}
+          <input {...picker.parts.hiddenInput} />
+        </div>
+      </OwnerProvider>
+      <button type="button">After</button>
+    </form>
+  );
+}
+const show = (node: ReactNode) => flushSync(() => root.render(node));
+const button = (text: string) =>
+  [...container.querySelectorAll('button')].find(
+    (each) => each.textContent === text,
+  )!;
+
+it('Enter in a picker submits it, for an app that holds the color', async () => {
+  const sent: unknown[] = [];
+  function Page() {
+    const [value, setValue] = useState<Value>('#000000');
+    const picker = useColorPicker({
+      name: 'accent',
+      value,
+      onValueChange: setValue,
+    });
+    return (
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          sent.push([value, new FormData(event.currentTarget).get('accent')]);
+        }}
+      >
+        <OwnerProvider owner={picker}>
+          <div {...picker.parts.root}>
+            <Channel />
+            <input {...picker.parts.hiddenInput} />
+          </div>
+        </OwnerProvider>
+        <button type="submit">Save</button>
+      </form>
+    );
+  }
+  flushSync(() => root.render(<Page />));
+  await type('255');
+  await keyboard.press('Enter');
+  await expect.poll(() => sent).toEqual([['#ff0000', '#ff0000']]);
+});
+
+it('a screen reader’s click on a stepper is committed', async () => {
+  function Red() {
+    const [value, setValue] = useState<Value>('#404040');
+    const { parts } = useColorChannelField({
+      channel: 'red',
+      value,
+      onValueChange(next) {
+        asked.push(next);
+        setValue(next);
+      },
+      onValueCommit: (next) => commits.push(next),
+    });
+    return (
+      <div {...parts.root}>
+        <input {...parts.input} data-name="red" />
+        <button {...parts.increment}>+</button>
+      </div>
+    );
+  }
+  show(<Red />);
+  // It presses and lets go in one go.
+  button('+').click();
+  expect(asked).toEqual(['#414040']);
+  await expect.poll(() => commits).toEqual(['#414040']);
+});
+
+it.each([
+  ['red', '10', '64'],
+  ['text', '#ff0000', '#404040'],
+])('a reset drops what is typed in a picker’s field: %s', async (...given) => {
+  const [label, typed, before] = given;
+  show(
+    <Picker first="#404040">
+      <Channel />
+      <Text />
+    </Picker>,
+  );
+  await type(typed, label);
+  flushSync(() => container.querySelector('form')!.reset());
+  await expect.poll(() => input(label).value).toBe(before);
+  flushSync(() => input(label).blur());
+  expect(asked).toEqual([]);
+});
+
+it('a number typed as focus leaves the picker keeps an unanswered one', async () => {
+  show(
+    <Picker first="#404040" isLate>
+      <Channel />
+      <Channel channel="green" />
+    </Picker>,
+  );
+  await type('10');
+  await type('20', 'green');
+  button('After').focus();
+  expect(asked).toEqual(['#0a4040', '#0a1440']);
+  for (const answer of answers) flushSync(answer);
+  expect([input().value, input('green').value]).toEqual(['10', '20']);
+});
+
+it('clear, the first control of an inline picker, gives focus to the next', async () => {
+  show(
+    <Picker first="#404040">
+      <Channel />
+    </Picker>,
+  );
+  button('Clear').focus();
+  await keyboard.press('Enter');
+  await expect.poll(() => asked).toEqual([null]);
+  await expect.poll(() => document.activeElement).toBe(input());
+});

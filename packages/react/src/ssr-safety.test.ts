@@ -21,6 +21,7 @@ const entries = {
   '@uniaria/react/radio': () => import('./radio'),
   '@uniaria/react/radio-group': () => import('./radio-group'),
   '@uniaria/react/color-area': () => import('./color-area'),
+  '@uniaria/react/color-channel-field': () => import('./color-channel-field'),
   '@uniaria/react/color-field': () => import('./color-field'),
   '@uniaria/react/color-picker': () => import('./color-picker'),
   '@uniaria/react/color-slider': () => import('./color-slider'),
