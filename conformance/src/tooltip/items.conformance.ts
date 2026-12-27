@@ -907,6 +907,33 @@ export const tooltipItemsConformance = defineConformance<
     );
 
     scenario(
+      'it stays while the pointer rests on the cut-off option it moved to',
+      async (context) => {
+        // Short, so it would have closed soon after the pointer left Apple; the
+        // pointer still has to be on Cherry before that on a slow machine.
+        const closeDelay = 300;
+        const mounted = await context.mount({
+          template: tip({ target: orchardListbox() }),
+          props: { ...BESIDE, closeDelay },
+          events: EVENTS,
+        });
+        await hoverOpen(
+          context,
+          mounted,
+          partOf(mounted, 'listbox', 'option', 'apple'),
+        );
+        await context.pointer.move(
+          partOf(mounted, 'listbox', 'option', 'cherry'),
+        );
+        await expect.poll(() => text(mounted)).toBe(textOf('cherry'));
+        await pause(closeDelay * 2);
+        expect(isInTopLayer(root(mounted))).toBe(true);
+        expect(text(mounted)).toBe(textOf('cherry'));
+        expect(openChanges(mounted)).toEqual([true]);
+      },
+    );
+
+    scenario(
       'a press on an option closes it until the pointer leaves that option',
       async (context) => {
         const { mount, pointer } = context;

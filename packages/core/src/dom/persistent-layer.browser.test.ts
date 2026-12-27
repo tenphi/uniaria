@@ -313,7 +313,8 @@ describe('bindPersistentLayer and hiding outside a modal', () => {
     expect(hidden('shell', 'region', 'side')).toEqual(['side']);
 
     unbind();
-    expect(hidden('shell', 'region', 'side')).toEqual(['region', 'side']);
+    // With what is around it, as before it was bound (#745).
+    expect(hidden('shell', 'region', 'side')).toEqual(['shell', 'side']);
 
     revert();
     expect(hidden('shell', 'region', 'side')).toEqual([]);

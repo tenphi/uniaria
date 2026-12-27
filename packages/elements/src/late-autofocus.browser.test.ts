@@ -93,7 +93,8 @@ describe.each(Object.entries(OVERLAYS))('%s', (_name, html) => {
 
   it('leaves it once the opening is over', async () => {
     open();
-    await pause();
+    // Two frames, or 200 ms on a page that gets them late.
+    await pause(300);
     addField();
     await pause();
     expect(focused()).toBe('root');

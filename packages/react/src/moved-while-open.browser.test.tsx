@@ -181,8 +181,10 @@ describe('focus stays where it is', () => {
         row={<Pop name="P" isNonModal isDismissable={false} />}
       />,
     );
-    await open('P');
+    // Before it opens: WebKit focuses the first such element that is put in the
+    // page, at its next frame, whatever has focus. Opening uses that up.
     $('#in-P').setAttribute('autofocus', '');
+    await open('P');
     await pointer.click($('#filter'));
     const seen: string[] = [];
     $('#filter').addEventListener('blur', () => seen.push('blur'));

@@ -316,7 +316,9 @@ so browsers count them (React Aria writes them only while virtualized).
   focus to where it was before it opened. A press outside that the menu
   swallows moves no focus, so focus returns as after Escape; one that
   `shouldBlockOutsidePress` lets through leaves focus where the press put
-  it (Popover's Resolved questions 5).
+  it (Popover's Resolved questions 5). An app may render the popup only
+  while the menu is open: focus returns the same, though the popup left the
+  page before the menu heard that it closed.
 - **A submenu** opened with a key or a press takes focus to its first item;
   opened by hover, focus stays on its trigger item until Right, Enter or a
   move into the submenu (React Aria; Resolved questions 8). Closing it
