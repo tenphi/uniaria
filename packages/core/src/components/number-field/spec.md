@@ -327,7 +327,9 @@ step the value. Each step commits at once: the value, the text and
   value goes back to its default as TextField's does: an uncontrolled field
   follows `defaultValue` again (empty without one), and a controlled one asks
   for `defaultValue`, or without one the value it mounted with.
-  `valueChange` reports it.
+  `valueChange` reports it. An owner that answers late loses neither the reset
+  nor what is typed right after it (composition spec, Who resets a form value;
+  #716).
 - **Before JavaScript** (the element): it takes the input's text, parsed for
   the locale, as `defaultValue`.
 

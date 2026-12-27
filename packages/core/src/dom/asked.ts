@@ -30,8 +30,7 @@
  * past the last commit: nothing tells that no more will come.
  */
 
-import { isHeard } from '../runtime/change';
-import { UNANSWERED } from './owed';
+import { UNANSWERED, isHeard } from '../runtime/change';
 
 export interface Asked<T> {
   /** Whether the last value asked for has no answer and is another one. */
@@ -59,6 +58,12 @@ export interface Asked<T> {
   back(ask: (value: T) => void, report: () => void): void;
   /** The gesture ends, and `report` commits the value as it is then. */
   end(report: () => void): void;
+  /**
+   * A form's reset asked for `value` (#716). It commits nothing, but an owner may
+   * have stored it: the next change is committed, also one back to the value
+   * committed last.
+   */
+  reset(value: T): void;
   /** A change that ends at once, also while a gesture is on. */
   once(ask: () => boolean, report: () => void): boolean;
 }
@@ -94,6 +99,8 @@ export function createAsked<T>(
   let origin: { readonly value: T } | null = null;
   /** The value the owner knows as done. */
   let settled: T;
+  /** What a reset asked for since: the owner knows it too. */
+  let resetTo: { readonly value: T } | null = null;
   /** Commits the last value asked for, once it arrives. */
   let late: (() => void) | null = null;
   /** The one of them whose change has just ended at once. */
@@ -111,13 +118,16 @@ export function createAsked<T>(
 
   const commit = (report: () => void) => {
     settled = read();
+    resetTo = null;
     report();
   };
+  const isReset = (value: T) =>
+    resetTo !== null && isSame(value, resetTo.value);
   /** Commits where the value ends: now, or once the last answer is there. */
   const settle = (report: () => void) => {
     const isOpen = waiting.length > 0;
     const last = isOpen ? waiting[waiting.length - 1]! : read();
-    if (isSame(last, settled)) return;
+    if (isSame(last, resetTo ? resetTo.value : settled)) return;
     // It may show already, where an owner answers several at once.
     if (isOpen && !isSame(last, read())) late = report;
     else commit(report);
@@ -160,7 +170,10 @@ export function createAsked<T>(
       });
       if (!isStanding || !canAnswer) return isStanding;
       late = null;
-      if (waiting.length === 0 && !origin) settled = before;
+      if (waiting.length === 0 && !origin) {
+        settled = before;
+        resetTo = null;
+      }
       origin ??= { value: latest(before) };
       askedAt = Date.now();
       // Taken at once, nothing waits.
@@ -180,8 +193,15 @@ export function createAsked<T>(
     end(report) {
       if (!origin) return;
       origin = null;
-      if (!isSame(read(), settled)) commit(report);
+      // A value from before a reset, or the reset's own, isn't where it ends.
+      if (!isSame(read(), settled) && !isReset(read())) commit(report);
       settle(report);
+    },
+    reset(value) {
+      const outer = origin;
+      asked.ask(value, () => true);
+      origin = outer;
+      resetTo = { value };
     },
     once(ask, report) {
       const outer = origin;

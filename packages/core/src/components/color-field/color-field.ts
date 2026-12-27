@@ -208,9 +208,11 @@ export const colorField = defineBehavior({
     followColorForm(ctx, {
       value: props.value,
       writeHidden,
+      noteAsked: (color) => holder().noteAsked(color),
       settle: () => {
         if (!hasPicker()) settle();
       },
+      drop: () => draft.set(null),
     });
     // The picker's form reads its value, so the picker asks for the text.
     partEffect(

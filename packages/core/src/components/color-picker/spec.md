@@ -360,7 +360,8 @@ order, as in DateInput and TextInput:
 
 **Digits typed into a ColorChannelField** stay as the answer to an earlier color comes, whichever
 piece asked for it (#712). They go when the owner sets another color, and when the field gets
-another channel or space.
+another channel or space. A form's reset is
+asked for like any other color, so what is typed right after it stays too (#716).
 
 **Any other color starts anew, except for the channels it doesn't have:** a gray keeps the
 hue that was there, black the hue and the saturation. The picker finds out by itself: a
@@ -512,6 +513,8 @@ for its answer. So Save gets each color that shows in the end, and none twice in
 1. **At its end** a gesture commits the value it has reached, if that isn't the one committed last.
 2. **Once the app sets the last value asked for,** that one is committed, unless it was already.
 3. **Nothing more** when the app sets another value first, or never answers.
+4. **After a form's reset** the next change is committed, also one back to the color committed last,
+   since the app may have stored the reset's color (#716).
 
 A late app can get two commits, and the last is the right one. Three examples:
 

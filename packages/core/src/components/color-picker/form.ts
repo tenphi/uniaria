@@ -7,6 +7,7 @@
 import { changeOf, elementEffect, partElement } from '../../dom';
 import type { InteractionContext } from '../../dom';
 import { followForm } from '../../dom/control-form';
+import { resetAsked } from '../../dom/reset-asked';
 import type { Bindable } from '../../runtime';
 import { BLOCKING, SUBMIT } from '../date-input/implicit-submit';
 
@@ -41,6 +42,8 @@ export function submitForm(form: HTMLFormElement): void {
 export interface ColorFormOptions {
   readonly value: Bindable<string | null>;
   writeHidden(text: string | null): void;
+  /** The holder's: a reset asked for this color. */
+  noteAsked(text: string | null): void;
   /** Takes what is still being typed. */
   settle(): void;
   /** Drops it, for a reset: the pieces of a picker are in no form. */
@@ -49,7 +52,7 @@ export interface ColorFormOptions {
 
 export function followColorForm(
   ctx: InteractionContext,
-  { value, writeHidden, settle, drop }: ColorFormOptions,
+  { value, writeHidden, noteAsked, settle, drop }: ColorFormOptions,
 ): void {
   let first: { readonly value: string | null } | undefined;
   elementEffect(
@@ -64,11 +67,15 @@ export function followColorForm(
           reset(event) {
             ctx.batch(() => {
               drop?.();
-              value.reset({
-                change: changeOf('reset', event),
-                fallback: initial,
-                beforeReport: writeHidden,
-              });
+              resetAsked(
+                value,
+                {
+                  change: changeOf('reset', event),
+                  fallback: initial,
+                  beforeReport: writeHidden,
+                },
+                noteAsked,
+              );
             });
             // Refused or canceled, the form sends what the owner holds. One
             // that takes it has the binder write it with its render.

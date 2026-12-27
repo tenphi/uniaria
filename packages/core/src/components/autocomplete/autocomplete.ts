@@ -747,7 +747,9 @@ export const autocomplete = defineBehavior({
     // one to the text it mounted with, as TextInput's, and the filter to
     // where it starts, while the selection stays, as Listbox's (Who resets
     // a form value). Composed with its text given, the composer resets it.
-    createTextReset(ctx, inputValue, () => filtering.set('auto'));
+    createTextReset(ctx, inputValue, editing.api.noteAsked, () =>
+      filtering.set('auto'),
+    );
 
     if (isDevelopmentMode) {
       // Inline, the input and the list need a name (Live announcements); a
