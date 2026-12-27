@@ -614,6 +614,13 @@ describe.each(TYPED)('typed into a %s right after a reset', (...given) => {
     expect(new Set(answer())).toEqual(new Set(['8']));
   });
 
+  it('goes with the next reset, where the owner refuses it', async () => {
+    await type('8');
+    answers = [];
+    await reset();
+    expect(input().value).toBe(String(first));
+  });
+
   it('goes as the owner sets a value of its own after a cancelled reset', async () => {
     const own = typeof first === 'number' ? 9 : 'z';
     set(own);

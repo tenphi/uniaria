@@ -8,8 +8,9 @@
 import type { Bindable, ResetOptions } from '../runtime';
 
 /**
- * Resets `value`, and calls `note` with what its owner was asked for: not where
- * nothing was, where the owner cancelled it, or where the value holds itself.
+ * Resets `value`, and calls `note` with what was reported: not where nothing
+ * was, nor where the owner cancelled it. An uncontrolled value, or an owner that
+ * answers at once, has it already as `note` runs.
  */
 export function resetAsked<T>(
   value: Bindable<T>,
@@ -21,7 +22,7 @@ export function resetAsked<T>(
   const next = value.reset({
     ...options,
     beforeReport(reported) {
-      isAsked = value.isControlled();
+      isAsked = true;
       options.beforeReport?.(reported);
     },
     change: {

@@ -662,8 +662,8 @@ export function createInstance<D extends AnyDefinition>(
       // (#716). While it hasn't, the value it holds is old.
       let told: { readonly value: unknown; readonly at: number } | undefined;
       const tell = (value: unknown, details: ChangeDetails) => {
-        if (details.isCanceled || bound()) return;
-        if (readProps()[key] !== undefined) told = { value, at: Date.now() };
+        if (details.isCanceled || readProps()[key] === undefined) return;
+        told = { value, at: Date.now() };
       };
       const get = () => {
         if (reading?.key === key && scoped === definition) return reading.value;

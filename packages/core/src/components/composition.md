@@ -282,6 +282,14 @@ definition's controlled bindable ignore `reset()`.
   no `defaultValue` goes back to the value it mounted with, as TextField
   does. Composed or not, it drops its draft on a reset, and writes its text
   again after the native reset puts back the `value` attribute.
+- **An owner that answers late** (#716; decided by the coordinating session,
+  delegated by @tenphi on 2026-12-24). A reset is asked for although the value
+  is the one it goes back to, while the owner was told of another less than a
+  second ago and hasn't taken it. So one that refuses in silence may get one
+  more `reset` with the value it holds. `cancel()` avoids it.
+- **Typed right after a reset**, the text stays as the reset's answer comes.
+  The composer that resets a TextInput's or a NumberInput's value tells it
+  what was asked for (`resetAsked()`, `noteAsked()`).
 - **Autocomplete** resets its text the same way, as a field resets its
   value: the input's text is what a form would submit if the consumer names
   it. Its selection stays, as Listbox's does, since a list has no form
