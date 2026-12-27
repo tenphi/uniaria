@@ -313,7 +313,7 @@ let routedDocument: Document | null = null;
 /**
  * Keys go to this document until focus leaves its window. Focus may be back
  * before the next key, which `hasFocus()` can't tell: that key goes astray as
- * the first one does, in WebKit and Firefox, when the page is busy.
+ * the first one does, in WebKit, when the page is busy.
  */
 function routeTo(target: Document): void {
   routedDocument = target;
