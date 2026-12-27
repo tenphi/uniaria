@@ -5,5 +5,5 @@
 ↩️ **A form's reset no longer gets lost when you set a value late,** such as after a server answered. Your answer to the change before it used to win. This goes for every field, checkbox and group.
 
 - **You get one more change** with the reason `reset`, also where you still hold the value it goes back to.
-- **What is typed right after a reset** stays in TextField and NumberField as your answer to the reset comes.
+- **What is typed right after a reset** stays in TextField, NumberField, ColorField and ColorChannelField as your answer to the reset comes.
 - **To refuse a change,** call `cancel()` on it. If you only keep the old value, a reset within a second reports that value once.

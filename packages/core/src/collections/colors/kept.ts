@@ -72,6 +72,8 @@ export interface ColorView {
 export interface KeptColor {
   /** The owner's value, as it starts and whenever it is another text. */
   arrive(text: string | null): void;
+  /** `text` was asked for elsewhere, by a form's reset: it waits like the rest. */
+  owe(text: string | null): void;
   /**
    * What a value shows before it arrives: a render reads it, and may be thrown
    * away. Changes nothing.
@@ -267,6 +269,12 @@ export function createKeptColor({
     },
     arrive(text) {
       [shown, waiting] = answer(text);
+    },
+    owe(text) {
+      if (text === shown.text && waiting.length === 0) return;
+      const color = text === null ? null : parseColor(text, format());
+      const entry = { text, color, channels: follow(color, last()) };
+      waiting = [...waiting, entry].slice(-MOST);
     },
     // The value that is here already stays, whatever waits for an answer.
     at: (text) => viewOf(text === shown.text ? shown : answer(text)[0]),

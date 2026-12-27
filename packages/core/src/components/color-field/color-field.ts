@@ -208,6 +208,7 @@ export const colorField = defineBehavior({
     followColorForm(ctx, {
       value: props.value,
       writeHidden,
+      noteAsked: (color) => holder().noteAsked(color),
       settle: () => {
         if (!hasPicker()) settle();
       },

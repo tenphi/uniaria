@@ -143,6 +143,8 @@ export interface ColorHolder {
   setColor(color: Color | null, change: ChangeOptions): void;
   /** Focus left the picker, or the lone piece. */
   leave(): void;
+  /** A form's reset asked for `text`: what is typed since stays (#716). */
+  noteAsked(text: string | null): void;
 }
 
 export function createColorHolder(
@@ -292,6 +294,15 @@ export function createColorHolder(
     snapshot,
     value: value.get,
     view,
+    noteAsked(text) {
+      take();
+      kept.owe(text);
+      // A reset commits nothing.
+      asked.once(
+        () => asked.ask(text, () => true),
+        () => undefined,
+      );
+    },
     pending: () => kept.pending(),
     wasAnswer: asked.wasAnswer,
     format,
