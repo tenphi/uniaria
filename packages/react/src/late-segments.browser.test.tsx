@@ -105,6 +105,7 @@ function Picker({ first }: { first: Value }) {
     <div {...ui.parts.root}>
       <div {...ui.parts.wrapper}>{inside(ui.getItemProps, 3)}</div>
       <button {...ui.getItemProps('preset', 'gala')}>Gala</button>
+      <button {...ui.parts.clear} data-testid="clear" />
     </div>
   );
 }
@@ -184,6 +185,21 @@ describe.each([
     answer('2026-08-05');
     expect(texts()).toBe('08/05/');
   });
+
+  it('keeps half a date, when one answer was for all changes', async () => {
+    show(<Late first="2026-04-05" />);
+    await type(0, '');
+    await keyboard.press('Delete');
+    await type(0, '7');
+    await type(1, '');
+    await keyboard.press('Delete');
+    expect(asked).toEqual([null, '2026-07-05', null]);
+    answer(null);
+    expect(texts()).toBe('07//2026');
+    // As long as an answer is waited for, and some more.
+    await new Promise((resolve) => setTimeout(resolve, 1200));
+    expect(texts()).toBe('07//2026');
+  });
 });
 
 it('TimeField keeps the minutes that are being typed', async () => {
@@ -217,6 +233,20 @@ describe('a DatePicker whose pick has no answer yet', () => {
     answer('2027-01-17');
     expect(texts()).toBe('01/2/2027');
   });
+});
+
+it('a DatePicker cleared after half a date starts empty', async () => {
+  show(<Picker first="2026-04-05" />);
+  await type(1, '');
+  await keyboard.press('Delete');
+  expect([asked, texts()]).toEqual([[null], '04//2026']);
+  flushSync(() =>
+    container.querySelector<HTMLElement>('[data-testid=clear]')!.click(),
+  );
+  await type(0, '7');
+  expect(texts()).toBe('07//');
+  answer(null);
+  expect(texts()).toBe('07//');
 });
 
 describe('a range', () => {
