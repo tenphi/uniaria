@@ -531,7 +531,7 @@ export const tabs = defineBehavior({
           // moves to the tab now shown (Focus).
           if (focusEvent.relatedTarget !== null || !element) return;
           element.ownerDocument.defaultView?.setTimeout(() => {
-            if (!element.isConnected) ctx.afterFlush(focusShown);
+            if (!element.isConnected) ctx.afterFlush(() => focusShown(element));
           });
         },
         keydown: (keyEvent, key) => onTabKeyDown(key, keyEvent),
@@ -571,14 +571,14 @@ export const tabs = defineBehavior({
      * Moves focus to the tab now shown, unless focus went elsewhere, or a person
      * is about to send it there (#726).
      */
-    const focusShown = () => {
-      if (wasLeft(heldTab)) return;
+    const focusShown = (from: HTMLElement | null) => {
+      if (wasLeft(from)) return;
       const shown = selectedKey();
       const element = shown === null ? null : tabElement(shown);
       if (!element) return;
       const doc = element.ownerDocument;
       const active = doc.activeElement;
-      if (active !== heldTab && active !== doc.body && active !== null) return;
+      if (active !== from && active !== doc.body && active !== null) return;
       element.focus({ preventScroll: true });
     };
 
@@ -587,16 +587,19 @@ export const tabs = defineBehavior({
     ctx.watch(collection, (next) => {
       const key = focusedKey.get();
       if (key === null || next.isEnabled(key)) return;
+      // Now: a new tab may take focus until then.
+      const from = heldTab;
       focusedKey.set(null);
-      ctx.afterFlush(focusShown);
+      ctx.afterFlush(() => focusShown(from));
     });
     // Its element went away while its item stayed: no focusout comes.
     ctx.itemEffect('tab', (key) => () => {
       if (focusedKey.get() !== key) return;
+      const from = heldTab;
       queueMicrotask(() => {
         if (focusedKey.get() !== key || tabElement(key) !== null) return;
         ctx.batch(() => focusedKey.set(null));
-        ctx.afterFlush(focusShown);
+        ctx.afterFlush(() => focusShown(from));
       });
     });
     // A row that unmounts under a resting pointer gets no pointerleave.

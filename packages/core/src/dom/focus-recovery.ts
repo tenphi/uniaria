@@ -70,13 +70,13 @@ export function markRecoverable(element: Element): void {
   tree.addEventListener('change', noteLeaving, true);
 }
 
-/** The marked elements that a person has left since they had focus last. */
+/** The elements that a person has left since they had focus last. */
 const left = new WeakSet<Node>();
 /** The documents and shadow roots with `noteLeaving()`. */
 const followed = new WeakSet<Node>();
 
 /**
- * Notes a person who leaves a marked element, before the app hears of it: one
+ * Notes a person who leaves an item, before the app hears of it: one
  * that removes the item then would have focus moved on to the next item, and
  * the person couldn't leave (#726).
  *
@@ -87,28 +87,20 @@ const followed = new WeakSet<Node>();
  * says itself where focus goes.
  */
 function noteLeaving(event: Event): void {
-  const items = (event.composedPath() as Element[]).filter(isMarked);
+  // The items among them are asked about. The last one is the window.
+  const path = event.composedPath().slice(0, -1) as Element[];
   const next = (event as FocusEvent).relatedTarget as Node | null | undefined;
-  for (const item of items) {
-    if (next && !item.contains(next)) left.add(item);
-  }
+  for (const node of path) if (next && !node.contains(next)) left.add(node);
   queueMicrotask(() => {
-    if (event.eventPhase === Event.NONE) return;
-    for (const item of items) {
-      // A window that loses focus leaves it with its element.
-      if (!holdsFocus(item)) left.add(item);
-    }
+    if (event.eventPhase === 0) return;
+    // A window that loses focus leaves it with its element.
+    for (const node of path) if (!holdsFocus(node)) left.add(node);
   });
 }
 
 /** Whether a person has left the item's element since it had focus last. */
 export const wasLeft = (element: Element | null): boolean =>
   element !== null && left.has(element);
-
-const isMarked = (node: Node): boolean => {
-  const view = node.ownerDocument?.defaultView;
-  return !!view && recoverableIn(view).has(node as Element);
-};
 
 /** Whether `node` is inside an element `markRecoverable()` marked. */
 export function isRecoverable(node: Node | null): boolean {

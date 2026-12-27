@@ -694,9 +694,11 @@ export const listbox = defineBehavior({
         previous.options.slice(option.index + 1).find(isLeft) ??
         previous.options.slice(0, option.index).reverse().find(isLeft);
       focusedKey.set(null);
+      // Now: a new option may take focus until then.
+      const left = heldOption;
       const doc = partElement(ctx, 'list')?.ownerDocument;
       queueMicrotask(() => {
-        if (!isFocusLost(doc, heldOption)) return;
+        if (!isFocusLost(doc, left)) return;
         if (target && virtual.isOn()) {
           moveTo(target.key);
           return;
