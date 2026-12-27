@@ -24,7 +24,12 @@ import type {
   ColorSpace,
 } from '../../collections/colors/types';
 import { isDevelopmentMode, warn } from '../../dom';
-import type { ChangeOptions, EventSpec, SetupContext } from '../../runtime';
+import type {
+  ChangeOptions,
+  EventSpec,
+  PropSpec,
+  SetupContext,
+} from '../../runtime';
 import { bindable, event, prop } from '../../runtime';
 import { createAsked } from '../../dom/asked';
 import { snapToStep } from '../number-input/number';
@@ -67,9 +72,14 @@ export const colorEvents = {
   valueCommit: event<string | null>({ hasDetails: true }),
 };
 
+/** A ColorField's own `format` may be unset: it shows the picker's then. */
+type HolderProps = Omit<typeof colorProps, 'format'> & {
+  readonly format: PropSpec<ColorFormat | undefined>;
+};
+
 export type ColorContext = SetupContext<
   string,
-  typeof colorProps,
+  HolderProps,
   { valueCommit: EventSpec<string | null, true> }
 >;
 
@@ -89,6 +99,10 @@ export interface ColorHolder {
   value(): string | null;
   /** The color now, and its channels. */
   view(): ColorView;
+  /** The colors asked for that the owner hasn't answered, the oldest first. */
+  pending(): readonly (string | null)[];
+  /** What the value is written in. */
+  format(): ColorFormat;
   gamut(): ColorGamut;
   hasAlpha(): boolean;
   /** Where a channel ends now. */
@@ -123,6 +137,8 @@ export interface ColorHolder {
    * text that is no color, and where a person can't change it either.
    */
   setValue(text: unknown, change: ChangeOptions): boolean;
+  /** The same for a color that was read already. */
+  setColor(color: Color | null, change: ChangeOptions): void;
   /** Focus left the picker, or the lone piece. */
   leave(): void;
 }
@@ -132,7 +148,8 @@ export function createColorHolder(
   { isDisabled, isReadOnly, onAsk }: ColorHolderOptions,
 ): ColorHolder {
   const { props } = ctx;
-  const { value, format, hasAlpha } = props;
+  const { value, hasAlpha } = props;
+  const format = () => props.format() ?? 'hex';
   /** Texts that write the same color commit alike. */
   const keyOf = (text: string | null) =>
     text === null ? null : formatColor(text, format()) || text;
@@ -255,12 +272,26 @@ export function createColorHolder(
     if (isTakenBack) asked.back(() => undefined, reporter(change));
     else asked.end(reporter(change));
   };
+  const setColor = (color: Color | null, change: ChangeOptions) => {
+    asked.once(
+      () =>
+        act(change, () => {
+          const from = kept.start();
+          const isAsked = kept.set(color);
+          kept.end(from);
+          return isAsked;
+        }),
+      reporter(change),
+    );
+  };
   return {
     isDisabled,
     isReadOnly,
     snapshot,
     value: value.get,
     view,
+    pending: () => kept.pending(),
+    format,
     gamut: () => gamutOf(format()),
     hasAlpha,
     maxOf: (space, index) => kept.maxOf(space, view().channels(space), index),
@@ -304,18 +335,10 @@ export function createColorHolder(
       const color =
         typeof text === 'string' ? parseColor(text, format()) : null;
       if (text !== null && !color) return false;
-      asked.once(
-        () =>
-          act(change, () => {
-            const from = kept.start();
-            const isAsked = kept.set(color);
-            kept.end(from);
-            return isAsked;
-          }),
-        reporter(change),
-      );
+      setColor(color, change);
       return true;
     },
+    setColor,
     leave: () => kept.leave(),
   };
 }

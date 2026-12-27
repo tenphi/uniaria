@@ -22,6 +22,7 @@ import { popover } from '../components/popover/popover';
 import { radio } from '../components/radio/radio';
 import { radioGroup } from '../components/radio-group/radio-group';
 import { colorArea } from '../components/color-area/color-area';
+import { colorField } from '../components/color-field/color-field';
 import { colorPicker } from '../components/color-picker/color-picker';
 import { colorSlider } from '../components/color-slider/color-slider';
 import { rating } from '../components/rating/rating';
@@ -119,8 +120,14 @@ describe('each surface declares the protocol the spec lists', () => {
       ['remove', 'clear'],
     ],
     [oneTimeCodeField, 'otp-input', ['value'], ['setValue', 'clear']],
+    [colorField, 'color-field', ['value'], ['setValue', 'clear']],
     [colorArea, 'color-area', ['value'], ['setValue']],
-    [colorPicker, 'color-picker', ['value'], ['setValue', 'clear']],
+    [
+      colorPicker,
+      'color-picker',
+      ['value', 'open'],
+      ['setValue', 'clear', 'setOpen'],
+    ],
     [colorSlider, 'color-slider', ['value'], ['setValue']],
     [rating, 'rating', ['value', 'max'], ['setValue', 'clear']],
     [progress, 'progress', ['value', 'min', 'max', 'text'], []],
@@ -237,7 +244,12 @@ describe('actions run through the definition, as a person changes it', () => {
   );
 
   it('sets a color from its text, and refuses what is none', () => {
-    for (const definition of [colorArea, colorPicker, colorSlider]) {
+    for (const definition of [
+      colorArea,
+      colorField,
+      colorPicker,
+      colorSlider,
+    ]) {
       const color = surface(definition, { format: 'rgb' });
       expect(color.run('setValue', '#7a4dbf')).toBe(true);
       expect(color.reported().value).toBe('rgb(122 77 191)');

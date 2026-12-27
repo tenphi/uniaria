@@ -13,6 +13,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { useCheckbox } from './checkbox';
 import { useCheckboxGroup } from './checkbox-group';
+import { useColorField } from './color-field';
 import { useColorPicker } from './color-picker';
 import { useCombobox } from './combobox';
 import { useDateField } from './date-field';
@@ -77,6 +78,20 @@ const KINDS = [
     },
     20,
     70,
+  ),
+  kind<string | null>(
+    'color field',
+    ({ form, value, set }) => {
+      const { parts } = useColorField({ value, onValueChange: set });
+      return (
+        <div {...parts.root}>
+          <input {...parts.input} form={form} aria-label="a" />
+          <input {...parts.hiddenInput} form={form} />
+        </div>
+      );
+    },
+    '#ff0000',
+    '#00ff00',
   ),
   kind<string | null>(
     'color picker',

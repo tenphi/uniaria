@@ -1,9 +1,10 @@
 /** ColorPicker's conformance suites against the Vue adapter. */
 
 import { colorArea } from '@uniaria/core/color-area';
+import { colorField } from '@uniaria/core/color-field';
 import { colorPicker } from '@uniaria/core/color-picker';
 import { colorSlider } from '@uniaria/core/color-slider';
 
 import { runComponent } from '../conformance-run';
 
-runComponent(colorPicker, [colorArea, colorSlider]);
+runComponent(colorPicker, [colorArea, colorField, colorSlider]);
