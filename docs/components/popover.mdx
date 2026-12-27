@@ -645,6 +645,13 @@ the top layer included. A popover used in a dialog must be inside the
 opened from a popover stacks above it and leaves it open, and closing the
 dialog returns focus into the popover.
 
+### Rendered before it is in the page
+
+You may render into an element that you add to the page later. A popover that is
+open already is shown as that element arrives, and does nothing to the page until
+then. A modal one takes focus then; a non-modal one only if nothing else has it.
+A Dialog, Drawer, Menu, Select or Tooltip does the same.
+
 ### Without the Popover API
 
 In browsers without the Popover API (Chrome before 114, Firefox before 125,

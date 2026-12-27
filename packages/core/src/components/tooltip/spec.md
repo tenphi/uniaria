@@ -172,6 +172,8 @@ Resolved questions 9).
   then `hidePopover()`. Reopening cancels it.
 - **Server rendering.** The root with `popover="manual"`, hidden where the
   Popover API exists, and the relation on the trigger (Resolved questions 3).
+- **Opened while its element is out of the page** (#701), as Popover: it is shown as it
+  arrives. Until then it takes no Escape and closes no other tooltip.
 - **Without the Popover API**, as Popover: in place, `hidden` while closed,
   `position: fixed` while open, and the consumer gives it a `z-index`.
 - **With a modal Dialog**, as Popover: a tooltip outside the dialog's element

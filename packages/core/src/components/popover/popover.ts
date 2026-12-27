@@ -64,6 +64,7 @@ import type {
 } from '../../dom';
 import { focusedElementIn, holdsFocus } from '../../dom/focusable';
 import { focusInitial } from '../../dom/initial-focus';
+import { createArrival } from '../../dom/arrival';
 import { keepShown, showWaiting } from '../../dom/moved';
 import {
   focusOrigin,
@@ -196,6 +197,12 @@ function actionOf(invoker: HTMLElement): InvokerAction {
   const action = invoker.getAttribute('popovertargetaction')?.toLowerCase();
   return action === 'show' || action === 'hide' ? action : 'toggle';
 }
+
+/** Whether anything in the page has focus. */
+const hasFocusNow = (document: Document): boolean => {
+  const active = deepActiveElement(document);
+  return active !== null && active !== document.body;
+};
 
 export const popover = defineBehavior({
   name: 'popover',
@@ -485,6 +492,8 @@ export const popover = defineBehavior({
       shouldSkipExit: () => isAlreadyHidden || props.isInline(),
     });
     const isShown = presence.isShown;
+    // Before all that needs the page (#701).
+    const { isHere, isLate } = createArrival(ctx, { part: 'root', isShown });
     /**
      * Open, and not shown while another overlay is over it, since it was moved
      * (#622). It leaves the page usable meanwhile.
@@ -501,7 +510,7 @@ export const popover = defineBehavior({
     let mayFocusLeave = false;
     createFocusScope(ctx, {
       part: 'root',
-      isActive: isShown,
+      isActive: isHere,
       shouldContain: () =>
         isBlocking() &&
         isOpenNow() &&
@@ -514,7 +523,7 @@ export const popover = defineBehavior({
     // Off the stack while exiting: Escape and presses go to what's below.
     const layer = createLayer(ctx, {
       part: 'root',
-      isOpen: isOpenNow,
+      isOpen: () => isOpenNow() && isHere(),
       isDismissable: () => props.isDismissable() && !isWaiting.get(),
       isWaiting: isWaiting.get,
       isKeyboardDismissDisabled: () => !canEscape(),
@@ -773,7 +782,14 @@ export const popover = defineBehavior({
           kept.resume(resumed);
         } else if (focused?.isConnected && containsDeep(root, focused)) {
           focused.focus({ preventScroll: true });
-        } else if (isComingIn && props.shouldFocusOnOpen()) arrive(root);
+        } else if (
+          isComingIn &&
+          props.shouldFocusOnOpen() &&
+          // The person may have gone on meanwhile. A modal one stops that.
+          (isModal() || !isLate() || !hasFocusNow(document))
+        ) {
+          arrive(root);
+        }
         // A custom element may get its title after its root: check later.
         const checks = isDevelopmentMode
           ? setTimeout(() => checkOpen(root))
@@ -828,7 +844,7 @@ export const popover = defineBehavior({
           if (isRemoved) requestClose('browser');
         };
       },
-      isShown,
+      isHere,
     );
     ctx.effect(() => {
       isStopping = false;
@@ -876,7 +892,7 @@ export const popover = defineBehavior({
           reveal();
         };
       },
-      () => isOpenNow() && isBlocking(),
+      () => isOpenNow() && isHere() && isBlocking(),
     );
     partEffect(ctx, 'root', keepVisible, () => isOpenNow() && !isModal());
 
@@ -940,6 +956,7 @@ export const popover = defineBehavior({
       isRendered,
       hasPopoverApi: () => hasPopoverApi.get(),
       isShown,
+      isHere,
       isEntering: presence.isEntering,
       isExiting: presence.isExiting,
       placement: position.side,

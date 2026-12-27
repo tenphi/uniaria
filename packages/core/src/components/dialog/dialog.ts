@@ -29,6 +29,7 @@ import {
 import type { DomPartProps, PressEvent } from '../../dom';
 import { isKeyIn, settleEscape } from '../../dom/layers';
 import { dialogsAround } from '../../dom/modal-dialogs';
+import { createArrival } from '../../dom/arrival';
 import { keepShown, showWaiting } from '../../dom/moved';
 import {
   focusOrigin,
@@ -293,26 +294,28 @@ export const dialog = defineBehavior({
       shouldSkipExit: () => isParentClose,
     });
     const isShown = presence.isShown;
+    // Before all that needs the page (#701).
+    const { isHere } = createArrival(ctx, { part: 'root', isShown });
 
     /**
      * Open, and not shown while another overlay is over it, since it was moved
      * (#622). It leaves the page usable meanwhile.
      */
     const isWaiting = ctx.state(false);
-    const isBlocking = () => isShown() && !isWaiting.get();
+    const isBlocking = () => isHere() && !isWaiting.get();
 
     createScrollLock(ctx, { part: 'root', isActive: isBlocking });
     // Before the dialog takes focus, so the scope is active when it does.
     createFocusScope(ctx, {
       part: 'root',
-      isActive: isShown,
+      isActive: isHere,
       shouldContain: () => !isWaiting.get(),
     });
     // Off the stack while exiting: the dialog still prevents Escape, and the
     // inert page takes no press.
     const layer = createLayer(ctx, {
       part: 'root',
-      isOpen: () => isOpen.get(),
+      isOpen: () => isOpen.get() && isHere(),
       isDismissable: () => props.isDismissable() && !isWaiting.get(),
       isKeyboardDismissDisabled: () => !canEscape(),
       // The inert page takes no press, and a press on the backdrop closes
@@ -538,7 +541,7 @@ export const dialog = defineBehavior({
           if (isRemoved) requestClose('browser');
         };
       },
-      isShown,
+      isHere,
     );
     ctx.effect(() => {
       isStopping = false;
@@ -592,6 +595,7 @@ export const dialog = defineBehavior({
       forgetClosed,
       /** Open, or closed and still exiting. */
       isShown,
+      isHere,
       /** Opens it from a key, not the trigger (CommandPalette's shortcut). */
       openFromKey: (change: ChangeOptions) => {
         const root = partElement(ctx, 'root');
