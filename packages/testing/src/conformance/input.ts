@@ -306,7 +306,24 @@ function renderingUpdate(): Promise<void> {
   });
 }
 
+/** The document that WebKit is known to send keys to. */
 let routedDocument: Document | null = null;
+
+/**
+ * Keys go to this document until focus leaves its window. Focus may be back
+ * before the next key, which `hasFocus()` can't tell: that key goes astray as
+ * the first one does.
+ */
+function routeTo(target: Document): void {
+  routedDocument = target;
+  target.defaultView?.addEventListener(
+    'blur',
+    () => {
+      if (routedDocument === target) routedDocument = null;
+    },
+    { once: true },
+  );
+}
 
 /** How often a key that went astray is sent before giving up. */
 const MAX_SENDS = 20;
@@ -378,7 +395,7 @@ const keyDown: KeyboardInput['down'] = async (key) => {
   if (target) {
     // On a loaded machine the wait isn't always enough (#538).
     await deliverKeyDown(target, press, () => commands.uniKeyUp(key));
-    routedDocument = target;
+    routeTo(target);
   } else {
     // Chromium inserts a key's text in a task after its `keydown`, so only
     // the answer tells that it is there.
