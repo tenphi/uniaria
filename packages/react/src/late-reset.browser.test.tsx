@@ -210,3 +210,80 @@ it.each([false, true])(
     expect(asked).toEqual([]);
   },
 );
+
+/** What TagField says; it says nothing of a tag that a reset took back. */
+let said: string[];
+const showTags = (
+  first: readonly string[],
+  /** What the app makes of the tags it is asked for. */
+  allow: (next: readonly string[]) => readonly string[] = (next) => next,
+) => {
+  said = [];
+  const say = (labels: readonly string[]) => {
+    said.push(labels.join());
+    return labels.join();
+  };
+  show<readonly string[]>(first, ({ value, set }) => {
+    const { parts } = useTagField({
+      allowsCustomValue: true,
+      value: [...value],
+      onValueChange: (next) => set(allow(next)),
+      addAnnouncement: say,
+      removeAnnouncement: say,
+    });
+    return <input {...parts.input} aria-label="a" />;
+  });
+  input().focus();
+};
+const paste = (text: string) => {
+  const clipboardData = new DataTransfer();
+  clipboardData.setData('text/plain', text);
+  const event = new ClipboardEvent('paste', {
+    bubbles: true,
+    cancelable: true,
+  });
+  // Firefox empties the data that an event is made with.
+  Object.defineProperty(event, 'clipboardData', { value: clipboardData });
+  input().dispatchEvent(event);
+};
+
+it.each([[[]], [['pear']]])(
+  'a tag that a reset overtook goes again, over %j',
+  async (first: string[]) => {
+    showTags(first);
+    await keys('f', 'i', 'g', 'Enter');
+    await reset();
+    expect(asked).toEqual([[...first, 'fig'], first]);
+    expect(input().value).toBe('');
+    await answer(1);
+    expect([held, input().value]).toEqual([[...first, 'fig'], '']);
+    await answer();
+    expect([held, input().value, said]).toEqual([first, '', []]);
+  },
+);
+
+it('so does a pasted list that the app takes a part of', async () => {
+  showTags(['pear'], (next) => next.filter((each) => each !== 'bad'));
+  paste('bad,fig');
+  await reset();
+  expect(input().value).toBe('');
+  await answer(1);
+  expect([held, input().value]).toEqual([['pear', 'fig'], '']);
+  await answer();
+  expect([held, input().value, said]).toEqual([['pear'], '', []]);
+});
+
+it('a tag refused with a copy of the same tags is refused, and a reset ends it', async () => {
+  showTags(['pear'], (next) => next.filter((each) => each !== 'bad'));
+  await keys('b', 'a', 'd', 'Enter');
+  await answer();
+  expect([held, input().value]).toEqual([['pear'], 'bad']);
+  // Its text is new text at once: the refused tag isn't asked for with it.
+  await keys('g', 'e', 'Enter');
+  await answer();
+  expect([held, input().value]).toEqual([['pear', 'badge'], '']);
+  said = [];
+  await reset();
+  await answer();
+  expect([held, input().value, said]).toEqual([['pear'], '', []]);
+});
