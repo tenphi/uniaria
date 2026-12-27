@@ -196,3 +196,81 @@ it.each(['dialog', 'popover'])(
     expect([isShown('P'), active()]).toEqual([true, 'in-P']);
   },
 );
+
+describe('two overlays, the later one first in the markup', () => {
+  async function openBoth(attributes: string) {
+    document.body.innerHTML = list(
+      overlay('popover', 'Q', field('in-Q'), attributes),
+      overlay(
+        'popover',
+        'P',
+        field('in-P'),
+        `${attributes} dismissable="false"`,
+      ),
+    );
+    find<Host>('P-host').open();
+    await pause(80);
+    find<Host>('Q-host').open();
+    await pause(80);
+    find('in-Q').focus();
+  }
+
+  it.each(['', 'non-modal'])(
+    'keep their order as the list leaves and comes back (%s)',
+    async (attributes) => {
+      await openBoth(attributes);
+      const rows = find('list');
+      rows.remove();
+      document.body.append(rows);
+      await pause(100);
+      expect([isShown('Q'), active()]).toEqual([true, 'in-Q']);
+      const row = find('row0');
+      row.remove();
+      rows.append(row);
+      await pause(100);
+      expect([isShown('Q'), active()]).toEqual([true, 'in-Q']);
+      await keyboard.press('Escape');
+      await expect.poll(() => find<Host>('Q-host').isOpen).toBe(false);
+      expect(find<Host>('P-host').isOpen).toBe(true);
+      await expect.poll(() => isShown('P')).toBe(true);
+    },
+  );
+
+  it('and one opened while the other was away stays over it', async () => {
+    document.body.innerHTML = list(
+      overlay('popover', 'P', field('in-P'), 'non-modal dismissable="false"'),
+      overlay('popover', 'Q', field('in-Q'), 'non-modal'),
+    );
+    find<Host>('P-host').open();
+    await pause(80);
+    const row = find('row0');
+    row.remove();
+    find<Host>('Q-host').open();
+    await pause(80);
+    find('in-Q').focus();
+    find('list').append(row);
+    await pause(100);
+    expect([isShown('Q'), active()]).toEqual([true, 'in-Q']);
+    await keyboard.press('Escape');
+    await expect.poll(() => find<Host>('Q-host').isOpen).toBe(false);
+    await expect.poll(() => isShown('P')).toBe(true);
+  });
+
+  it('a modal one under it has no focus from a move', async () => {
+    document.body.innerHTML = list(
+      overlay('popover', 'P', field('in-P'), 'dismissable="false"'),
+      overlay('popover', 'Q', field('in-Q'), 'non-modal'),
+    );
+    find<Host>('P-host').open();
+    await pause(80);
+    find<Host>('Q-host').open();
+    await pause(80);
+    find('in-Q').focus();
+    const rows = find('list');
+    rows.append(...Array.from(rows.children));
+    await pause(100);
+    expect([isShown('Q'), active()]).toEqual([true, 'in-Q']);
+    await keyboard.press('Escape');
+    await expect.poll(() => find<Host>('Q-host').isOpen).toBe(false);
+  });
+});

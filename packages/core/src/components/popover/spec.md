@@ -261,14 +261,20 @@ and that wins over an explicit `aria-expanded` (probed in Chromium).
 - **Moved in the page while open** (#622), as when rows are sorted: it is shown
   again. A move takes focus from nowhere, and gives it back only to what had it
   inside. What was opened later stays over it: the moved one waits, and is
-  shown once that has closed, before focus comes back to it. A move into another
+  shown once that has closed, before focus comes back to it. While it waits it
+  blocks nothing: the page isn't hidden, scrolls and takes presses. A move into
+  another
   shadow root is seen when it happens in one task. A popover opened from the
   moved one, and placed at an anchor inside it, closes with it out of view.
   The browser's own `toggle` events report the move.
 - **Taken out of the page while open, and back** (#622), by React's `Activity`,
   Vue's `<KeepAlive>` or a custom element's host: the same rules, but a modal one
-  takes focus from the page, since it hides that (decided by the coordinating
-  session, delegated by @tenphi on 2026-12-24).
+  takes focus from the page, since it hides that, unless one over it has it.
+  Overlays keep the order they opened in, whichever comes back first. One that
+  another opened meanwhile goes under that. As it closes, focus goes where it
+  would have gone without the stop. One whose element is replaced counts as
+  opened anew, and is over the others (decided by the coordinating session,
+  delegated by @tenphi on 2026-12-24).
 - **While open, modal.** Tab wraps inside. A press outside moves no focus,
   since it reaches nothing (Resolved questions 13). One that
   `shouldBlockOutsidePress` lets through and that will close the popover lets

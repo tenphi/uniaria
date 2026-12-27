@@ -11,6 +11,7 @@ import { createRoot } from 'react-dom/client';
 import type { Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
+import { useDatePicker, useDatePickerState } from './date-picker';
 import { useDialog } from './dialog';
 import { useMenu } from './menu';
 import { usePopover } from './popover';
@@ -379,3 +380,291 @@ it.each([
     await pause();
   },
 );
+
+const FADE = `
+  @keyframes fade { to { opacity: 0; } }
+  [data-exiting] { animation: fade 200ms; }`;
+const topmostAt = (id: string) => {
+  const { x, y, width, height } = $(id).getBoundingClientRect();
+  return document
+    .elementFromPoint(x + width / 2, y + height / 2)
+    ?.closest<HTMLElement>('[popover], dialog')?.id;
+};
+
+interface OwnProps extends OverlayProps {
+  readonly isNonModal?: boolean;
+  readonly isDismissable?: boolean;
+  /** Another one is another element. */
+  readonly round?: number;
+}
+/** Opened by a button of the page, with no trigger of its own. */
+function Own({ name, children, round, ...props }: OwnProps) {
+  const [isOpen, setOpen] = useState(false);
+  const { parts } = usePopover({ ...props, isOpen, onOpenChange: setOpen });
+  return (
+    <>
+      <button id={`open-${name}`} onClick={() => setOpen(true)}>
+        {name}
+      </button>
+      <div {...parts.root} key={round} id={name} aria-label={name}>
+        {field(name)}
+        {children}
+      </div>
+    </>
+  );
+}
+function OwnDialog({ name, children }: OverlayProps) {
+  const [isOpen, setOpen] = useState(false);
+  const { parts } = useDialog({ isOpen, onOpenChange: setOpen });
+  return (
+    <>
+      <button id={`open-${name}`} onClick={() => setOpen(true)}>
+        {name}
+      </button>
+      <dialog {...parts.root} id={name} aria-label={name}>
+        {field(name)}
+        {children}
+      </dialog>
+    </>
+  );
+}
+/** By a script: a modal one lets no press through. */
+async function openOwn(name: string) {
+  $(`open-${name}`).focus();
+  $(`open-${name}`).click();
+  await pause();
+}
+async function awayAndBack() {
+  setShown(false);
+  await pause();
+  setShown(true);
+  await pause(120);
+}
+
+describe('what comes back from Activity', () => {
+  it('a modal popover leaves focus in the later one, and Escape too', async () => {
+    await show(
+      <Page>
+        <Own name="A" isDismissable={false} />
+        <Own name="B" isNonModal />
+      </Page>,
+    );
+    await openOwn('A');
+    await openOwn('B');
+    $('in-B').focus();
+    await awayAndBack();
+    expect([isShown('B'), active()]).toEqual([true, 'in-B']);
+    await keyboard.press('Escape');
+    await expect.poll(() => isShown('B')).toBe(false);
+    await expect.poll(() => isShown('A')).toBe(true);
+  });
+
+  it('a modal popover has focus also when the one inside it closed meanwhile', async () => {
+    let close!: () => void;
+    function Inner() {
+      const [isOpen, setOpen] = useState(false);
+      close = () => flushSync(() => setOpen(false));
+      const { parts } = usePopover({ isOpen });
+      return (
+        <>
+          <button id="open-B" onClick={() => setOpen(true)} />
+          <div {...parts.root} id="B" aria-label="B">
+            {field('B')}
+          </div>
+        </>
+      );
+    }
+    await show(
+      <Page>
+        <Own name="A">
+          <Inner />
+        </Own>
+      </Page>,
+    );
+    await openOwn('A');
+    await openOwn('B');
+    $('in-B').focus();
+    setShown(false);
+    await pause();
+    close();
+    $('tab').focus();
+    setShown(true);
+    await pause(120);
+    expect([isShown('A'), isShown('B')]).toEqual([true, false]);
+    expect(document.activeElement?.closest('#A')).not.toBeNull();
+  });
+
+  it('a dialog in a dialog is over it', async () => {
+    await show(
+      <Page>
+        <OwnDialog name="A">
+          <OwnDialog name="B" />
+        </OwnDialog>
+      </Page>,
+    );
+    await openOwn('A');
+    await openOwn('B');
+    $('in-B').focus();
+    await awayAndBack();
+    expect([isShown('A'), isShown('B'), active()]).toEqual([
+      true,
+      true,
+      'in-B',
+    ]);
+    expect(topmostAt('B')).toBe('B');
+    await keyboard.press('Escape');
+    await expect.poll(() => isShown('B')).toBe(false);
+    expect(isShown('A')).toBe(true);
+  });
+
+  it.each([
+    ['popover', Own],
+    ['dialog', OwnDialog],
+  ] as const)(
+    'a %s without a trigger gives focus back to what opened it',
+    async (_name, Overlay) => {
+      await show(
+        <Page>
+          <Overlay name="A" />
+        </Page>,
+      );
+      await openOwn('A');
+      await awayAndBack();
+      await keyboard.press('Escape');
+      await expect.poll(() => isShown('A')).toBe(false);
+      await expect.poll(active).toBe('open-A');
+    },
+  );
+});
+
+it('an overlay under a later one that gets another element is over it, and has Escape', async () => {
+  let swap!: () => void;
+  function App() {
+    const [round, setRound] = useState(0);
+    swap = () => flushSync(() => setRound(1));
+    return (
+      <>
+        <Own name="A" isNonModal round={round} />
+        <Own name="B" isNonModal isDismissable={false} />
+      </>
+    );
+  }
+  await show(<App />);
+  await openOwn('A');
+  // Without focus on its button, which would close A.
+  $('open-B').click();
+  await pause();
+  expect([isShown('A'), isShown('B')]).toEqual([true, true]);
+  swap();
+  await pause();
+  // React shows the new element last.
+  expect([isShown('A'), isShown('B')]).toEqual([true, true]);
+  $('in-A').focus();
+  await keyboard.press('Escape');
+  await expect.poll(() => isShown('A')).toBe(false);
+  expect(isShown('B')).toBe(true);
+});
+
+it('one that closed and opens again over the others has Escape', async () => {
+  await show(
+    <>
+      <Own name="A" isNonModal isDismissable={false} />
+      <OwnDialog name="D" />
+    </>,
+  );
+  await openOwn('D');
+  await keyboard.press('Escape');
+  await expect.poll(() => isShown('D')).toBe(false);
+  await openOwn('A');
+  // The dialog opened first, and is the last one now.
+  await openOwn('D');
+  expect([isShown('A'), isShown('D')]).toEqual([true, true]);
+  await keyboard.press('Escape');
+  await expect.poll(() => isShown('D')).toBe(false);
+});
+
+it.each([
+  ['popover', Own],
+  ['dialog', OwnDialog],
+] as const)(
+  'a modal %s that waits under a later popover leaves the page usable',
+  async (_name, Overlay) => {
+    await show(
+      <>
+        <button id="page">Page</button>
+        <List
+          rows={{
+            a: <Overlay name="A" />,
+            b: 'b',
+          }}
+        />
+        <Own name="B" isNonModal isDismissable={false} />
+      </>,
+    );
+    // Later, though the page of a dialog is inert: opened by the app.
+    await openOwn('A');
+    $('open-B').click();
+    await pause();
+    sort(['b', 'a']);
+    await pause();
+    expect([isShown('A'), isShown('B')]).toEqual([false, true]);
+    let presses = 0;
+    $('page').addEventListener('click', () => presses++);
+    expect(isReadable('page')).toBe(true);
+    expect(getComputedStyle(document.documentElement).overflow).not.toBe(
+      'hidden',
+    );
+    await pointer.click($('page'));
+    await pause();
+    expect(presses).toBe(1);
+    expect($('A').hasAttribute('data-open')).toBe(true);
+  },
+);
+
+it('a DatePicker in a dialog gives focus back to its button, not to the dialog', async () => {
+  function Due() {
+    const picker = useDatePicker({ today: '2026-12-23' });
+    const { parts, getItemProps } = picker;
+    const isOpen = useDatePickerState(picker, (state) => state.isOpen);
+    const days = Array.from({ length: 42 }, (_, place) => String(place));
+    return (
+      <div {...parts.root}>
+        <span {...parts.label}>Due</span>
+        <div {...parts.wrapper}>
+          <button {...parts.trigger} id="pick">
+            Pick
+          </button>
+        </div>
+        <div {...parts.popover} id="days">
+          {isOpen && (
+            <div {...parts.calendar}>
+              <div {...getItemProps('grid', '0')}>
+                {days.map((place) => (
+                  <div key={place} {...getItemProps('day', place)}>
+                    <span {...getItemProps('dayNumber', place)} />
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  }
+  await show(
+    <>
+      <style>{FADE}</style>
+      <Dlg name="A">
+        <Due />
+      </Dlg>
+    </>,
+  );
+  await press('A');
+  await pointer.click($('pick'));
+  await pause(120);
+  expect(document.activeElement?.closest('#days')).not.toBeNull();
+  await keyboard.press('Escape');
+  await expect.poll(() => isShown('days')).toBe(false);
+  await pause(60);
+  expect(active()).toBe('pick');
+});

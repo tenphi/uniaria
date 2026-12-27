@@ -58,6 +58,11 @@ export interface FocusScopeOptions {
   /** When the scope ends with focus inside, focus returns to the element it came from. */
   shouldRestoreFocus?(): boolean;
   /**
+   * It ends soon, as while its popover fades out, and focus is given back then.
+   * A scope around it leaves focus lost inside to that.
+   */
+  isClosing?(): boolean;
+  /**
    * Where Tab out of a scope that doesn't contain goes on from, instead of
    * the element focus came from: a popover opened with focus in a field
    * before its trigger still sits right after the trigger.
@@ -276,6 +281,16 @@ function activate(element: HTMLElement, options: FocusScopeOptions) {
       const isTalkBack =
         (modality === 'virtual' || modality === null) && isAndroidChrome(view);
       const active = focusedNow();
+      const inner = registry.active;
+      if (
+        active === document.body &&
+        inner?.options.isClosing?.() &&
+        registry.scopes.has(inner) &&
+        isAncestor(scope, inner)
+      ) {
+        refocusSoon(target);
+        return;
+      }
       if (
         isTalkBack ||
         !active ||

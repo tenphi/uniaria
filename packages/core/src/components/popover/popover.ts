@@ -64,7 +64,7 @@ import type {
 } from '../../dom';
 import { focusedElementIn, holdsFocus } from '../../dom/focusable';
 import { focusInitial } from '../../dom/initial-focus';
-import { keepShown, layersOver, showWaiting } from '../../dom/moved';
+import { keepShown, showWaiting } from '../../dom/moved';
 import {
   focusOrigin,
   forgetReturn,
@@ -484,6 +484,12 @@ export const popover = defineBehavior({
       shouldSkipExit: () => isAlreadyHidden || props.isInline(),
     });
     const isShown = presence.isShown;
+    /**
+     * Open, and not shown while another overlay is over it, since it was moved
+     * (#622). It leaves the page usable meanwhile.
+     */
+    const isWaiting = ctx.state(false);
+    const isBlocking = () => isModal() && !isWaiting.get();
 
     // Before the popover takes focus, so the scope is active when it does.
     // A modal popover wraps Tab while open, except for focus a press
@@ -496,15 +502,19 @@ export const popover = defineBehavior({
       part: 'root',
       isActive: isShown,
       shouldContain: () =>
-        isModal() && isOpenNow() && !mayFocusLeave && !layer.isClosingPress(),
+        isBlocking() &&
+        isOpenNow() &&
+        !mayFocusLeave &&
+        !layer.isClosingPress(),
       shouldRestoreFocus: () => !isModal() && !isNested() && isOpenNow(),
+      isClosing: () => !isOpenNow(),
       tabOrigin: () => tabOrigin?.() ?? (isReopened ? cameFrom : null),
     });
     // Off the stack while exiting: Escape and presses go to what's below.
     const layer = createLayer(ctx, {
       part: 'root',
       isOpen: isOpenNow,
-      isDismissable: props.isDismissable,
+      isDismissable: () => props.isDismissable() && !isWaiting.get(),
       isKeyboardDismissDisabled: () => !canEscape(),
       // Focus may go back to the trigger of a non-modal popover, or to the
       // item a nested one opened from.
@@ -690,7 +700,8 @@ export const popover = defineBehavior({
         const document = root.ownerDocument;
         const view = document.defaultView;
         if (!view || !root.isConnected) return;
-        cameFrom = focusOrigin(document);
+        // One that comes back gives focus to what had it as it opened.
+        if (focusedAtStop === undefined) cameFrom = focusOrigin(document);
         forgetReturn(root);
         isReopened = false;
         const isNative = supportsPopover(view);
@@ -726,6 +737,7 @@ export const popover = defineBehavior({
             if (props.shouldFocusOnOpen()) arrive(root);
           },
           isModal,
+          onWaiting: (isNow) => ctx.batch(() => isWaiting.set(isNow)),
         });
         const resumed = focusedAtStop;
         focusedAtStop = undefined;
@@ -780,7 +792,7 @@ export const popover = defineBehavior({
           // The invoker that opened it, else the trigger, else where focus
           // was (spec, Focus; native markup spec, Focus).
           const targets = [invoker, trigger, cameFrom];
-          cameFrom = null;
+          if (focusedAtStop === undefined) cameFrom = null;
           const shouldRestore = props.shouldRestoreFocus() && !props.isInline();
           // For what an action in it opened (Focus).
           if (shouldRestore) noteReturn(root, targets);
@@ -836,8 +848,7 @@ export const popover = defineBehavior({
       ctx,
       'root',
       (root) => {
-        // One that comes back under a later one leaves that readable.
-        let reveal = hideOutside([root, ...layersOver(root)]);
+        let reveal = hideOutside([root]);
         hideAgain = () => {
           reveal();
           reveal = hideOutside([root]);
@@ -847,7 +858,7 @@ export const popover = defineBehavior({
           reveal();
         };
       },
-      () => isOpenNow() && isModal(),
+      () => isOpenNow() && isBlocking(),
     );
     partEffect(ctx, 'root', keepVisible, () => isOpenNow() && !isModal());
 

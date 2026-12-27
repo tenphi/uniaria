@@ -293,23 +293,30 @@ export const dialog = defineBehavior({
     });
     const isShown = presence.isShown;
 
-    createScrollLock(ctx, { part: 'root', isActive: isShown });
+    /**
+     * Open, and not shown while another overlay is over it, since it was moved
+     * (#622). It leaves the page usable meanwhile.
+     */
+    const isWaiting = ctx.state(false);
+    const isBlocking = () => isShown() && !isWaiting.get();
+
+    createScrollLock(ctx, { part: 'root', isActive: isBlocking });
     // Before the dialog takes focus, so the scope is active when it does.
     createFocusScope(ctx, {
       part: 'root',
       isActive: isShown,
-      shouldContain: () => true,
+      shouldContain: () => !isWaiting.get(),
     });
     // Off the stack while exiting: the dialog still prevents Escape, and the
     // inert page takes no press.
     createLayer(ctx, {
       part: 'root',
       isOpen: () => isOpen.get(),
-      isDismissable: props.isDismissable,
+      isDismissable: () => props.isDismissable() && !isWaiting.get(),
       isKeyboardDismissDisabled: () => !canEscape(),
       // The inert page takes no press, and a press on the backdrop closes
       // only the top dialog.
-      isModal: () => true,
+      isModal: () => !isWaiting.get(),
       // Never 'blur': closing on blur is off. 'parent' when a dialog or
       // popover it sits in closes, which would hide it while still modal.
       // There is no source: a dialog a menu item opened outlives the menu.
@@ -331,6 +338,9 @@ export const dialog = defineBehavior({
      * when its host is moved, and starts again.
      */
     let focusedAtStop: HTMLElement | null | undefined;
+    /** What had focus as it opened, also over such a stop. */
+    let before: HTMLElement | null = null;
+    let isFromKey = false;
     // Opened again before its exit ended, and out of the top layer: it left
     // the page meanwhile (#622).
     ctx.watch(
@@ -352,9 +362,11 @@ export const dialog = defineBehavior({
         const element = root as HTMLDialogElement;
         if (typeof element.showModal !== 'function') return;
         const document = element.ownerDocument;
-        const before = focusOrigin(document);
+        if (focusedAtStop === undefined) {
+          before = focusOrigin(document);
+          isFromKey = keyOrigin === before;
+        }
         forgetReturn(element);
-        const isFromKey = keyOrigin === before;
         keyOrigin = undefined;
         // A dialog opened from inside another returns focus there at last.
         const below = before && dialogsAround(before)[0];
@@ -379,6 +391,7 @@ export const dialog = defineBehavior({
           isOnTop: () => element.matches(':modal'),
           show: raise,
           isBlocking: true,
+          onWaiting: (isNow) => ctx.batch(() => isWaiting.set(isNow)),
           // It would show in the page, in no top layer, until its exit ends.
           hide: () => {
             if (element.open) element.close(returnValue);
@@ -493,7 +506,7 @@ export const dialog = defineBehavior({
               // Nothing to return.
             } else if (isStopping) {
               queueMicrotask(() => {
-                if (!element.open) returnFocus(targets);
+                if (isStopping && !element.open) returnFocus(targets);
               });
             } else {
               returnFocus(targets);

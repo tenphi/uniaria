@@ -141,12 +141,16 @@ export interface Layer {
 
 interface Entry {
   readonly element: HTMLElement;
+  /** When it opened, which gives its place in the stack. */
+  readonly order: number;
   readonly options: LayerOptions;
   dismiss(reason: DismissReason): void;
 }
 
 interface Stack {
   readonly entries: Entry[];
+  /** How many layers have opened. */
+  opened?: number;
   /** The layers the press in progress will close, top down. */
   pressed: Entry[] | null;
   stopListening: (() => void) | null;
@@ -501,27 +505,27 @@ export function createLayer(
 ): Layer {
   let current: { readonly stack: Stack; readonly entry: Entry } | null = null;
   /**
-   * What was open over it as it stopped while open. It comes back under those,
-   * as when a custom element's host is moved (#622).
+   * When it opened. One that stops while open comes back at that place, as
+   * when a custom element's host is moved (#622), whichever starts first.
+   * One that closed, or that has another element now, is shown over the others,
+   * so it gets a new one.
    */
-  let over: readonly Element[] = [];
-  ctx.effect(() => {
-    if (!options.isOpen()) over = [];
-  });
+  let order = 0;
+  // Set by the last cleanup on `stop()`, which runs before the others.
+  let isStopping = false;
 
   const open = (element: HTMLElement) => {
     const view = element.ownerDocument.defaultView;
     if (!view) return;
     const stack = stackFor(view);
+    if (order === 0) order = stack.opened = (stack.opened ?? 0) + 1;
     const entry: Entry = {
       element,
+      order,
       options,
       dismiss: (reason) => ctx.batch(() => options.onDismiss(reason)),
     };
-    const place = stack.entries.findIndex((each) =>
-      over.includes(each.element),
-    );
-    over = [];
+    const place = stack.entries.findIndex((each) => each.order > entry.order);
     if (place === -1) stack.entries.push(entry);
     else stack.entries.splice(place, 0, entry);
     stack.stopListening ??= listen(view, stack);
@@ -565,11 +569,9 @@ export function createLayer(
         // Not before a press it blocks has ended.
         stack.stopListening?.();
       }
+      if (!isStopping || !options.isOpen()) order = 0;
       // Stopping or swapping elements while open closes no one.
-      if (options.isOpen()) {
-        over = above.map((each) => each.element);
-        return;
-      }
+      if (options.isOpen()) return;
       // A layer without a source (a dialog) closes only when it sits inside.
       for (const layer of above.reverse()) {
         if (!stack.entries.includes(layer)) continue;
@@ -585,6 +587,13 @@ export function createLayer(
   };
 
   partEffect(ctx, options.part, open, options.isOpen);
+  ctx.effect(() => {
+    isStopping = false;
+    if (!options.isOpen()) order = 0;
+    return () => {
+      isStopping = true;
+    };
+  });
 
   return {
     isClosingPress: () =>
