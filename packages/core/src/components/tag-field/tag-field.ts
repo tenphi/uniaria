@@ -78,7 +78,6 @@ import type {
 } from '../../dom';
 import { createLeave, passingFocus } from '../../dom/focusable';
 import { followForm } from '../../dom/control-form';
-import { UNANSWERED } from '../../dom/owed';
 import { followRestored } from '../../dom/restored';
 import { reportList } from '../../dom/told';
 import type {
@@ -88,6 +87,7 @@ import type {
   PartProps,
 } from '../../runtime';
 import { bindable, defineBehavior, event, itemId, prop } from '../../runtime';
+import { UNANSWERED } from '../../runtime/change';
 import { collectionItems, toKeys } from '../agent';
 import { autocomplete } from '../autocomplete/autocomplete';
 import type {

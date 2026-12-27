@@ -30,8 +30,7 @@
  * past the last commit: nothing tells that no more will come.
  */
 
-import { isHeard } from '../runtime/change';
-import { UNANSWERED } from './owed';
+import { UNANSWERED, isHeard } from '../runtime/change';
 
 export interface Asked<T> {
   /** Whether the last value asked for has no answer and is another one. */

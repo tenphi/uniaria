@@ -1,4 +1,4 @@
-import { describe, expect, expectTypeOf, it, vi } from 'vitest';
+import { afterEach, describe, expect, expectTypeOf, it, vi } from 'vitest';
 
 import {
   defineBehavior,
@@ -14,7 +14,7 @@ import type {
   ResetOptions,
   StateOf,
 } from './define';
-import type { ChangeDetails } from './change';
+import type { ChangeDetails, ChangeOptions } from './change';
 import { createInstance } from './instance';
 import { bindable, event, prop } from './schema';
 
@@ -498,7 +498,8 @@ describe('createInstance', () => {
       setup(ctx) {
         return {
           set: (value: readonly string[]) => ctx.props.value.set(value),
-          setText: (text: string) => ctx.props.text.set(text),
+          setText: (text: string, change?: ChangeOptions) =>
+            ctx.props.text.set(text, change),
           reset: (options?: ResetOptions<readonly string[]>) =>
             ctx.props.value.reset(options),
           resetText: (options?: ResetOptions<string>) =>
@@ -671,6 +672,129 @@ describe('createInstance', () => {
       calls.length = 0;
       instance.api.resetText({ beforeReport });
       expect(calls).toEqual(['before a', 'report a']);
+    });
+
+    describe('while a controlled owner still has to answer (#716)', () => {
+      afterEach(() => void vi.useRealTimers());
+      /** An owner that holds `value`, and answers when the test says so. */
+      const late = (value: string, more: Record<string, unknown> = {}) => {
+        vi.useFakeTimers();
+        const told: [string, string][] = [];
+        const instance = createInstance(resettable, {
+          props: {
+            text: value,
+            onTextChange: (next: string, { reason }: ChangeDetails) =>
+              told.push([next, reason]),
+            ...more,
+          },
+        });
+        instance.start();
+        const answer = (text: string) =>
+          instance.setProps({ ...instance.getProps(), text });
+        const reset = () => instance.api.resetText({ fallback: 'a' });
+        return { instance, told, answer, reset };
+      };
+
+      it('asks for the value the owner holds, once', () => {
+        const { instance, told, reset } = late('a');
+        instance.api.setText('b');
+        reset();
+        reset();
+        expect(told).toEqual([
+          ['b', 'action'],
+          ['a', 'reset'],
+        ]);
+      });
+
+      it.each([
+        [999, 2],
+        [1000, 1],
+      ])('for a second: %i ms', (ms, count) => {
+        const { instance, told, reset } = late('a');
+        instance.api.setText('b');
+        vi.advanceTimersByTime(ms);
+        reset();
+        expect(told).toHaveLength(count);
+      });
+
+      it('asks for nothing where the owner was told of that value last', () => {
+        const { instance, told, reset } = late('a');
+        instance.api.setText('b');
+        instance.api.setText('a', { hasPending: true });
+        reset();
+        expect(told.map(([text]) => text)).toEqual(['b', 'a']);
+      });
+
+      it('asks for nothing where the owner answered, and went back itself', () => {
+        const { instance, told, answer, reset } = late('a');
+        instance.api.setText('b');
+        // Each is read, as an adapter does to show it.
+        for (const text of ['b', 'a']) {
+          answer(text);
+          expect(instance.getState().text).toBe(text);
+        }
+        reset();
+        expect(told).toHaveLength(1);
+      });
+
+      it('compares as the component does', () => {
+        const told: unknown[] = [];
+        const instance = createInstance(resettable, {
+          props: {
+            value: ['a'],
+            onValueChange: (next: unknown) => told.push(next),
+          },
+        });
+        instance.start();
+        instance.api.set(['a', 'b']);
+        const same = (one: readonly string[], other: readonly string[]) =>
+          one.join() === other.join();
+        const options = { fallback: ['a'], isEqual: same };
+        instance.api.reset(options);
+        instance.api.reset({ ...options, fallback: ['a'] });
+        expect(told).toEqual([['a', 'b'], ['a']]);
+      });
+
+      it('a cancelled change leaves the one before it waiting', () => {
+        const told: string[] = [];
+        const { instance, reset } = late('a', {
+          onTextChange(next: string, details: { cancel(): void }) {
+            told.push(next);
+            if (next === 'c') details.cancel();
+          },
+        });
+        instance.api.setText('c');
+        reset();
+        expect(told).toEqual(['c']);
+        instance.api.setText('b');
+        instance.api.setText('c');
+        reset();
+        expect(told).toEqual(['c', 'b', 'c', 'a']);
+      });
+
+      it('a cancelled reset asks again the next time', () => {
+        const told: string[] = [];
+        const { instance, reset } = late('a', {
+          onTextChange(next: string, details: { cancel(): void }) {
+            told.push(next);
+            if (next === 'a') details.cancel();
+          },
+        });
+        instance.api.setText('b');
+        reset();
+        reset();
+        expect(told).toEqual(['b', 'a', 'a']);
+      });
+
+      it('asks for nothing after a change of an uncontrolled value', () => {
+        const { instance, told, answer, reset } = late('a', {
+          text: undefined,
+        });
+        instance.api.setText('b');
+        answer('a');
+        reset();
+        expect(told).toHaveLength(1);
+      });
     });
   });
 

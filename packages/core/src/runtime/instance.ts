@@ -35,8 +35,9 @@ import type {
 } from './define';
 import { linkTarget, partMarker } from './define';
 import { createActionReport } from './action';
-import type { ChangeOptions } from './change';
+import type { ChangeDetails, ChangeOptions } from './change';
 import {
+  UNANSWERED,
   createChangeDetails,
   hasPendingReports,
   noteDropped,
@@ -657,11 +658,22 @@ export function createInstance<D extends AnyDefinition>(
       const bound = () => source?.() ?? null;
       const isControlled = () =>
         bound() !== null || readProps()[key] !== undefined;
+      // What the owner of a controlled value was told last, until it takes it
+      // (#716). While it hasn't, the value it holds is old.
+      let told: { readonly value: unknown; readonly at: number } | undefined;
+      const tell = (value: unknown, details: ChangeDetails) => {
+        if (details.isCanceled || bound()) return;
+        if (readProps()[key] !== undefined) told = { value, at: Date.now() };
+      };
       const get = () => {
         if (reading?.key === key && scoped === definition) return reading.value;
         const target = bound();
         if (target) return target.get();
-        if (readProps()[key] !== undefined) return readProps()[key];
+        const given = readProps()[key];
+        if (given !== undefined) {
+          if (told && Object.is(given, told.value)) told = undefined;
+          return given;
+        }
         if (isDirty) return inner;
         return readProps()[defaultKey] ?? defaultValue;
       };
@@ -720,6 +732,7 @@ export function createInstance<D extends AnyDefinition>(
               isDirty = before.isDirty;
               changed();
             }
+            tell(value, details);
             if (scoped === definition && !details.isCanceled) {
               reportChange(reportOf(key, { value, previous, details }));
             }
@@ -757,7 +770,13 @@ export function createInstance<D extends AnyDefinition>(
               inner = undefined;
               changed();
             }
-            if (!isEqual(previous, next)) {
+            // Told of another value, the owner is about to take that one.
+            const isOwed =
+              isControlledNow &&
+              told !== undefined &&
+              Date.now() - told.at < UNANSWERED &&
+              !isEqual(told.value, next);
+            if (isOwed || !isEqual(previous, next)) {
               beforeReport?.(next);
               const details = createChangeDetails({
                 ...change,
@@ -770,6 +789,7 @@ export function createInstance<D extends AnyDefinition>(
                 changed();
                 return get();
               }
+              tell(next, details);
               if (scoped === definition) {
                 reportChange(reportOf(key, { value: next, previous, details }));
               }

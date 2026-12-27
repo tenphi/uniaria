@@ -87,6 +87,13 @@ export interface ChangeOptions {
   readonly hasPending?: boolean;
 }
 
+/**
+ * How long a controlled value that was asked for counts while its answer is
+ * missing, in ms (#699). Only a second, since an owner that refuses in silence
+ * looks like one that is late.
+ */
+export const UNANSWERED = 1000;
+
 /** The details made with `hasPending`, which consumers don't see. */
 const pendingDetails = new WeakSet<object>();
 

@@ -72,9 +72,9 @@ import {
 } from '../../dom/focusable';
 import { createAsked } from '../../dom/asked';
 import { followForm } from '../../dom/control-form';
-import { UNANSWERED } from '../../dom/owed';
 import { isTakenEarly } from '../../dom/restored';
 import type { ChangeOptions } from '../../runtime';
+import { UNANSWERED } from '../../runtime/change';
 import { bindable, defineBehavior, event, prop } from '../../runtime';
 import { NO_ITEM_PARTS, button } from '../button/button';
 import { passProps } from '../pass-props';
