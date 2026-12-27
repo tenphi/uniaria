@@ -45,7 +45,13 @@ export function answersTo(
   value: readonly string[],
   now: number,
 ): readonly Answer[] {
-  const exact = waiting.findIndex((each) => hasSameKeys(value, each.requested));
+  // The same tags again are a refusal of the oldest one, not yet the answer to
+  // a later one that takes it back (added, then cleared).
+  const isSame = hasSameKeys(value, before);
+  const exact = waiting.findIndex(
+    (each, index) =>
+      hasSameKeys(value, each.requested) && (index === 0 || !isSame),
+  );
   if (exact >= 0) {
     return waiting
       .slice(0, exact + 1)
@@ -53,17 +59,31 @@ export function answersTo(
   }
   const isNew = (key: string) => value.includes(key) && !before.includes(key);
   const isGone = (key: string) => before.includes(key) && !value.includes(key);
-  /** The last one the value answers for certain, and so all before it. */
-  const certain = waiting.findLastIndex(({ added, removed }) =>
-    added.length > 0 ? added.every(isNew) : removed.some(isGone),
+  /**
+   * The last one the value answers for certain, and so all before it. A tag may
+   * also be gone as the owner drops its oldest, or writes it another way: then
+   * the value doesn't hold what the removal kept of the additions before it.
+   */
+  const certain = waiting.findLastIndex(({ added, removed, requested }, at) =>
+    added.length > 0
+      ? added.some(isNew)
+      : removed.some(isGone) &&
+        waiting
+          .slice(0, at)
+          .flatMap((each) => each.added)
+          .every((key) => requested.includes(key) === isNew(key)),
   );
   const gone = waiting.slice(0, certain + 1).flatMap((each) => each.removed);
   const found = new Set(waiting.flatMap((each) => each.added).filter(isNew));
+  /** Asked for before, and in the later requests still: no owner's spelling. */
+  const known = new Set(
+    waiting.flatMap((each) => each.requested).filter(isNew),
+  );
   /** New tags that aren't as asked for. */
   let more =
     value.length -
     before.filter((key) => !gone.includes(key)).length -
-    found.size;
+    known.size;
   const answers: Answer[] = [];
   for (const [index, { added, at }] of waiting.entries()) {
     const missing = added.filter((key) => !found.has(key));

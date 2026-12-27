@@ -81,10 +81,29 @@ describe('an answer while several wait', () => {
 
   it('may remove one, and add another', () => {
     const waiting = ask(['x'], { add: ['a'] }, { remove: ['x'] });
-    expect(read(waiting, ['x'], ['X', 'A'])).toEqual(['+', '+']);
+    expect(read(waiting, ['x'], ['a'])).toEqual(['+', '+']);
+    expect(read(waiting, ['x'], ['X', 'A'])).toEqual(['+']);
     expect(read(waiting, ['x'], ['x', 'A'])).toEqual(['+']);
-    expect(read(waiting, ['x'], ['A'])).toEqual(['+', '+']);
-    expect(read(waiting, ['x'], [])).toEqual(['-a', '+']);
+    // No more tags than before: `A` may be `x`, tidied.
+    expect(read(waiting, ['x'], ['A'])).toEqual(['-a']);
+    expect(read(waiting, ['x'], [])).toEqual(['-a']);
     expect(read(waiting, ['x'], ['x'])).toEqual(['-a']);
+  });
+
+  it('may drop the tag that a later one removes', () => {
+    const waiting = ask(
+      ['x', 'y'],
+      { add: ['a'] },
+      { add: ['b'] },
+      { remove: ['x'] },
+    );
+    expect(read(waiting, ['x', 'y'], ['y', 'a'])).toEqual(['+']);
+    const cleared = ask(['x'], { add: ['a'] }, { remove: ['x', 'a'] });
+    expect(read(cleared, ['x'], ['a'])).toEqual(['+']);
+  });
+
+  it('is one refusal, not a removal too, with the same tags again', () => {
+    const waiting = ask([], { add: ['a'] }, { remove: ['a'] }, { add: ['b'] });
+    expect(read(waiting, [], [])).toEqual(['-a']);
   });
 });

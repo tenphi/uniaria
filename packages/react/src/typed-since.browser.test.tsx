@@ -523,11 +523,12 @@ describe('the next tag, with an owner that answers late', () => {
   let tags: string[][];
   let change: (next: readonly string[]) => readonly string[];
   let setTags: (next: readonly string[]) => void;
+  let field: ReturnType<typeof useTagField>;
   type TagProps = Parameters<typeof useTagField>[0] & object;
   function Tags({ hasTags, ...props }: TagProps & { hasTags?: boolean }) {
     const [value, setValue] = useState<readonly string[]>([]);
     setTags = (next) => flushSync(() => setValue(next));
-    const { parts, getItemProps } = useTagField({
+    field = useTagField({
       allowsCustomValue: true,
       value,
       onValueChange(next) {
@@ -536,6 +537,7 @@ describe('the next tag, with an owner that answers late', () => {
       },
       ...props,
     });
+    const { parts, getItemProps } = field;
     return (
       <div {...parts.root}>
         {hasTags && (
@@ -1153,6 +1155,156 @@ describe('the next tag, with an owner that answers late', () => {
       expect(input().value).toBe('figapx');
       answer();
       expect(input().value).toBe('fig, x');
+    });
+  });
+
+  // Each found in the review of #742, with every answer given in order.
+  describe('that rewrites, limits or refuses, with several on their way', () => {
+    const upper = (all: readonly string[]) =>
+      all.map((each) => each.toUpperCase());
+    const without = (bad: string) => (all: readonly string[]) =>
+      all.filter((each) => each.toLowerCase() !== bad);
+    const give = (value: readonly string[]) => {
+      answers.shift();
+      setTags(value);
+    };
+    const said = () =>
+      [...document.querySelectorAll('[aria-live=polite] > *')].map(
+        (each) => each.textContent,
+      );
+    const add = async (text: string) => {
+      await keys(text);
+      await enter();
+    };
+    const remove = (name: string) =>
+      flushSync(() =>
+        container
+          .querySelector<HTMLElement>(`[data-testid="remove ${name}"]`)!
+          .click(),
+      );
+    const clear = () => flushSync(() => field.actions.clear());
+
+    it('a tag that a later request asks for too is no spelling of another', async () => {
+      showTags();
+      paste('jis,vet');
+      await add('kow');
+      // One at a time.
+      give(['jis']);
+      expect(input().value).toBe('vet, kow');
+      give(['jis', 'vet']);
+      // `vet` is the one more: `kow` was refused.
+      expect(input().value).toBe('kow');
+    });
+
+    it('a tag written another way isn’t the removal of it', async () => {
+      change = (all) => upper(without('bad')(all));
+      showTags({ hasTags: true });
+      setTags(['Kiwi']);
+      await add('bad');
+      remove('Kiwi');
+      expect(tags).toEqual([['Kiwi', 'bad'], ['bad']]);
+      answer();
+      expect([shownTags(), input().value]).toEqual([['KIWI'], 'bad']);
+      answer();
+      expect(input().value).toBe('bad');
+    });
+
+    it('one that the owner drops for its limit isn’t either', async () => {
+      // It shows the newest three.
+      change = (all) => all.slice(-3);
+      showTags({ hasTags: true });
+      setTags(['aa', 'bb', 'cc']);
+      await add('dd');
+      await add('ee');
+      remove('aa');
+      while (answers.length > 0) answer();
+      expect([shownTags(), input().value]).toEqual([['cc', 'dd', 'ee'], '']);
+    });
+
+    it('a refusal isn’t the answer to a clear that asked for the same', async () => {
+      change = without('bad');
+      showTags();
+      await add('bad');
+      clear();
+      await add('fig');
+      expect(tags).toEqual([['bad'], [], ['fig']]);
+      while (answers.length > 0) answer();
+      expect(input().value).toBe('');
+      await expect.poll(said).toEqual(['Added fig']);
+    });
+
+    it('a refused tag that a later answer holds leaves the input', async () => {
+      change = (all) => all.slice(0, 4);
+      showTags({ hasTags: true });
+      setTags(['aa', 'bb', 'cc', 'dd']);
+      await add('ee');
+      remove('aa');
+      expect(tags.at(-1)).toEqual(['bb', 'cc', 'dd', 'ee']);
+      answer();
+      expect(input().value).toBe('ee');
+      answer();
+      expect(input().value).toBe('');
+      await add('ff');
+      expect(tags.at(-1)).toEqual(['bb', 'cc', 'dd', 'ee', 'ff']);
+    });
+
+    it('but not once it was edited, or refused again', async () => {
+      change = without('ee');
+      showTags({ hasTags: true });
+      setTags(['aa']);
+      await add('ee');
+      remove('aa');
+      answer();
+      answer();
+      expect(input().value).toBe('ee');
+      await add('s');
+      expect(tags.at(-1)).toEqual(['ees']);
+    });
+
+    it.each([
+      ['whole', () => [], 'ap, fig, kiwi'],
+      [
+        'in part, by one that rewrites',
+        (all: readonly string[]) => upper(without('fig')(all)),
+        'ap, fig, kiwi',
+      ],
+      ['in part', without('fig'), 'fig'],
+    ])('a pasted list refused %s stays as text', async (_, given, text) => {
+      change = given;
+      showTags();
+      paste('ap,fig,kiwi');
+      expect(input().value).toBe('');
+      answer();
+      expect(input().value).toBe(text);
+    });
+
+    it('a pasted list that is cancelled stays as text, with what was typed', async () => {
+      showTags({ onValueChange: (_next, details) => details.cancel() });
+      await keys('k');
+      paste('ap,fig');
+      expect(input().value).toBe('kap, fig');
+    });
+
+    it('one answer to a tag and a list leaves what it refused', async () => {
+      change = without('cc');
+      showTags();
+      await add('aa');
+      paste('bb,cc');
+      answers.shift();
+      answer();
+      expect(input().value).toBe('cc');
+    });
+
+    it('a cleared tag stays gone, however the owner writes it', async () => {
+      change = upper;
+      showTags();
+      await add('fig');
+      clear();
+      answer();
+      await add('ap');
+      expect(tags.at(-1)).toEqual(['ap']);
+      while (answers.length > 0) answer();
+      expect(input().value).toBe('');
     });
   });
 

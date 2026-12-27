@@ -138,3 +138,44 @@ it('a tag that the page writes its own way leaves the input (#735)', async () =>
   await type('kiwi');
   expect(input.value).toBe('kiwi');
 });
+
+it('a field moved in the page as a word ends takes later answers (#742)', async () => {
+  document.body.innerHTML = `<main><uni-tag-field allows-custom-value>
+    <div data-uni="tag-field"><input data-element="Input" aria-label="Tags">
+    </div></uni-tag-field></main>`;
+  const host = document.querySelector<UniTagFieldElement>('uni-tag-field')!;
+  host.value = [];
+  const asked: string[][] = [];
+  host.addEventListener('valuechange', (event) => {
+    asked.push((event as CustomEvent<string[]>).detail);
+  });
+  const task = () => new Promise((resolve) => setTimeout(resolve, 20));
+  const input = document.querySelector('input')!;
+  input.focus();
+  for (const key of ['f', 'i', 'g', 'Enter']) await keyboard.press(key);
+  const compose = (type: string, data: string) =>
+    input.dispatchEvent(new CompositionEvent(type, { data, bubbles: true }));
+  compose('compositionstart', '');
+  input.value = 'figa';
+  input.dispatchEvent(
+    new InputEvent('input', {
+      data: 'a',
+      inputType: 'insertCompositionText',
+      isComposing: true,
+      bubbles: true,
+    }),
+  );
+  host.value = asked[0]!;
+  await task();
+  expect(input.value).toBe('figa');
+  compose('compositionend', 'a');
+  // In the same task.
+  document.body.append(host);
+  await task();
+  input.focus();
+  input.setSelectionRange(9, 9);
+  await keyboard.press('Enter');
+  host.value = asked.at(-1)!;
+  await task();
+  expect([asked.at(-1), input.value]).toEqual([['fig', 'a'], '']);
+});

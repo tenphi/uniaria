@@ -190,6 +190,7 @@ interface CheckOptions {
 interface CommitOptions extends CheckOptions {
   /** Text refused whole stays exactly as it was typed (Refusals). */
   readonly shouldKeepRefused?: boolean;
+  readonly isPasted?: boolean;
 }
 
 /** A value's option as its tag remembers it (Suggestions). */
@@ -301,6 +302,7 @@ type KeptText = Pick<TagFieldShownRejection, 'text'>;
 
 /** A change asked for, while the owner hasn't answered yet (#712, #731). */
 interface Ask extends AskedChange {
+  added: readonly string[];
   readonly change: ChangeOptions;
   readonly texts: readonly AcceptedTag[];
   /**
@@ -309,12 +311,16 @@ interface Ask extends AskedChange {
    */
   taken: string | null;
   isTypedSince: boolean;
+  /** All but the locked ones, whatever the owner calls them by then. */
+  readonly isClear: boolean;
+  /** Pasted, so its text was never in the input. */
+  isPasted: boolean;
   /** The owner's answer, while its text waits for the end of a composed word. */
   answer: Answer | null;
   /** What goes back in the input in its place, after `owner`'s. */
   readonly refused: readonly KeptText[];
   /** What the owner's answer left out. */
-  dropped: readonly KeptText[];
+  dropped: readonly AcceptedTag[];
   /** The one before, whose text `taken` starts with. */
   readonly owner: Ask | undefined;
   /** Says what took: the added keys that the owner did take. */
@@ -329,6 +335,8 @@ interface AskOptions {
   readonly taken?: string | null;
   readonly refused?: readonly KeptText[];
   readonly owner?: Ask | undefined;
+  readonly isPasted?: boolean;
+  readonly isClear?: boolean;
   readonly say?: (added: readonly string[]) => void;
 }
 
@@ -1281,11 +1289,26 @@ export const tagField = defineBehavior({
         // The text of an answered one is still in the input.
         asks = asks.filter((each) => each.answer !== null);
       }
-      return unanswered().reduce(applyChange, values());
+      return unanswered().reduce(
+        (keys, ask) =>
+          applyChange(ask.isClear ? keys.filter(isLocked) : keys, ask),
+        values(),
+      );
     };
-    /** The one whose text `typed` still starts with. */
+    /** The one whose text `typed` still starts with. Refused, it is new text. */
     const textOwner = (typed: string) =>
-      asks.findLast(({ taken }) => taken !== null && typed.startsWith(taken));
+      asks.findLast(
+        ({ taken, answer }) =>
+          taken !== null &&
+          answer?.isTaken !== false &&
+          typed.startsWith(taken),
+      );
+    /** Refused, while a later request that went on from it still waits. */
+    const isAskedAgain = ({ answer }: Ask) =>
+      answer !== null &&
+      unanswered().some(({ requested }) =>
+        answer.missing.some((key) => requested.includes(key)),
+      );
     /** The text was emptied: what is typed next is no asked tag's. */
     const forgetText = () => {
       for (const ask of asks) ask.taken = null;
@@ -1329,11 +1352,14 @@ export const tagField = defineBehavior({
      */
     const settle = () => {
       const done = asks.filter((each) => each.answer !== null);
-      asks = unanswered();
+      asks = asks.filter((each) => each.answer === null || isAskedAgain(each));
       const now = read();
       const last = done.findLast(
-        ({ taken, answer }) =>
-          answer!.isTaken && taken !== null && now.startsWith(taken),
+        ({ taken, answer, isPasted }) =>
+          // A list that was pasted and refused goes in the input now.
+          (answer!.isTaken || isPasted) &&
+          taken !== null &&
+          now.startsWith(taken),
       );
       if (last) {
         const { taken, change, isTypedSince } = last;
@@ -1343,7 +1369,10 @@ export const tagField = defineBehavior({
         for (const each of asks) {
           if (each.taken === null) continue;
           const left = now.length - each.taken.length;
-          each.taken = next.slice(0, Math.max(0, next.length - left));
+          each.taken =
+            each.taken.length < taken!.length
+              ? null
+              : next.slice(0, Math.max(0, next.length - left));
         }
         // An open list stays open, showing every option (The checks), unless
         // the next tag filters it. One that closed as nothing matched both
@@ -1357,9 +1386,14 @@ export const tagField = defineBehavior({
           search.api.afterTyping(changeOf('typing'), true);
         }
       }
-      for (const { added, answer, say } of done) {
+      for (const each of done) {
+        const { added, answer, say } = each;
         const { isTaken, missing } = answer!;
         if (isTaken) say(added.filter((key) => !missing.includes(key)));
+        // Asked for again, only the rest is left to answer.
+        each.added = missing;
+        each.answer = { isTaken: false, missing };
+        each.isPasted = false;
       }
     };
 
@@ -1368,7 +1402,10 @@ export const tagField = defineBehavior({
     // its end.
     let isComposed = false;
     let wordTimer: ReturnType<typeof setTimeout> | undefined;
-    ctx.effect(() => () => clearTimeout(wordTimer));
+    ctx.effect(() => () => {
+      clearTimeout(wordTimer);
+      isComposed = false;
+    });
     /** The word is done: a task later, after its last `input` in any engine. */
     const endWord = () => {
       clearTimeout(wordTimer);
@@ -1380,12 +1417,22 @@ export const tagField = defineBehavior({
     /** The oldest unanswered asks got these answers. */
     const take = (answers: readonly Answer[]) => {
       const waiting = unanswered();
-      for (const [index, answer] of answers.entries()) {
-        const ask = waiting[index]!;
+      const held = values();
+      for (const ask of asks) {
+        let answer = answers[waiting.indexOf(ask)];
+        if (ask.answer) {
+          // Refused before: a tag now, as a later request asked for it again.
+          const missing = ask.answer.missing.filter(
+            (key) => !held.includes(key),
+          );
+          if (missing.length === ask.answer.missing.length) continue;
+          answer = { isTaken: true, missing };
+        }
+        if (!answer) continue;
+        const { missing } = answer;
         ask.answer = answer;
         ask.dropped = ask.texts.filter(
-          ({ key, text: typed }) =>
-            typed !== '' && answer.missing.includes(key),
+          ({ key, text: typed }) => typed !== '' && missing.includes(key),
         );
       }
       const isHeld = asks.some((each) => each.answer && each.isTypedSince);
@@ -1408,6 +1455,8 @@ export const tagField = defineBehavior({
         taken = null,
         refused = [],
         owner,
+        isPasted = false,
+        isClear = false,
         say = () => undefined,
       }: AskOptions,
     ) => {
@@ -1421,6 +1470,10 @@ export const tagField = defineBehavior({
           change.cancel?.();
         },
       });
+      if (isCanceled && isPasted && taken !== null) {
+        const left = owner ? leftOf(owner) : [];
+        takeOut(taken.length, [...left, ...refused, ...texts], change);
+      }
       if (isCanceled || !(isTaken || value.isControlled())) return isTaken;
       const ask: Ask = {
         requested,
@@ -1431,6 +1484,8 @@ export const tagField = defineBehavior({
         texts,
         taken,
         isTypedSince: false,
+        isPasted,
+        isClear,
         answer: null,
         refused,
         dropped: [],
@@ -1477,7 +1532,11 @@ export const tagField = defineBehavior({
       end: number,
       partsFrom: (start: number) => readonly string[],
       change: ChangeOptions,
-      { shouldKeepRefused = false, ...options }: CommitOptions = {},
+      {
+        shouldKeepRefused = false,
+        isPasted = false,
+        ...options
+      }: CommitOptions = {},
     ): boolean => {
       if (!canEdit()) return false;
       const base = askedValues();
@@ -1498,6 +1557,7 @@ export const tagField = defineBehavior({
         taken: typed.slice(0, end),
         refused,
         owner,
+        isPasted,
         say: sayAdded(accepted, announceChange),
       });
     };
@@ -1589,6 +1649,7 @@ export const tagField = defineBehavior({
       request(change, {
         base,
         removed,
+        isClear: true,
         say: isAnnounced ? sayRemoved(removed, announceChange) : undefined,
       });
       return true;
@@ -1983,6 +2044,7 @@ export const tagField = defineBehavior({
         // Pasted over what was asked for already, all of it is new.
         (from) => [whole.slice(from <= start ? from : 0)],
         changeOf('commit', pasteEvent, input),
+        { isPasted: true },
       );
     };
 
