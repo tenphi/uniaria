@@ -1,0 +1,212 @@
+/**
+ * What a person does right after a form's reset that the app answers late (#716),
+ * in the fields that keep what is typed. `late-form.browser.test.tsx` has the
+ * reset itself, for every kind of field.
+ */
+
+import { keyboard, pointer, releaseInput } from '@uniaria/testing/browser';
+import { useState } from 'react';
+import type { ReactNode } from 'react';
+import { flushSync } from 'react-dom';
+import { createRoot } from 'react-dom/client';
+import type { Root } from 'react-dom/client';
+import { afterEach, beforeEach, expect, it } from 'vitest';
+
+import { useAutocomplete } from './autocomplete';
+import { useColorChannelField } from './color-channel-field';
+import { useColorField } from './color-field';
+import { useColorPicker } from './color-picker';
+import { useCombobox } from './combobox';
+import { useCommandList } from './command-list';
+import { useOneTimeCodeField } from './one-time-code-field';
+import { OwnerProvider } from './owner';
+import { useTagField } from './tag-field';
+import { useTextField } from './text-field';
+
+let root: Root;
+let container: HTMLElement;
+/** What the app holds, was asked for, and still has to answer. */
+let held: unknown;
+let asked: unknown[];
+let answers: (() => void)[];
+beforeEach(() => {
+  asked = [];
+  answers = [];
+  container = document.body.appendChild(document.createElement('main'));
+  root = createRoot(container);
+});
+afterEach(async () => {
+  await releaseInput();
+  root.unmount();
+  document.body.replaceChildren();
+});
+
+const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
+const input = () =>
+  container.querySelector<HTMLInputElement>('input:not([type=hidden])')!;
+const keys = async (...all: string[]) => {
+  for (const key of all) await keyboard.press(key);
+};
+const answer = async (count = answers.length) => {
+  for (const each of answers.splice(0, count)) flushSync(each);
+  await settle();
+};
+const reset = async () => {
+  container.querySelector('form')!.reset();
+  await settle();
+};
+
+interface Held<T> {
+  readonly value: T;
+  readonly set: (next: T) => void;
+}
+const show = <T,>(first: T, Field: (props: Held<T>) => ReactNode) => {
+  function App() {
+    const [value, setValue] = useState(first);
+    held = value;
+    return (
+      <form onSubmit={(event) => event.preventDefault()}>
+        <Field
+          value={value}
+          set={(next) => {
+            asked.push(next);
+            answers.push(() => setValue(() => next));
+          }}
+        />
+        <button type="reset">Reset</button>
+      </form>
+    );
+  }
+  flushSync(() => root.render(<App />));
+};
+
+type Text = Held<string>;
+const TextBox = ({ value, set }: Text) => {
+  const { parts } = useTextField({ value, onValueChange: set });
+  return <input {...parts.input} aria-label="a" />;
+};
+const Code = ({ value, set }: Text) => {
+  const { parts } = useOneTimeCodeField({ value, onValueChange: set });
+  return <input {...parts.input} aria-label="a" />;
+};
+const Search = ({ value, set }: Text) => {
+  const { parts } = useAutocomplete({ inputValue: value, onInputChange: set });
+  return <input {...parts.input} aria-label="a" />;
+};
+const Commands = ({ value, set }: Text) => {
+  const { parts } = useCommandList({ inputValue: value, onInputChange: set });
+  return <input {...parts.input} aria-label="a" />;
+};
+const Tags = ({ value, set }: Text) => {
+  const { parts } = useTagField({
+    allowsCustomValue: true,
+    inputValue: value,
+    onInputChange: set,
+  });
+  return <input {...parts.input} aria-label="a" />;
+};
+const Choice = ({ value, set }: Text) => {
+  const { parts } = useCombobox({
+    allowsCustomValue: true,
+    inputValue: value,
+    onInputChange: (next = '') => set(next),
+  });
+  return <input {...parts.input} aria-label="a" />;
+};
+
+it.each([
+  ['TextField', TextBox],
+  ['OneTimeCodeField', Code],
+  ['Autocomplete', Search],
+  ['CommandList', Commands],
+  ['TagField', Tags],
+  ['Combobox', Choice],
+])('%s keeps what is typed as the answer comes', async (_, Field) => {
+  show<string>('', Field);
+  input().focus();
+  await keys('1');
+  await answer();
+  await reset();
+  expect(asked).toEqual(['1', '']);
+  input().select();
+  await keys('2');
+  // The reset is answered, and the "2" isn't yet.
+  await answer(1);
+  await keys('3');
+  await answer();
+  expect([input().value, held]).toEqual(['23', '23']);
+});
+
+it('a text that still shows, typed again, is asked for again', async () => {
+  show<string>('', TextBox);
+  input().focus();
+  await keys('7');
+  await answer();
+  await reset();
+  input().select();
+  await keys('7');
+  expect(asked).toEqual(['7', '', '7']);
+  await answer();
+  expect([input().value, held]).toEqual(['7', '7']);
+});
+
+const Channel = ({ channel }: { readonly channel: string }) => {
+  const { parts } = useColorChannelField({ channel });
+  return <input {...parts.input} data-name={channel} />;
+};
+const Picker = ({ value, set }: Held<string | null>) => {
+  const picker = useColorPicker({ value, onValueChange: set });
+  return (
+    <OwnerProvider owner={picker}>
+      <div {...picker.parts.root}>
+        <Channel channel="red" />
+        <Channel channel="green" />
+        <input {...picker.parts.hiddenInput} />
+      </div>
+    </OwnerProvider>
+  );
+};
+it.each(['form.reset()', 'its button'])(
+  'a channel of a picker counts from the color of a reset by %s',
+  async (how) => {
+    show<string | null>('#404040', Picker);
+    input().focus();
+    input().select();
+    await keys('1', '0', 'Enter');
+    await answer();
+    if (how === 'form.reset()') await reset();
+    else await pointer.click(container.querySelector('[type=reset]')!);
+    await settle();
+    container.querySelector<HTMLElement>('[data-name=green]')!.focus();
+    await keys('ArrowUp');
+    await answer();
+    expect(asked).toEqual(['#0a4040', '#404040', '#404140']);
+    expect(held).toBe('#404140');
+  },
+);
+
+it.each([false, true])(
+  'a color that is typed and not taken yet goes, the app holds it: %s',
+  async (isHeld) => {
+    show<string | null>('#ff0000', ({ value, set }) => {
+      const { parts } = useColorField({
+        ...(isHeld ? { value } : { defaultValue: '#ff0000' }),
+        onValueChange: set,
+      });
+      return (
+        <>
+          <input {...parts.input} aria-label="a" />
+          <input {...parts.hiddenInput} />
+        </>
+      );
+    });
+    input().focus();
+    input().select();
+    await keys(...'#336699');
+    await reset();
+    expect(input().value).toBe('#ff0000');
+    input().blur();
+    await settle();
+    expect(asked).toEqual([]);
+  },
+);

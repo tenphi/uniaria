@@ -163,10 +163,13 @@ export const textField = defineBehavior({
     partEffect(ctx, 'input', (element) => {
       initial ??= props.value.get();
       const onReset = (event: Event) => {
-        resetAsked(
-          props.value,
-          { fallback: initial, change: changeOf('reset', event) },
-          text.api.noteAsked,
+        // Batched, a page that answers at once does so after it was noted.
+        ctx.batch(() =>
+          resetAsked(
+            props.value,
+            { fallback: initial, change: changeOf('reset', event) },
+            text.api.noteAsked,
+          ),
         );
       };
       return followForm(element, { reset: onReset });

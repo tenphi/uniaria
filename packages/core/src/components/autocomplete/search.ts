@@ -14,6 +14,7 @@ import {
 } from '../../dom';
 import type { InteractionContext } from '../../dom';
 import { followForm } from '../../dom/control-form';
+import { resetAsked } from '../../dom/reset-asked';
 import type { Bindable } from '../../runtime';
 
 /** Elements in the list or the popup that keep their own press. */
@@ -238,12 +239,13 @@ export function createFocusKeeper(
 
 /**
  * A form reset puts the text back to its default, or, controlled without
- * one, asks for the text it mounted with, as TextInput's does. `onReset`
- * runs first, in the same batch.
+ * one, asks for the text it mounted with, as TextInput's does. `noteAsked` is
+ * TextInput's. `onReset` runs first, in the same batch.
  */
 export function createTextReset(
   ctx: InteractionContext,
   inputValue: Bindable<string>,
+  noteAsked: (text: string) => void,
   onReset?: () => void,
 ): void {
   let initial: string | undefined;
@@ -253,10 +255,11 @@ export function createTextReset(
       reset: (resetEvent) =>
         ctx.batch(() => {
           onReset?.();
-          inputValue.reset({
-            fallback: initial,
-            change: changeOf('reset', resetEvent),
-          });
+          resetAsked(
+            inputValue,
+            { fallback: initial, change: changeOf('reset', resetEvent) },
+            noteAsked,
+          );
         }),
     });
   });

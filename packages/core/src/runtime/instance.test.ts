@@ -16,6 +16,7 @@ import type {
 } from './define';
 import type { ChangeDetails, ChangeOptions } from './change';
 import { createInstance } from './instance';
+import { observeChanges } from './observe';
 import { bindable, event, prop } from './schema';
 
 /** A disclosure like design decision 9's example, plus a watcher and an effect. */
@@ -689,8 +690,12 @@ describe('createInstance', () => {
           },
         });
         instance.start();
-        const answer = (text: string) =>
+        // Read too, as an adapter does to show it.
+        const answer = (text: string) => {
           instance.setProps({ ...instance.getProps(), text });
+          instance.sync();
+          expect(instance.getState().text).toBe(text);
+        };
         const reset = () => instance.api.resetText({ fallback: 'a' });
         return { instance, told, answer, reset };
       };
@@ -728,13 +733,114 @@ describe('createInstance', () => {
       it('asks for nothing where the owner answered, and went back itself', () => {
         const { instance, told, answer, reset } = late('a');
         instance.api.setText('b');
-        // Each is read, as an adapter does to show it.
-        for (const text of ['b', 'a']) {
-          answer(text);
-          expect(instance.getState().text).toBe(text);
-        }
+        answer('b');
+        answer('a');
         reset();
         expect(told).toHaveLength(1);
+      });
+
+      it('asks for it while the last of several has no answer', () => {
+        const { instance, told, answer, reset } = late('a');
+        instance.api.setText('b');
+        reset();
+        instance.api.setText('b');
+        answer('b');
+        answer('a');
+        reset();
+        expect(told.map(([text]) => text)).toEqual(['b', 'a', 'b', 'a']);
+      });
+
+      it('asks for it after a render that was thrown away', () => {
+        const { instance, told, reset } = late('a');
+        instance.api.setText('b');
+        const props = instance.getProps();
+        instance.setProps({ ...props, text: 'b' });
+        expect(instance.getState().text).toBe('b');
+        instance.setProps(props);
+        reset();
+        expect(told.at(-1)).toEqual(['a', 'reset']);
+      });
+
+      it('asks for nothing where the owner answered with a limit of its own', () => {
+        const { instance, told, answer, reset } = late('a');
+        instance.api.setText('b');
+        answer('b');
+        instance.api.setText('z');
+        answer('a');
+        reset();
+        expect(told.map(([text]) => text)).toEqual(['b', 'z']);
+      });
+
+      it('reports the change from the value that the owner was told of', () => {
+        const { instance, reset } = late('a');
+        const changes: unknown[] = [];
+        const stop = observeChanges(({ value, previous }) =>
+          changes.push([previous, value]),
+        );
+        instance.api.setText('b');
+        reset();
+        stop();
+        expect(changes).toEqual([
+          ['a', 'b'],
+          ['b', 'a'],
+        ]);
+      });
+
+      describe('an owner that makes a new array in each render', () => {
+        const start = () => {
+          const told: string[] = [];
+          const instance = createInstance(resettable, {
+            props: {
+              value: ['a'],
+              onValueChange: (next: readonly string[]) =>
+                told.push(next.join()),
+            },
+          });
+          instance.start();
+          const render = (...value: string[]) => {
+            instance.setProps({ ...instance.getProps(), value });
+            instance.sync();
+          };
+          const reset = () =>
+            instance.api.reset({
+              fallback: ['a'],
+              isEqual: (one, other) => one.join() === other.join(),
+            });
+          return { instance, told, render, reset };
+        };
+
+        it('has answered nothing by rendering what it held', () => {
+          const { instance, told, render, reset } = start();
+          instance.api.set(['a', 'b']);
+          render('a');
+          render('a');
+          reset();
+          expect(told).toEqual(['a,b', 'a']);
+        });
+
+        it('has answered with a copy of what it was told', () => {
+          const { instance, told, render, reset } = start();
+          for (const last of ['b', 'c', 'd']) instance.api.set(['a', last]);
+          render('a', 'd');
+          render('a');
+          reset();
+          expect(told).toEqual(['a,b', 'a,c', 'a,d']);
+        });
+      });
+
+      it('reports the change from the value held, where that is another one', () => {
+        const { instance, reset } = late('z');
+        const changes: unknown[] = [];
+        const stop = observeChanges(({ value, previous }) =>
+          changes.push([previous, value]),
+        );
+        instance.api.setText('b');
+        reset();
+        stop();
+        expect(changes).toEqual([
+          ['z', 'b'],
+          ['z', 'a'],
+        ]);
       });
 
       it('compares as the component does', () => {

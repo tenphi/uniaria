@@ -216,6 +216,23 @@ interface ItemEffect {
 
 type Callback = ((value: unknown, details?: unknown) => unknown) | undefined;
 
+/** A value that a controlled value's owner was told of, and when. */
+interface Told {
+  readonly value: unknown;
+  readonly at: number;
+}
+
+/** For an owner that refuses everything. */
+const MOST_TOLD = 100;
+
+/** Also two lists of the same: an owner may make a new one in each render. */
+const isSameValue = (one: unknown, other: unknown): boolean =>
+  Object.is(one, other) ||
+  (Array.isArray(one) &&
+    Array.isArray(other) &&
+    one.length === other.length &&
+    one.every((each, index) => Object.is(each, other[index])));
+
 let counter = 0;
 
 /**
@@ -607,6 +624,9 @@ export function createInstance<D extends AnyDefinition>(
     }
   };
 
+  /** Settle what a controlled value's owner was told, as its props commit. */
+  let takers: Set<() => void> | undefined;
+
   /**
    * Runs one definition's `setup()` against this instance: the component
    * itself, or one it composes with `ctx.use()`. `readProps` returns its
@@ -658,22 +678,41 @@ export function createInstance<D extends AnyDefinition>(
       const bound = () => source?.() ?? null;
       const isControlled = () =>
         bound() !== null || readProps()[key] !== undefined;
-      // What the owner of a controlled value was told last, until it takes it
-      // (#716). While it hasn't, the value it holds is old.
-      let told: { readonly value: unknown; readonly at: number } | undefined;
-      const tell = (value: unknown, details: ChangeDetails) => {
-        if (details.isCanceled || readProps()[key] === undefined) return;
-        told = { value, at: Date.now() };
+      // What the owner of a controlled value was told and hasn't taken yet,
+      // oldest first (#716). While any waits, the value it holds is old.
+      let told: readonly Told[] = [];
+      /** The value it holds, as committed: a render may be thrown away. */
+      let held: unknown;
+      /**
+       * A value that arrives answers the oldest one like it, and those before.
+       * Another one answers the oldest: an owner may keep a limit.
+       */
+      const take = () => {
+        const given = readProps()[key];
+        if (isSameValue(given, held)) return;
+        held = given;
+        const index = told.findIndex(({ value }) => isSameValue(value, given));
+        told = told.slice(Math.max(index, 0) + 1);
+      };
+      /**
+       * Tells the owner, which may answer as it hears. A cancelled change
+       * doesn't wait.
+       */
+      const report = (value: unknown, details: ChangeDetails) => {
+        const entry: Told = { value, at: Date.now() };
+        if (scoped === definition && readProps()[key] !== undefined) {
+          (takers ??= new Set()).add(take);
+          if (told.length === 0) held = readProps()[key];
+          told = [...told, entry].slice(-MOST_TOLD);
+        }
+        (readProps()[onChange] as Callback)?.(value, details);
+        if (details.isCanceled) told = told.filter((each) => each !== entry);
       };
       const get = () => {
         if (reading?.key === key && scoped === definition) return reading.value;
         const target = bound();
         if (target) return target.get();
-        const given = readProps()[key];
-        if (given !== undefined) {
-          if (told && Object.is(given, told.value)) told = undefined;
-          return given;
-        }
+        if (readProps()[key] !== undefined) return readProps()[key];
         if (isDirty) return inner;
         return readProps()[defaultKey] ?? defaultValue;
       };
@@ -723,7 +762,7 @@ export function createInstance<D extends AnyDefinition>(
             }
             const details = createChangeDetails(change);
             if (scoped === definition) noteReported();
-            (readProps()[onChange] as Callback)?.(value, details);
+            report(value, details);
             // A cancelled uncontrolled change goes back before the flush;
             // a controlled or bound one is the owner's (change details spec,
             // Cancelling).
@@ -732,7 +771,6 @@ export function createInstance<D extends AnyDefinition>(
               isDirty = before.isDirty;
               changed();
             }
-            tell(value, details);
             if (scoped === definition && !details.isCanceled) {
               reportChange(reportOf(key, { value, previous, details }));
             }
@@ -771,27 +809,32 @@ export function createInstance<D extends AnyDefinition>(
               changed();
             }
             // Told of another value, the owner is about to take that one.
+            const last = told.at(-1);
             const isOwed =
               isControlledNow &&
-              told !== undefined &&
-              Date.now() - told.at < UNANSWERED &&
-              !isEqual(told.value, next);
-            if (isOwed || !isEqual(previous, next)) {
+              last !== undefined &&
+              Date.now() - last.at < UNANSWERED &&
+              !isEqual(last.value, next);
+            const isSame = isEqual(previous, next);
+            if (isOwed || !isSame) {
               beforeReport?.(next);
               const details = createChangeDetails({
                 ...change,
                 reason: 'reset',
               });
-              (readProps()[onChange] as Callback)?.(next, details);
+              report(next, details);
               if (details.isCanceled && isCommitted) {
                 inner = before.inner;
                 isDirty = before.isDirty;
                 changed();
                 return get();
               }
-              tell(next, details);
               if (scoped === definition) {
-                reportChange(reportOf(key, { value: next, previous, details }));
+                // The value held is no change, and nobody would hear of it.
+                const from = isOwed && isSame ? last.value : previous;
+                reportChange(
+                  reportOf(key, { value: next, previous: from, details }),
+                );
               }
             }
             return next;
@@ -1134,6 +1177,7 @@ export function createInstance<D extends AnyDefinition>(
     sync() {
       if (!hasUnsyncedProps) return;
       hasUnsyncedProps = false;
+      if (takers) for (const take of takers) take();
       follow();
       store.notify();
     },

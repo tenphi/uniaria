@@ -275,6 +275,8 @@ export function createKeptColor({
       const color = text === null ? null : parseColor(text, format());
       const entry = { text, color, channels: follow(color, last()) };
       waiting = [...waiting, entry].slice(-MOST);
+      // Also after a click on the Reset button, which took focus away.
+      hasLeft = false;
     },
     // The value that is here already stays, whatever waits for an answer.
     at: (text) => viewOf(text === shown.text ? shown : answer(text)[0]),

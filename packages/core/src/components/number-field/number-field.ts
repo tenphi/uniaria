@@ -257,15 +257,18 @@ export const numberField = defineBehavior({
     partEffect(ctx, 'input', (element) => {
       if (initial === undefined) initial = input.api.committed();
       const onReset = (event: Event) => {
-        resetAsked(
-          props.value,
-          {
-            change: changeOf('reset', event),
-            fallback: initial,
-            readDefault: input.api.numberOf,
-            beforeReport: writeHidden,
-          },
-          input.api.noteAsked,
+        // Batched, a page that answers at once does so after it was noted.
+        ctx.batch(() =>
+          resetAsked(
+            props.value,
+            {
+              change: changeOf('reset', event),
+              fallback: initial,
+              readDefault: input.api.numberOf,
+              beforeReport: writeHidden,
+            },
+            input.api.noteAsked,
+          ),
         );
       };
       return followForm(element, { reset: onReset });

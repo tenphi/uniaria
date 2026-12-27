@@ -284,12 +284,17 @@ definition's controlled bindable ignore `reset()`.
   again after the native reset puts back the `value` attribute.
 - **An owner that answers late** (#716; decided by the coordinating session,
   delegated by @tenphi on 2026-12-24). A reset is asked for although the value
-  is the one it goes back to, while the owner was told of another less than a
-  second ago and hasn't taken it. So one that refuses in silence may get one
+  is the one it goes back to, while the owner was told of others that it hasn't
+  taken yet, the last of them less than a second ago. What it was told waits in
+  order, and is settled as its props commit: a render that React throws away
+  answers nothing. Another value than those answers the oldest, since an owner may
+  keep a limit. So one that refuses in silence may get one
   more `reset` with the value it holds. `cancel()` avoids it.
 - **Typed right after a reset**, the text stays as the reset's answer comes.
-  The composer that resets a TextInput's or a NumberInput's value tells it
-  what was asked for (`resetAsked()`, `noteAsked()`).
+  Every composer that resets a TextInput's or a NumberInput's value tells it
+  what was asked for (`resetAsked()`, `noteAsked()`): TextField, NumberField,
+  OneTimeCodeField, Autocomplete, CommandList, TagField and Combobox. It does so in
+  a batch, so that a page that answers at once does it after that.
 - **Autocomplete** resets its text the same way, as a field resets its
   value: the input's text is what a form would submit if the consumer names
   it. Its selection stays, as Listbox's does, since a list has no form

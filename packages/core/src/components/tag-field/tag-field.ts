@@ -78,6 +78,7 @@ import type {
 } from '../../dom';
 import { createLeave, passingFocus } from '../../dom/focusable';
 import { followForm } from '../../dom/control-form';
+import { resetAsked } from '../../dom/reset-asked';
 import { followRestored } from '../../dom/restored';
 import { reportList } from '../../dom/told';
 import type {
@@ -2154,7 +2155,6 @@ export const tagField = defineBehavior({
         ctx.batch(() => {
           asks = [];
           refusal.set(null);
-          search.api.revertText();
           const select = hiddenSelect();
           value.reset({
             change: changeOf('reset', resetEvent),
@@ -2165,10 +2165,12 @@ export const tagField = defineBehavior({
             },
           });
           if (select) syncHidden(select);
-          props.inputValue.reset({
-            change: changeOf('reset', resetEvent),
-            fallback: initialText,
-          });
+          // TextInput has dropped its draft, and awaits what was asked before.
+          resetAsked(
+            props.inputValue,
+            { change: changeOf('reset', resetEvent), fallback: initialText },
+            search.api.editing.api.noteAsked,
+          );
         });
       };
       return followForm(element, { reset: onReset });

@@ -114,6 +114,10 @@ export const textInput = defineBehavior({
       draft.set(undefined);
     };
 
+    /** Whether the last text asked for has no answer and is another one. */
+    const isAwaitingOther = (typed: string) =>
+      pending.length > 0 && pending.at(-1) !== typed;
+
     /** A reset asked for `value`: its answer leaves what is typed since. */
     const noteAsked = (value: string) => {
       if (value !== props.value.get() || pending.length > 0) {
@@ -161,7 +165,7 @@ export const textInput = defineBehavior({
       const isDrafted = isControlled && isTyping;
       // The owner hasn't answered yet: typed back, the text it still holds is a
       // change all the same (#604).
-      const hasPending = pending.length > 0 && typed !== text();
+      const hasPending = isAwaitingOther(typed);
       if (isDrafted) {
         pending.push(typed);
         // An owner that refuses them all.
@@ -360,7 +364,8 @@ export const textInput = defineBehavior({
       placed = null;
       // Typing a selected character over itself changes nothing, and some
       // browsers repeat the committed text after `compositionend`.
-      if (typed === before) return;
+      // Not where a reset asked for another text, and this one still shows.
+      if (typed === before && !isAwaitingOther(typed)) return;
       const caret = element.selectionStart;
       if (apply(typed, changeOf('input', event), true) !== 'canceled') {
         restoring = undefined;

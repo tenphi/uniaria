@@ -7,6 +7,7 @@ import { keyboard, releaseInput } from '@uniaria/testing/browser';
 import { afterEach, expect, it } from 'vitest';
 
 import './number-field';
+import './one-time-code-field';
 import type { UniNumberFieldElement } from './number-field';
 import './tag-field';
 import type { UniTagFieldElement } from './tag-field';
@@ -206,3 +207,41 @@ it('a page that answers a reset at once owes nothing after it (#716)', async () 
   await Promise.resolve();
   expect(input.value).toBe('');
 });
+
+it.each([
+  ['number-field', 5, '1', 3],
+  ['text-field', 'a', 'none', ''],
+  ['one-time-code-field', '12', '99', ''],
+])(
+  'a page that answers the reset of a %s at once, its own way, owes nothing (#716)',
+  async (name, first, own, next) => {
+    document.body.innerHTML = `<form><uni-${name}><div data-uni="${name}">
+      <input data-element="Input" aria-label="A"></div></uni-${name}></form>`;
+    const host = document.querySelector<HTMLElement & { value: unknown }>(
+      `uni-${name}`,
+    )!;
+    host.value = first;
+    await Promise.resolve();
+    // Never empty.
+    host.addEventListener('valuechange', (event) => {
+      const { detail } = event as CustomEvent<unknown>;
+      host.value = detail || (name === 'number-field' ? 1 : own);
+    });
+    document.querySelector('form')!.reset();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    const input = document.querySelector('input')!;
+    expect(input.value).toBe(own);
+    input.focus();
+    input.select();
+    // Late from here on.
+    const late = (event: Event) => event.stopImmediatePropagation();
+    host.addEventListener('valuechange', late, true);
+    document.addEventListener('valuechange', late, true);
+    await keyboard.press('7');
+    host.value = next;
+    await Promise.resolve();
+    document.removeEventListener('valuechange', late, true);
+    // The page's own value, and no answer to the reset.
+    expect(input.value).toBe(String(next));
+  },
+);

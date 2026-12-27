@@ -5,7 +5,7 @@
  */
 
 import { keyboard, releaseInput } from '@uniaria/testing/browser';
-import { useState } from 'react';
+import { Suspense, startTransition, useState } from 'react';
 import type { ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
@@ -734,6 +734,82 @@ describe('a slider right after a reset that has no answer yet', () => {
       [20, 81],
     ]);
   });
+});
+
+it('a reset before the answer goes back to the text of a combo box', async () => {
+  const asked: string[] = [];
+  const answers: (() => void)[] = [];
+  function App() {
+    const [inputValue, setInputValue] = useState('');
+    const { parts } = useCombobox({
+      items: ITEMS,
+      inputValue,
+      onInputChange(text = '', { reason }) {
+        asked.push(`${reason} ${text}`);
+        answers.push(() => setInputValue(text));
+      },
+    });
+    return (
+      <form>
+        <input {...parts.input} aria-label="a" />
+      </form>
+    );
+  }
+  flushSync(() => root.render(<App />));
+  await settle();
+  const input = container.querySelector('input')!;
+  input.focus();
+  await keyboard.press('p');
+  container.querySelector('form')!.reset();
+  await settle();
+  for (const answer of answers) flushSync(answer);
+  await settle();
+  expect([asked, input.value]).toEqual([['input p', 'reset '], '']);
+});
+
+it('a reset wins over a value whose render React has not committed', async () => {
+  let load!: () => void;
+  const page = new Promise<void>((done) => (load = done));
+  let isLoaded = false;
+  /** Suspends, as a page that loads what it shows does. */
+  const Results = () => {
+    if (!isLoaded) throw page;
+    return null;
+  };
+  function App() {
+    const [query, setQuery] = useState('');
+    const { parts } = useTextField({
+      value: query,
+      onValueChange: (value) => startTransition(() => setQuery(value)),
+    });
+    return (
+      <form>
+        <input {...parts.input} aria-label="Search" />
+        <output>{query}</output>
+        {query === 'b' && <Results />}
+      </form>
+    );
+  }
+  flushSync(() =>
+    root.render(
+      <Suspense>
+        <App />
+      </Suspense>,
+    ),
+  );
+  await settle();
+  const input = container.querySelector('input')!;
+  input.focus();
+  await keyboard.press('b');
+  await settle();
+  container.querySelector('form')!.reset();
+  await settle();
+  isLoaded = true;
+  load();
+  await settle();
+  expect([input.value, container.querySelector('output')!.textContent]).toEqual(
+    ['', ''],
+  );
 });
 
 it('in a Form that holds its value, goes back to what the form has', async () => {
