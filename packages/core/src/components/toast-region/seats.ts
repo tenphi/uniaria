@@ -17,15 +17,19 @@ import {
   topModalDialog,
   watchModalDialogs,
 } from '../../dom/modal-dialogs';
-import { isComingBack } from '../../dom/moved';
+import { isAway } from '../../dom/moved';
 import { rootsAround } from '../../dom/shadow';
 import type { ToastLane, ToastPlace, ToastSeat } from './queue';
 
 /** Per queue, what stops watching the dialogs and the regions' places. */
 const watches = new WeakMap<ToastLane, () => void>();
 
+/** Inside `modal`, and in no closed dialog within it, which hides it. */
 const isDialogOf = (seat: ToastSeat, modal: Element | null) =>
-  modal !== null && dialogsAround(seat.element).includes(modal);
+  modal !== null &&
+  dialogsAround(seat.element).find(
+    (dialog) => dialog === modal || !dialog.hasAttribute('open'),
+  ) === modal;
 
 /** Where the toasts go now; `null` when no region can show them. */
 function placeFor(seats: readonly ToastSeat[]): ToastPlace | null {
@@ -77,14 +81,20 @@ function watchPlaces(
  * depends on changed: the queue, the regions or the open dialogs. With no
  * toast left, no region has them and nothing is watched.
  */
-export function settleSeats(lane: ToastLane): void {
+export function settleSeats(lane: ToastLane, isAskedAgain = false): void {
   const { active, seats } = lane;
   const isIdle = lane.records.size === 0 && !active?.seat.isBusy();
-  // Its dialog is moved, and another region started again before that is back.
+  // It is moved, or its dialog is: it keeps them for that task, and is asked
+  // again after it, since it may have left for good.
   const isMoving =
-    active?.modal && seats.includes(active.seat) && isComingBack(active.modal);
+    !isAskedAgain &&
+    active !== null &&
+    seats.includes(active.seat) &&
+    (!active.seat.element.isConnected ||
+      (active.modal !== null && isAway(active.modal)));
+  if (isMoving) queueMicrotask(() => settleSeats(lane, true));
   const next = isIdle ? null : isMoving ? active : placeFor(seats);
-  if (isIdle || seats.length === 0) {
+  if (isIdle) {
     stopWatching(lane);
   } else if (!watches.has(lane)) {
     const elements = seats.map((seat) => seat.element);

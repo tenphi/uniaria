@@ -649,12 +649,8 @@ export const toastRegion = defineBehavior({
           view.removeEventListener('blur', onBlur);
           view.removeEventListener('focus', onFocus);
           doc.removeEventListener('visibilitychange', onVisibility);
-          const focused = (focusedAtStop = kept.stop(true));
-          if (focused) {
-            view.setTimeout(() => {
-              if (focusedAtStop === focused) focusedAtStop = null;
-            });
-          }
+          focusedAtStop = kept.stop(true);
+          if (focusedAtStop) view.setTimeout(() => (focusedAtStop = null));
           release();
           if (isNative && element.matches(':popover-open')) {
             element.hidePopover();
