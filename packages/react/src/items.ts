@@ -103,7 +103,7 @@ function createGetItemProps(
         const current = internal();
         const { cache, rendered, attaching, listeners } = itemsOf(current);
         const entry = cache.get(id);
-        if (isUnchecked(element, current.instance)) {
+        if (isDevelopmentMode && isUnchecked(element, current.instance)) {
           checkOwnership(current, part, element!, key, entry?.rendered?.props);
         }
         let listener = listeners.get(part);

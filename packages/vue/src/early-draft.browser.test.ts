@@ -12,7 +12,7 @@ import {
   onMounted,
 } from 'vue';
 import { renderToString } from 'vue/server-renderer';
-import { afterEach, expect, it } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 
 import { useCheckbox } from './checkbox';
 import { useForm } from './form';
@@ -76,6 +76,7 @@ it.each([
   '%s keeps the draft, and tells nobody',
   async (_n, Field, held, draft, shown) => {
     calls.length = 0;
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     let open!: () => void;
     let form!: ReturnType<typeof useForm>;
     // One for each side: once loaded, an async component stays so.
@@ -102,6 +103,12 @@ it.each([
     await settle();
     open();
     await settle();
+    // The app overrides nothing: its server had another value (#709).
+    const warnings = warn.mock.calls
+      .map(([text]) => String(text))
+      .filter((text) => text.includes('[uniaria]'));
+    warn.mockRestore();
+    expect(warnings).toEqual([]);
     const { value, isTouched } = form.instance.getState().fields.f!;
     expect({ value, isTouched, calls }).toEqual({
       value: draft,

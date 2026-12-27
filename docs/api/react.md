@@ -436,8 +436,8 @@ classes and a part's `id` included, is yours: an `id` after the spread is
 kept, and the references follow it. An option's `id`, made from its key, is
 UniAria's.
 
-In development, the first time each part element mounts, UniAria compares its
-attributes with the part props React just rendered. When you wrote one of its
+In development, the first time each part element mounts, UniAria compares what
+your JSX passed to it with the part props React just rendered. When you wrote one of its
 attributes yourself (a `type`, a `data-pressed`, an `aria-expanded` after the
 spread), it warns, unless the component keeps yours, as a menu's trigger keeps
 its `aria-haspopup`:

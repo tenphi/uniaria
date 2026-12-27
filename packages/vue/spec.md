@@ -307,8 +307,9 @@ rendered after mount, or moved to another element, answers too.
 ### Attributes UniAria owns
 
 As in React. In development, the first time each part element reaches the
-binder, the adapter compares its attributes with the part props Vue just
-rendered and warns when the template wrote one UniAria owns (an attribute
+binder, the adapter compares what it was given (Vue keeps the element's vnode in
+development; a hydrated element has the server's attributes, #709) with the part
+props Vue just rendered and warns when the template wrote one UniAria owns (an attribute
 after `v-bind`, or one falling through from a parent component). A named
 part's `id` is the exception: one after `v-bind` wins, and the references
 follow it. So is an attribute the definition keeps once it saw the element,

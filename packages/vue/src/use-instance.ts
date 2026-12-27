@@ -20,7 +20,7 @@ import type {
 import { createInstance, isOwnerDefinition, partRecord } from '@uniaria/core';
 import type { Binder } from '@uniaria/core/dom';
 import { createBinder, isDevelopmentMode, warn } from '@uniaria/core/dom';
-import type { MaybeRefOrGetter } from 'vue';
+import type { MaybeRefOrGetter, VNode } from 'vue';
 import {
   inject,
   isProxy,
@@ -38,7 +38,7 @@ import {
 } from 'vue';
 
 import type { ItemState } from './items';
-import { liveDefaults, toVueAttrs, vueEventName } from './props';
+import { attributeOf, liveDefaults, toVueAttrs, vueEventName } from './props';
 
 /** Props to bind onto a part element: attributes, stable handlers, a ref. */
 export type VuePartProps = Readonly<Record<string, unknown>> & {
@@ -192,9 +192,12 @@ export function toElement(target: unknown): Element | null {
 }
 
 /**
- * Notes where the element's attributes differ from the part props Vue just
- * rendered: the template, or a parent's fallthrough attributes, wrote an
- * attribute the binder owns, which it would silently overwrite.
+ * Notes where the element was given other attributes than the part props Vue
+ * just rendered: the template, or a parent's fallthrough attributes, wrote an
+ * attribute the binder owns, which it would silently overwrite. What counts is
+ * what they passed, which Vue keeps on the element in development, and not what
+ * the element has: a page that hydrates keeps the server's attributes, also
+ * where the client renders another state, such as a draft (#709).
  * `reportOverridden()` tells, once the definition has seen the element, since
  * it may keep the consumer's, as Menu's trigger keeps its `aria-haspopup`.
  */
@@ -203,11 +206,14 @@ function checkOwnership<D extends AnyDefinition>(
   { part, key, rendered }: Attaching,
   element: Element,
 ): void {
+  const given = (element as { __vnode?: VNode }).__vnode?.props;
   for (const [name, value] of Object.entries(rendered?.attrs ?? {})) {
     // A named part keeps an id the template gives it after `v-bind`, and the
     // binder points every reference at it; an item's id is made from its key.
     if (name === 'id' && key === undefined) continue;
-    const actual = element.getAttribute(name);
+    const actual = given
+      ? attributeOf(name, given[name])
+      : element.getAttribute(name);
     if (actual === (value ?? null)) continue;
     (internal.overridden ??= []).push({ part, key, name, actual });
   }

@@ -421,8 +421,10 @@ framework render happens. This is the reason UniAria exists.
 5. Gives item parts their props through `getItemProps(part, key)`. Each row's
    `ref` reaches the binder in one batch per commit.
 
-In development it warns when an element's attributes differ from what React
-just rendered: the consumer passed an attribute the binder owns.
+In development it warns when an element was given other attributes than the part
+props of that render: the consumer passed an attribute the binder owns. It reads
+the props that React keeps on the element, since a page that hydrates has the
+server's attributes, also where the client's first state is another.
 
 `useBehaviorState(instance, selector, isEqual?)` reads one selected value
 through `useSyncExternalStore` and re-renders only when it changes
