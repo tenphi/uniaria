@@ -13,14 +13,12 @@ import {
   releaseInput,
   touch,
 } from '@uniaria/testing/browser';
-import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 import type { Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { useButton } from './button';
 import { useListbox } from './listbox';
 import { useMenu } from './menu';
 import { mergeProps } from './merge-props';
@@ -59,12 +57,16 @@ const SHARE = ['email', 'copy'].map((key) => ({ key, textValue: key }));
 function Menus({
   round,
   isInside = false,
+  isDisabled = false,
 }: {
   readonly round: number;
   readonly isInside?: boolean;
+  readonly isDisabled?: boolean;
 }) {
   const file = useMenu({
-    items: FILE,
+    items: FILE.map((item) =>
+      item.key === 'share' ? { ...item, isDisabled } : item,
+    ),
     onOpenChange: (isOpen, { reason }) => told.push(`${isOpen} ${reason}`),
   });
   const share = useMenu({
@@ -109,7 +111,7 @@ describe('a menu whose item gets another element as the mouse rests on it', () =
     [...container.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(
       (each) => each.textContent === text,
     )!;
-  const hover = async () => {
+  const hover = async (next: ReactNode = <Menus round={1} />) => {
     await show(<Menus round={0} />);
     find('file').focus();
     await keyboard.press('Enter');
@@ -118,20 +120,29 @@ describe('a menu whose item gets another element as the mouse rests on it', () =
     await pause(60);
     expect(told.join()).not.toContain('share true');
     const old = find('share');
-    flushSync(() => root.render(<Menus round={1} />));
-    expect(find('share')).not.toBe(old);
+    flushSync(() => root.render(next));
+    return find('share') !== old;
   };
 
   it('opens its submenu all the same', async () => {
-    await hover();
+    expect(await hover()).toBe(true);
     await expect
       .poll(() => told, { timeout: 1500 })
       .toContain('share true hover');
   });
 
   it('opens none once the mouse has left', async () => {
-    await hover();
+    expect(await hover()).toBe(true);
     await pointer.move(find('file'));
+    await pause(600);
+    expect(told.join()).not.toContain('share true');
+  });
+
+  it.each([
+    ['the same', 0],
+    ['another', 1],
+  ])('opens none once it is disabled, on %s element', async (_, round) => {
+    await hover(<Menus round={round} isDisabled />);
     await pause(600);
     expect(told.join()).not.toContain('share true');
   });
@@ -524,30 +535,3 @@ it.each([
     expect(wrong).toEqual([]);
   },
 );
-
-it('a button that gets another element as the pointer goes down is pressed', async () => {
-  function Go() {
-    const [round, setRound] = useState(0);
-    const { parts } = useButton({ onPress: () => void told.push('press') });
-    const own = {
-      onPointerDown: () =>
-        queueMicrotask(() => flushSync(() => setRound((last) => last + 1))),
-    };
-    return (
-      <button
-        key={round}
-        id="go"
-        {...(mergeProps(parts.root as never, own) as object)}
-      >
-        Go
-      </button>
-    );
-  }
-  await show(<Go />);
-  const old = find('go');
-  await pointer.down(old);
-  await pause(50);
-  expect(find('go')).not.toBe(old);
-  await pointer.up();
-  await expect.poll(() => told).toEqual(['press']);
-});

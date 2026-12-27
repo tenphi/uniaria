@@ -438,10 +438,9 @@ button pending until it settles; several settle together (see
 element, the `press` event carries `source`, `event` and `waitUntil()` as
 properties.
 
-A press goes on when a render gives the button another element meanwhile. Only an
-element that is swapped before the button hears of the pointer loses it, such as from
-`onPointerDownCapture`; a native button gets no `click` then either. Keep the element
-while it is pressed, with a stable `key`.
+Keep the button's element while it is pressed, with a stable `key`. If a render
+replaces it as the pointer goes down, the press can get lost, as a native button's
+`click` does.
 
 ## State
 

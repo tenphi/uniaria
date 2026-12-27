@@ -974,7 +974,8 @@ export const menu = defineBehavior({
         const isHovered =
           list.api.hoveredKey() === key ||
           itemElementOf(key)?.matches(':hover');
-        if (!isOpen.get() || !isHovered) return;
+        // It can be disabled by now, or have no submenu.
+        if (!isOpen.get() || !isHovered || !hasSubmenu(key)) return;
         ctx.batch(() =>
           submenu.open(
             changeOf('hover', pointerEvent, itemElementOf(key)),
