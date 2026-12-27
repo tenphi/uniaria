@@ -61,7 +61,7 @@ import { calendar } from '../calendar/calendar';
 import type { CalendarValue } from '../calendar/calendar';
 import type { WeekdayFormat } from '../calendar/names';
 import { dateInput } from '../date-input/date-input';
-import type { DateProblem, SegmentTexts } from '../date-input/control';
+import type { DateProblem, Request, SegmentTexts } from '../date-input/control';
 import { followForm } from '../date-input/form-events';
 import type { Granularity, HourCycle } from '../date-input/segments';
 import { formFieldProps, readFormProps } from '../field/binding';
@@ -451,10 +451,28 @@ export const datePicker = defineBehavior({
         ),
         { parts: { root: end === 0 ? 'startInput' : 'endInput' } },
       );
-    let isAnswered = false;
+    /** For each end, the change of the other one that a value answers. */
+    let answered: readonly (Request | undefined)[] = [];
     // Before the ends hear of the value, which count their answers then.
-    ctx.watch(given, () => {
-      isAnswered = ends.some((each) => each.isAwaiting());
+    ctx.watch(given, (pair, previous) => {
+      const due = ends.map((each) => each.due());
+      // At once, it answers the last change: one of the other date, if any,
+      // was met in silence.
+      const isFresh = ends.map((each) => each.isFresh());
+      if (isFresh[0] !== isFresh[1]) due[isFresh[0] ? 1 : 0] = undefined;
+      answered = ([0, 1] as const).map((end) => {
+        const other = end === 0 ? 1 : 0;
+        const [own, its] = [due[end], due[other]];
+        // Both wait: the older one's, unless its own date stays as it was. A
+        // preset's change is one, of both ends.
+        const isOwn =
+          own &&
+          its &&
+          (own.turn < its.turn ||
+            own.change === its.change ||
+            pair[other] === previous[other]);
+        return isOwn ? undefined : its;
+      });
     });
     /** The end typed in last: the calendar shows its month. */
     let lastTyped: End = 0;
@@ -488,7 +506,7 @@ export const datePicker = defineBehavior({
             : false,
         segments: segmentsOf,
         today: () => days.api.today(),
-        isAnswered: () => isAnswered,
+        answered: () => answered[end],
       });
     }
 

@@ -170,6 +170,10 @@ Settled while building:
   another value counts as the answer to the oldest one that waits. It takes the place of
   what that change asked for, and of nothing typed or asked for since, in any segment. In a
   range, the same goes for the date that nobody changed.
+  - **An answer at once,** in the task of the change, is to the last change: a limit met in
+    silence before leaves nothing that waits.
+  - **In a range,** the oldest change counts over both dates. An answer that leaves the date
+    of that change as it was is the other date's.
   - **A limit that is met in silence:** a consumer that already holds the date it limits to
     gives no answer. The segments then show its date after that second.
 - **Invalid.** `problem` always says what is wrong. Outside a form, a date

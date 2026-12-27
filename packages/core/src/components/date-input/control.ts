@@ -104,7 +104,7 @@ interface Draft {
 }
 
 /** A value the consumer was asked for. */
-interface Request {
+export interface Request {
   readonly value: string | null;
   readonly change: ChangeOptions;
   /** The segments it was made of. */
@@ -115,7 +115,12 @@ interface Request {
    */
   readonly shows: Fields;
   readonly cycle: HourCycle;
+  /** When it was made, in `turns`. */
+  readonly turn: number;
 }
+
+/** Counts edits and requests: a range's two dates tell which came first. */
+let turns = 0;
 
 /** How long a change the consumer controls is waited for, in ms. */
 const WAIT = 1000;
@@ -197,10 +202,10 @@ export interface JoinOptions {
   /** The day an empty segment starts at; the clock's without it. */
   today?(): ISODate;
   /**
-   * Whether the value that has just come answers a change of any of them: the
+   * The change of another one that the value that has just come answers: the
    * consumer may move the start of a range as it answers the end.
    */
-  isAnswered?(): boolean;
+  answered?(): Request | undefined;
 }
 
 export type SegmentsApi = ReturnType<typeof setupSegments>;
@@ -372,6 +377,10 @@ export function setupSegments(
   let asked: Request[] = [];
   /** When the last of them was asked for. */
   let askedAt = 0;
+  /** When a segment was edited last, in `turns`. */
+  let editedAt = 0;
+  /** The last was asked for in this very task. */
+  let isFresh = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
   /** A change went unanswered while a segment was being typed in. */
   let isOverdue = false;
@@ -388,6 +397,12 @@ export function setupSegments(
     owed = null;
     clearTimeout(timer);
   };
+  /**
+   * The request whose answer is due about now: the oldest one, or at once, in
+   * the task it was made in, the last. Those before were met in silence then.
+   */
+  const due = (): Request | undefined =>
+    Date.now() - askedAt < WAIT ? asked.at(isFresh ? -1 : 0) : undefined;
   /** Shows the value again. */
   const goBack = () => {
     stopAsking();
@@ -410,10 +425,13 @@ export function setupSegments(
     ask(change);
     return true;
   };
-  /** Drops a draft that shows what the value does. */
+  /**
+   * Drops a draft that shows what the value does, unless answers are due that
+   * may change the value under it: 11, 12 and 11 again.
+   */
   const settleDraft = () => {
     const latest = draft.get();
-    if (!latest || latest.typing) return;
+    if (!latest || latest.typing || asked.length > 0) return;
     const value = valueOf(fields());
     if (value !== null && value === current()) draft.set(null);
   };
@@ -432,9 +450,12 @@ export function setupSegments(
    * typed since stays, in the draft and in the requests made after it.
    */
   const takeAnswer = (before: Fields, next: Fields) => {
+    const { cycle } = names();
     asked = asked.map((each) => ({
       ...each,
-      shows: follow(each.shows, before, next),
+      fields: model.recast(each.fields, each.cycle, cycle),
+      shows: follow(model.recast(each.shows, each.cycle, cycle), before, next),
+      cycle,
     }));
     const latest = draft.get();
     if (!latest) return;
@@ -448,7 +469,11 @@ export function setupSegments(
       cycle: names().cycle,
     });
   };
+  let hasStarted = false;
   ctx.effect(() => {
+    // Another value came while it was out of the page.
+    if (hasStarted && known !== current()) draft.set(null);
+    hasStarted = true;
     known = current();
     return stopAsking;
   });
@@ -471,8 +496,10 @@ export function setupSegments(
       settleDraft();
       return;
     }
-    if (asked.length > 0 && Date.now() - askedAt < WAIT) {
-      // The oldest one's: an answer to each of the others may still come.
+    const other = joined?.answered?.();
+    if (!other && due()) {
+      if (isFresh) asked.splice(0, asked.length - 1);
+      // An answer to each of the others may still come.
       const { shows, cycle: from, change } = asked.shift()!;
       takeAnswer(model.recast(shows, from, cycle), fieldsOf(value));
       if (asked.length > 0) return;
@@ -484,10 +511,14 @@ export function setupSegments(
       if (draft.get() && !draft.get()!.typing) ask(change);
       return;
     }
-    // Of the other date of a range, whose answer may move this one.
-    if (joined?.isAnswered?.()) {
+    // Of the other date of a range, whose answer may move this one. Without
+    // anything typed or asked for here since, all of it gives way.
+    const since = Math.max(editedAt, asked.at(-1)?.turn ?? 0);
+    if (other && since > other.turn) {
       takeAnswer(fieldsOf(previous), fieldsOf(value));
       settleDraft();
+      const rest = asked.length === 0 ? draft.get() : null;
+      if (rest && !rest.typing) ask(other.change);
       return;
     }
     stopAsking();
@@ -520,8 +551,11 @@ export function setupSegments(
       fields: shows,
       shows,
       cycle: names().cycle,
+      turn: ++turns,
     });
     askedAt = Date.now();
+    isFresh = true;
+    setTimeout(() => (isFresh = false));
   };
 
   /** Asks for the value the segments make now, if it is another one. */
@@ -558,6 +592,7 @@ export function setupSegments(
   };
   const edit = (next: Fields, typing: Typing | null, change: ChangeOptions) => {
     draft.set({ fields: next, typing, cycle: names().cycle });
+    editedAt = ++turns;
     if (!typing) ask(change);
   };
 
@@ -782,10 +817,15 @@ export function setupSegments(
     letters = '';
     const place = typeAt(index)!;
     const { cycle } = names();
-    // From the number that shows, over the rest as it was asked for.
+    // From the number that shows, over the rest as it was asked for. The hour
+    // and AM/PM go together.
     const before = draft.get()
       ? finished()
-      : { ...finished(), [place]: fields()[place] };
+      : {
+          ...finished(),
+          ...(place === 'hour' && { dayPeriod: fields().dayPeriod }),
+          [place]: fields()[place],
+        };
     let next: Fields;
     if (event.key === 'Home' || event.key === 'End') {
       if (place === 'year') return;
@@ -1192,10 +1232,14 @@ export function setupSegments(
         asked.push({ ...asked.pop()!, fields: shows, shows });
       }
       clearTimeout(timer);
-      if (asked.length > 0) timer = setTimeout(() => ctx.batch(giveUp), WAIT);
+      if (asked.length === 0) return;
+      // Also for one that had to wait, and is reported only now.
+      askedAt = Date.now();
+      timer = setTimeout(() => ctx.batch(giveUp), WAIT);
     },
-    /** Whether an answer to a change of its own is due about now. */
-    isAwaiting: () => asked.length > 0 && Date.now() - askedAt < WAIT,
+    due,
+    /** Whether it asked in this very task, so an answer now is to that. */
+    isFresh: () => isFresh,
     /** Takes what is typed, as leaving does: before a form reads it. */
     settle: (event?: Event) => finish(changeOf('commit', event), true),
     /** Joins it to the others of its field: a composer's `setup()` calls it. */
