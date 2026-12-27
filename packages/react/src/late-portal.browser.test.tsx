@@ -549,3 +549,76 @@ it('a palette is a combobox first, and a menu a moment after it arrives', async 
     'menu',
   ]);
 });
+
+describe.each<[string, 'dialog' | 'div']>([
+  ['dialog', 'dialog'],
+  ['popover', 'div'],
+  ['non-modal popover', 'div'],
+])('a %s whose element is replaced before it arrives', (name, Tag) => {
+  const told: boolean[] = [];
+  let replace: (to: HTMLElement) => void;
+  function Overlay() {
+    const [[key, to], set] = useState<readonly [number, HTMLElement]>([0, box]);
+    replace = (next) => flushSync(() => set([key + 1, next]));
+    const props = {
+      ...useOpen(true),
+      onOpenChange: (next: boolean) => void told.push(next),
+    };
+    const isNonModal = name === 'non-modal popover';
+    const dialog = useDialog({
+      ...props,
+      isOpen: props.isOpen && Tag !== 'div',
+    });
+    const popover = usePopover({
+      ...props,
+      isNonModal,
+      isOpen: props.isOpen && Tag === 'div',
+    });
+    const { parts } = Tag === 'div' ? popover : dialog;
+    return createPortal(
+      <Tag {...(parts.root as object)} key={key} id="popup" aria-label="p">
+        <button>{key}</button>
+      </Tag>,
+      to,
+    );
+  }
+  beforeEach(() => {
+    told.length = 0;
+  });
+
+  it('is shown as the new one arrives', async () => {
+    render(<Overlay />);
+    await settle();
+    replace(box);
+    await settle();
+    expect(document.querySelector('[aria-hidden]')).toBe(null);
+    await arrive();
+    expect([isShown('popup'), told]).toEqual([true, []]);
+    expect(byId('popup')!.contains(document.activeElement)).toBe(true);
+  });
+
+  it('is shown at once where the new one is in the page', async () => {
+    render(<Overlay />);
+    await settle();
+    replace(container.ownerDocument.body);
+    await settle();
+    expect([isShown('popup'), told]).toEqual([true, []]);
+    expect(byId('popup')!.contains(document.activeElement)).toBe(true);
+    // The first one's place comes, with nothing in it.
+    await arrive();
+    expect([isShown('popup'), told]).toEqual([true, []]);
+  });
+
+  it('waits where the new one is out of the page again', async () => {
+    document.body.append(box);
+    render(<Overlay />);
+    await settle();
+    expect(isShown('popup')).toBe(true);
+    replace(second);
+    await settle();
+    expect([isShown('popup'), told]).toEqual([false, []]);
+    document.body.append(second);
+    await settle();
+    expect([isShown('popup'), told]).toEqual([true, []]);
+  });
+});

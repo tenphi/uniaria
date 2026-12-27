@@ -3,7 +3,7 @@
 import { releaseInput } from '@uniaria/testing/browser';
 import { afterEach, expect, it } from 'vitest';
 import type { App } from 'vue';
-import { createApp, h } from 'vue';
+import { createApp, h, ref } from 'vue';
 
 import { useDialog } from './dialog';
 import { usePopover } from './popover';
@@ -40,3 +40,40 @@ it.each([
   expect([isShown(), document.activeElement]).toEqual([true, root]);
   expect(errors).toEqual([]);
 });
+
+it.each([
+  ['popover', usePopover, 'div'],
+  ['dialog', useDialog, 'dialog'],
+] as const)(
+  'a %s whose element is replaced before is shown with the new one',
+  async (_name, use, tag) => {
+    const round = ref(0);
+    const told: boolean[] = [];
+    app = createApp({
+      setup() {
+        const { parts } = use({
+          defaultOpen: true,
+          onOpenChange: (next) => told.push(next),
+        });
+        return () =>
+          h(tag, {
+            ...parts.root,
+            key: round.value,
+            id: 'P',
+            'aria-label': 'P',
+          });
+      },
+    });
+    app.mount(page);
+    await settle();
+    const before = page.querySelector('#P');
+    round.value++;
+    await settle();
+    const root = page.querySelector<HTMLElement>('#P')!;
+    expect(root).not.toBe(before);
+    document.body.append(page);
+    await settle();
+    expect(root.matches(':popover-open, :modal')).toBe(true);
+    expect([document.activeElement, told]).toEqual([root, []]);
+  },
+);
