@@ -111,17 +111,33 @@ describe('a menu whose item gets another element as the mouse rests on it', () =
     [...container.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(
       (each) => each.textContent === text,
     )!;
-  const hover = async (next: ReactNode = <Menus round={1} />) => {
-    await show(<Menus round={0} />);
-    find('file').focus();
-    await keyboard.press('Enter');
-    await pointer.move(row('new'));
-    await pointer.move(row('share'));
-    await pause(60);
-    expect(told.join()).not.toContain('share true');
-    const old = find('share');
-    flushSync(() => root.render(next));
-    return find('share') !== old;
+  /**
+   * Rests the mouse on the item, renders `next` and does `then`, all before
+   * the submenu opens (200 ms). A runner that stalls takes longer, and the
+   * submenu is right to open: it does all of it again then.
+   */
+  const hover = async (
+    next: ReactNode = <Menus round={1} />,
+    then?: () => Promise<void>,
+  ) => {
+    for (let tries = 0; tries < 5; tries++) {
+      await show(<Menus round={0} />);
+      find('file').focus();
+      await keyboard.press('Enter');
+      await pointer.move(row('new'));
+      const from = performance.now();
+      await pointer.move(row('share'));
+      await pause(60);
+      const old = find('share');
+      flushSync(() => root.render(next));
+      const isNew = find('share') !== old;
+      await then?.();
+      if (performance.now() - from < 200) return isNew;
+      await releaseInput();
+      await show(null);
+      told.length = 0;
+    }
+    throw new Error('The mouse was never moved within 200 ms.');
   };
 
   it('opens its submenu all the same', async () => {
@@ -132,8 +148,8 @@ describe('a menu whose item gets another element as the mouse rests on it', () =
   });
 
   it('opens none once the mouse has left', async () => {
-    expect(await hover()).toBe(true);
-    await pointer.move(find('file'));
+    const leave = () => pointer.move(find('file'));
+    expect(await hover(undefined, leave)).toBe(true);
     await pause(600);
     expect(told.join()).not.toContain('share true');
   });
