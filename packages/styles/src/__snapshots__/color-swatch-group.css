@@ -1,0 +1,112 @@
+/* color-swatch-group */
+[data-uni="color-swatch-group"] [data-element="Label"]:where(:not([data-uni="color-swatch-group"] [data-uni]:not([data-uni="color-swatch-group"]) *)) { margin: 0px; font-size: var(--uni-font-size); line-height: var(--uni-line-height); font-weight: 500; margin-block: 0 calc(0.5 * var(--uni-gap)); }
+
+@media (not (forced-colors: active)) {
+  [data-uni="color-swatch-group"]:where(:not([data-disabled])) [data-element="Label"]:where(:not([data-uni="color-swatch-group"] [data-uni]:not([data-uni="color-swatch-group"]) *)) { color: var(--uni-text-color); --current-color: var(--uni-text-color); }
+}
+
+[data-uni="color-swatch-group"] [data-element="Description"]:where(:not([data-uni="color-swatch-group"] [data-uni]:not([data-uni="color-swatch-group"]) *)) { margin: 0px; font-size: var(--uni-font-size-small); line-height: var(--uni-line-height-small); font-weight: 500; }
+
+@media (not (forced-colors: active)) {
+  [data-uni="color-swatch-group"]:where(:not([data-disabled])) [data-element="Description"]:where(:not([data-uni="color-swatch-group"] [data-uni]:not([data-uni="color-swatch-group"]) *)) { color: var(--uni-text-soft-color); --current-color: var(--uni-text-soft-color); }
+}
+
+[data-uni="color-swatch-group"] [data-element="Error"]:where(:not([data-uni="color-swatch-group"] [data-uni]:not([data-uni="color-swatch-group"]) *)) { margin: 0px; font-size: var(--uni-font-size-small); line-height: var(--uni-line-height-small); font-weight: 500; }
+
+@media (not (forced-colors: active)) {
+  [data-uni="color-swatch-group"] [data-element="Error"]:where(:not([data-uni="color-swatch-group"] [data-uni]:not([data-uni="color-swatch-group"]) *)) { color: var(--uni-danger-text-color); --current-color: var(--uni-danger-text-color); }
+}
+
+[data-uni="color-swatch-group"] [data-element="Swatch"]:where(:not([data-uni="color-swatch-group"] [data-uni]:not([data-uni="color-swatch-group"]) *))::before { background-image: linear-gradient(var(--swatch-color), var(--swatch-color)), repeating-conic-gradient(rgb(204 204 204) 0 25%, rgb(255 255 255) 0 50%); background-size: auto, var(--uni-gap) var(--uni-gap); content: ""; box-sizing: border-box; inline-size: calc(3 * var(--uni-gap)); min-inline-size: initial; max-inline-size: initial; block-size: calc(3 * var(--uni-gap)); min-block-size: initial; max-block-size: initial; border-radius: 9999rem; scale: var(--uni-swatch-scale); outline: var(--uni-swatch-ring) solid currentcolor; outline-offset: calc(3 * var(--uni-border-width)); opacity: var(--uni-swatch-opacity); }
+
+@media (not (forced-colors: active)) {
+  [data-uni="color-swatch-group"] [data-element="Swatch"]:where(:not([data-uni="color-swatch-group"] [data-uni]:not([data-uni="color-swatch-group"]) *))::before { forced-color-adjust: auto; border: var(--uni-border-width) solid var(--uni-border-color); }
+}
+
+[data-uni="color-swatch-group"] [data-element="Swatch"]:where(:not([data-uni="color-swatch-group"] [data-uni]:not([data-uni="color-swatch-group"]) *)) { position: relative; isolation: isolate; display: inline-grid; align-items: center; justify-items: center; align-content: center; justify-content: center; vertical-align: middle; inline-size: var(--uni-control-height); min-inline-size: initial; max-inline-size: initial; block-size: var(--uni-control-height); min-block-size: initial; max-block-size: initial; border-radius: var(--uni-radius); }
+
+[data-uni="color-swatch-group"] [data-element="Swatch"]:where(:not([data-uni="color-swatch-group"] [data-uni]:not([data-uni="color-swatch-group"]) *)):where(:not([data-selected])) { --uni-swatch-ring: 0px; --uni-swatch-scale: 1; }
+
+[data-uni="color-swatch-group"] [data-element="Swatch"]:where(:not([data-uni="color-swatch-group"] [data-uni]:not([data-uni="color-swatch-group"]) *)):where(:not([data-disabled])) { --uni-swatch-opacity: 1; }
+
+@media (not (forced-colors: active)) {
+  [data-uni="color-swatch-group"]:where(:not([data-invalid])) [data-element="Swatch"]:where(:not([data-uni="color-swatch-group"] [data-uni]:not([data-uni="color-swatch-group"]) *)):where(:not([data-disabled])) { color: var(--uni-text-color); --current-color: var(--uni-text-color); }
+}
+
+@media (not (forced-colors: active)) {
+  [data-uni="color-swatch-group"] [data-element="Swatch"]:where(:not([data-uni="color-swatch-group"] [data-uni]:not([data-uni="color-swatch-group"]) *)) { forced-color-adjust: auto; }
+}
+
+[data-uni="color-swatch-group"] [data-element="Swatch"]:where(:not([data-uni="color-swatch-group"] [data-uni]:not([data-uni="color-swatch-group"]) *)):where(:not([data-focus-visible])) { outline: 0 solid transparent; outline-offset: calc(calc(-1 * var(--uni-border-width))); }
+
+[data-uni="color-swatch-group"] [data-element="Input"]:where(:not([data-uni="color-swatch-group"] [data-uni]:not([data-uni="color-swatch-group"]) *)) { position: absolute; inset: 0px; z-index: 1; inline-size: 100%; min-inline-size: initial; max-inline-size: initial; block-size: 100%; min-block-size: initial; max-block-size: initial; margin: 0px; opacity: 0; appearance: none; border-radius: 0px; }
+
+[data-uni="color-swatch-group"] { display: grid; gap: calc(0.5 * var(--uni-gap)); grid-template-columns: minmax(0, 1fr); }
+
+@media (not (forced-colors: active)) {
+  [data-uni="color-swatch-group"]:where([data-disabled]) [data-element="Label"]:where(:not([data-uni="color-swatch-group"] [data-uni]:not([data-uni="color-swatch-group"]) *)) { color: var(--uni-disabled-text-color); --current-color: var(--uni-disabled-text-color); }
+}
+
+@media (not (forced-colors: active)) {
+  [data-uni="color-swatch-group"]:where([data-disabled]) [data-element="Description"]:where(:not([data-uni="color-swatch-group"] [data-uni]:not([data-uni="color-swatch-group"]) *)) { color: var(--uni-disabled-text-color); --current-color: var(--uni-disabled-text-color); }
+}
+
+@media (forced-colors: active) {
+  [data-uni="color-swatch-group"] [data-element="Error"]:where(:not([data-uni="color-swatch-group"] [data-uni]:not([data-uni="color-swatch-group"]) *)) { color: CanvasText; --current-color: CanvasText; }
+}
+
+@media (forced-colors: active) {
+  [data-uni="color-swatch-group"] [data-element="Swatch"]:where(:not([data-uni="color-swatch-group"] [data-uni]:not([data-uni="color-swatch-group"]) *))::before { forced-color-adjust: none; border: var(--uni-border-width) solid canvastext; }
+}
+
+[data-uni="color-swatch-group"] [data-element="Swatch"]:where(:not([data-uni="color-swatch-group"] [data-uni]:not([data-uni="color-swatch-group"]) *)):where([data-selected]) { --uni-swatch-ring: calc(3 * var(--uni-border-width)); --uni-swatch-scale: 0.75; }
+
+[data-uni="color-swatch-group"] [data-element="Swatch"]:where(:not([data-uni="color-swatch-group"] [data-uni]:not([data-uni="color-swatch-group"]) *)):where([data-disabled]) { --uni-swatch-opacity: 0.5; }
+
+@media (not (forced-colors: active)) {
+  [data-uni="color-swatch-group"]:where([data-invalid]) [data-element="Swatch"]:where(:not([data-uni="color-swatch-group"] [data-uni]:not([data-uni="color-swatch-group"]) *)):where(:not([data-disabled])) { color: var(--uni-danger-text-color); --current-color: var(--uni-danger-text-color); }
+}
+
+@media (forced-colors: active) {
+  [data-uni="color-swatch-group"] [data-element="Swatch"]:where(:not([data-uni="color-swatch-group"] [data-uni]:not([data-uni="color-swatch-group"]) *)) { forced-color-adjust: none; }
+}
+
+@media (not (forced-colors: active)) {
+  [data-uni="color-swatch-group"]:where(:not([data-invalid])) [data-element="Swatch"]:where(:not([data-uni="color-swatch-group"] [data-uni]:not([data-uni="color-swatch-group"]) *)):where([data-focus-visible]) { outline: var(--uni-outline-width) solid var(--uni-accent-outline-color); outline-offset: calc(calc(-1 * var(--uni-border-width))); }
+}
+
+@media (forced-colors: active) {
+  [data-uni="color-swatch-group"]:where(:not([data-disabled])) [data-element="Label"]:where(:not([data-uni="color-swatch-group"] [data-uni]:not([data-uni="color-swatch-group"]) *)) { color: CanvasText; --current-color: CanvasText; }
+}
+
+@media (forced-colors: active) {
+  [data-uni="color-swatch-group"]:where(:not([data-disabled])) [data-element="Description"]:where(:not([data-uni="color-swatch-group"] [data-uni]:not([data-uni="color-swatch-group"]) *)) { color: CanvasText; --current-color: CanvasText; }
+}
+
+@media (not (forced-colors: active)) {
+  [data-uni="color-swatch-group"] [data-element="Swatch"]:where(:not([data-uni="color-swatch-group"] [data-uni]:not([data-uni="color-swatch-group"]) *)):where([data-disabled]) { color: var(--uni-disabled-text-color); --current-color: var(--uni-disabled-text-color); }
+}
+
+@media (not (forced-colors: active)) {
+  [data-uni="color-swatch-group"]:where([data-invalid]) [data-element="Swatch"]:where(:not([data-uni="color-swatch-group"] [data-uni]:not([data-uni="color-swatch-group"]) *)):where([data-focus-visible]) { outline: var(--uni-outline-width) solid var(--uni-danger-outline-color); outline-offset: calc(calc(-1 * var(--uni-border-width))); }
+}
+
+@media (forced-colors: active) {
+  [data-uni="color-swatch-group"]:where([data-disabled]) [data-element="Label"]:where(:not([data-uni="color-swatch-group"] [data-uni]:not([data-uni="color-swatch-group"]) *)) { color: GrayText; --current-color: GrayText; }
+}
+
+@media (forced-colors: active) {
+  [data-uni="color-swatch-group"]:where([data-disabled]) [data-element="Description"]:where(:not([data-uni="color-swatch-group"] [data-uni]:not([data-uni="color-swatch-group"]) *)) { color: GrayText; --current-color: GrayText; }
+}
+
+@media (forced-colors: active) {
+  [data-uni="color-swatch-group"] [data-element="Swatch"]:where(:not([data-uni="color-swatch-group"] [data-uni]:not([data-uni="color-swatch-group"]) *)):where(:not([data-disabled])) { color: Highlight; --current-color: Highlight; }
+}
+
+@media (forced-colors: active) {
+  [data-uni="color-swatch-group"] [data-element="Swatch"]:where(:not([data-uni="color-swatch-group"] [data-uni]:not([data-uni="color-swatch-group"]) *)):where([data-focus-visible]) { outline: var(--uni-outline-width) solid highlight; outline-offset: calc(calc(-1 * var(--uni-border-width))); }
+}
+
+@media (forced-colors: active) {
+  [data-uni="color-swatch-group"] [data-element="Swatch"]:where(:not([data-uni="color-swatch-group"] [data-uni]:not([data-uni="color-swatch-group"]) *)):where([data-disabled]) { color: GrayText; --current-color: GrayText; }
+}

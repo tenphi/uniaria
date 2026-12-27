@@ -171,7 +171,6 @@ the picker stands in the page.
   <div data-uni="color-picker">
     <span data-element="Label">Accent color</span>
     <button data-element="Trigger" type="button">
-      <span class="swatch"></span>
       <span data-element="Value"></span>
     </button>
     <div data-element="Popover">
@@ -382,8 +381,12 @@ nothing. See [State](../guide/state.md).
 }
 ```
 
-[`@uniaria/styles`](../guide/default-styles.md) has no look for it yet. The demo above
-has all the CSS it needs.
+### Default styles
+
+The optional [`@uniaria/styles`](../guide/default-styles.md) package styles every part, as in the
+demo above. The button shows a sample of the color before its text, so leave out one of your own,
+and the popover is 256 pixels wide with the pieces in a column. With a picker that has no popover,
+the pieces stand in the field's own column. Each piece has a look and a stylesheet of its own.
 
 ## Keyboard
 
