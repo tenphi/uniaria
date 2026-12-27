@@ -19,6 +19,7 @@ import {
 } from '../../dom';
 import type { DomPartProps } from '../../dom';
 import { followForm } from '../../dom/control-form';
+import { isTickedEarly, wasChecked } from '../../dom/edited';
 import { followRestored } from '../../dom/restored';
 import type {
   BindableSpec,
@@ -164,7 +165,7 @@ export function createToggle(ctx: ToggleContext, options: ToggleOptions = {}) {
       'input',
       (element) => {
         const input = element as HTMLInputElement;
-        return { value: input.checked, ownDefault: input.defaultChecked };
+        return { value: input.checked, ownDefault: wasChecked(input) };
       },
       () => props.isSelected.getDefault() ?? false,
     ),
@@ -238,7 +239,7 @@ export function createToggle(ctx: ToggleContext, options: ToggleOptions = {}) {
     if (!isNew) return;
     isNew = false;
     const input = partElement(ctx, 'input') as HTMLInputElement | null;
-    if (!input || input.checked === input.defaultChecked) return;
+    if (!input || !isTickedEarly(input)) return;
     if (!external()) early = input.checked;
     if (input.checked === isSelected()) return;
     // In a group, only a tick is an own default: being off says nothing.

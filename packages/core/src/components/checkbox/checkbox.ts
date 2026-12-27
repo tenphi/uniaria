@@ -17,6 +17,7 @@
  */
 
 import { changeOf, isDevelopmentMode, partElement, warn } from '../../dom';
+import { isTickedByServer } from '../../dom/edited';
 import { bindable, defineBehavior, event, prop } from '../../runtime';
 import type { ChangeOptions } from '../../runtime';
 import { checkboxGroup } from '../checkbox-group/checkbox-group';
@@ -197,6 +198,7 @@ export const checkbox = defineBehavior({
       const owner = group();
       if (props.isParent()) return;
       if (!input?.checked && !(isLate && input?.defaultChecked)) return;
+      if (isTickedByServer(input)) return;
       if (owner && !owner.api.isSelected(props.value()!)) {
         owner.api.adopt(props.value()!);
       }
