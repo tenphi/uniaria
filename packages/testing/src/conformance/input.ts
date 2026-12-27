@@ -6,8 +6,9 @@
  * open so the next scenario's press starts with a `pointerdown`, a lifted
  * finger so the next scenario's mouse isn't taken for the one iOS emulates
  * after a touch, and a mouse that would hover what the next one renders.
- * The first key after focus moves to another frame waits until WebKit sends
- * keys there, and is sent again when it still reached the page around.
+ * The first key after focus moves to another frame, or back to this one, waits
+ * until the browser sends keys there, and is sent again when it still reached the
+ * page around.
  */
 
 import { modalityTracker } from '@uniaria/core/dom';
@@ -306,13 +307,13 @@ function renderingUpdate(): Promise<void> {
   });
 }
 
-/** The document that WebKit is known to send keys to. */
+/** The document that the browser is known to send keys to. */
 let routedDocument: Document | null = null;
 
 /**
  * Keys go to this document until focus leaves its window. Focus may be back
  * before the next key, which `hasFocus()` can't tell: that key goes astray as
- * the first one does.
+ * the first one does, in WebKit and Firefox, when the page is busy.
  */
 function routeTo(target: Document): void {
   routedDocument = target;

@@ -193,9 +193,8 @@ test('after a native drag the browser left open, releaseInput lets the next pres
 });
 
 test('a key reaches the page right after focus has left it and come back', async () => {
-  // WebKit hears where focus is from the page's next rendering update, and
-  // sent the key to the page around: Escape closed no dialog. A page that is
-  // busy as the key comes has no such update before it.
+  // A busy page tells the browser late where focus is. Firefox then sent each
+  // Escape to the page around, WebKit one in five, so a dialog stayed open.
   document.body.innerHTML = '<input aria-label="Only" />';
   const input = document.querySelector('input')!;
   const heard: string[] = [];
@@ -208,7 +207,7 @@ test('a key reaches the page right after focus has left it and come back', async
       await keyboard.press('a');
       outside.focus();
       await expect.poll(() => document.hasFocus()).toBe(false);
-      // Until WebKit has heard that focus left.
+      // Until the browser has heard that focus left.
       await new Promise((resolve) => setTimeout(resolve, 100));
       input.focus();
       const press = keyboard.press('Escape');
