@@ -13,7 +13,7 @@ import type { ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 import type { Root } from 'react-dom/client';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { useToastRegion, useToastRegionState } from './toast-region';
 
@@ -44,6 +44,15 @@ function render(node: ReactNode): HTMLElement {
   flushSync(() => root!.render(node));
   return container;
 }
+
+// The mouse rests where the file before left it, and a toast under it waits.
+beforeEach(async () => {
+  const corner = document.createElement('div');
+  corner.style.cssText = 'position: fixed; inset: 0 auto auto 0; padding: 2px';
+  document.body.append(corner);
+  await pointer.move(corner);
+  corner.remove();
+});
 
 afterEach(async () => {
   await releaseInput();

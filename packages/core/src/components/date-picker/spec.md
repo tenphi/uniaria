@@ -209,7 +209,8 @@ DateField's in the segments and Calendar's in the grid, and:
   building). An unavailable day takes focus, as in Calendar. It was "the first day
   that can be picked": for a birthday with a `maxValue` in the past, that is a day
   in 1900, far from the month Calendar shows. With no day at all, the dialog itself.
-- **On close,** back to where it was: the trigger or the segment. If that is gone,
+- **On close,** back to where it was: the trigger or the segment, also in a dialog
+  and with a calendar that goes before the popover has faded out. If that is gone,
   the first empty segment. Focus that has moved on stays where it is.
 - **The calendar's month** starts over each time it opens: the value's month,
   else `defaultMonth`, else today's. A month that changes this way is reported.

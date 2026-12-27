@@ -16,7 +16,7 @@ import type { Root } from 'react-dom/client';
 import { renderToString } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { useDatePicker } from './date-picker';
+import { useDatePicker, useDatePickerState } from './date-picker';
 import { countStarts, hydrated } from './hydration.fixture';
 
 type Props<M extends DatePickerSelectionMode> = NonNullable<
@@ -32,12 +32,17 @@ let root: Root | undefined;
 function Due<M extends DatePickerSelectionMode = 'single'>({
   end,
   keys = [],
+  isLate = false,
   ...props
-}: Props<M> & { end?: number; keys?: readonly string[] }) {
-  const { parts, getItemProps } = useDatePicker({
+}: Props<M> & { end?: number; keys?: readonly string[]; isLate?: boolean }) {
+  const picker = useDatePicker({
     today: '2026-12-23',
     ...props,
   });
+  const { parts, getItemProps } = picker;
+  const isOpen = useDatePickerState(picker, (state) => state.isOpen);
+  // `isLate`: the calendar is rendered only while the popover is open.
+  const hasCalendar = !isLate || isOpen;
   return (
     <div {...parts.root}>
       <span {...parts.label}>Due date</span>
@@ -69,25 +74,27 @@ function Due<M extends DatePickerSelectionMode = 'single'>({
             {key}
           </button>
         ))}
-        <div {...parts.calendar}>
-          <h2 {...parts.heading} />
-          <table {...getItemProps('grid', '0')}>
-            <tbody>
-              {range(6).map((week) => (
-                <tr key={week} {...getItemProps('week', week)}>
-                  {range(7).map((at) => {
-                    const place = String(Number(week) * 7 + Number(at));
-                    return (
-                      <td key={at} {...getItemProps('day', place)}>
-                        <span {...getItemProps('dayNumber', place)} />
-                      </td>
-                    );
-                  })}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        {hasCalendar && (
+          <div {...parts.calendar}>
+            <h2 {...parts.heading} />
+            <table {...getItemProps('grid', '0')}>
+              <tbody>
+                {range(6).map((week) => (
+                  <tr key={week} {...getItemProps('week', week)}>
+                    {range(7).map((at) => {
+                      const place = String(Number(week) * 7 + Number(at));
+                      return (
+                        <td key={at} {...getItemProps('day', place)}>
+                          <span {...getItemProps('dayNumber', place)} />
+                        </td>
+                      );
+                    })}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </div>
     </div>
   );
@@ -394,3 +401,19 @@ describe('a range whose owner answers late', () => {
     expect(reported.at(-1)).toEqual([null, '2026-12-14']);
   });
 });
+
+it.each([false, true])(
+  'the day takes focus as it opens (calendar rendered only then: %s)',
+  async (isLate) => {
+    render(<Due isLate={isLate} />);
+    const settle = () => new Promise((resolve) => setTimeout(resolve, 80));
+    for (let round = 0; round < 2; round++) {
+      await pointer.click(part('Trigger'));
+      await settle();
+      expect(document.activeElement?.ariaLabel).toMatch(/December 23/);
+      await keyboard.press('Escape');
+      await settle();
+      expect(document.activeElement).toBe(part('Trigger'));
+    }
+  },
+);

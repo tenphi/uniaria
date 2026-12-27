@@ -63,13 +63,19 @@ import type {
   PressEvent,
 } from '../../dom';
 import { focusedElementIn, holdsFocus } from '../../dom/focusable';
+import { focusInitial } from '../../dom/initial-focus';
+import { keepShown, showWaiting } from '../../dom/moved';
 import {
   focusOrigin,
   forgetReturn,
   noteReturn,
   returnFocus,
 } from '../../dom/return-focus';
-import { containsDeep, deepActiveElement } from '../../dom/shadow';
+import {
+  containsDeep,
+  deepActiveElement,
+  hiddenRootOf,
+} from '../../dom/shadow';
 import type { ChangeOptions, PartProps } from '../../runtime';
 import { bindable, defineBehavior, event, prop } from '../../runtime';
 import { NO_ITEM_PARTS, TRIGGER_PARTS, button } from '../button/button';
@@ -125,15 +131,6 @@ const flag = (isOn: boolean): string | undefined => (isOn ? '' : undefined);
 /** Ids joined for an `aria-*` reference; `undefined` when there are none. */
 const references = (...ids: (string | undefined)[]): string | undefined =>
   ids.filter(Boolean).join(' ') || undefined;
-
-/** The marked element to focus on open, else the popover (as Dialog). */
-function initialFocus(root: HTMLElement): HTMLElement {
-  const marked = root.querySelectorAll<HTMLElement>(
-    '[autofocus], [data-autofocus]',
-  );
-  for (const element of marked) if (isFocusable(element)) return element;
-  return root;
-}
 
 function isEscape(event: KeyboardEvent): boolean {
   return (
@@ -274,6 +271,7 @@ export const popover = defineBehavior({
     ) => {
       if (props.isInline()) return;
       isClosedByScroll = false;
+      forgetClosed();
       openedBy = invoker;
       isOpen.set(true, change);
     };
@@ -307,6 +305,30 @@ export const popover = defineBehavior({
     // popover several buttons share goes back to the one that opened it.
     let cameFrom: HTMLElement | null = null;
     let isReopened = false;
+    /** Shows the root unless it is shown, while it is open or exiting. */
+    let show: (() => void) | null = null;
+    /** Until the end of the task in which focus moved in. */
+    let isArriving = false;
+    let stopFocus: (() => void) | undefined;
+    const takeFocus = (root: HTMLElement) => {
+      stopFocus?.();
+      stopFocus = focusInitial(root);
+    };
+    /** As it opens, or opens again: `isTakenBack()` may have to repeat it. */
+    const arrive = (root: HTMLElement) => {
+      isArriving = true;
+      queueMicrotask(() => {
+        isArriving = false;
+      });
+      takeFocus(root);
+    };
+    /**
+     * What had focus inside as it stopped while open, as a custom element does
+     * when its host is moved, and starts again; `null` when nothing had.
+     */
+    let focusedAtStop: HTMLElement | null | undefined;
+    /** Hides the page around it anew, from the place it has now. */
+    let hideAgain: (() => void) | undefined;
     const isModal = () => !props.isNonModal() && !isNested();
 
     const trigger = ctx.use(
@@ -463,6 +485,12 @@ export const popover = defineBehavior({
       shouldSkipExit: () => isAlreadyHidden || props.isInline(),
     });
     const isShown = presence.isShown;
+    /**
+     * Open, and not shown while another overlay is over it, since it was moved
+     * (#622). It leaves the page usable meanwhile.
+     */
+    const isWaiting = ctx.state(false);
+    const isBlocking = () => isModal() && !isWaiting.get();
 
     // Before the popover takes focus, so the scope is active when it does.
     // A modal popover wraps Tab while open, except for focus a press
@@ -475,19 +503,25 @@ export const popover = defineBehavior({
       part: 'root',
       isActive: isShown,
       shouldContain: () =>
-        isModal() && isOpenNow() && !mayFocusLeave && !layer.isClosingPress(),
+        isBlocking() &&
+        isOpenNow() &&
+        !mayFocusLeave &&
+        !layer.isClosingPress(),
       shouldRestoreFocus: () => !isModal() && !isNested() && isOpenNow(),
+      isClosing: () => !isOpenNow(),
       tabOrigin: () => tabOrigin?.() ?? (isReopened ? cameFrom : null),
     });
     // Off the stack while exiting: Escape and presses go to what's below.
     const layer = createLayer(ctx, {
       part: 'root',
       isOpen: isOpenNow,
-      isDismissable: props.isDismissable,
+      isDismissable: () => props.isDismissable() && !isWaiting.get(),
+      isWaiting: isWaiting.get,
       isKeyboardDismissDisabled: () => !canEscape(),
       // Focus may go back to the trigger of a non-modal popover, or to the
       // item a nested one opened from.
       shouldCloseOnBlur: (next) =>
+        !isTakenBack(next) &&
         !isModal() &&
         !mayFocusLeave &&
         props.isDismissable() &&
@@ -515,6 +549,16 @@ export const popover = defineBehavior({
 
     // Set by the last cleanup on `stop()`, which runs before the others.
     let isStopping = false;
+    /**
+     * Closed while it is out of the page, it opens anew later, and isn't the
+     * one that stopped any more. No watcher runs then, so opening it and each
+     * render ask.
+     */
+    const forgetClosed = () => {
+      if (!isStopping || isOpenNow()) return;
+      focusedAtStop = undefined;
+      layer.forgetOrder();
+    };
 
     /** Whether `target` is in a native invoker of the root. */
     function isOnInvoker(target: Element): boolean {
@@ -523,13 +567,23 @@ export const popover = defineBehavior({
       return root !== null && button !== null && isInvokerOf(button, root);
     }
 
-    /** Focus on open: the marked element, else the root (spec, Focus). */
-    function focusInside(root: HTMLElement): void {
-      const target = initialFocus(root);
-      if (target === root && !root.hasAttribute('tabindex')) {
-        root.tabIndex = -1;
-      }
-      target.focus();
+    /**
+     * Focus went straight back to where it was as this opened. React does it
+     * at the end of a commit, when its refs opened the popover in the middle
+     * of one (#621): focus moves in again.
+     */
+    function isTakenBack(next: Element): boolean {
+      if (!isArriving || next !== cameFrom) return false;
+      queueMicrotask(() => {
+        const root = partElement(ctx, 'root');
+        if (!root || !isOpenNow()) return;
+        // Not what the page focused in the same commit.
+        const active = deepActiveElement(root.ownerDocument);
+        if (!active || active === next || active === root.ownerDocument.body) {
+          takeFocus(root);
+        }
+      });
+      return true;
     }
 
     /**
@@ -624,7 +678,7 @@ export const popover = defineBehavior({
       toggleItself(() =>
         root.showPopover({ source: openedBy ?? triggerElement() ?? undefined }),
       );
-      if (props.shouldFocusOnOpen()) focusInside(root);
+      if (props.shouldFocusOnOpen()) takeFocus(root);
     }
 
     // Turning the inline state on while open closes it at once and keeps
@@ -658,11 +712,16 @@ export const popover = defineBehavior({
         const document = root.ownerDocument;
         const view = document.defaultView;
         if (!view || !root.isConnected) return;
-        cameFrom = focusOrigin(document);
+        // One that comes back gives focus to what had it as it opened.
+        if (focusedAtStop === undefined) cameFrom = focusOrigin(document);
         forgetReturn(root);
         isReopened = false;
         const isNative = supportsPopover(view);
-        if (isNative) {
+        const showRoot = () => {
+          if (!isNative) {
+            root.hidden = false;
+            return;
+          }
           toggleItself(() => {
             if (root.popover !== 'manual') root.popover = 'manual';
             if (!root.matches(':popover-open')) {
@@ -673,9 +732,36 @@ export const popover = defineBehavior({
               });
             }
           });
-        } else {
-          root.hidden = false;
-        }
+        };
+        const kept = keepShown(root, {
+          isOpen: isOpenNow,
+          isOnTop: () => !isNative || root.matches(':popover-open'),
+          show() {
+            // The browser would focus an `autofocus` element inside, also away
+            // from a field the person types in. It passes an inert one by.
+            const { inert } = root;
+            root.inert = true;
+            showRoot();
+            root.inert = inert;
+          },
+          onMoved: () => hideAgain?.(),
+          focus: () => {
+            if (props.shouldFocusOnOpen()) arrive(root);
+          },
+          isModal,
+          onWaiting: (isNow) => ctx.batch(() => isWaiting.set(isNow)),
+        });
+        const resumed = focusedAtStop;
+        focusedAtStop = undefined;
+        // Still exiting as it comes back to the page (#622): it isn't shown
+        // again, so nothing plays, and it ends in a frame.
+        const isComingIn = isOpenNow();
+        const isResuming = isComingIn && resumed !== undefined;
+        if (isComingIn && !isResuming) showRoot();
+        show = () => {
+          kept.endWaiting();
+          showRoot();
+        };
         // Shown before UniAria started: focus goes back where it was
         // inside. Otherwise the element adapter attaches a part before the
         // binder writes its attributes, and a popover that takes focus
@@ -683,24 +769,30 @@ export const popover = defineBehavior({
         // element, as Select's, needn't.
         const focused = focusAtStart;
         focusAtStart = null;
-        if (focused?.isConnected && containsDeep(root, focused)) {
+        if (isResuming) {
+          kept.resume(resumed);
+        } else if (focused?.isConnected && containsDeep(root, focused)) {
           focused.focus({ preventScroll: true });
-        } else if (props.shouldFocusOnOpen()) {
-          focusInside(root);
-        }
+        } else if (isComingIn && props.shouldFocusOnOpen()) arrive(root);
         // A custom element may get its title after its root: check later.
         const checks = isDevelopmentMode
           ? setTimeout(() => checkOpen(root))
           : undefined;
 
         return () => {
+          const isAway = isStopping && isOpenNow();
+          const wasFocused = kept.stop(isAway);
+          if (isAway) focusedAtStop = wasFocused;
+          stopFocus?.();
+          show = null;
           clearTimeout(checks);
           const isRemoved = !root.isConnected && isShown() && !isStopping;
           // Read before hiding, which drops focus inside to the body.
-          const active = deepActiveElement(document);
+          // A closed root's own: the document tells only its host.
+          const active =
+            hiddenRootOf(root)?.activeElement ?? deepActiveElement(document);
           const trigger = triggerElement();
           const invoker = openedBy;
-          openedBy = null;
           const isHandedOff =
             active !== null &&
             active !== document.body &&
@@ -710,10 +802,15 @@ export const popover = defineBehavior({
           if (isNative && root.matches(':popover-open')) {
             toggleItself(() => root.hidePopover());
           }
+          // One it was opened from may have been moved, and takes focus back.
+          showWaiting(view);
           // The invoker that opened it, else the trigger, else where focus
           // was (spec, Focus; native markup spec, Focus).
           const targets = [invoker, trigger, cameFrom];
-          cameFrom = null;
+          if (focusedAtStop === undefined) {
+            cameFrom = null;
+            openedBy = null;
+          }
           const shouldRestore = props.shouldRestoreFocus() && !props.isInline();
           // For what an action in it opened (Focus).
           if (shouldRestore) noteReturn(root, targets);
@@ -735,6 +832,7 @@ export const popover = defineBehavior({
     );
     ctx.effect(() => {
       isStopping = false;
+      if (!isOpenNow()) focusedAtStop = undefined;
       return () => {
         isStopping = true;
       };
@@ -744,16 +842,19 @@ export const popover = defineBehavior({
     // as the closing starts.
     ctx.watch(isOpenNow, (isOpening) => {
       const root = partElement(ctx, 'root');
-      if (!isOpening || !root?.hasAttribute('data-exiting')) return;
+      if (!isOpening) stopFocus?.();
+      if (!isOpening || !root || !show) return;
       ctx.afterFlush(() => {
-        if (!isOpenNow() || holdsFocus(root)) return;
+        if (!isOpenNow()) return;
+        show?.();
+        if (holdsFocus(root)) return;
         // Safari focuses no button on a click: the first place stays then.
         const from = focusOrigin(root.ownerDocument);
         if (from && from !== root.ownerDocument.body) {
           cameFrom = from;
           isReopened = true;
         }
-        if (props.shouldFocusOnOpen()) focusInside(root);
+        if (props.shouldFocusOnOpen()) arrive(root);
       });
     });
 
@@ -764,8 +865,18 @@ export const popover = defineBehavior({
     partEffect(
       ctx,
       'root',
-      (root) => hideOutside([root]),
-      () => isOpenNow() && isModal(),
+      (root) => {
+        let reveal = hideOutside([root]);
+        hideAgain = () => {
+          reveal();
+          reveal = hideOutside([root]);
+        };
+        return () => {
+          hideAgain = undefined;
+          reveal();
+        };
+      },
+      () => isOpenNow() && isBlocking(),
     );
     partEffect(ctx, 'root', keepVisible, () => isOpenNow() && !isModal());
 
@@ -838,6 +949,7 @@ export const popover = defineBehavior({
         isOpen.set(false);
       },
       isOpenNow,
+      forgetClosed,
       /**
        * Places it against an element or a point instead of its anchor part
        * or trigger, until called with `null`. For composers only.
@@ -875,6 +987,7 @@ export const popover = defineBehavior({
     };
   },
   connect({ props, ids, api }) {
+    api.forgetClosed();
     // The inline state is plain content: no overlay state (`./inline.md`).
     const isInline = props.isInline();
     const isOpen = api.isOpenNow();

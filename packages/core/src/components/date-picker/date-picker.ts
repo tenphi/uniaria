@@ -46,6 +46,7 @@ import {
   warn,
 } from '../../dom';
 import type { DomItemPartProps, DomPartProps, PositionArea } from '../../dom';
+import { deepActiveElement } from '../../dom/shadow';
 import { focusedElementIn, isFocusable } from '../../dom/focusable';
 import { createPlainItemPress } from '../../dom/press';
 import type {
@@ -756,7 +757,10 @@ export const datePicker = defineBehavior({
       // Vue do as the event ends.
       ctx.afterFlush(() =>
         queueMicrotask(() => {
-          if (isOpen.get() || !focusIn(root)) return;
+          // Or lost, where the calendar went with the closing.
+          const active = deepActiveElement(root.ownerDocument);
+          const isLost = !active || active === root.ownerDocument.body;
+          if (isOpen.get() || !(isLost || focusIn(root))) return;
           const target = [origin, triggerElement(), focusTarget()]
             // The origin may be gone, or disabled.
             .find((element) => element?.isConnected && isFocusable(element));
@@ -827,6 +831,22 @@ export const datePicker = defineBehavior({
         (days.api.focusTarget() ?? root).focus();
       },
       () => isOpen.get() && layer.api.isShown() && !isUnderField(),
+    );
+
+    // A calendar rendered only while the popover is open comes a moment after
+    // that: the day takes the focus the popover has until then.
+    ctx.watch(
+      () =>
+        isOpen.get() && layer.api.isShown() && !isUnderField()
+          ? days.api.focusTarget()
+          : null,
+      (day, before) => {
+        if (!day || before) return;
+        ctx.afterFlush(() => {
+          const root = popup();
+          if (root && focusedElementIn(root) === root) day.focus();
+        });
+      },
     );
 
     // On the field or in the popover, which count as one.

@@ -19,6 +19,7 @@
  */
 
 import { focusedElementIn, isFocusable } from './focusable';
+import { isShutOut } from './focus-scope';
 import { restoreFocus } from './restore-focus';
 import { deepActiveElement, parentAcross } from './shadow';
 
@@ -86,6 +87,7 @@ export function returnFocus(
   for (const target of targets) {
     if (!target) continue;
     const root = closedAround(target);
+    if (!root && isShutOut(target)) continue;
     if (!root && target.isConnected && isFocusable(target)) {
       restoreFocus(target as HTMLElement);
       if (focusedElementIn(target) === target) return true;
