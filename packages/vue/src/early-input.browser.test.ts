@@ -19,6 +19,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import { useCheckbox } from './checkbox';
 import { useCheckboxGroup } from './checkbox-group';
+import { useColorArea } from './color-area';
 import { useField } from './field';
 import { useForm } from './form';
 import { useNumberField } from './number-field';
@@ -461,4 +462,36 @@ it('a radio picked beside the owner’s, each in its own Field, stays (#623)', a
   );
   expect(radios().map((radio) => radio.checked)).toEqual([false, true, false]);
   expect(changes).toEqual(['b true']);
+});
+
+it.each([
+  ['the saturation', [70, null], [70, 75]],
+  ['the brightness', [null, 40], [60, 40]],
+  ['both', [70, 40], [70, 40]],
+  ['nothing', [null, null], [60, 75]],
+])('a color area keeps %s, and reports it once', async (_, moves, shown) => {
+  const changes: unknown[] = [];
+  await hydrate(
+    () => {
+      const { parts } = useColorArea({
+        defaultValue: '#7a4dbf',
+        onValueChange: (value) => changes.push(value),
+      });
+      return () =>
+        h('div', parts.root, [
+          h('div', parts.thumb, [
+            h('input', parts.xInput),
+            h('input', parts.yInput),
+          ]),
+        ]);
+    },
+    () => {
+      document.querySelectorAll('input').forEach((input, at) => {
+        if (moves[at] !== null) input.value = String(moves[at]);
+      });
+    },
+  );
+  const inputs = [...document.querySelectorAll('input')];
+  expect(inputs.map((input) => Number(input.value))).toEqual(shown);
+  expect(changes).toHaveLength(moves.some((to) => to !== null) ? 1 : 0);
 });

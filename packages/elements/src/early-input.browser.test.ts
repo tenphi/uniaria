@@ -8,6 +8,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import './checkbox';
 import './checkbox-group';
+import './color-area';
 import './form';
 import './radio';
 import './radio-group';
@@ -337,3 +338,28 @@ describe.each(['first', 'last, at once', 'last, later'])(
     );
   },
 );
+
+it.each([
+  ['the saturation', [70, null], [70, 75]],
+  ['the brightness', [null, 40], [60, 40]],
+  ['both', [70, 40], [70, 40]],
+  ['nothing', [null, null], [60, 75]],
+])('a color area keeps %s, and reports it once', async (_, moves, shown) => {
+  const name = `early-${crypto.randomUUID()}-area`;
+  document.body.innerHTML = `<${name} default-value="#7a4dbf"><div data-uni="color-area">
+    <div data-element="Thumb"><input data-element="XInput" type="range" />
+    <input data-element="YInput" type="range" /></div></div></${name}>`;
+  const changes: unknown[] = [];
+  document.body.firstElementChild!.addEventListener('valuechange', (event) => {
+    changes.push((event as CustomEvent).detail);
+  });
+  const inputs = [...document.querySelectorAll('input')];
+  inputs.forEach((input, at) => {
+    if (moves[at] !== null) input.value = String(moves[at]);
+  });
+  const Element = customElements.get('uni-color-area')!;
+  customElements.define(name, class extends Element {});
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  expect(inputs.map((input) => Number(input.value))).toEqual(shown);
+  expect(changes).toHaveLength(moves.some((to) => to !== null) ? 1 : 0);
+});
