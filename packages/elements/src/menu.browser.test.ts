@@ -115,7 +115,8 @@ describe('<uni-menu> inside an item', () => {
     ).toBe(byKey('share').id);
     await userEvent.keyboard('{ArrowLeft}');
     await expect.poll(() => share.isOpen).toBe(false);
-    expect(document.activeElement).toBe(byKey('share'));
+    // Focus is back on its item a task later.
+    await expect.poll(() => document.activeElement).toBe(byKey('share'));
     expect(root.isOpen).toBe(true);
   });
 
