@@ -18,6 +18,8 @@ export interface ColorPickerApi extends ColorHolder {
   isInvalid(): boolean;
   isRequired(): boolean;
   errorId(): string | undefined;
+  /** Whether the page's code holds the value, and not a UniAria form. */
+  hasOwner(): boolean;
   /**
    * What is still being typed: `take` runs before the form reads the value,
    * `drop` as the form is reset. Returns how to stop.

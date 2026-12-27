@@ -31,8 +31,10 @@ import type {
   DomItemPartProps,
   DomPartProps,
 } from '../../dom';
+import { isPickedEarly } from '../../dom/edited';
 import { focusFromPress } from '../../dom/focusable';
 import { localeOf } from '../../dom/locale';
+import { followRestored } from '../../dom/restored';
 import type { PartProps } from '../../runtime';
 import { defineBehavior, prop } from '../../runtime';
 import { cssColor } from '../color-picker/channels';
@@ -248,6 +250,18 @@ export const colorSwatchGroup = defineBehavior({
       if (selectedKey() !== key) radios.settleAfterChange(input);
       if (change.reason === 'press') picker()?.picked(change);
     };
+    const askInTurn = followRestored(
+      ctx,
+      () => radios.groupRadios()[0] ?? null,
+      {
+        hasOwner: () => picker()?.hasOwner() ?? field.hasOwner(),
+        // The browser puts nothing back in it: `autocomplete` is off.
+        held: () => null,
+        value: () => null,
+        take: () => undefined,
+        write: () => undefined,
+      },
+    );
     /** The chosen swatch pressed again, for which no `input` comes. */
     let isChosen = false;
     const itemHandlers: DomItemHandlers = {
@@ -289,13 +303,12 @@ export const colorSwatchGroup = defineBehavior({
     };
 
     // Picked before the instance started, in a page the server rendered: asked
-    // for once, as a press (#518). The chosen one is checked by us: an element
-    // writes its parts first.
+    // for once, as a press (#518), in its turn (#595). The chosen one is checked
+    // by us: an element writes its parts first.
     const seen = new WeakSet<Element>();
     ctx.itemEffect('input', (key, element) => {
       const input = element as HTMLInputElement;
-      const isPicked =
-        !seen.has(input) && input.checked && !input.defaultChecked;
+      const isPicked = !seen.has(input) && isPickedEarly(input);
       seen.add(input);
       if (
         isPicked &&
@@ -303,7 +316,7 @@ export const colorSwatchGroup = defineBehavior({
         !isKeyDisabled(key) &&
         !field.isReadOnly()
       ) {
-        select(input, key);
+        askInTurn(input, () => select(input, key));
       }
       // A radio that joins its group while checked unchecks the others.
       ctx.afterFlush(radios.writeAgain);

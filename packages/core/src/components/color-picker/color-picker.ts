@@ -299,6 +299,7 @@ export const colorPicker = defineBehavior({
       isInvalid: field.isInvalid,
       isRequired: () => props.isRequired(),
       errorId,
+      hasOwner: field.hasOwner,
       onSettle(take: () => void, drop: () => void) {
         const typing = { take, drop };
         typings.add(typing);

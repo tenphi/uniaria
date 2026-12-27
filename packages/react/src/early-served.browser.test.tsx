@@ -14,6 +14,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import { useCheckbox } from './checkbox';
 import { useCheckboxGroup } from './checkbox-group';
+import { useColorSwatchGroup } from './color-swatch-group';
 import { useField } from './field';
 import type { FormHandle } from './form';
 import { useForm } from './form';
@@ -119,6 +120,33 @@ function Radios({
   );
 }
 
+interface SwatchesProps {
+  readonly saved: string | null;
+  readonly hasIds?: boolean;
+}
+const SWATCHES = ['#ff0000', '#00ff00'];
+function Swatches({ saved, hasIds }: SwatchesProps) {
+  const { parts, getItemProps } = useColorSwatchGroup({
+    items: SWATCHES.map((key) => ({ key })),
+    name: 'f',
+    defaultValue: useSaved<string | null>('#ff0000', saved),
+    onValueChange: onChange,
+  });
+  return (
+    <div {...parts.root}>
+      <span {...parts.label}>Color</span>
+      {SWATCHES.map((key) => (
+        <span key={key} {...getItemProps('swatch', key)}>
+          <input
+            {...getItemProps('input', key)}
+            {...(hasIds ? { id: `mine-${key}` } : {})}
+          />
+        </span>
+      ))}
+    </div>
+  );
+}
+
 it("a box with the app's own id keeps the saved value", async () => {
   function App() {
     const { parts } = useCheckbox({
@@ -145,7 +173,14 @@ it("radios with the app's own ids keep the saved value", async () => {
   expect(told()).toEqual([]);
 });
 
+it("swatches with the app's own ids keep the saved color", async () => {
+  const inputs = await hydrate(<Swatches saved="#00ff00" hasIds />);
+  expect(checked(inputs)).toEqual([false, true]);
+  expect(told()).toEqual([]);
+});
+
 it.each([
+  ['swatches', <Swatches key="" saved={null} />],
   ['checkboxes', <Boxes key="" saved={[]} />],
   ['radios', <Radios key="" saved={null} />],
 ])('a saved value of no %s stays, also after a reset', async (_name, field) => {
@@ -175,6 +210,44 @@ it('a native box with a saved default of its own tells nobody', async () => {
   }
   await hydrate(<App />);
   expect(told()).toEqual([]);
+});
+
+it('swatches take a default that the app changes later', async () => {
+  let set!: (color: string) => void;
+  function App() {
+    const [color, setColor] = useState('#ff0000');
+    set = (next) => flushSync(() => setColor(next));
+    return (
+      <form>
+        <Changing color={color} />
+      </form>
+    );
+  }
+  function Changing({ color }: { readonly color: string }) {
+    const { parts, getItemProps } = useColorSwatchGroup({
+      items: SWATCHES.map((key) => ({ key })),
+      name: 'f',
+      defaultValue: color,
+      onValueChange: onChange,
+    });
+    return (
+      <div {...parts.root}>
+        {SWATCHES.map((key) => (
+          <span key={key} {...getItemProps('swatch', key)}>
+            <input {...getItemProps('input', key)} />
+          </span>
+        ))}
+      </div>
+    );
+  }
+  const inputs = await hydrate(<App />);
+  inputs[1]!.click();
+  set('#00ff00');
+  inputs[0]!.click();
+  document.querySelector('form')!.reset();
+  await settle();
+  expect(checked(inputs)).toEqual([false, true]);
+  expect(told()).toEqual(['#00ff00', '#ff0000', '#00ff00']);
 });
 
 it('a native box takes a default that the app changes later', async () => {
