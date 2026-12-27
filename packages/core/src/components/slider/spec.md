@@ -192,6 +192,9 @@ late looks like one that keeps a limit of its own. So:
    committed, also where the owner keeps a limit. A drag to the same place does too. A
    value that the owner sets for another reason in that time counts as the answer too:
    it is what shows.
+5. **After a form's reset** the next change is committed, also one back to the value
+   committed last: the owner may have stored the reset's value. The reset itself commits
+   nothing, nor does a drag that ends at its value (#716).
 
 A late owner can get two commits, and the last is the right one. The next change
 drops a commit that waits; a press that asks for nothing doesn't. Escape commits

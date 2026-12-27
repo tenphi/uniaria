@@ -684,8 +684,27 @@ describe('a slider right after a reset that has no answer yet', () => {
     expect(asked).toEqual([100, 20, 100]);
     answer();
     await settle();
-    // The reset commits nothing, so the last commit holds still.
-    expect([thumbs()[0]!.value, commits]).toEqual(['100', [100]]);
+    // The app may have stored the reset's value, so 100 is committed again.
+    expect([thumbs()[0]!.value, commits]).toEqual(['100', [100, 100]]);
+  });
+
+  it.each([
+    ['End', true, 100],
+    ['End', false, 100],
+    ['ArrowLeft', true, 99],
+    ['ArrowLeft', false, 19],
+  ])('commits %s once, an app that is late: %s', async (key, isLate, last) => {
+    show(20);
+    thumbs()[0]!.focus();
+    await keyboard.press('End');
+    answer();
+    commits = [];
+    await reset();
+    if (!isLate) answer();
+    await keyboard.press(key);
+    answer();
+    await settle();
+    expect(commits).toEqual([last]);
   });
 
   it('commits nothing with a key that changes nothing', async () => {

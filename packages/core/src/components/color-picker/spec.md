@@ -513,6 +513,8 @@ for its answer. So Save gets each color that shows in the end, and none twice in
 1. **At its end** a gesture commits the value it has reached, if that isn't the one committed last.
 2. **Once the app sets the last value asked for,** that one is committed, unless it was already.
 3. **Nothing more** when the app sets another value first, or never answers.
+4. **After a form's reset** the next change is committed, also one back to the color committed last,
+   since the app may have stored the reset's color (#716).
 
 A late app can get two commits, and the last is the right one. Three examples:
 

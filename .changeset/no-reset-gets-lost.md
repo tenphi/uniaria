@@ -7,4 +7,5 @@
 - **You get one more change** with the reason `reset`, also where you still hold the value it goes back to.
 - **What is typed right after a reset** stays in TextField, NumberField, ColorField and ColorChannelField as your answer to the reset comes.
 - **A Slider moved right after a reset** counts from the reset's value: the other thumb goes back too.
+- **The next change after a reset is committed** by a Slider and the color components, also one back to the value committed last.
 - **To refuse a change,** call `cancel()` on it. If you only keep the old value, a reset within a second reports that value once.

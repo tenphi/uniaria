@@ -384,8 +384,7 @@ export const numberInput = defineBehavior({
     };
 
     /** A reset asked for `value`: its answer leaves what is typed since. */
-    const noteAsked = (value: number | null) =>
-      void asked.ask(value, () => true);
+    const noteAsked = asked.reset;
 
     // The text typed since the last commit; without one the input shows the
     // committed value. A new value, locale or format shows it again.

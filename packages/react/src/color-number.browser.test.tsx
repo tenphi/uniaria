@@ -475,6 +475,31 @@ describe('right after a reset that the app answers late (#716)', () => {
     expect(commits).toEqual(['#144040']);
   });
 
+  it.each([
+    ['red', '10', '#0a4040', true],
+    ['red', '10', '#0a4040', false],
+    ['text', '#0000ff', '#0000ff', true],
+    ['text', '#0000ff', '#0000ff', false],
+  ])(
+    'the color committed last is committed again: %s %s %s, late %s',
+    async (label, typed, color, isLate) => {
+      show(<Fields channel={label} />);
+      const enter = async () => {
+        await type(typed, label);
+        await keyboard.press('Enter');
+      };
+      await enter();
+      answerNext();
+      expect(commits).toEqual([color]);
+      await reset();
+      if (!isLate) answerNext();
+      await enter();
+      for (const each of answers.splice(0)) flushSync(each);
+      await new Promise((resolve) => setTimeout(resolve, 150));
+      expect(commits).toEqual([color, color]);
+    },
+  );
+
   it('the reset commits nothing', async () => {
     show(<Fields channel="red" />);
     await type('10');

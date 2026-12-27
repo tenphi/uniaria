@@ -297,11 +297,7 @@ export function createColorHolder(
     noteAsked(text) {
       take();
       kept.owe(text);
-      // A reset commits nothing.
-      asked.once(
-        () => asked.ask(text, () => true),
-        () => undefined,
-      );
+      asked.reset(text);
     },
     pending: () => kept.pending(),
     wasAnswer: asked.wasAnswer,

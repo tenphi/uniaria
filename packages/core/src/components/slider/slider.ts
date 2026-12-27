@@ -390,11 +390,7 @@ export const slider = defineBehavior({
     /** A form's reset asked for `value`: a change counts from it (#716). */
     const noteReset = (value: SliderValue | undefined) => {
       if (value === undefined) return;
-      // It commits nothing.
-      asked.once(
-        () => asked.ask(value, () => true),
-        () => undefined,
-      );
+      asked.reset(value);
       owed.note(valuesOf(value, range()));
     };
     /** Whether `next` isn't what shows and was asked for last. */
