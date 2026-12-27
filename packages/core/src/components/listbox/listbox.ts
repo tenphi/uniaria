@@ -61,7 +61,7 @@ import {
 } from '../../dom';
 import type { DomItemPartProps, DomPartProps } from '../../dom';
 import { isFocusLost, markRecoverable } from '../../dom/focus-recovery';
-import { holdsFocus } from '../../dom/focusable';
+import { focusedElementIn, holdsFocus } from '../../dom/focusable';
 import { followFocusedItem } from '../../dom/item-focus';
 import { createPlainItemPress } from '../../dom/press';
 import type { ChangeOptions, ItemPartProps, PartProps } from '../../runtime';
@@ -266,8 +266,9 @@ export const listbox = defineBehavior({
     /** The option focused before a pointer press moved focus. */
     let focusBeforePress: string | null = null;
     /**
-     * Virtualized: the option a move went to before it was rendered, pinned
-     * until its element attaches and takes focus (Focus).
+     * The option a move went to before it had an element, which takes focus as
+     * it attaches (Focus): one a virtualized list renders next, pinned until
+     * then, or one that comes a moment after its list (#702).
      */
     const target = ctx.state<string | null>(null);
 
@@ -343,6 +344,7 @@ export const listbox = defineBehavior({
       if (!element || active !== element) return;
       focusedKey.set(key);
       lastFocused.set(key);
+      target.set(null);
       // Recovery moves focus on from it once it leaves (below).
       heldOption = element;
       markRecoverable(element);
@@ -396,7 +398,7 @@ export const listbox = defineBehavior({
     const moveTo = (key: string | null) => {
       if (key === null) return;
       const element = optionElement(key);
-      if (virtual.isOn()) target.set(element ? null : key);
+      target.set(element ? null : key);
       if (!element && !virtual.isOn()) return;
       element?.focus({ preventScroll: true });
       reveal(key);
@@ -575,13 +577,20 @@ export const listbox = defineBehavior({
 
     /**
      * Focus on the list itself, from a click or a script while an option is
-     * the tab stop, goes on to that option.
+     * the tab stop, goes on to that option. Heard on the element: React calls
+     * no handler while it commits, which is when a list that an app renders
+     * only while its Select is open takes focus (#702).
      */
-    const onListFocusIn = (focusEvent: FocusEvent) => {
-      if (focusEvent.target !== partElement(ctx, 'list')) return;
-      if (isDisabled()) return;
-      moveTo(tabStop());
-    };
+    partEffect(ctx, 'list', (list) => {
+      const handOn = () => {
+        if (focusedElementIn(list) !== list || isDisabled()) return;
+        ctx.batch(() => moveTo(tabStop()));
+      };
+      list.addEventListener('focusin', handOn);
+      // It can have come with the list, before this.
+      handOn();
+      return () => list.removeEventListener('focusin', handOn);
+    });
 
     const press = createPlainItemPress(ctx, {
       part: 'option',
@@ -788,7 +797,7 @@ export const listbox = defineBehavior({
       /** Scrolls an option into view without moving focus (Combobox's open). */
       reveal,
       optionHandlers,
-      listHandlers: { keydown: onListKeyDown, focusin: onListFocusIn },
+      listHandlers: { keydown: onListKeyDown },
       isRendered: (part: string, key: string) =>
         ctx.itemElement(part, key) !== null,
       /**
