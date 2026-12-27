@@ -22,9 +22,11 @@ import { popover } from '../components/popover/popover';
 import { radio } from '../components/radio/radio';
 import { radioGroup } from '../components/radio-group/radio-group';
 import { colorArea } from '../components/color-area/color-area';
+import { colorChannelField } from '../components/color-channel-field/color-channel-field';
 import { colorField } from '../components/color-field/color-field';
 import { colorPicker } from '../components/color-picker/color-picker';
 import { colorSlider } from '../components/color-slider/color-slider';
+import { colorSwatchGroup } from '../components/color-swatch-group/color-swatch-group';
 import { rating } from '../components/rating/rating';
 import { select } from '../components/select/select';
 import { slider } from '../components/slider/slider';
@@ -120,6 +122,12 @@ describe('each surface declares the protocol the spec lists', () => {
       ['remove', 'clear'],
     ],
     [oneTimeCodeField, 'otp-input', ['value'], ['setValue', 'clear']],
+    [
+      colorChannelField,
+      'color-channel-field',
+      ['value'],
+      ['setValue', 'clear'],
+    ],
     [colorField, 'color-field', ['value'], ['setValue', 'clear']],
     [colorArea, 'color-area', ['value'], ['setValue']],
     [
@@ -128,6 +136,7 @@ describe('each surface declares the protocol the spec lists', () => {
       ['value', 'open'],
       ['setValue', 'clear', 'setOpen'],
     ],
+    [colorSwatchGroup, 'color-swatch-group', ['value'], ['setValue']],
     [colorSlider, 'color-slider', ['value'], ['setValue']],
     [rating, 'rating', ['value', 'max'], ['setValue', 'clear']],
     [progress, 'progress', ['value', 'min', 'max', 'text'], []],

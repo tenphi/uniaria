@@ -40,9 +40,68 @@ export const isEdited = (control: TextControl): boolean =>
   control.value !== shownDefault(control, true) &&
   control.value !== shownDefault(control);
 
+/** What the server's HTML had as `checked`, before a framework changed it. */
+const served = new WeakMap<Element, boolean>();
+/** The inputs a component has asked about: what comes later is no server's. */
+const asked = new WeakSet<Element>();
+/** The page was searched just now, once for all that are made together. */
+let hasSearched = false;
+
+/**
+ * Notes what the server ticked, for an adapter to call before its framework
+ * touches the page: React keeps `checked` as it hydrates an input, and writes
+ * the client's value to its default. Where that differs from the server's, as
+ * with a draft that the app has put into its form by then, the input would look
+ * like one that a person changed (#688). Vue and the custom elements leave the
+ * default as the server wrote it, so they need no note.
+ *
+ * It notes every checkbox and radio of the page: a component can't find its own
+ * before it has it, as the app may give it another `id`. An input that a client
+ * made is there too, but its component has asked by the time of the next search.
+ * Those in a shadow root or an iframe aren't found, and only their default tells.
+ */
+export function noteServed(): void {
+  const page = globalThis.document as Document | undefined;
+  // None on a server, or a library's own.
+  if (hasSearched || !page?.querySelectorAll) return;
+  hasSearched = true;
+  queueMicrotask(() => (hasSearched = false));
+  for (const input of page.querySelectorAll<HTMLInputElement>(
+    'input[type="checkbox"], input[type="radio"]',
+  )) {
+    // The first note counts: a render can start again.
+    if (served.has(input) || asked.has(input)) continue;
+    served.set(input, input.defaultChecked);
+  }
+}
+
+const noted = (input: HTMLInputElement): boolean =>
+  served.get(input) ?? input.defaultChecked;
+
+/** Whether a component's input was ticked before anybody touched it. */
+export function wasChecked(input: HTMLInputElement): boolean {
+  asked.add(input);
+  return noted(input);
+}
+
+/**
+ * Whether only the server ticked it, and the client's own default is off: a
+ * group's empty value, which React writes to the default alone.
+ */
+export const isTickedByServer = (input: HTMLInputElement): boolean =>
+  input.checked && !input.defaultChecked && wasChecked(input);
+
+/** Whether a person ticked or unticked it in the page the server rendered. */
+export const isTickedEarly = (input: HTMLInputElement): boolean =>
+  input.checked !== wasChecked(input);
+
 /** Whether a person picked this radio in the page the server rendered. */
 export const isPickedEarly = (radio: HTMLInputElement): boolean =>
-  radio.checked && !radio.defaultChecked;
+  !wasChecked(radio) && radio.checked;
+
+/** The same of another component's, which may still ask for itself. */
+const isOtherPicked = (radio: HTMLInputElement): boolean =>
+  radio.checked && !noted(radio);
 
 /**
  * The radios picked in a page or a group, collected once for all that start
@@ -55,7 +114,7 @@ function pickedRadios(around: ParentNode): readonly HTMLInputElement[] {
   if (!picked) {
     picked = Array.from(
       around.querySelectorAll<HTMLInputElement>('input[type="radio"]'),
-    ).filter(isPickedEarly);
+    ).filter(isOtherPicked);
     if (pickedIn.size === 0) queueMicrotask(() => pickedIn.clear());
     pickedIn.set(around, picked);
   }
@@ -74,7 +133,7 @@ export const pickedBeside = (
     ? undefined
     : pickedRadios(around).find(
         (radio) =>
-          isPickedEarly(radio) &&
+          isOtherPicked(radio) &&
           radio.name === input.name &&
           radio.form === input.form,
       );

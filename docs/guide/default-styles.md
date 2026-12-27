@@ -4,7 +4,7 @@ description: An optional look for every component, as prebuilt CSS, as CSS built
 ---
 
 UniAria has no look, and everything in [Styling](./styling.md) works without
-this page. `@uniaria/styles` adds one: a neutral look for all 30 components,
+this page. `@uniaria/styles` adds one: a neutral look for every component,
 accessible in every scheme, which you can keep, retheme
 ([Theming](./theming.mdx)) or replace part by part. The demos on these pages
 use it.
@@ -40,7 +40,7 @@ import '@uniaria/styles/css';
 Every CSS entry has types, so the import type-checks with TypeScript's
 `noUncheckedSideEffectImports`.
 
-That is everything: the tokens and all 30 components. The package has a file
+That is everything: the tokens and every component. The package has a file
 for each part of it too:
 
 | Import                                | Holds                                                                  |

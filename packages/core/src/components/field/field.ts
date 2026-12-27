@@ -27,7 +27,13 @@ import {
   warn,
 } from '../../dom';
 import type { DomPartProps } from '../../dom';
-import { cleanedDefaultOf, isEdited, pickedBeside } from '../../dom/edited';
+import {
+  cleanedDefaultOf,
+  isEdited,
+  isTickedEarly,
+  pickedBeside,
+  wasChecked,
+} from '../../dom/edited';
 import { followRestored, isTakenEarly } from '../../dom/restored';
 import { createLeave, holdsFocus, passingFocus } from '../../dom/focusable';
 import type { Bindable, Linked } from '../../runtime';
@@ -161,6 +167,8 @@ function nativeDefaultOf(element: HTMLElement, kind: NativeKind): unknown {
 
 /** What the control holds as long as nobody has changed it. */
 function untouchedOf(element: HTMLElement, kind: NativeKind): unknown {
+  // The server's, which its default isn't once React has hydrated it (#688).
+  if (kind === 'checked') return wasChecked(element as HTMLInputElement);
   if (kind === 'value') {
     // Nobody picks a disabled option. WebKit starts with one of a disabled
     // group, which its copy doesn't.
@@ -608,10 +616,9 @@ export const field = defineBehavior({
      */
     const handOverTicks = (path: Path) => {
       const ticks = isStarting ? undefined : handed?.markupDefault?.();
-      const isTicked = controls().some((control) => {
-        const { checked, defaultChecked } = control as HTMLInputElement;
-        return checked !== defaultChecked;
-      });
+      const isTicked = (controls() as readonly HTMLInputElement[]).some(
+        isTickedEarly,
+      );
       const mine = registered;
       if (ticks === undefined || !isTicked) return;
       queueMicrotask(() => {

@@ -192,6 +192,45 @@ test('after a native drag the browser left open, releaseInput lets the next pres
   expect(pressed).toEqual(['pointerdown']);
 });
 
+test('a key reaches the page right after focus has left it and come back', async () => {
+  // While the page is busy, WebKit sent one Escape in five to the page around:
+  // the dialog stayed open. So the first key after the way back is watched for
+  // there, as the first key of all is.
+  const around = window.parent;
+  const outside = around.document.body.appendChild(
+    around.document.createElement('button'),
+  );
+  const listen = vi.spyOn(around, 'addEventListener');
+  const isWatched = () =>
+    listen.mock.calls.some(([type]) => type === 'keydown');
+  try {
+    for (let times = 0; times < 6; times += 1) {
+      document.body.innerHTML =
+        '<dialog aria-label="Delete file"><button type="button">Delete</button></dialog>';
+      const dialog = document.querySelector('dialog')!;
+      dialog.showModal();
+      await keyboard.press('Shift');
+      outside.focus();
+      await expect.poll(() => document.hasFocus()).toBe(false);
+      // Until the browser has heard that focus left.
+      await new Promise((resolve) => setTimeout(resolve, 60));
+      listen.mockClear();
+      dialog.querySelector('button')!.focus();
+      const press = keyboard.press('Escape');
+      setTimeout(() => {
+        const start = performance.now();
+        while (performance.now() - start < 150);
+      });
+      await press;
+      await expect.poll(() => dialog.open).toBe(false);
+      expect(isWatched()).toBe(true);
+    }
+  } finally {
+    listen.mockRestore();
+    outside.remove();
+  }
+});
+
 test('releaseInput takes the mouse off what is next to come under it', async () => {
   // The next test often puts its own element in the same place. WebKit then
   // reported a hover nobody made, and a tooltip opened (#505).

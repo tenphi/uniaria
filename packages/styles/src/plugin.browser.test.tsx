@@ -103,11 +103,17 @@ test('a component styles itself from its object, its states included', async () 
   await emulateMedia({ colorScheme: 'light', contrast: 'no-preference' });
   const indicator = container.querySelector('[data-element="Indicator"]');
   if (!indicator) throw new Error('No indicator.');
-  // The schemes above changed its colors, through its transitions.
-  for (const animation of document.getAnimations()) animation.finish();
-  expect(rgba(getComputedStyle(indicator).backgroundColor)).toEqual(
-    rgba(
-      resolve(document.body, DEFAULT_PALETTE.light['#uni-accent-fill'] ?? ''),
-    ),
-  );
+  // The schemes above changed its colors, through its transitions. Firefox
+  // takes the change in on a later frame, so each read finishes them again.
+  const fill = () => {
+    for (const animation of document.getAnimations()) animation.finish();
+    return rgba(getComputedStyle(indicator).backgroundColor);
+  };
+  await expect
+    .poll(fill)
+    .toEqual(
+      rgba(
+        resolve(document.body, DEFAULT_PALETTE.light['#uni-accent-fill'] ?? ''),
+      ),
+    );
 });

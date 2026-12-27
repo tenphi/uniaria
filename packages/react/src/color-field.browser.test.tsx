@@ -1,6 +1,6 @@
 /**
  * ColorField in React where its conformance scenarios can't go: alone in a
- * Form, a cancelled change, and an owner that answers late.
+ * Form, a cancelled change, a refused reset, and an owner that answers late.
  */
 
 import { keyboard } from '@uniaria/testing/browser';
@@ -11,6 +11,7 @@ import type { Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, it } from 'vitest';
 
 import { useColorField } from './color-field';
+import { useColorPicker } from './color-picker';
 import { useForm } from './form';
 import { OwnerProvider } from './owner';
 
@@ -119,4 +120,44 @@ it('an owner that answers late gets the color once, also as focus leaves', async
   await expect.poll(() => commits).toEqual(['#ff0000']);
   expect(asked).toEqual(['#ff0000']);
   expect(input().value).toBe('#ff0000');
+});
+
+function Hidden(props: NonNullable<Parameters<typeof useColorPicker>[0]>) {
+  const { parts } = useColorPicker(props);
+  return (
+    <div {...parts.root}>
+      <input {...parts.hiddenInput} />
+    </div>
+  );
+}
+
+it.each([
+  ['a field', Field],
+  ['a picker', Hidden],
+])('%s sends what the app holds after a refused reset', async (_, Color) => {
+  const asked: unknown[] = [];
+  let set!: (value: string) => void;
+  function Page() {
+    const [value, setValue] = useState('#ff0000');
+    set = setValue;
+    return (
+      <form>
+        <Color
+          name="accent"
+          value={value}
+          onValueChange={(next) => void asked.push(next)}
+        />
+      </form>
+    );
+  }
+  await render(<Page />);
+  await act(async () => set('#00ff00'));
+  const form = container.querySelector('form')!;
+  const sent = () => new FormData(form).get('accent');
+  // Straight after it too: the page may send the form at once.
+  form.reset();
+  expect(asked).toEqual(['#ff0000']);
+  expect(sent()).toBe('#00ff00');
+  await act(async () => undefined);
+  expect(sent()).toBe('#00ff00');
 });

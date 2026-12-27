@@ -43,11 +43,13 @@ export interface ColorFormOptions {
   writeHidden(text: string | null): void;
   /** Takes what is still being typed. */
   settle(): void;
+  /** Drops it, for a reset: the pieces of a picker are in no form. */
+  drop?(): void;
 }
 
 export function followColorForm(
   ctx: InteractionContext,
-  { value, writeHidden, settle }: ColorFormOptions,
+  { value, writeHidden, settle, drop }: ColorFormOptions,
 ): void {
   let first: { readonly value: string | null } | undefined;
   elementEffect(
@@ -61,12 +63,16 @@ export function followColorForm(
         {
           reset(event) {
             ctx.batch(() => {
+              drop?.();
               value.reset({
                 change: changeOf('reset', event),
                 fallback: initial,
                 beforeReport: writeHidden,
               });
             });
+            // Refused or canceled, the form sends what the owner holds. One
+            // that takes it has the binder write it with its render.
+            writeHidden(value.get());
           },
           // Before anything on the form reads the value.
           submit: settle,

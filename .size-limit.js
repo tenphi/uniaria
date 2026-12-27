@@ -45,9 +45,11 @@ const COMPONENTS = {
   radio: 'radio',
   'radio-group': 'radioGroup',
   'color-area': 'colorArea',
+  'color-channel-field': 'colorChannelField',
   'color-field': 'colorField',
   'color-picker': 'colorPicker',
   'color-slider': 'colorSlider',
+  'color-swatch-group': 'colorSwatchGroup',
   rating: 'rating',
   dialog: 'dialog',
   drawer: 'drawer',
@@ -186,13 +188,7 @@ const elements = [
 ];
 
 /** Components `@uniaria/styles` has no file for yet. */
-const UNSTYLED = new Set([
-  'form',
-  'color-area',
-  'color-field',
-  'color-picker',
-  'color-slider',
-]);
+const UNSTYLED = new Set(['form']);
 
 /**
  * The prebuilt CSS as shipped (not minified), brotlied.

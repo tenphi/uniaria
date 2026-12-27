@@ -6,7 +6,7 @@
  * and never the picker, so a slider on its own bundles no popover.
  */
 
-import type { LinkKey } from '../../runtime';
+import type { ChangeOptions, LinkKey } from '../../runtime';
 import type { ColorHolder } from './holder';
 
 /** What a picker tells the pieces inside, beside its color. */
@@ -18,10 +18,15 @@ export interface ColorPickerApi extends ColorHolder {
   isInvalid(): boolean;
   isRequired(): boolean;
   errorId(): string | undefined;
-  /** Runs `take` before the form reads the value; returns how to stop. */
-  onSettle(take: () => void): () => void;
+  /**
+   * What is still being typed: `take` runs before the form reads the value,
+   * `drop` as the form is reset. Returns how to stop.
+   */
+  onSettle(take: () => void, drop: () => void): () => void;
   /** Enter in a text field: submits the picker's form, not in its popover. */
   submitFrom(input: Element): void;
+  /** A swatch was picked, not only reached: the picker may close on it. */
+  picked(change: ChangeOptions): void;
 }
 
 /** The link to the picker around a piece: `picker` in React, Vue and elements. */

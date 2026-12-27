@@ -258,6 +258,11 @@
       "types": "./dist/color-area/index.d.ts",
       "default": "./dist/color-area/index.js"
     },
+    "./color-channel-field": {
+      "uniaria-source": "./src/components/color-channel-field/index.ts",
+      "types": "./dist/color-channel-field/index.d.ts",
+      "default": "./dist/color-channel-field/index.js"
+    },
     "./color-field": {
       "uniaria-source": "./src/components/color-field/index.ts",
       "types": "./dist/color-field/index.d.ts",
@@ -272,6 +277,11 @@
       "uniaria-source": "./src/components/color-slider/index.ts",
       "types": "./dist/color-slider/index.d.ts",
       "default": "./dist/color-slider/index.js"
+    },
+    "./color-swatch-group": {
+      "uniaria-source": "./src/components/color-swatch-group/index.ts",
+      "types": "./dist/color-swatch-group/index.d.ts",
+      "default": "./dist/color-swatch-group/index.js"
     },
     "./rating": {
       "uniaria-source": "./src/components/rating/index.ts",

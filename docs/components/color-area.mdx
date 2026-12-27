@@ -100,10 +100,13 @@ const area = useColorArea({
 </Tab>
 </Tabs>
 
+**It has no look of its own.** Take the [default styles](#default-styles), or start from the CSS in
+[Drawing it](#drawing-it). Without either, the thumb has no size and there is nothing to see, only invisible inputs that cover the page.
+
 ### Drawing it
 
 Two gradients over each other are the whole area. UniAria writes the hue's full color and the
-thumb's place:
+thumb's place, and lays the inputs over the thumb:
 
 ```css
 [data-uni='color-area'] {
@@ -119,7 +122,18 @@ thumb's place:
   inset-inline-start: var(--area-x);
   top: var(--area-y);
   translate: -50% -50%;
+  box-sizing: border-box;
+  width: 24px;
+  height: 24px;
+  border: 3px solid #fff;
+  border-radius: 50%;
   background: var(--thumb-color);
+  /* A dark ring, for a light color. */
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.6);
+}
+[data-uni='color-area'] [data-element='Thumb'][data-focus-visible] {
+  outline: 2px solid Highlight;
+  outline-offset: 2px;
 }
 [data-uni='color-area']:dir(rtl) {
   background:
@@ -208,8 +222,12 @@ element. See [State](../guide/state.md).
 | `data-dragging`, `data-disabled`, `data-readonly` | every part       | As in the state.                                           |
 | `data-focus-within`, `data-focus-visible`         | every part       | Focus is in it, from the keyboard.                         |
 
-[`@uniaria/styles`](../guide/default-styles.md) has no look for it yet. The demo above
-has all the CSS it needs.
+### Default styles
+
+The optional [`@uniaria/styles`](../guide/default-styles.md) package styles every part, as in the
+demo above. The area is as wide as its place and 160 pixels high: give it a `block-size` of your
+own to change that. The thumb has a white and a dark ring, so it shows on any color. In forced
+colors the area keeps its colors.
 
 ## Keyboard
 

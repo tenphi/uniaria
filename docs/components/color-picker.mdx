@@ -10,7 +10,9 @@ import html from './demos/color-picker.html?raw';
 import javascript from './demos/color-picker.js?raw';
 
 A ColorPicker holds one color for the pieces inside: a [ColorArea](./color-area.mdx), any
-number of [ColorSliders](./color-slider.mdx), and a [ColorField](./color-field.mdx) to type in.
+number of [ColorSliders](./color-slider.mdx), a [ColorField](./color-field.mdx) to type in,
+[ColorChannelFields](./color-channel-field.mdx) for single numbers,
+and a [ColorSwatchGroup](./color-swatch-group.mdx) of fixed colors.
 You choose them, and place them as you like. The value is a
 string such as `#7a4dbf`, or `null` for no color.
 
@@ -86,7 +88,7 @@ export function AccentColor(props: { onSave(color: string | null): void }) {
 <script setup lang="ts">
 import { useColorPicker } from '@uniaria/vue/color-picker';
 
-// Each calls `useColorArea()` or `useColorSlider()`, and finds the picker.
+// The two files below. Each finds the picker around it.
 import Area from './Area.vue';
 import ChannelSlider from './ChannelSlider.vue';
 
@@ -105,6 +107,46 @@ const picker = useColorPicker({
     <Area />
     <ChannelSlider channel="hue" label="Hue" />
     <input v-bind="picker.parts.hiddenInput" />
+  </div>
+</template>
+```
+
+```vue
+<!-- Area.vue -->
+<script setup lang="ts">
+import { useColorArea } from '@uniaria/vue/color-area';
+
+const area = useColorArea();
+</script>
+
+<template>
+  <div v-bind="area.parts.root">
+    <div v-bind="area.parts.thumb">
+      <input v-bind="area.parts.xInput" />
+      <input v-bind="area.parts.yInput" />
+    </div>
+  </div>
+</template>
+```
+
+```vue
+<!-- ChannelSlider.vue -->
+<script setup lang="ts">
+import { useColorSlider } from '@uniaria/vue/color-slider';
+
+const props = defineProps<{ channel: string; label: string }>();
+const slider = useColorSlider(() => ({ channel: props.channel }));
+</script>
+
+<template>
+  <div v-bind="slider.parts.root">
+    <span v-bind="slider.parts.label">{{ label }}</span>
+    <output v-bind="slider.parts.output" />
+    <div v-bind="slider.parts.track">
+      <div v-bind="slider.parts.thumb">
+        <input v-bind="slider.parts.input" />
+      </div>
+    </div>
   </div>
 </template>
 ```
@@ -158,7 +200,9 @@ const picker = useColorPicker({
 - **A piece finds the picker around it,** however deep. One elsewhere on the page takes it as
   `picker`: the handle in React and Vue, the picker's id on an element.
 - **The picker reports the color,** and the pieces report nothing themselves.
-- **Swatches** are still to come.
+- **It has no look of its own.** Take the [default styles](#default-styles), or give each piece the CSS on
+  its page: [ColorArea](./color-area.mdx#drawing-it), [ColorSlider](./color-slider.mdx#colors-along-the-track).
+  Without either, the thumbs have no size and there is nothing to see, only invisible inputs that cover the page.
 
 ### In a popover
 
@@ -170,12 +214,28 @@ the picker stands in the page.
   <div data-uni="color-picker">
     <span data-element="Label">Accent color</span>
     <button data-element="Trigger" type="button">
-      <span class="swatch"></span>
       <span data-element="Value"></span>
     </button>
     <div data-element="Popover">
-      <uni-color-area>…</uni-color-area>
-      <uni-color-slider channel="hue">…</uni-color-slider>
+      <uni-color-area>
+        <div data-uni="color-area">
+          <div data-element="Thumb">
+            <input data-element="XInput" type="range" />
+            <input data-element="YInput" type="range" />
+          </div>
+        </div>
+      </uni-color-area>
+      <uni-color-slider channel="hue">
+        <div data-uni="color-slider">
+          <span data-element="Label">Hue</span>
+          <output data-element="Output"></output>
+          <div data-element="Track">
+            <div data-element="Thumb">
+              <input data-element="Input" type="range" />
+            </div>
+          </div>
+        </div>
+      </uni-color-slider>
     </div>
     <input data-element="HiddenInput" type="hidden" />
   </div>
@@ -188,6 +248,8 @@ the picker stands in the page.
 - **It is a [Popover](./popover.mdx),** placed and closed as one. Focus goes to the popover, or to an element
   inside with `data-autofocus`, and back to the button.
 - **Read-only,** it opens to show the color.
+- **In CSS of your own,** give the popover a width, such as `width: 16rem`. An area has none itself, and
+  would be as narrow as the slider's label.
 
 With many pickers on a page, such as one per table row, render the pieces only while the popover shows.
 Both states are needed, or they vanish as the closing animation starts:
@@ -205,10 +267,49 @@ A picker brings the code of its popover, also when it stands in the page: nothin
 but it is about 15 kB. For less, leave the picker out and give the lone pieces one value:
 
 ```tsx
-const [color, setColor] = useState<string | null>('#7a4dbf');
+import { useColorArea } from '@uniaria/react/color-area';
+import { useColorSlider } from '@uniaria/react/color-slider';
+import { useState } from 'react';
 
-<Area value={color} onValueChange={setColor} />
-<ChannelSlider channel="hue" value={color} onValueChange={setColor} />
+interface Shared {
+  value: string | null;
+  onValueChange(color: string | null): void;
+}
+
+function Area(props: Shared) {
+  const { parts } = useColorArea(props);
+  return (
+    <div {...parts.root}>
+      <div {...parts.thumb}>
+        <input {...parts.xInput} />
+        <input {...parts.yInput} />
+      </div>
+    </div>
+  );
+}
+
+function Hue(props: Shared) {
+  const { parts } = useColorSlider({ ...props, channel: 'hue' });
+  return (
+    <div {...parts.root}>
+      <div {...parts.track}>
+        <div {...parts.thumb}>
+          <input {...parts.input} />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function ColorPieces() {
+  const [color, setColor] = useState<string | null>('#7a4dbf');
+  return (
+    <>
+      <Area value={color} onValueChange={setColor} />
+      <Hue value={color} onValueChange={setColor} />
+    </>
+  );
+}
 ```
 
 Two things are the picker's alone: the label, error and form value, and what a text can't
@@ -232,7 +333,8 @@ A color that a person changed is written in `format`:
 ### No color
 
 `null`, an empty text and a text that is no color are all "no color". The pieces then stand
-at red with `data-empty`, and the first press or key takes a color from there. `clear()` takes it away:
+at red with `data-empty`, and the first press or key takes a color from there. Render a `clear` button to let a person take the
+color away, or call `clear()`:
 `picker.actions.clear()` in React and Vue, `element.clear()` on the element.
 
 ### Transparency
@@ -246,6 +348,17 @@ Pass `value` with `onValueChange`, and the picker shows what you give back. It k
 of a gray for as long as the color you give back is the one it asked for, also when your answer comes
 late.
 
+### Picking from the screen
+
+Render an `eyeDropper` button, and a person can take a color from anywhere on the screen. Only Chromium on
+a computer can do that, in a secure page. Elsewhere the button is hidden, and `hasEyeDropper` in the
+state is `false`.
+
+- **The color it takes** is opaque, and replaces the whole color.
+- **Escape while picking** changes nothing. A popover around the button stays open.
+- **From code,** `pickFromScreen()` returns a promise of whether a color was picked. The browser allows it only
+  right after a press or a key.
+
 ### In a form
 
 Give the picker a `name` and render `hiddenInput`. It submits the color's text, or an empty
@@ -258,11 +371,28 @@ text or `null`, and checks it when focus leaves the picker.
 looks like:
 
 ```ts
-useColorPicker({
+/** Where each color ends, in degrees. */
+const HUES = [
+  [10, 'Rosa'],
+  [45, 'Rot'],
+  [85, 'Orange'],
+  [125, 'Gelb'],
+  [170, 'Grün'],
+  [225, 'Türkis'],
+  [285, 'Blau'],
+  [325, 'Violett'],
+  [360, 'Rosa'],
+] as const;
+
+const picker = useColorPicker({
   channelLabels: { hue: 'Farbton', saturation: 'Sättigung' },
   emptyLabel: 'Keine Farbe',
-  getColorName: (color, { hue, lightness, chroma, isHueOnly }) =>
-    nameInGerman(hue, lightness, chroma, isHueOnly),
+  getColorName(color, { hue, lightness, chroma, isHueOnly }) {
+    if (!isHueOnly && lightness > 0.97) return 'Weiß';
+    if (!isHueOnly && lightness < 0.15) return 'Schwarz';
+    if (!isHueOnly && chroma < 0.03) return 'Grau';
+    return HUES.find(([end]) => hue <= end)?.[1] ?? 'Rosa';
+  },
 });
 ```
 
@@ -279,6 +409,8 @@ hue. A hue slider asks with `isHueOnly`, and says "purple" for a gray too.
 | `value`          | any; usually `span`                   | Optional. UniAria writes the color in `format` into it, or `emptyLabel`. Leave it empty. |
 | `popover`        | any; usually `div`                    | Optional, with `trigger`. `role="dialog"`, around the pieces.                            |
 | `arrow`, `close` | as [Popover](./popover.mdx#anatomy)'s | Optional.                                                                                |
+| `clear`          | `button`                              | Optional. [Takes the color away](#no-color), and says so. Hidden while there is none.    |
+| `eyeDropper`     | `button`                              | Optional. [Picks from the screen](#picking-from-the-screen).                             |
 | `hiddenInput`    | `input type="hidden"`                 | Optional. Submits the color.                                                             |
 | `description`    | any                                   | As Field's.                                                                              |
 | `error`          | any                                   | As Field's error: hidden until `isInvalid`.                                              |
@@ -286,26 +418,29 @@ hue. A hue slider asks with `isHueOnly`, and says "purple" for a gray too.
 
 ## Props
 
-| Prop                                                                                              | Attribute                                                 | Type                                        | Default                       | Description                                                            |
-| ------------------------------------------------------------------------------------------------- | --------------------------------------------------------- | ------------------------------------------- | ----------------------------- | ---------------------------------------------------------------------- |
-| `value` / `defaultValue`                                                                          | `default-value`; the `value` property makes it controlled | `string \| null`                            | `null`                        | The color, as [any text UniAria reads](../api/colors.md#what-is-read). |
-| `isOpen` / `defaultOpen`                                                                          | `default-open`; the `isOpen` property makes it controlled | `boolean`                                   | `false`                       | Whether the popover is open.                                           |
-| `buttonLabel`                                                                                     | `button-label`                                            | `string`                                    | `'Choose color'`              | The button's name. The color follows it.                               |
-| `requiredDescription`                                                                             | `required-description`                                    | `string`                                    | `'Required'`                  | What the button says when `isRequired`. `''` says nothing.             |
-| `positionArea`, `positionTryFallbacks`, `shouldCloseOnInteractOutside`, `shouldBlockOutsidePress` | as [Popover](./popover.mdx#props)'s                       |                                             | `'block-end span-inline-end'` | Where the popover goes, and which presses close it.                    |
-| `format`                                                                                          | `format`                                                  | `'hex' \| 'rgb' \| 'hsl' \| ColorTextSpace` | `'hex'`                       | What a changed color is written in.                                    |
-| `hasAlpha`                                                                                        | `has-alpha`                                               | `boolean`                                   | `false`                       | Colors may be transparent.                                             |
-| `isDisabled`                                                                                      | `disabled`                                                | `boolean`                                   | `false`                       | No focus and no change, for every piece inside.                        |
-| `isReadOnly`                                                                                      | `readonly`                                                | `boolean`                                   | `false`                       | It takes focus and is read, and nothing changes it.                    |
-| `locale`                                                                                          | `locale`                                                  | `string`                                    | the page's                    | The language of the numbers.                                           |
-| `channelLabels`                                                                                   | — (property only)                                         | `Record<string, string>`                    | English                       | The channels' names: `{ hue: 'Farbton' }`.                             |
-| `emptyLabel`                                                                                      | `empty-label`                                             | `string`                                    | `'No color'`                  | What it says without a color.                                          |
-| `getColorName`                                                                                    | — (property only)                                         | `(color, details) => string`                | English                       | [Names colors in your language](#in-another-language).                 |
-| `isRequired`                                                                                      | `required`                                                | `boolean`                                   | `false`                       | A [Form](./form.mdx) asks for a color.                                 |
-| `isInvalid`                                                                                       | `invalid`                                                 | `boolean`                                   | —                             | Shows and announces the error.                                         |
-| `labelElementType`                                                                                | — (read from the label's tag)                             | `string`                                    | `'span'`                      | The label's tag.                                                       |
-| `labelledBy`                                                                                      | `labelled-by`                                             | `string`                                    | —                             | More ids that name the group.                                          |
-| `describedBy`                                                                                     | `described-by`                                            | `string`                                    | —                             | More ids for `aria-describedby`.                                       |
+| Prop                                                                                              | Attribute                                                 | Type                                        | Default                          | Description                                                                         |
+| ------------------------------------------------------------------------------------------------- | --------------------------------------------------------- | ------------------------------------------- | -------------------------------- | ----------------------------------------------------------------------------------- |
+| `value` / `defaultValue`                                                                          | `default-value`; the `value` property makes it controlled | `string \| null`                            | `null`                           | The color, as [any text UniAria reads](../api/colors.md#what-is-read).              |
+| `isOpen` / `defaultOpen`                                                                          | `default-open`; the `isOpen` property makes it controlled | `boolean`                                   | `false`                          | Whether the popover is open.                                                        |
+| `buttonLabel`                                                                                     | `button-label`                                            | `string`                                    | `'Choose color'`                 | The button's name. The color follows it.                                            |
+| `requiredDescription`                                                                             | `required-description`                                    | `string`                                    | `'Required'`                     | What the button says when `isRequired`. `''` says nothing.                          |
+| `clearLabel`                                                                                      | `clear-label`                                             | `string`                                    | `'Clear'`                        | Names the clear button.                                                             |
+| `eyeDropperLabel`                                                                                 | `eye-dropper-label`                                       | `string`                                    | `'Pick a color from the screen'` | Names the eye dropper button.                                                       |
+| `shouldCloseOnSelect`                                                                             | `close-on-select`                                         | `boolean`                                   | `false`                          | A pick of a [swatch](./color-swatch-group.mdx#in-a-colorpicker) closes the popover. |
+| `positionArea`, `positionTryFallbacks`, `shouldCloseOnInteractOutside`, `shouldBlockOutsidePress` | as [Popover](./popover.mdx#props)'s                       |                                             | `'block-end span-inline-end'`    | Where the popover goes, and which presses close it.                                 |
+| `format`                                                                                          | `format`                                                  | `'hex' \| 'rgb' \| 'hsl' \| ColorTextSpace` | `'hex'`                          | What a changed color is written in.                                                 |
+| `hasAlpha`                                                                                        | `has-alpha`                                               | `boolean`                                   | `false`                          | Colors may be transparent.                                                          |
+| `isDisabled`                                                                                      | `disabled`                                                | `boolean`                                   | `false`                          | No focus and no change, for every piece inside.                                     |
+| `isReadOnly`                                                                                      | `readonly`                                                | `boolean`                                   | `false`                          | It takes focus and is read, and nothing changes it.                                 |
+| `locale`                                                                                          | `locale`                                                  | `string`                                    | the page's                       | The language of the numbers.                                                        |
+| `channelLabels`                                                                                   | — (property only)                                         | `Record<string, string>`                    | English                          | The channels' names: `{ hue: 'Farbton' }`.                                          |
+| `emptyLabel`                                                                                      | `empty-label`                                             | `string`                                    | `'No color'`                     | What it says without a color.                                                       |
+| `getColorName`                                                                                    | — (property only)                                         | `(color, details) => string`                | English                          | [Names colors in your language](#in-another-language).                              |
+| `isRequired`                                                                                      | `required`                                                | `boolean`                                   | `false`                          | A [Form](./form.mdx) asks for a color.                                              |
+| `isInvalid`                                                                                       | `invalid`                                                 | `boolean`                                   | —                                | Shows and announces the error.                                                      |
+| `labelElementType`                                                                                | — (read from the label's tag)                             | `string`                                    | `'span'`                         | The label's tag.                                                                    |
+| `labelledBy`                                                                                      | `labelled-by`                                             | `string`                                    | —                                | More ids that name the group.                                                       |
+| `describedBy`                                                                                     | `described-by`                                            | `string`                                    | —                                | More ids for `aria-describedby`.                                                    |
 
 In a [Form](./form.mdx), it also takes `name`, `form`, `validate` and the rest of
 [Field's props for the form](./form.mdx#field-props-for-the-form).
@@ -320,22 +455,24 @@ In a [Form](./form.mdx), it also takes `name`, `form`, `validate` and the rest o
 
 Both callbacks get `(value, details)`. `details.cancel()` refuses a change, as
 `preventDefault()` on the element's `valuechange` does. The reason is `press`, `drag` (also for Escape,
-which puts the color back), `step` (a key), `input` (a phone's screen reader), `commit` (typed text), `reset`,
-`clear` (an agent's) or `action`. See [Why a value changed](../guide/state.md#why-a-value-changed).
+which puts the color back), `step` (a key), `input` (a phone's screen reader), `commit` (typed text), `scrub` (a drag on a number field), `navigation` (an arrow key on swatches), `reset`,
+`option` (the eye
+dropper), `clear` (the button, or an agent) or `action`. See [Why a value changed](../guide/state.md#why-a-value-changed).
 
 ## State
 
-| Field          | Type             | Meaning                                                       |
-| -------------- | ---------------- | ------------------------------------------------------------- |
-| `value`        | `string \| null` | The color.                                                    |
-| `isEmpty`      | `boolean`        | There is none.                                                |
-| `isOpen`       | `boolean`        | The popover is open.                                          |
-| `isExiting`    | `boolean`        | Its closing animation runs.                                   |
-| `isDisabled`   | `boolean`        | The `isDisabled` prop, the form's, or a disabled fieldset.    |
-| `isReadOnly`   | `boolean`        | The `isReadOnly` prop, or the form's.                         |
-| `isRequired`   | `boolean`        | The `isRequired` prop.                                        |
-| `isInvalid`    | `boolean`        | The `isInvalid` prop, else in a form whether it holds errors. |
-| `isErrorShown` | `boolean`        | The error is shown: invalid and not disabled.                 |
+| Field           | Type             | Meaning                                                       |
+| --------------- | ---------------- | ------------------------------------------------------------- |
+| `value`         | `string \| null` | The color.                                                    |
+| `isEmpty`       | `boolean`        | There is none.                                                |
+| `hasEyeDropper` | `boolean`        | The browser can pick from the screen.                         |
+| `isOpen`        | `boolean`        | The popover is open.                                          |
+| `isExiting`     | `boolean`        | Its closing animation runs.                                   |
+| `isDisabled`    | `boolean`        | The `isDisabled` prop, the form's, or a disabled fieldset.    |
+| `isReadOnly`    | `boolean`        | The `isReadOnly` prop, or the form's.                         |
+| `isRequired`    | `boolean`        | The `isRequired` prop.                                        |
+| `isInvalid`     | `boolean`        | The `isInvalid` prop, else in a form whether it holds errors. |
+| `isErrorShown`  | `boolean`        | The error is shown: invalid and not disabled.                 |
 
 A drag renders neither the picker nor its pieces. To show the color's text, select `value` with
 `useColorPickerState` in a small component of its own. For a preview, use `--color-value`, which renders
@@ -362,8 +499,12 @@ nothing. See [State](../guide/state.md).
 }
 ```
 
-[`@uniaria/styles`](../guide/default-styles.md) has no look for it yet. The demo above
-has all the CSS it needs.
+### Default styles
+
+The optional [`@uniaria/styles`](../guide/default-styles.md) package styles every part, as in the
+demo above. The button shows a sample of the color before its text, so leave out one of your own,
+and the popover is 256 pixels wide with the pieces in a column. With a picker that has no popover,
+the pieces stand in the field's own column. Each piece has a look and a stylesheet of its own.
 
 ## Keyboard
 
