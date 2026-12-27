@@ -509,13 +509,28 @@ export const menu = defineBehavior({
     });
 
     /**
+     * The popup while the menu is open. An app that renders it only then has
+     * taken it out, and focus with it, before the menu hears that it closed.
+     */
+    let openPopup: HTMLElement | null = null;
+    partEffect(
+      ctx,
+      'root',
+      (popup) => {
+        openPopup = popup;
+      },
+      () => isOpen.get(),
+    );
+
+    /**
      * Focus goes back a task later, unless something else took it by then:
      * an action that focused a field, a press outside that the menu let
      * through, Tab (Focus).
      */
     const restoreLater = () => {
       const returnTo = returnElement();
-      const popup = popupElement();
+      const popup = popupElement() ?? openPopup;
+      openPopup = null;
       if (!returnTo || !popup) return;
       if (!props.shouldRestoreFocus()) return;
       // For what an item's action opened (Focus).
