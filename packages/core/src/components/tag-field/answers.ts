@@ -24,6 +24,8 @@ export interface Answer {
   readonly isTaken: boolean;
   /** The added keys that the owner didn't take. */
   readonly missing: readonly string[];
+  /** Added, and taken out again before the owner answered: nobody saw them. */
+  readonly unseen?: readonly string[];
 }
 
 /** `keys` as `change` asks for them. */
@@ -53,9 +55,11 @@ export function answersTo(
       hasSameKeys(value, each.requested) && (index === 0 || !isSame),
   );
   if (exact >= 0) {
-    return waiting
-      .slice(0, exact + 1)
-      .map(() => ({ isTaken: true, missing: [] }));
+    return waiting.slice(0, exact + 1).map(({ added }) => ({
+      isTaken: true,
+      missing: [],
+      unseen: added.filter((key) => !value.includes(key)),
+    }));
   }
   const isNew = (key: string) => value.includes(key) && !before.includes(key);
   const isGone = (key: string) => before.includes(key) && !value.includes(key);

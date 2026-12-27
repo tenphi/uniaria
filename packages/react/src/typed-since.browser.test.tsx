@@ -554,6 +554,7 @@ describe('the next tag, with an owner that answers late', () => {
           </div>
         )}
         <input {...parts.input} aria-label="Tags" />
+        <button {...parts.clear} data-testid="clear" />
         {props.hasSuggestions && (
           <div {...parts.popover}>
             <div {...parts.list}>
@@ -1176,12 +1177,11 @@ describe('the next tag, with an owner that answers late', () => {
       await keys(text);
       await enter();
     };
-    const remove = (name: string) =>
+    const press = (id: string) =>
       flushSync(() =>
-        container
-          .querySelector<HTMLElement>(`[data-testid="remove ${name}"]`)!
-          .click(),
+        container.querySelector<HTMLElement>(`[data-testid="${id}"]`)!.click(),
       );
+    const remove = (name: string) => press(`remove ${name}`);
     const clear = () => flushSync(() => field.actions.clear());
 
     it('a tag that a later request asks for too is no spelling of another', async () => {
@@ -1293,6 +1293,31 @@ describe('the next tag, with an owner that answers late', () => {
       answers.shift();
       answer();
       expect(input().value).toBe('cc');
+    });
+
+    it('a tag that was added and cleared before one answer is never said', async () => {
+      showTags({ hasTags: true });
+      setTags(['fig']);
+      await add('lem');
+      // The button: what `clear()` takes out is never said.
+      press('clear');
+      expect(tags).toEqual([['fig', 'lem'], []]);
+      answers.shift();
+      answer();
+      await expect.poll(said).toEqual(['Removed fig']);
+    });
+
+    it('a tag that was there is said, also when it was added again meanwhile', async () => {
+      showTags({ hasTags: true });
+      setTags(['fig', 'ap']);
+      press('remove fig');
+      await add('fig');
+      press('clear');
+      expect(tags).toEqual([['ap'], ['ap', 'fig'], []]);
+      answers.splice(0, 2);
+      answer();
+      // The tag list says the second one as it leaves the page.
+      await expect.poll(said).toEqual(['Removed ap', 'Removed fig']);
     });
 
     it('a cleared tag stays gone, however the owner writes it', async () => {

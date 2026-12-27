@@ -324,7 +324,7 @@ interface Ask extends AskedChange {
   /** The one before, whose text `taken` starts with. */
   readonly owner: Ask | undefined;
   /** Says what took: the added keys that the owner did take. */
-  readonly say: (added: readonly string[]) => void;
+  readonly say: (added: readonly string[], unseen?: readonly string[]) => void;
 }
 
 /** What a change asks for (`request()`). */
@@ -337,7 +337,7 @@ interface AskOptions {
   readonly owner?: Ask | undefined;
   readonly isPasted?: boolean;
   readonly isClear?: boolean;
-  readonly say?: (added: readonly string[]) => void;
+  readonly say?: Ask['say'];
 }
 
 /** A printable character: one code point, not a space (Keyboard, on a tag). */
@@ -1386,10 +1386,14 @@ export const tagField = defineBehavior({
           search.api.afterTyping(changeOf('typing'), true);
         }
       }
+      // Added and taken out again before the answer: never there to a person.
+      const unseen = done.flatMap((each) => each.answer!.unseen ?? []);
       for (const each of done) {
         const { added, answer, say } = each;
         const { isTaken, missing } = answer!;
-        if (isTaken) say(added.filter((key) => !missing.includes(key)));
+        const isSeen = (key: string) =>
+          !missing.includes(key) && !unseen.includes(key);
+        if (isTaken) say(added.filter(isSeen), unseen);
         // Asked for again, only the rest is left to answer.
         each.added = missing;
         each.answer = { isTaken: false, missing };
@@ -1515,8 +1519,11 @@ export const tagField = defineBehavior({
       removed: readonly string[],
       announceTo: (message: string) => void,
     ) => {
-      const labels = removed.map(labelOf);
-      return () => {
+      const tags = removed.map((key) => ({ key, label: labelOf(key) }));
+      return (_added?: readonly string[], unseen: readonly string[] = []) => {
+        const labels = tags
+          .filter(({ key }) => !unseen.includes(key))
+          .map(({ label }) => label);
         if (labels.length > 0) announceTo(props.removeAnnouncement()(labels));
       };
     };
