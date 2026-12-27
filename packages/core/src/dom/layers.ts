@@ -153,9 +153,9 @@ interface Entry {
   readonly options: LayerOptions;
   dismiss(reason: DismissReason): void;
   /**
-   * Closes it with the layer it was opened from. One that was asked to close in
-   * this task is asked again only if it is still open once its owner had time
-   * to answer: a controlled one closes a moment after that (#723).
+   * Closes it with the layer it was opened from. One that was just asked to
+   * close is asked again only if it is still open once its owner had time to
+   * answer: a controlled one closes with the render that comes next (#723).
    */
   dismissWithParent(): void;
 }
@@ -549,16 +549,23 @@ export function createLayer(
       order,
       options,
       dismiss(reason) {
-        if (!isAsked) {
-          isAsked = true;
-          view.setTimeout(() => {
-            isAsked = false;
-            if (isOwed && stack.entries.includes(entry))
-              entry.dismiss('parent');
-            isOwed = false;
-          });
+        const isFirst = !isAsked;
+        isAsked = true;
+        try {
+          ctx.batch(() => options.onDismiss(reason));
+        } finally {
+          // Behind the render that the owner's answer has scheduled, and before
+          // a frame, which would show its trigger gone with the parent.
+          if (isFirst) {
+            queueMicrotask(() => {
+              isAsked = false;
+              if (isOwed && stack.entries.includes(entry)) {
+                entry.dismiss('parent');
+              }
+              isOwed = false;
+            });
+          }
         }
-        ctx.batch(() => options.onDismiss(reason));
       },
       dismissWithParent() {
         if (isAsked) isOwed = true;

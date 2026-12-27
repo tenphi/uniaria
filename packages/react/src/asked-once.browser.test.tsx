@@ -20,6 +20,7 @@ afterEach(async () => {
   await releaseInput();
   root?.unmount();
   root = undefined;
+  isHeard = true;
   document.body.replaceChildren();
 });
 const pause = (ms = 100) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -29,7 +30,7 @@ type Owner =
   | 'none'
   | 'state'
   | 'refuses a press outside'
-  | 'refuses it, a frame late'
+  | 'refuses it, 50 ms late'
   | 'refuses Escape'
   | 'closes it and opens it again';
 interface NestedProps {
@@ -50,18 +51,21 @@ function useOwner(name: string, owner: Owner) {
         });
         return;
       }
-      const isLate = owner === 'refuses it, a frame late';
+      const isLate = owner === 'refuses it, 50 ms late';
       if (isLate || owner === 'refuses a press outside') {
         if (reason === 'outside') return;
       }
-      if (isLate) requestAnimationFrame(() => setOpen(next));
+      if (isLate) setTimeout(() => setOpen(next), 50);
       else setOpen(next);
     },
   };
 }
 
+/** Whether anything renders as the outer one closes. */
+let isHeard = true;
 function Outer({ children }: { readonly children: ReactNode }) {
-  const { parts } = usePopover(useOwner('A', 'none'));
+  const owner = useOwner('A', 'none');
+  const { parts } = usePopover(isHeard ? owner : undefined);
   return (
     <>
       <button {...parts.trigger} id="open-A">
@@ -152,18 +156,19 @@ it.each([
   expect($('B').matches(':popover-open')).toBe(false);
 });
 
-// Its trigger went with the overlay around it: that is no scrolling, which
+// Its trigger goes with the overlay around it: that is no scrolling, which
 // would leave focus where it is.
-it('focus goes back also when its owner answers late', async () => {
-  await pressOutside(<Pop owner="refuses it, a frame late" />);
-  expect(told.slice(0, 3)).toEqual([
-    'B false outside',
-    'A false outside',
-    'B false parent',
-  ]);
-  expect($('B').matches(':popover-open')).toBe(false);
-  expect(document.activeElement).toBe($('open-A'));
-});
+it.each(['refuses a press outside', 'refuses it, 50 ms late'] as const)(
+  'in a popover nobody listens to, focus goes back (owner: %s)',
+  async (owner) => {
+    isHeard = false;
+    await pressOutside(<Pop owner={owner} />);
+    expect(told.slice(0, 2)).toEqual(['B false outside', 'B false parent']);
+    if (!owner.endsWith('late')) expect(told).toHaveLength(2);
+    expect($('B').matches(':popover-open')).toBe(false);
+    expect(document.activeElement).toBe($('open-A'));
+  },
+);
 
 it('one that refused is asked again a while later', async () => {
   await openBoth(<Pop owner="refuses Escape" />);
