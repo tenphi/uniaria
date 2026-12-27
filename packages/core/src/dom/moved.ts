@@ -24,7 +24,7 @@
  */
 
 import { isFocusable, settleFocus } from './focusable';
-import { layerElements } from './layers';
+import { layerElements, watchLayers } from './layers';
 import {
   containsDeep,
   deepActiveElement,
@@ -106,8 +106,13 @@ export interface KeptOverlay {
   resume(focused: HTMLElement | null): void;
   /** Whether it was moved, and isn't shown while another is open over it. */
   isWaiting(): boolean;
-  /** Returns what has focus inside, or had it as it left the page. */
-  stop(): HTMLElement | null;
+  /** It is shown another way, as when it closed and opened anew meanwhile. */
+  endWaiting(): void;
+  /**
+   * Returns what has focus inside, or had it as it left the page. `isAway`
+   * says that it comes back with `resume()`.
+   */
+  stop(isAway?: boolean): HTMLElement | null;
 }
 
 interface Waiting {
@@ -168,6 +173,9 @@ function layersOver(root: Element): Element[] {
 const isCovered = (root: Element) =>
   layersOver(root).length > 0 || isBeforeOuter(root);
 
+/** What a modal one took as it came back without having had focus before. */
+const taken = new WeakMap<Document, Element | null>();
+
 /**
  * Shows the moved overlays that nothing is open over any more. Call it as an
  * overlay has left the top layer, before it returns focus.
@@ -176,6 +184,21 @@ export function showWaiting(view: Window | null): void {
   for (const each of [...((view && waiting.get(view)) ?? [])]) {
     if (!isCovered(each.root)) each.show();
   }
+}
+
+/**
+ * One built with `createLayer()` closed, which doesn't call `showWaiting()`:
+ * done here once it has left the top layer.
+ */
+function onLayerClosed(view: Window, element: Element): void {
+  if (!waiting.get(view)?.size || overlays.has(element)) return;
+  const check = () => {
+    if (!waiting.get(view)?.size) return;
+    if (element.isConnected && isInTopLayer(element)) {
+      view.requestAnimationFrame(check);
+    } else showWaiting(view);
+  };
+  queueMicrotask(check);
 }
 
 /**
@@ -201,8 +224,9 @@ export function keepShown(
     last = event.composedPath()[0] as HTMLElement;
   };
   const onFocusOut = (event: FocusEvent) => {
-    // It has left, and another one that is shown again first takes focus.
-    if (!overlay.isOnTop()) return;
+    // It has left, and another one that is shown again first takes focus. Or
+    // what it is in is hidden, as a dialog around it that stops.
+    if (!overlay.isOnTop() || !root.checkVisibility()) return;
     if (event.relatedTarget) {
       last = null;
       return;
@@ -223,8 +247,11 @@ export function keepShown(
     );
   };
 
-  const show = () => {
+  const endWaiting = () => {
     if (view && waiting.get(view)?.delete(self)) overlay.onWaiting?.(false);
+  };
+  const show = () => {
+    endWaiting();
     const isBack = isResuming;
     isResuming = false;
     if (!overlay.isOpen() || !root.isConnected) return;
@@ -235,14 +262,22 @@ export function keepShown(
     const isKept =
       before !== null &&
       before !== doc.body &&
-      (containsDeep(root, before) || !(isTaking || overlay.isBlocking));
+      (containsDeep(root, before) ||
+        !(
+          isTaking ||
+          overlay.isBlocking ||
+          // One below took it a moment ago, and only because nothing had it.
+          (isBack && last !== null && taken.get(doc) === before)
+        ));
     const target = isKept ? before : last;
     settleFocus(doc, () => overlay.show());
     const now = focusedNow();
     if (!overlay.focus || (target && now === target)) return;
     if (isBack && target === root) {
-      // Its first place, which may have changed meanwhile.
-      overlay.focus();
+      // Not its first place: an overlay inside that has stopped, and starts
+      // again next, isn't hidden now, and neither is what it marks.
+      if (!root.hasAttribute('tabindex')) root.tabIndex = -1;
+      root.focus({ preventScroll: true });
     } else if (target?.isConnected && isFocusable(target)) {
       target.focus({ preventScroll: true });
     } else if (target && isInHidden(root, target)) {
@@ -250,22 +285,12 @@ export function keepShown(
       if (!isKept || containsDeep(root, now)) {
         (now as HTMLElement | null)?.blur();
       }
-    } else if (target || containsDeep(root, now)) {
+    } else if (target || isTaking || containsDeep(root, now)) {
       overlay.focus();
-    } else if (isTaking) {
-      // It had no focus: one over it may have, and comes back after it.
-      queueMicrotask(() => {
-        const active = focusedNow();
-        if (
-          overlay.isOpen() &&
-          overlay.isOnTop() &&
-          ![root, ...layersOver(root)].some((layer) =>
-            containsDeep(layer, active),
-          )
-        ) {
-          overlay.focus?.();
-        }
-      });
+      if (!target && isBack) {
+        taken.set(doc, focusedNow());
+        queueMicrotask(() => taken.delete(doc));
+      }
     }
   };
   const self: Waiting = {
@@ -281,7 +306,10 @@ export function keepShown(
   const place = () => {
     if (!view || !isCovered(root)) return self.show();
     let all = waiting.get(view);
-    if (!all) waiting.set(view, (all = new Set()));
+    if (!all) {
+      waiting.set(view, (all = new Set()));
+      watchLayers(view, (element) => onLayerClosed(view, element));
+    }
     all.add(self);
     overlay.onWaiting?.(true);
   };
@@ -301,9 +329,11 @@ export function keepShown(
       place();
     },
     isWaiting: () => (view && waiting.get(view)?.has(self)) ?? false,
-    stop() {
+    endWaiting,
+    stop(isAway = false) {
       stopWatching();
-      if (view && waiting.get(view)?.delete(self)) overlay.onWaiting?.(false);
+      if (!isAway) overlays.delete(root);
+      endWaiting();
       root.removeEventListener('focusin', onFocusIn);
       root.removeEventListener('focusout', onFocusOut);
       return last;

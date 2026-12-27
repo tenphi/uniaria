@@ -3081,18 +3081,19 @@ Puts a part on the window's stack of dismissable layers while `isOpen()`
 holds. A layer never closes itself: it calls `onDismiss(reason)` and the
 component sets its own open state.
 
-| Option                                  | Description                                                                                                   |
-| --------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| `part`                                  | The layer's part, such as a popover's root.                                                                   |
-| `isOpen()`                              | The layer is on the stack.                                                                                    |
-| `isDismissable?()`                      | A press outside closes it.                                                                                    |
-| `isKeyboardDismissDisabled?()`          | Escape leaves it open.                                                                                        |
-| `shouldCloseOnBlur?(next)`              | Focus moving outside, to `next`, closes it.                                                                   |
-| `shouldCloseOnInteractOutside?(target)` | Whether a press outside on `target` may close it.                                                             |
-| `isModal?()`                            | A press outside closes it only when it is on top, and never reaches the layers below.                         |
-| `shouldBlockOutsidePress?(target)`      | Whether a press outside on `target` that closes it reaches nothing else.                                      |
-| `source?()`                             | The element that opened it, such as a trigger. A layer below that holds it closes this one along with itself. |
-| `onDismiss(reason)`                     | `'escape'`, `'outside'`, `'blur'` or `'parent'`.                                                              |
+| Option                                  | Description                                                                                                     |
+| --------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `part`                                  | The layer's part, such as a popover's root.                                                                     |
+| `isOpen()`                              | The layer is on the stack.                                                                                      |
+| `isDismissable?()`                      | A press outside closes it.                                                                                      |
+| `isKeyboardDismissDisabled?()`          | Escape leaves it open.                                                                                          |
+| `shouldCloseOnBlur?(next)`              | Focus moving outside, to `next`, closes it.                                                                     |
+| `shouldCloseOnInteractOutside?(target)` | Whether a press outside on `target` may close it.                                                               |
+| `isModal?()`                            | A press outside closes it only when it is on top, and never reaches the layers below.                           |
+| `isWaiting?()`                          | It is open and not shown, as UniAria's own overlays are while they wait under a later one. Escape passes it by. |
+| `shouldBlockOutsidePress?(target)`      | Whether a press outside on `target` that closes it reaches nothing else.                                        |
+| `source?()`                             | The element that opened it, such as a trigger. A layer below that holds it closes this one along with itself.   |
+| `onDismiss(reason)`                     | `'escape'`, `'outside'`, `'blur'` or `'parent'`.                                                                |
 
 - **Escape** with focus inside, without a modifier, closes the top layer
   only; holding it down closes one. It is read after every listener on
@@ -3114,7 +3115,9 @@ component sets its own open state.
 - **Closing a layer** closes the layers above it that it holds or that were
   opened from inside it, with reason `'parent'`.
 
-It returns `{ isClosingPress() }`: a press that started outside will close
+It returns `{ isClosingPress(), forgetOrder() }`. A layer keeps its place among
+the others when its component stops while open and starts again;
+`forgetOrder()` gives that up, for one that closed meanwhile. `isClosingPress()`: a press that started outside will close
 this layer when it completes. `isTopLayer(element)` tells whether an element
 is the topmost open layer in its window.
 

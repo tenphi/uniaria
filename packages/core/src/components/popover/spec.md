@@ -273,7 +273,8 @@ and that wins over an explicit `aria-expanded` (probed in Chromium).
   Overlays keep the order they opened in, whichever comes back first. One that
   another opened meanwhile goes under that. As it closes, focus goes where it
   would have gone without the stop. One whose element is replaced counts as
-  opened anew, and is over the others (decided by the coordinating session,
+  opened anew, and is over the others, and so does one that closed and opened
+  again while it was out of the page (decided by the coordinating session,
   delegated by @tenphi on 2026-12-24).
 - **While open, modal.** Tab wraps inside. A press outside moves no focus,
   since it reaches nothing (Resolved questions 13). One that

@@ -137,6 +137,25 @@ export function containingScopeOf(node: Element): HTMLElement | null {
   return found?.element ?? null;
 }
 
+/**
+ * Whether `node` is outside every open scope that contains focus, with one
+ * open: in the page behind a modal popover, which hides it from readers and
+ * leaves it focusable.
+ */
+export function isShutOut(node: Element): boolean {
+  const view = node.ownerDocument.defaultView;
+  if (!view) return false;
+  const registry = registryFor(view);
+  const containing = [...registry.scopes].filter(
+    ({ options }) => options.isActive() && options.shouldContain?.(),
+  );
+  return (
+    containing.length > 0 &&
+    !containing.some((scope) => isInChildScope(registry, node, scope)) &&
+    !isInPersistentLayerApart(node, [])
+  );
+}
+
 function isInAnyScope(registry: Registry, node: Node | null): boolean {
   for (const scope of registry.scopes) if (isInScope(node, scope)) return true;
   return false;

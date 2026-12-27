@@ -271,6 +271,7 @@ export const popover = defineBehavior({
     ) => {
       if (props.isInline()) return;
       isClosedByScroll = false;
+      forgetClosed();
       openedBy = invoker;
       isOpen.set(true, change);
     };
@@ -515,6 +516,7 @@ export const popover = defineBehavior({
       part: 'root',
       isOpen: isOpenNow,
       isDismissable: () => props.isDismissable() && !isWaiting.get(),
+      isWaiting: isWaiting.get,
       isKeyboardDismissDisabled: () => !canEscape(),
       // Focus may go back to the trigger of a non-modal popover, or to the
       // item a nested one opened from.
@@ -547,6 +549,16 @@ export const popover = defineBehavior({
 
     // Set by the last cleanup on `stop()`, which runs before the others.
     let isStopping = false;
+    /**
+     * Closed while it is out of the page, it opens anew later, and isn't the
+     * one that stopped any more. No watcher runs then, so opening it and each
+     * render ask.
+     */
+    const forgetClosed = () => {
+      if (!isStopping || isOpenNow()) return;
+      focusedAtStop = undefined;
+      layer.forgetOrder();
+    };
 
     /** Whether `target` is in a native invoker of the root. */
     function isOnInvoker(target: Element): boolean {
@@ -746,7 +758,10 @@ export const popover = defineBehavior({
         const isComingIn = isOpenNow();
         const isResuming = isComingIn && resumed !== undefined;
         if (isComingIn && !isResuming) showRoot();
-        show = showRoot;
+        show = () => {
+          kept.endWaiting();
+          showRoot();
+        };
         // Shown before UniAria started: focus goes back where it was
         // inside. Otherwise the element adapter attaches a part before the
         // binder writes its attributes, and a popover that takes focus
@@ -765,8 +780,9 @@ export const popover = defineBehavior({
           : undefined;
 
         return () => {
-          const wasFocused = kept.stop();
-          if (isStopping && isOpenNow()) focusedAtStop = wasFocused;
+          const isAway = isStopping && isOpenNow();
+          const wasFocused = kept.stop(isAway);
+          if (isAway) focusedAtStop = wasFocused;
           stopFocus?.();
           show = null;
           clearTimeout(checks);
@@ -777,7 +793,6 @@ export const popover = defineBehavior({
             hiddenRootOf(root)?.activeElement ?? deepActiveElement(document);
           const trigger = triggerElement();
           const invoker = openedBy;
-          openedBy = null;
           const isHandedOff =
             active !== null &&
             active !== document.body &&
@@ -792,7 +807,10 @@ export const popover = defineBehavior({
           // The invoker that opened it, else the trigger, else where focus
           // was (spec, Focus; native markup spec, Focus).
           const targets = [invoker, trigger, cameFrom];
-          if (focusedAtStop === undefined) cameFrom = null;
+          if (focusedAtStop === undefined) {
+            cameFrom = null;
+            openedBy = null;
+          }
           const shouldRestore = props.shouldRestoreFocus() && !props.isInline();
           // For what an action in it opened (Focus).
           if (shouldRestore) noteReturn(root, targets);
@@ -931,6 +949,7 @@ export const popover = defineBehavior({
         isOpen.set(false);
       },
       isOpenNow,
+      forgetClosed,
       /**
        * Places it against an element or a point instead of its anchor part
        * or trigger, until called with `null`. For composers only.
@@ -968,6 +987,7 @@ export const popover = defineBehavior({
     };
   },
   connect({ props, ids, api }) {
+    api.forgetClosed();
     // The inline state is plain content: no overlay state (`./inline.md`).
     const isInline = props.isInline();
     const isOpen = api.isOpenNow();

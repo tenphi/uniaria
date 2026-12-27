@@ -46,6 +46,7 @@ import {
   warn,
 } from '../../dom';
 import type { DomItemPartProps, DomPartProps, PositionArea } from '../../dom';
+import { deepActiveElement } from '../../dom/shadow';
 import { focusedElementIn, isFocusable } from '../../dom/focusable';
 import { createPlainItemPress } from '../../dom/press';
 import type {
@@ -732,7 +733,10 @@ export const datePicker = defineBehavior({
       // Vue do as the event ends.
       ctx.afterFlush(() =>
         queueMicrotask(() => {
-          if (isOpen.get() || !focusIn(root)) return;
+          // Or lost, where the calendar went with the closing.
+          const active = deepActiveElement(root.ownerDocument);
+          const isLost = !active || active === root.ownerDocument.body;
+          if (isOpen.get() || !(isLost || focusIn(root))) return;
           const target = [origin, triggerElement(), focusTarget()]
             // The origin may be gone, or disabled.
             .find((element) => element?.isConnected && isFocusable(element));
