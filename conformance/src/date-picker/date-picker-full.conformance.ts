@@ -1126,6 +1126,7 @@ export const datePickerFullFormConformance = defineConformance<
         await typeText(keyboard, '28');
         await pointer.click(submit);
         await expect.poll(() => message(mounted)).toBe('Choose at most 5 days');
+        await expect.poll(() => active(mounted)).toBe(segment(mounted, 0));
         segment(mounted, 4).focus();
         await typeText(keyboard, '18');
         await pointer.click(submit);
