@@ -53,6 +53,8 @@ import type { MenuItem, MenuProps, MenuState } from './types';
 type MountedMenu = Mounted<MenuProps, MenuState>;
 
 const PHASE = { phase: 19 } as const;
+/** Tab in one whose `isOpen` the app holds (#763). */
+const HELD = { phase: 87 } as const;
 const TOUCH = { phase: 19, needs: ['touch'] } as const;
 const DRAG = { phase: 22 } as const;
 
@@ -580,6 +582,29 @@ export const menuSubmenuConformance = defineConformance<MenuProps, MenuState>(
           expect(actions(mounted)).toEqual([]);
         },
         PHASE,
+      );
+
+      scenario(
+        'Tab in a submenu of a menu whose isOpen the app holds moves on from the trigger once the app closes it',
+        async ({ mount, keyboard }) => {
+          const mounted = await mountTree(mount, {}, { isOpen: false });
+          trigger(mounted).focus();
+          await mounted.setProps({ isOpen: true });
+          await expect.poll(() => focused(mounted)).toBe('rename');
+          await keyboard.press('ArrowDown');
+          await keyboard.press('ArrowRight');
+          await expect.poll(() => focused(mounted)).toBe('email');
+          await keyboard.tab();
+          expect(isShown(rootPopup(mounted))).toBe(true);
+          expect(focused(mounted)).toBe('email');
+          await mounted.setProps({ isOpen: false });
+          await allClosed(mounted);
+          await expect
+            .poll(() => activeElement(mounted))
+            .toBe(byId(mounted, 'after'));
+          expect(actions(mounted)).toEqual([]);
+        },
+        HELD,
       );
 
       scenario(

@@ -62,6 +62,8 @@ interface Inputs {
 }
 
 const PHASE = { phase: 17 } as const;
+/** Tab in one whose `isOpen` the app holds (#763). */
+const HELD = { phase: 87 } as const;
 /** `isExiting` in the public state (#643). */
 const EXITING = { phase: 70 } as const;
 /** Scenarios phase 17's implementation fails, written with step 2. */
@@ -966,6 +968,63 @@ export const menuConformance = defineConformance<MenuProps, MenuState>(
           expect(opens(mounted)).toEqual([true, false, true, false]);
         },
         PHASE,
+      );
+
+      scenario(
+        'an app that holds isOpen and answers Tab later: focus waits in the menu, then moves on; Shift+Tab to before the trigger',
+        async ({ mount, keyboard }) => {
+          const mounted = await mount({
+            template: menu(),
+            props: { items: ACTIONS, isOpen: false },
+            events: EVENTS,
+          });
+          for (const [isBackward, id] of [
+            [false, 'after'],
+            [true, 'before'],
+          ] as const) {
+            trigger(mounted).focus();
+            await keyboard.press('Enter');
+            await mounted.setProps({ isOpen: true });
+            await expect.poll(() => focused(mounted)).toBe('rename');
+            await keyboard.tab({ isBackward });
+            expect(isOpen(mounted)).toBe(true);
+            expect(focused(mounted)).toBe('rename');
+            await mounted.setProps({ isOpen: false });
+            await closed(mounted);
+            await expect
+              .poll(() => activeElement(mounted))
+              .toBe(byId(mounted, id));
+          }
+          expect(actions(mounted)).toEqual([]);
+          expect(opens(mounted)).toEqual([true, false, true, false]);
+        },
+        HELD,
+      );
+
+      scenario(
+        'an app that refuses Tab keeps focus in the menu, and Escape gives it to the trigger then',
+        async ({ mount, keyboard }) => {
+          const mounted = await mount({
+            template: menu(),
+            props: { items: ACTIONS, isOpen: false },
+            events: EVENTS,
+          });
+          trigger(mounted).focus();
+          await mounted.setProps({ isOpen: true });
+          await expect.poll(() => focused(mounted)).toBe('rename');
+          await keyboard.tab();
+          await pause(100);
+          expect(isOpen(mounted)).toBe(true);
+          expect(focused(mounted)).toBe('rename');
+          await keyboard.press('Escape');
+          expect(opens(mounted)).toEqual([false, false]);
+          await mounted.setProps({ isOpen: false });
+          await closed(mounted);
+          await expect
+            .poll(() => activeElement(mounted))
+            .toBe(trigger(mounted));
+        },
+        HELD,
       );
 
       scenario(
