@@ -523,11 +523,12 @@ describe('the next tag, with an owner that answers late', () => {
   let tags: string[][];
   let change: (next: readonly string[]) => readonly string[];
   let setTags: (next: readonly string[]) => void;
+  let field: ReturnType<typeof useTagField>;
   type TagProps = Parameters<typeof useTagField>[0] & object;
-  function Tags(props: TagProps) {
+  function Tags({ hasTags, ...props }: TagProps & { hasTags?: boolean }) {
     const [value, setValue] = useState<readonly string[]>([]);
     setTags = (next) => flushSync(() => setValue(next));
-    const { parts, getItemProps } = useTagField({
+    field = useTagField({
       allowsCustomValue: true,
       value,
       onValueChange(next) {
@@ -536,9 +537,24 @@ describe('the next tag, with an owner that answers late', () => {
       },
       ...props,
     });
+    const { parts, getItemProps } = field;
     return (
       <div {...parts.root}>
+        {hasTags && (
+          <div {...parts.tagList}>
+            {value.map((name) => (
+              <span key={name} {...getItemProps('tag', name)}>
+                <span data-testid="tag">{name}</span>
+                <button
+                  {...getItemProps('tagRemove', name)}
+                  data-testid={`remove ${name}`}
+                />
+              </span>
+            ))}
+          </div>
+        )}
         <input {...parts.input} aria-label="Tags" />
+        <button {...parts.clear} data-testid="clear" />
         {props.hasSuggestions && (
           <div {...parts.popover}>
             <div {...parts.list}>
@@ -564,7 +580,11 @@ describe('the next tag, with an owner that answers late', () => {
     hasSuggestions: true,
     items: FRUITS.map((key) => ({ key, textValue: key })),
   };
-  const showTags = (props: TagProps = {}) => {
+  const shownTags = () =>
+    [...container.querySelectorAll('[data-testid=tag]')].map(
+      (each) => each.textContent,
+    );
+  const showTags = (props: TagProps & { hasTags?: boolean } = {}) => {
     flushSync(() => root.render(<Tags {...props} />));
     input().focus();
   };
@@ -585,6 +605,8 @@ describe('the next tag, with an owner that answers late', () => {
     input().dispatchEvent(event);
   };
   beforeEach(() => {
+    // An answer counts for a second, however slow the page is.
+    vi.spyOn(Date, 'now').mockReturnValue(Date.now());
     tags = [];
     change = (next) => next;
   });
@@ -674,6 +696,36 @@ describe('the next tag, with an owner that answers late', () => {
         answer();
         await task();
         expect(input().value).toBe(rest);
+      });
+
+      it.each<[string, (all: readonly string[]) => string[], string, string[]]>(
+        [
+          [
+            'its own spelling',
+            (all) => all.map((each) => each.toUpperCase()),
+            'ap',
+            ['ANA', 'FIG', 'ap'],
+          ],
+          ['a refusal', () => ['ANA'], 'figap', ['ANA', 'figap']],
+        ],
+      )('an answer mid-word: %s', async (_name, given, rest, next) => {
+        change = given;
+        showTags({ hasTags: true });
+        setTags(['ana']);
+        await keys('fig');
+        await enter();
+        composition('compositionstart', '');
+        composed('figa', 'a');
+        answer();
+        // Written now, the text would come back with the word.
+        expect(input().value).toBe('figa');
+        composed('figap', 'ap');
+        end('figap', 'fig', 'ap');
+        await task();
+        expect(input().value).toBe(rest);
+        await enter();
+        // The answer is in the value: it isn't asked for again.
+        expect(tags[1]).toEqual(next);
       });
     },
   );
@@ -967,6 +1019,7 @@ describe('the next tag, with an owner that answers late', () => {
 
   it('a value of the owner’s own leaves the text', async () => {
     showTags();
+    setTags(['mine']);
     await keys('fig');
     await enter();
     await keys('s');
@@ -974,5 +1027,394 @@ describe('the next tag, with an owner that answers late', () => {
     expect(input().value).toBe('figs');
     await enter();
     expect(tags[1]).toEqual(['other', 'figs']);
+  });
+
+  it('more tags of the owner’s own, a second later, leave the text', async () => {
+    showTags();
+    const now = Date.now();
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(now);
+    await keys('fig');
+    await enter();
+    clock.mockReturnValue(now + 1000);
+    setTags(['other']);
+    expect(input().value).toBe('fig');
+  });
+
+  describe('that writes them its own way (#735)', () => {
+    const upper = (all: readonly string[]) =>
+      all.map((each) => each.toUpperCase());
+    const slug = (all: readonly string[]) =>
+      all.map((each) => each.toLowerCase().replaceAll(' ', '-'));
+    const ids = (all: readonly string[]) => all.map((_, index) => `t${index}`);
+
+    it.each([
+      ['upper case', upper],
+      ['a slug', slug],
+      ['sorted, too', (all: readonly string[]) => upper(all).sort()],
+      ['ids', ids],
+    ])('%s: the text leaves, and the next tag stays', async (_, given) => {
+      change = given;
+      showTags();
+      setTags(['Zoe']);
+      await keys('Red Fig');
+      await enter();
+      await keys('a');
+      answer();
+      expect([input().value, caret()]).toEqual(['a', [1, 1]]);
+      await keys('b');
+      await enter();
+      expect(tags[1]).toEqual([...given(['Zoe', 'Red Fig']), 'ab']);
+      answer();
+      expect(input().value).toBe('');
+    });
+
+    it('several before the first answer', async () => {
+      change = upper;
+      showTags();
+      for (const tag of ['fig', 'ap', 'ki']) {
+        await keys(tag);
+        await enter();
+      }
+      await keys('x');
+      const shown: string[] = [];
+      while (answers.length > 0) {
+        answer();
+        shown.push(input().value);
+      }
+      expect(shown).toEqual(['apkix', 'kix', 'x']);
+    });
+
+    it('goes on from the tags as the owner wrote them', async () => {
+      change = upper;
+      showTags();
+      await keys('fig');
+      await enter();
+      await keys('ap');
+      await enter();
+      answer();
+      await keys('ki');
+      await enter();
+      expect(tags[2]).toEqual(['FIG', 'ap', 'ki']);
+    });
+
+    it('a list that it takes all of', async () => {
+      change = upper;
+      showTags();
+      paste('b,c');
+      await keys('x');
+      answer();
+      expect(input().value).toBe('x');
+    });
+  });
+
+  describe('that refuses', () => {
+    it.each<[string, (all: readonly string[]) => readonly string[]]>([
+      ['and only sorts', (all) => all.slice(0, 2).sort()],
+      ['and tidies the others', (all) => ['ZOE', all[1]!]],
+      [
+        'one it has, written another way',
+        (all) =>
+          all.filter(
+            (each, index) =>
+              all.findIndex(
+                (other) => other.toLowerCase() === each.toLowerCase(),
+              ) === index,
+          ),
+      ],
+      ['past its limit', (all) => all.slice(0, 2)],
+    ])('%s: the text stays', async (_, given) => {
+      change = given;
+      showTags();
+      setTags(['Zoe', 'Kiwi']);
+      await keys('kiwi');
+      await enter();
+      answer();
+      expect(input().value).toBe('kiwi');
+      await keys('s');
+      await enter();
+      expect(tags[1]!.at(-1)).toBe('kiwis');
+    });
+
+    it('a part of a list: only that part stays', async () => {
+      change = (all) => all.filter((each) => each !== 'b');
+      showTags();
+      paste('a,b,c');
+      await keys('x');
+      answer();
+      expect([input().value, caret()]).toEqual(['b, x', [4, 4]]);
+    });
+
+    it('the first of two: its text stays before the next', async () => {
+      change = (all) => all.filter((each) => each !== 'fig');
+      showTags();
+      await keys('fig');
+      await enter();
+      await keys('ap');
+      await enter();
+      await keys('x');
+      answer();
+      expect(input().value).toBe('figapx');
+      answer();
+      expect(input().value).toBe('fig, x');
+    });
+  });
+
+  // Each found in the review of #742, with every answer given in order.
+  describe('that rewrites, limits or refuses, with several on their way', () => {
+    const upper = (all: readonly string[]) =>
+      all.map((each) => each.toUpperCase());
+    const without = (bad: string) => (all: readonly string[]) =>
+      all.filter((each) => each.toLowerCase() !== bad);
+    const give = (value: readonly string[]) => {
+      answers.shift();
+      setTags(value);
+    };
+    const said = () =>
+      [...document.querySelectorAll('[aria-live=polite] > *')].map(
+        (each) => each.textContent,
+      );
+    const add = async (text: string) => {
+      await keys(text);
+      await enter();
+    };
+    const press = (id: string) =>
+      flushSync(() =>
+        container.querySelector<HTMLElement>(`[data-testid="${id}"]`)!.click(),
+      );
+    const remove = (name: string) => press(`remove ${name}`);
+    const clear = () => flushSync(() => field.actions.clear());
+
+    it('a tag that a later request asks for too is no spelling of another', async () => {
+      showTags();
+      paste('jis,vet');
+      await add('kow');
+      // One at a time.
+      give(['jis']);
+      expect(input().value).toBe('vet, kow');
+      give(['jis', 'vet']);
+      // `vet` is the one more: `kow` was refused.
+      expect(input().value).toBe('kow');
+    });
+
+    it('a tag written another way isn’t the removal of it', async () => {
+      change = (all) => upper(without('bad')(all));
+      showTags({ hasTags: true });
+      setTags(['Kiwi']);
+      await add('bad');
+      remove('Kiwi');
+      expect(tags).toEqual([['Kiwi', 'bad'], ['bad']]);
+      answer();
+      expect([shownTags(), input().value]).toEqual([['KIWI'], 'bad']);
+      answer();
+      expect(input().value).toBe('bad');
+    });
+
+    it('one that the owner drops for its limit isn’t either', async () => {
+      // It shows the newest three.
+      change = (all) => all.slice(-3);
+      showTags({ hasTags: true });
+      setTags(['aa', 'bb', 'cc']);
+      await add('dd');
+      await add('ee');
+      remove('aa');
+      while (answers.length > 0) answer();
+      expect([shownTags(), input().value]).toEqual([['cc', 'dd', 'ee'], '']);
+    });
+
+    it('a refusal isn’t the answer to a clear that asked for the same', async () => {
+      change = without('bad');
+      showTags();
+      await add('bad');
+      clear();
+      await add('fig');
+      expect(tags).toEqual([['bad'], [], ['fig']]);
+      while (answers.length > 0) answer();
+      expect(input().value).toBe('');
+      await expect.poll(said).toEqual(['Added fig']);
+    });
+
+    it('a refused tag that a later answer holds leaves the input', async () => {
+      change = (all) => all.slice(0, 4);
+      showTags({ hasTags: true });
+      setTags(['aa', 'bb', 'cc', 'dd']);
+      await add('ee');
+      remove('aa');
+      expect(tags.at(-1)).toEqual(['bb', 'cc', 'dd', 'ee']);
+      answer();
+      expect(input().value).toBe('ee');
+      answer();
+      expect(input().value).toBe('');
+      await add('ff');
+      expect(tags.at(-1)).toEqual(['bb', 'cc', 'dd', 'ee', 'ff']);
+    });
+
+    it('but not once it was edited, or refused again', async () => {
+      change = without('ee');
+      showTags({ hasTags: true });
+      setTags(['aa']);
+      await add('ee');
+      remove('aa');
+      answer();
+      answer();
+      expect(input().value).toBe('ee');
+      await add('s');
+      expect(tags.at(-1)).toEqual(['ees']);
+    });
+
+    it.each([
+      ['whole', () => [], 'ap, fig, kiwi'],
+      [
+        'in part, by one that rewrites',
+        (all: readonly string[]) => upper(without('fig')(all)),
+        'ap, fig, kiwi',
+      ],
+      ['in part', without('fig'), 'fig'],
+    ])('a pasted list refused %s stays as text', async (_, given, text) => {
+      change = given;
+      showTags();
+      paste('ap,fig,kiwi');
+      expect(input().value).toBe('');
+      answer();
+      expect(input().value).toBe(text);
+    });
+
+    it('a pasted list that is cancelled stays as text, with what was typed', async () => {
+      showTags({ onValueChange: (_next, details) => details.cancel() });
+      await keys('k');
+      paste('ap,fig');
+      expect(input().value).toBe('kap, fig');
+    });
+
+    it('one answer to a tag and a list leaves what it refused', async () => {
+      change = without('cc');
+      showTags();
+      await add('aa');
+      paste('bb,cc');
+      answers.shift();
+      answer();
+      expect(input().value).toBe('cc');
+    });
+
+    it('a tag that was added and cleared before one answer is never said', async () => {
+      showTags({ hasTags: true });
+      setTags(['fig']);
+      await add('lem');
+      // The button: what `clear()` takes out is never said.
+      press('clear');
+      expect(tags).toEqual([['fig', 'lem'], []]);
+      answers.shift();
+      answer();
+      await expect.poll(said).toEqual(['Removed fig']);
+    });
+
+    it('a tag that was there is said, also when it was added again meanwhile', async () => {
+      showTags({ hasTags: true });
+      setTags(['fig', 'ap']);
+      press('remove fig');
+      await add('fig');
+      press('clear');
+      expect(tags).toEqual([['ap'], ['ap', 'fig'], []]);
+      answers.splice(0, 2);
+      answer();
+      // The tag list says the second one as it leaves the page.
+      await expect.poll(said).toEqual(['Removed ap', 'Removed fig']);
+    });
+
+    it('a cleared tag stays gone, however the owner writes it', async () => {
+      change = upper;
+      showTags();
+      await add('fig');
+      clear();
+      answer();
+      await add('ap');
+      expect(tags.at(-1)).toEqual(['ap']);
+      while (answers.length > 0) answer();
+      expect(input().value).toBe('');
+    });
+  });
+
+  describe('and a tag removed before the answer (#731)', () => {
+    const remove = (name: string) =>
+      flushSync(() =>
+        container
+          .querySelector<HTMLElement>(`[data-testid="remove ${name}"]`)!
+          .click(),
+      );
+
+    it('keeps the added one', async () => {
+      showTags({ hasTags: true });
+      setTags(['ana']);
+      await keys('bo');
+      await enter();
+      remove('ana');
+      expect(tags).toEqual([['ana', 'bo'], ['bo']]);
+      answer();
+      expect(input().value).toBe('');
+      answer();
+      expect(shownTags()).toEqual(['bo']);
+    });
+
+    it('keeps one added after it', async () => {
+      showTags({ hasTags: true });
+      setTags(['ana', 'cy']);
+      remove('ana');
+      input().focus();
+      await keys('bo');
+      await enter();
+      expect(tags).toEqual([['cy'], ['cy', 'bo']]);
+      answer();
+      expect(input().value).toBe('bo');
+      answer();
+      expect([input().value, shownTags()]).toEqual(['', ['cy', 'bo']]);
+    });
+
+    it('removes two', () => {
+      showTags({ hasTags: true });
+      setTags(['ana', 'cy', 'di']);
+      remove('ana');
+      remove('cy');
+      remove('cy');
+      expect(tags).toEqual([['cy', 'di'], ['di']]);
+    });
+
+    it('comes back a second after a removal that was refused', () => {
+      showTags({ hasTags: true });
+      setTags(['ana', 'cy']);
+      const now = Date.now();
+      const clock = vi.spyOn(Date, 'now').mockReturnValue(now);
+      remove('ana');
+      clock.mockReturnValue(now + 1000);
+      remove('cy');
+      expect(tags).toEqual([['cy'], ['ana']]);
+    });
+
+    it('Escape empties the text, not what was asked for', async () => {
+      showTags();
+      await keys('fig');
+      await enter();
+      await keyboard.press('Escape');
+      expect(input().value).toBe('');
+      await keys('fi');
+      await enter();
+      expect(tags[1]).toEqual(['fig', 'fi']);
+      answer();
+      expect(input().value).toBe('fi');
+    });
+
+    it('unpicks an option, and keeps the one added', async () => {
+      showTags(fruits);
+      setTags(['kiwi']);
+      await keys('fig');
+      await enter();
+      // One closes the list, one empties the text.
+      await keyboard.press('Escape');
+      await keyboard.press('Escape');
+      await keyboard.press('ArrowDown');
+      await expect.poll(options).toEqual(FRUITS);
+      flushSync(() =>
+        container.querySelectorAll<HTMLElement>('[role=option]')[2]!.click(),
+      );
+      expect(tags.at(-1)).toEqual(['fig']);
+    });
   });
 });
