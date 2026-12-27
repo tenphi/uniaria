@@ -34,8 +34,8 @@ export const cleanedDefaultOf = (control: TextControl): string =>
  * what a new control shows for the same default, whether that came before
  * or after what the browser cleans it by.
  *
- * A range tells more surely: a value that somebody set stays when the default
- * changes. Its bounds and its default can come in any order (Vue sets the
+ * A range tells more surely: with another default it shows that one, unless
+ * somebody set its value. Its bounds and its default can come in any order (Vue sets the
  * default first), and a range's own 0 to 100 turns a 0.3 into the 0 that Home
  * gives.
  */
@@ -44,13 +44,16 @@ export function isEdited(control: TextControl): boolean {
   if (value === defaultValue || value === shownDefault(control)) return false;
   if (control.type !== 'range') return value !== shownDefault(control, true);
   const hasDefault = control.hasAttribute('value');
-  // Two others, since one can be cleaned to the same value.
-  const isDefault = ['', '1e9'].some((other) => {
+  // Two others, since what somebody set can be what one of them shows. Not
+  // whether the value stays: without a `min`, a range counts its steps from its
+  // default, so another one can move a value that somebody set (WebKit).
+  const isDefault = ['', '1e9'].every((other) => {
     control.defaultValue = other;
-    return control.value !== value;
+    return control.value === shownDefault(control);
   });
   control.defaultValue = defaultValue;
   if (!hasDefault) control.removeAttribute('value');
+  if (!isDefault && control.value !== value) control.value = value;
   return !isDefault;
 }
 
