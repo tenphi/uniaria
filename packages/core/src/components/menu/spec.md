@@ -496,6 +496,9 @@ Phase 3.
   id) or the nearest `<uni-menu>` on elements. Without `triggerKey`, the
   key of the item its popup sits in names the item in every adapter. A
   `menu` with a `target` is never a submenu either.
+  A popup rendered outside its item, as beside the root popup, isn't
+  supported: focus is lost when the menu closes. Development warns once as
+  such a submenu opens (#768).
 - **Trigger item.** The parent writes the item's `aria-haspopup`,
   `aria-expanded` and `aria-controls` (the submenu registers through the
   owner link); the submenu has no `trigger` part, so nothing is bound
