@@ -419,6 +419,23 @@ it('a composition that is undone leaves the caret where it was', async () => {
   expect([input().value, input().selectionStart]).toEqual(['123', 1]);
 });
 
+it.each(ENGINES)(
+  'a number that is composed over it stays, as %s sends it',
+  async (_, end) => {
+    show();
+    await type('100');
+    await enter();
+    input().select();
+    composition('compositionstart', '5');
+    composed('20', '20');
+    end('20', '', '20');
+    answer();
+    expect(input().value).toBe('20');
+    await enter();
+    expect(asked).toEqual([100, 20]);
+  },
+);
+
 it('digits that a phone composes stay', async () => {
   show();
   await type('100');
@@ -638,15 +655,54 @@ describe('the next tag, with an owner that answers late', () => {
     expect([input().value, caret()]).toEqual(['apple', selected]);
   });
 
-  it('composed on from the last one, as a phone does, is the rest', async () => {
+  describe.each(ENGINES)(
+    'composed on from the last one, as %s sends it',
+    (_, end) => {
+      const task = () => new Promise((resolve) => setTimeout(resolve, 20));
+      // A phone takes the word that is there into the new one.
+      it.each([
+        ['on from it', 'figap', 'ap'],
+        ['into another', 'kiwi', 'kiwi'],
+      ])('%s', async (_name, word, rest) => {
+        showTags();
+        await keys('fig');
+        await enter();
+        composition('compositionstart', 'fig');
+        composed('figa', 'figa');
+        composed(word, word);
+        end(word, '', word);
+        answer();
+        await task();
+        expect(input().value).toBe(rest);
+      });
+    },
+  );
+
+  it('a word that is given up leaves nothing of the last one', async () => {
+    showTags();
+    await keys('fig');
+    await enter();
+    composition('compositionstart', '');
+    composed('figa', 'a');
+    composed('fig', '', 'deleteCompositionText', false);
+    composition('compositionend', '');
+    answer();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(input().value).toBe('');
+  });
+
+  it('a composition that took the last one away leaves it no claim', async () => {
     showTags();
     await keys('fig');
     await enter();
     composition('compositionstart', 'fig');
-    composed('figs', 'figs');
-    composition('compositionend', 'figs');
+    composed('figa', 'figa');
+    // WebKit's, for a word that is given up: nothing is left.
+    composed('', '', 'deleteCompositionText', false);
+    composition('compositionend', '');
+    await keys('figs');
     answer();
-    expect(input().value).toBe('s');
+    expect(input().value).toBe('figs');
   });
 
   it.each([

@@ -1830,10 +1830,14 @@ export const tagField = defineBehavior({
     const onInput = (inputEvent: Event) => {
       const now = read();
       const from = editedFrom(inputEvent, now);
+      // WebKit takes a composed word out before it puts the final one in, which
+      // decides then. Taken out for good, it leaves no text to take.
+      const { inputType } = inputEvent as InputEvent;
+      const isPassing = inputType === 'deleteCompositionText';
       for (const each of additions) {
         each.isTypedSince = true;
         const { taken } = each;
-        if (taken === null) continue;
+        if (taken === null || isPassing) continue;
         if (from < taken.length || !now.startsWith(taken)) each.taken = null;
       }
       if ((inputEvent as InputEvent).isComposing) {
