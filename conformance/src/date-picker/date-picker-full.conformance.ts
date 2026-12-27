@@ -224,12 +224,21 @@ const selectedDays = (mounted: MountedPicker) =>
     .filter((each) => each.getAttribute('aria-selected') === 'true')
     .map((each) => mounted.state().dates[Number(each.dataset.key)]);
 
-/** Runs `act` within the second an answer counts for, however slow the page is. */
+/**
+ * Runs `act` within the second an answer counts for, however slow the page is:
+ * its clock stands still, and a timer of that second never ends.
+ */
 const inTime = async (act: () => Promise<void>) => {
   vi.useFakeTimers({ toFake: ['Date'] });
+  const start = globalThis.setTimeout;
+  const hold = vi
+    .spyOn(globalThis, 'setTimeout')
+    .mockImplementation(((run: () => void, ms?: number) =>
+      ms === 1000 ? 0 : start(run, ms)) as typeof setTimeout);
   try {
     await act();
   } finally {
+    hold.mockRestore();
     vi.useRealTimers();
   }
 };
