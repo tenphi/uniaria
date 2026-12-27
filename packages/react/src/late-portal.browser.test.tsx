@@ -77,6 +77,16 @@ function Panel({ id = 'popup', to = box, ...props }) {
   );
 }
 
+function LateDialog() {
+  const { parts } = useDialog({ defaultOpen: true });
+  return createPortal(
+    <dialog {...parts.root} id="popup" aria-label="p">
+      <p>text</p>
+    </dialog>,
+    box,
+  );
+}
+
 describe('a non-modal popover opened by its trigger', () => {
   it('takes focus as it arrives', async () => {
     render(<Panel />);
@@ -143,6 +153,38 @@ it('Escape goes to the overlay that focus stayed in', async () => {
   await settle();
   expect(isShown('dialog')).toBe(false);
 });
+
+it.each([
+  // Focus went on into the modal one since it opened.
+  ['non-modal popover', () => <Panel defaultOpen />, 'below'],
+  ['dialog', LateDialog, 'popup'],
+])(
+  'a %s that arrives over a modal popover is there for a screen reader',
+  async (_, Late, focus) => {
+    function Below() {
+      const { parts } = usePopover(useOpen());
+      return (
+        <div {...parts.root} id="below" aria-label="b">
+          <input />
+        </div>
+      );
+    }
+    render(
+      <>
+        <Below />
+        <Late />
+      </>,
+    );
+    setOpen(true);
+    await settle();
+    const isHidden = (id: string) =>
+      byId(id)!.closest('[aria-hidden="true"]') !== null;
+    expect([isHidden('below'), isHidden('field')]).toEqual([false, true]);
+    await arrive();
+    expect([isShown('popup'), isHidden('popup')]).toEqual([true, false]);
+    expect([focused(), isHidden('field')]).toEqual([focus, true]);
+  },
+);
 
 it('of two that arrive together, the one opened last has focus', async () => {
   render(

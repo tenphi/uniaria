@@ -183,6 +183,10 @@ and these are the only members of it consumers may call. They are
   markup is). A Dialog opened from inside a popover stacks above it and leaves
   it open underneath (manual popovers stay open; probed); closing the dialog
   returns focus into the popover.
+- **What opens over a modal popover from elsewhere** in the page, such as a
+  Dialog or a non-modal popover an app opens by code, is exposed to assistive
+  technology while it is shown, though the page around it stays hidden (#745;
+  decided by the coordinating session, delegated by @tenphi on 2026-12-24).
 - **Server rendering.** The server HTML has the root with `popover="manual"`,
   which hides it where the Popover API exists. A `defaultOpen` popover opens
   after hydration. Or, with a custom element, the native form

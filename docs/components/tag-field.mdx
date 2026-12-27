@@ -549,6 +549,15 @@ Your value may come late, for example after a server answered:
 - **To refuse a tag, call `cancel()`** on the change. If you only keep the old
   value, UniAria waits for your answer for a second, and a tag typed in that
   time is asked for together with the refused one.
+- **A tag removed before your answer** is taken out of the values asked for, so
+  the added tag stays.
+
+You may write a tag your own way, for example `RED FIG` for `Red Fig`. The text
+leaves the input when your value holds the tag as it was asked for, or holds more
+tags than before. To rewrite tags, prefer `normalizeTag`: it runs before the
+checks, so duplicates are found too. You need it if you also drop a tag as you
+add one, since the number of tags then stays the same and the text would stay in
+the input.
 
 ### Translations
 

@@ -57,6 +57,18 @@ export function isEdited(control: TextControl): boolean {
   return !isDefault;
 }
 
+/**
+ * Whether a range holds what a component of UniAria wrote, as in a copy of a
+ * live element (`cloneNode()`, #752): the component writes the value's position
+ * with it, to the inline CSS variable `name` of `element`. A person who moves
+ * the range before the component starts leaves that where it was.
+ */
+export const isWrittenAt = (
+  element: HTMLElement | null,
+  name: string,
+  position: string | undefined,
+): boolean => element?.style.getPropertyValue(name) === position;
+
 /** What the server's HTML had as `checked`, before a framework changed it. */
 const served = new WeakMap<Element, boolean>();
 /** The inputs a component has asked about: what comes later is no server's. */

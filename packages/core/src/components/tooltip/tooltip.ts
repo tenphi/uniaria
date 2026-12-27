@@ -376,6 +376,8 @@ export const tooltip = defineBehavior({
      * option's text is cut off, else closed (items spec, Option tooltips).
      */
     const moveTo = (next: TooltipItem) => {
+      // The pointer has left the option before this one, or the list.
+      clearTimeout(closeTimer);
       if (item.get()?.key === next.key && item.get()?.anchor === next.anchor) {
         return;
       }
