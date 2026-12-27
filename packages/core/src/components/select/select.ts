@@ -294,10 +294,7 @@ export const select = defineBehavior({
     // of view, and focusing it would scroll the page back (Popover spec,
     // Resolved questions 10).
     let closeReason: ChangeDetails['reason'] | null = null;
-    const tabAway = createTabAway(ctx, {
-      isOpen: () => isOpen.get(),
-      from: () => triggerElement(),
-    });
+    const tabAway = createTabAway(ctx, () => triggerElement());
     // Before Popover's, so they run first in a flush: the list's tab stop is
     // set before Popover focuses the list on open, and focus is back on the
     // trigger before Popover hides the list on close.

@@ -328,6 +328,8 @@ so browsers count them (React Aria writes them only while virtualized).
   While an app that holds `isOpen` hasn't closed the menu, focus stays in it,
   and moves on once it has (#763). Another key or press in between, or focus
   that has left by then, ends that: closing then gives focus back as usual.
+  So does a scroll that takes the trigger out of view, and then focus goes
+  nowhere (Popover, Resolved questions 10).
 - **Hover** moves focus to the item under a mouse or pen, unless focus is
   visible, as React Aria and UI Kit do, so the keyboard and the pointer
   share one focused item. It does only while focus is in the list, always

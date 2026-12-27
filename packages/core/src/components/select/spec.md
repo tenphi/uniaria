@@ -291,6 +291,8 @@ the list is hidden needs a real one (Resolved questions 1).
 - **Tab, while an app that holds `isOpen` hasn't closed the list:** focus stays
   in it, and moves on once it has (#763). Another key or press in between, or
   focus that has left by then, ends that: closing then gives focus back as below.
+  So does a scroll that takes the trigger out of view, and then focus goes
+  nowhere (Popover, Resolved questions 10).
 - **On close**, focus returns to the trigger as the closing phase starts, not
   after it, when focus is still in the popup: a key pressed during an exit
   animation would otherwise reach an option on its way out (UI Kit's fix,

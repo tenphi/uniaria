@@ -9,7 +9,8 @@
  *   another key or a press came in between: that is what the person wants now;
  * - never if the app refuses, which looks like an answer that is still to come.
  *   The next key or press ends the wait, so closing by Escape gives focus back to
- *   the trigger.
+ *   the trigger. So does a scroll that takes the trigger out of view: focus goes
+ *   nowhere then, or the page would jump back (Popover spec, Resolved questions 10).
  *
  * Where Tab goes is looked up as focus moves: the page may have changed.
  */
@@ -32,16 +33,11 @@ export interface TabAway {
 
 export function createTabAway(
   ctx: Pick<InteractionContext, 'effect'>,
-  options: {
-    isOpen(): boolean;
-    /** What Tab goes on from. */
-    from(): HTMLElement | null;
-  },
+  /** What Tab goes on from. */
+  from: () => HTMLElement | null,
 ): TabAway {
   let asked: {
     readonly popup: Element;
-    /** What had focus: in a submenu, that may be outside `popup`. */
-    readonly focused: Element | null;
     readonly isBackward: boolean;
   } | null = null;
   let stopWaiting: (() => void) | undefined;
@@ -54,35 +50,40 @@ export function createTabAway(
     stopWaiting?.();
     stopWaiting = undefined;
   };
-  const move = (isLate: boolean) => {
+  const isLost = (popup: Element) => {
+    const active = focusedNow(popup);
+    return !active || active === popup.ownerDocument.body;
+  };
+  const moveOn = () => {
     const tab = asked;
     forget();
-    const element = tab && options.from();
-    if (!element) return;
-    const { popup, focused, isBackward } = tab;
-    if (isLate) {
-      const active = focusedNow(popup);
-      // An app that renders the popup only while it is open has removed it, and
-      // focus with it.
-      const isLost = !active || active === popup.ownerDocument.body;
-      if (!isLost && active !== focused && !containsDeep(popup, active)) return;
+    if (!tab) return;
+    const { popup, isBackward } = tab;
+    const move = () => {
+      const element = from();
+      // Inside an open dialog or a modal popover, Tab wraps within it, as it
+      // would from the closed trigger.
+      if (element) (tabFrom(element, popup, isBackward) ?? element).focus();
+    };
+    if (!isLost(popup)) {
+      // Elsewhere, it is where the app has put it.
+      if (containsDeep(popup, focusedNow(popup))) move();
+      return;
     }
-    // Inside an open dialog or a modal popover, Tab wraps within it, as it would
-    // from the closed trigger.
-    (tabFrom(element, popup, isBackward) ?? element).focus();
+    // The popup heard that it closed as focus left it, or as the app removed it.
+    // Focus is on its way to where the app puts it, or lost: known once the script
+    // ends.
+    queueMicrotask(() => {
+      if (isLost(popup)) move();
+    });
   };
   ctx.effect(() => forget);
 
   return {
     leave(event, popup, close) {
       forget();
-      asked = {
-        popup,
-        focused: focusedNow(popup),
-        isBackward: event.shiftKey,
-      };
+      asked = { popup, isBackward: event.shiftKey };
       close();
-      if (!options.isOpen()) return move(false);
       const view = popup.ownerDocument.defaultView;
       if (!asked || !view) return forget();
       // In the capture phase, which the Tab that asked has passed already.
@@ -93,7 +94,7 @@ export function createTabAway(
         view.removeEventListener('pointerdown', forget, true);
       };
     },
-    moveOn: () => move(true),
+    moveOn,
     forget,
   };
 }

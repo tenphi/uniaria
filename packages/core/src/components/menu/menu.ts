@@ -504,10 +504,10 @@ export const menu = defineBehavior({
     };
 
     // From where focus goes back to (Focus), else the target.
-    const tabAway = createTabAway(ctx, {
-      isOpen: () => isOpen.get(),
-      from: () => returnElement() ?? targetElement(),
-    });
+    const tabAway = createTabAway(
+      ctx,
+      () => returnElement() ?? targetElement(),
+    );
 
     /**
      * The popup while the menu is open. An app that renders it only then has
