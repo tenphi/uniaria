@@ -111,6 +111,9 @@ const slider = useColorSlider({
 </Tab>
 </Tabs>
 
+**It has no look of its own.** Take the [default styles](#default-styles), or start from the CSS in
+[Colors along the track](#colors-along-the-track). Without either, the thumb has no size and there is nothing to see, only invisible inputs that cover the page.
+
 ### Channels
 
 `channel` says what the slider moves. It sets the range, the step and the texts.
@@ -136,16 +139,32 @@ UniAria writes the colors, and your CSS draws them:
 [data-uni='color-slider'] [data-element='Track'] {
   position: relative;
   height: 24px;
-  background: linear-gradient(to right, var(--color-stops));
+  /* The colors, over a checkerboard that shows through an alpha slider's. */
+  background:
+    linear-gradient(var(--direction, to right), var(--color-stops)),
+    repeating-conic-gradient(#ccc 0 25%, #fff 0 50%) 0 0 / 12px 12px;
+  /* Forced colors drop backgrounds. */
+  forced-color-adjust: none;
 }
 [data-uni='color-slider'] [data-element='Thumb'] {
   position: absolute;
   inset-inline-start: var(--slider-position);
   translate: -50% 0;
+  box-sizing: border-box;
+  width: 24px;
+  height: 24px;
+  border: 3px solid #fff;
+  border-radius: 50%;
   background: var(--thumb-color);
+  /* A dark ring, for a light color. */
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.6);
+}
+[data-uni='color-slider'] [data-element='Thumb'][data-focus-visible] {
+  outline: 2px solid Highlight;
+  outline-offset: 2px;
 }
 [data-uni='color-slider']:dir(rtl) [data-element='Track'] {
-  background: linear-gradient(to left, var(--color-stops));
+  --direction: to left;
 }
 [data-uni='color-slider']:dir(rtl) [data-element='Thumb'] {
   translate: 50% 0;
@@ -153,9 +172,7 @@ UniAria writes the colors, and your CSS draws them:
 ```
 
 - **A drag renders nothing:** the variables are written to the elements.
-- **Forced colors** drop backgrounds. Give the track and the thumb
-  `forced-color-adjust: none`.
-- **Alpha** needs a checkerboard under the gradient, as in the demo.
+- **A vertical slider** is placed as [Slider's](./slider.mdx#vertical), with a gradient `to top`.
 
 ### Colors that lose a channel
 

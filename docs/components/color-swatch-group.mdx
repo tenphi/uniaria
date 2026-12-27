@@ -47,11 +47,13 @@ export function AccentColor(props: { onSave(color: string | null): void }) {
   return (
     <div {...group.parts.root}>
       <span {...group.parts.label}>Accent color</span>
-      {COLORS.map(({ key }) => (
-        <span key={key} {...group.getItemProps('swatch', key)}>
-          <input {...group.getItemProps('input', key)} />
-        </span>
-      ))}
+      <div className="swatches">
+        {COLORS.map(({ key }) => (
+          <span key={key} {...group.getItemProps('swatch', key)}>
+            <input {...group.getItemProps('input', key)} />
+          </span>
+        ))}
+      </div>
     </div>
   );
 }
@@ -81,13 +83,15 @@ const group = useColorSwatchGroup({
 <template>
   <div v-bind="group.parts.root">
     <span v-bind="group.parts.label">Accent color</span>
-    <span
-      v-for="{ key } in COLORS"
-      :key="key"
-      v-bind="group.getItemProps('swatch', key)"
-    >
-      <input v-bind="group.getItemProps('input', key)" />
-    </span>
+    <div class="swatches">
+      <span
+        v-for="{ key } in COLORS"
+        :key="key"
+        v-bind="group.getItemProps('swatch', key)"
+      >
+        <input v-bind="group.getItemProps('input', key)" />
+      </span>
+    </div>
   </div>
 </template>
 ```
@@ -99,12 +103,14 @@ const group = useColorSwatchGroup({
 <uni-color-swatch-group name="accent" default-value="#7a4dbf">
   <div data-uni="color-swatch-group">
     <span data-element="Label">Accent color</span>
-    <span data-element="Swatch" data-key="#7a4dbf" data-text-value="Brand">
-      <input data-element="Input" data-key="#7a4dbf" type="radio" />
-    </span>
-    <span data-element="Swatch" data-key="#d93025">
-      <input data-element="Input" data-key="#d93025" type="radio" />
-    </span>
+    <div class="swatches">
+      <span data-element="Swatch" data-key="#7a4dbf" data-text-value="Brand">
+        <input data-element="Input" data-key="#7a4dbf" type="radio" />
+      </span>
+      <span data-element="Swatch" data-key="#d93025">
+        <input data-element="Input" data-key="#d93025" type="radio" />
+      </span>
+    </div>
   </div>
 </uni-color-swatch-group>
 
@@ -121,6 +127,10 @@ const group = useColorSwatchGroup({
 
 </Tab>
 </Tabs>
+
+**It has no look of its own.** Take the [default styles](#default-styles), or start from the CSS in
+[Styling](#styling). Without either, a swatch has no size and there is nothing to see. The box around
+the swatches is yours: `display: flex` puts them in a row.
 
 ### Swatches
 
@@ -214,6 +224,11 @@ read `element.instance.getState()` on the custom element. See [State](../guide/s
 | `data-disabled`, `data-readonly`, `data-invalid`, `data-required` | every part             | As on every field. On a swatch, `data-disabled` is its own too. |
 
 ```css
+.swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
 [data-uni='color-swatch-group'] [data-element='Swatch'] {
   width: 32px;
   height: 32px;
