@@ -38,7 +38,8 @@ const AHEAD: Readonly<Record<string, number>> = {
   'color-swatch-group': 74,
   combobox: 70,
   'command-palette': 58,
-  'date-picker': 70,
+  'date-field': 80,
+  'date-picker': 80,
   drawer: 56,
   'file-field': 62,
   form: 68,
@@ -52,6 +53,7 @@ const AHEAD: Readonly<Record<string, number>> = {
   slider: 79,
   splitter: 78,
   'tag-field': 70,
+  'time-field': 80,
 };
 
 /**
