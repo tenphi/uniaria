@@ -37,7 +37,8 @@ export function createOwed(
     number,
     readonly { readonly value: number; readonly at: number }[]
   >();
-  let shown = read();
+  /** Not read before the first change: a component being made has no value. */
+  let shown: readonly number[] = [];
   // A drag asks for many values, and an owner that is late answers them one by
   // one: a number that arrives answers its own request and those before it. Any
   // other number answers all of them.

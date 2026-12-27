@@ -5,6 +5,7 @@
  *   slider: three pieces hear of one color, and each writes only what changed.
  * - **An inline picker** has the popover's code, and none of its work.
  * - **A Form's check:** the picker and its popover are one field.
+ * - **A black area of its own** starts without a saturation.
  */
 
 import { keyboard, pointer, releaseInput } from '@uniaria/testing/browser';
@@ -217,4 +218,21 @@ it('without a trigger nothing of the popover runs', async () => {
   } finally {
     EventTarget.prototype.addEventListener = addEventListener;
   }
+});
+
+it('a black area starts at no saturation, whatever the area was before', async () => {
+  // An element is made before it knows its value, and black keeps the
+  // saturation that was read first.
+  document.body.innerHTML = `
+    <uni-color-area default-value="#000000">
+      <div data-uni="color-area">
+        <div data-element="Thumb">
+          <input data-element="XInput" type="range"><input data-element="YInput" type="range">
+        </div>
+      </div>
+    </uni-color-area>`;
+  const area = document.querySelector<HTMLElement>('[data-uni]')!;
+  const place = () =>
+    ['--area-x', '--area-y'].map((name) => area.style.getPropertyValue(name));
+  await expect.poll(place).toEqual(['0%', '100%']);
 });
