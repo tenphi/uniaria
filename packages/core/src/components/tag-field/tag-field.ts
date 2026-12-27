@@ -78,6 +78,7 @@ import type {
 } from '../../dom';
 import { createLeave, passingFocus } from '../../dom/focusable';
 import { followForm } from '../../dom/control-form';
+import { UNANSWERED } from '../../dom/owed';
 import { createPendingCommit } from '../../dom/pending-commit';
 import { followRestored } from '../../dom/restored';
 import { reportList } from '../../dom/told';
@@ -177,6 +178,11 @@ interface CheckOptions {
    * whole, before it is split or read as typed text (Agent bridge).
    */
   readonly isKeyFirst?: boolean;
+}
+
+interface CommitOptions extends CheckOptions {
+  /** Text refused whole stays exactly as it was typed (Refusals). */
+  readonly shouldKeepRefused?: boolean;
 }
 
 /** A value's option as its tag remembers it (Suggestions). */
@@ -280,7 +286,22 @@ function insertedBy(inputEvent: Event): string | undefined {
 /** What the input holds after an attempt, and where its caret goes. */
 interface TextAfter {
   readonly text: string;
-  readonly caret?: number;
+  readonly caret: number;
+}
+
+/** Values asked for, while the owner hasn't answered yet (#712). */
+interface Addition {
+  readonly requested: readonly string[];
+  readonly at: number;
+  /**
+   * The start of the text that leaves once they took. What was typed after it
+   * is the next tag. `null` once the person typed over it.
+   */
+  taken: string | null;
+  isTypedSince: boolean;
+  /** What goes back in the input in its place. */
+  readonly refused: readonly TagFieldShownRejection[];
+  readonly say: () => void;
 }
 
 /** A printable character: one code point, not a space (Keyboard, on a tag). */
@@ -1222,48 +1243,145 @@ export const tagField = defineBehavior({
       outcome.accepted.length === 0 &&
       outcome.duplicates.length === 0;
 
+    const read = () => inputElement()?.value ?? text();
+    let additions: readonly Addition[] = [];
     /**
-     * Adds what `parts` accept in one change, then puts `textFor()`'s text
-     * in the input once it took (`null` leaves the text as it is), and
-     * shows the first refusal, else the first duplicate.
+     * The addition that a new one goes on from: the last, for a second. An
+     * owner that refuses in silence looks like one that is late, so later only
+     * the value counts.
+     */
+    const lastAddition = () => {
+      additions = additions.filter((each) => pending.has(each.requested));
+      const last = additions[additions.length - 1];
+      if (last && Date.now() - last.at < UNANSWERED) return last;
+      pending.clear();
+      additions = [];
+      return undefined;
+    };
+    /** The addition whose text `typed` still starts with. */
+    const textOwner = (typed: string) =>
+      additions.findLast(
+        ({ taken }) => taken !== null && typed.startsWith(taken),
+      );
+
+    /** Takes `length` characters from the start of the text, but for `head`. */
+    const takeOut = (
+      length: number,
+      refused: readonly TagFieldShownRejection[],
+      change: ChangeOptions,
+      head = '',
+    ) => {
+      const now = read();
+      const caretNow = inputElement()?.selectionStart ?? now.length;
+      const after = rejoin(refused, now.slice(length), caretNow - length);
+      setText(head + after.text, change);
+      const caret = head.length + after.caret;
+      ctx.afterFlush(() => {
+        const input = inputElement();
+        if (input && input.ownerDocument.activeElement === input) {
+          input.setSelectionRange(caret, caret);
+        }
+      });
+      return head + after.text;
+    };
+
+    /** An addition took: its text leaves, and what was typed since stays. */
+    const settle = (addition: Addition, change: ChangeOptions) => {
+      const count = additions.indexOf(addition) + 1;
+      const done = additions.slice(0, count);
+      additions = additions.slice(count);
+      const { taken, refused, isTypedSince } = addition;
+      const now = read();
+      if (taken !== null && now.startsWith(taken)) {
+        const isUnmatched = search.api.matchesFor(now)?.size === 0;
+        const next = takeOut(taken.length, refused, change);
+        // Those that still wait took theirs from the text as it was.
+        for (const each of additions) {
+          if (each.taken === null) continue;
+          const left = now.length - each.taken.length;
+          each.taken = next.slice(0, Math.max(0, next.length - left));
+        }
+        // An open list stays open, showing every option (The checks), unless
+        // the next tag filters it. One that closed as nothing matched both
+        // tags as one text opens again.
+        if (!isTypedSince) search.actions.showAll();
+        else if (
+          isUnmatched &&
+          !search.api.isShown() &&
+          focusWithin.holdsFocus()
+        ) {
+          search.api.afterTyping(changeOf('typing'), true);
+        }
+      }
+      for (const each of done) each.say();
+    };
+
+    /** Asks for `requested`, and settles once it took. */
+    const request = (
+      requested: readonly string[],
+      taken: string,
+      refused: readonly TagFieldShownRejection[],
+      change: ChangeOptions,
+      say: () => void,
+    ) => {
+      let isCanceled = false;
+      const isTaken = setValue(requested, {
+        ...change,
+        cancel() {
+          isCanceled = true;
+          change.cancel?.();
+        },
+      });
+      if (isCanceled) return isTaken;
+      const addition: Addition = {
+        requested,
+        at: Date.now(),
+        taken,
+        isTypedSince: false,
+        refused,
+        say,
+      };
+      additions = [...additions, addition];
+      pending.after(requested, isTaken, value.isControlled(), () =>
+        settle(addition, change),
+      );
+      return isTaken;
+    };
+
+    /**
+     * Adds what `partsFrom()` accepts in one change, and shows the first
+     * refusal, else the first duplicate. The text up to `end` leaves once it
+     * took, but for refused parts. `partsFrom()` gets where the text begins
+     * that wasn't asked for yet.
      */
     const commit = (
-      parts: readonly string[],
+      typed: string,
+      end: number,
+      partsFrom: (start: number) => readonly string[],
       change: ChangeOptions,
-      textFor: (outcome: Outcome) => TextAfter | null,
-      options?: CheckOptions,
+      { shouldKeepRefused = false, ...options }: CommitOptions = {},
     ): boolean => {
       if (!canEdit()) return false;
-      pending.clear();
-      const outcome = check(parts, values(), options);
-      const next = textFor(outcome);
-      const writeText = () => {
-        if (next === null) return;
-        setText(next.text, change);
-        const { caret } = next;
-        if (caret === undefined) return;
-        ctx.afterFlush(() => {
-          const input = inputElement();
-          if (input && input.ownerDocument.activeElement === input) {
-            input.setSelectionRange(caret, caret);
-          }
-        });
-      };
-      refusal.set(outcome.refused[0] ?? outcome.duplicates[0] ?? null);
-      if (outcome.accepted.length === 0) {
-        writeText();
+      const base = lastAddition()?.requested ?? values();
+      const owner = textOwner(typed.slice(0, end));
+      const start = owner?.taken?.length ?? 0;
+      const outcome = check(partsFrom(start), base, options);
+      const { accepted, refused, duplicates } = outcome;
+      refusal.set(refused[0] ?? duplicates[0] ?? null);
+      if (accepted.length === 0) {
+        if (!shouldKeepRefused || !isRefusedWhole(outcome)) {
+          takeOut(end, refused, change, typed.slice(0, start));
+        }
         return false;
       }
-      const requested = [...values(), ...outcome.accepted];
-      const labels = outcome.accepted.map(labelOf);
-      const isTaken = setValue(requested, change);
-      pending.after(requested, isTaken, value.isControlled(), () => {
-        writeText();
-        // An open list stays open, showing every option (The checks).
-        search.actions.showAll();
-        announceChange(props.addAnnouncement()(labels));
-      });
-      return isTaken;
+      const labels = accepted.map(labelOf);
+      return request(
+        [...base, ...accepted],
+        typed.slice(0, end),
+        [...(owner?.refused ?? []), ...refused],
+        change,
+        () => announceChange(props.addAnnouncement()(labels)),
+      );
     };
 
     /**
@@ -1275,13 +1393,14 @@ export const tagField = defineBehavior({
       change: ChangeOptions,
       { isLeaving = false, canMatchFiltered = true }: CheckOptions = {},
     ): boolean => {
-      const typed = inputElement()?.value ?? text();
+      const typed = read();
       if (typed.trim() === '') return false;
       return commit(
-        [typed],
+        typed,
+        typed.length,
+        (start) => [typed.slice(start)],
         change,
-        (outcome) => (isRefusedWhole(outcome) ? null : rejoin(outcome.refused)),
-        { canMatchFiltered, isLeaving },
+        { canMatchFiltered, isLeaving, shouldKeepRefused: true },
       );
     };
 
@@ -1295,14 +1414,10 @@ export const tagField = defineBehavior({
       const end = input.selectionEnd ?? start;
       const before = typed.slice(0, start);
       if (before.trim() === '') return;
-      const after = typed.slice(end);
-      commit(
-        [before],
-        change,
-        (outcome) =>
-          isRefusedWhole(outcome) ? null : rejoin(outcome.refused, after),
-        { canMatchFiltered: true },
-      );
+      commit(typed, end, (from) => [typed.slice(from, start)], change, {
+        canMatchFiltered: true,
+        shouldKeepRefused: true,
+      });
     };
 
     /**
@@ -1316,13 +1431,13 @@ export const tagField = defineBehavior({
     ) => {
       const delimiters = props.delimiters();
       const typed = input.value;
-      const parts = splitParts(typed, delimiters);
-      const rest = parts.pop() ?? '';
-      if (parts.length === 0) return;
-      const caret = input.selectionStart ?? typed.length;
-      const restStart = typed.length - rest.length;
-      commit(parts, change, (outcome) =>
-        rejoin(outcome.refused, rest, caret - restStart),
+      const rest = splitParts(typed, delimiters).pop() ?? '';
+      if (rest === typed) return;
+      commit(
+        typed,
+        typed.length - rest.length,
+        (start) => splitParts(typed.slice(start), delimiters).slice(0, -1),
+        change,
       );
     };
 
@@ -1474,17 +1589,19 @@ export const tagField = defineBehavior({
      */
     const pick = (next: readonly string[], change: ChangeOptions) => {
       if (!canEdit()) return;
-      const current = values();
-      const removed = current.filter(
+      const shown = values();
+      const current = lastAddition()?.requested ?? shown;
+      const removed = shown.filter(
         (key) => !next.includes(key) && !isLocked(key),
       );
       const kept = current.filter((key) => !removed.includes(key));
-      const offered = next.filter((key) => !current.includes(key));
+      const offered = next.filter(
+        (key) => !shown.includes(key) && !kept.includes(key),
+      );
       const added = offered.slice(
         0,
         Math.max(0, props.maxTags() - kept.length),
       );
-      pending.clear();
       const over = offered[added.length];
       refusal.set(
         over === undefined ? null : refusalOf('limit', labelOf(over)),
@@ -1493,10 +1610,7 @@ export const tagField = defineBehavior({
       const requested = [...kept, ...added];
       const addedLabels = added.map(labelOf);
       const removedLabels = removed.map(labelOf);
-      const isTaken = setValue(requested, change);
-      pending.after(requested, isTaken, value.isControlled(), () => {
-        setText('', change);
-        search.actions.showAll();
+      request(requested, read(), [], change, () => {
         if (removedLabels.length > 0) {
           announceChange(props.removeAnnouncement()(removedLabels));
         }
@@ -1664,6 +1778,13 @@ export const tagField = defineBehavior({
     // Edited text clears a refusal; text arriving with a delimiter adds
     // the parts before the last one (Adding tags).
     const onInput = (inputEvent: Event) => {
+      const now = read();
+      for (const each of additions) {
+        each.isTypedSince = true;
+        if (each.taken !== null && !now.startsWith(each.taken)) {
+          each.taken = null;
+        }
+      }
       if ((inputEvent as InputEvent).isComposing) return;
       const input = inputElement();
       if (!input || !canEdit()) return;
@@ -1709,8 +1830,12 @@ export const tagField = defineBehavior({
       const start = input.selectionStart ?? typed.length;
       const end = input.selectionEnd ?? start;
       const whole = typed.slice(0, start) + pasted + typed.slice(end);
-      commit([whole], changeOf('commit', pasteEvent, input), (outcome) =>
-        rejoin(outcome.refused),
+      commit(
+        typed,
+        typed.length,
+        // Pasted over what was asked for already, all of it is new.
+        (from) => [whole.slice(from <= start ? from : 0)],
+        changeOf('commit', pasteEvent, input),
       );
     };
 

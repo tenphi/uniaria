@@ -70,7 +70,9 @@ import {
   focusFromPress,
   holdsFocus,
 } from '../../dom/focusable';
+import { createAsked } from '../../dom/asked';
 import { followForm } from '../../dom/control-form';
+import { UNANSWERED } from '../../dom/owed';
 import { isTakenEarly } from '../../dom/restored';
 import type { ChangeOptions } from '../../runtime';
 import { bindable, defineBehavior, event, prop } from '../../runtime';
@@ -345,18 +347,35 @@ export const numberInput = defineBehavior({
     const resync = ctx.state(0);
     const writeAgain = () => resync.set(resync.get() + 1);
     let follower: NumberInputFollower | undefined;
-    /** Whether `value` is a change, or a follower's to judge. */
+    const asked = createAsked(ctx, committed, Object.is, UNANSWERED);
+    /**
+     * Whether `value` is a change, or a follower's to judge. Back to the value
+     * the owner holds is one too, while an answer to another is on its way.
+     */
     const isChange = (value: number | null) =>
-      follower !== undefined || !Object.is(value, committed());
+      follower !== undefined ||
+      !Object.is(value, committed()) ||
+      asked.isOther(value);
     /**
      * Reports a new value. A controlled value the consumer didn't take, or a
      * cancelled one, goes back after.
      */
     const report = (value: number | null, change: ChangeOptions) => {
-      const options = follower ? { ...change, hasPending: true } : change;
-      if (!props.value.set(value, options) || props.value.isControlled()) {
-        writeAgain();
-      }
+      if (!isChange(value)) return;
+      let isTaken = false;
+      asked.ask(value, (hasPending) => {
+        let isCanceled = false;
+        isTaken = props.value.set(value, {
+          ...change,
+          hasPending: hasPending || follower !== undefined,
+          cancel() {
+            isCanceled = true;
+            change.cancel?.();
+          },
+        });
+        return !isCanceled;
+      });
+      if (!isTaken || props.value.isControlled()) writeAgain();
     };
 
     // The text typed since the last commit; without one the input shows the
@@ -373,7 +392,11 @@ export const numberInput = defineBehavior({
     const forget = () => {
       if (!isKept()) draft.set(undefined);
     };
-    ctx.watch(committed, forget);
+    ctx.watch(committed, () => {
+      // Nothing is asked for while text is typed, so an answer is to a change
+      // from before the typing, which stays (#712).
+      if (draft.get() === undefined || !asked.wasAnswer()) forget();
+    });
     ctx.watch(options, forget);
     ctx.watch(locale, () => {
       if (isKept()) return;
@@ -460,7 +483,7 @@ export const numberInput = defineBehavior({
       const after = format(value);
       ctx.batch(() => {
         draft.set(undefined);
-        if (isChange(value)) report(value, change);
+        report(value, change);
       });
       if (after !== before && !isQuiet) say(after);
     };
@@ -470,7 +493,11 @@ export const numberInput = defineBehavior({
       if (!input.trim()) return settle(null, input, change, isQuiet);
       const value = parser().parse(input);
       if (Number.isNaN(value)) {
-        return settle(committed(), input, change, isQuiet);
+        // No number, so nothing to ask for.
+        draft.set(undefined);
+        const after = text();
+        if (after !== input && !isQuiet) say(after);
+        return;
       }
       settle(shown(snap(value)), input, change, isQuiet);
     };
@@ -561,7 +588,13 @@ export const numberInput = defineBehavior({
     // composition is undone at its end: Chromium doesn't let one be
     // cancelled (crbug 1022204).
     let beforeComposition:
-      { value: string; start: number | null; end: number | null } | undefined;
+      | {
+          value: string;
+          typed: string | undefined;
+          start: number | null;
+          end: number | null;
+        }
+      | undefined;
     const type = (value: string) => {
       early = isTakenEarly() ? value : undefined;
       ctx.batch(() => {
@@ -575,18 +608,26 @@ export const numberInput = defineBehavior({
       const input = event.target as HTMLInputElement;
       beforeComposition = {
         value: input.value,
+        typed: draft.get(),
         start: input.selectionStart,
         end: input.selectionEnd,
       };
     };
     const onCompositionEnd = (event: CompositionEvent) => {
       const input = event.target as HTMLInputElement;
-      if (isPartial(input.value)) return type(input.value);
-      if (!beforeComposition) return;
-      const { value, start, end } = beforeComposition;
-      input.value = value;
-      input.setSelectionRange(start, end);
-      type(value);
+      const before = beforeComposition;
+      const isGivenUp = event.data === '' && input.value === before?.value;
+      if (isPartial(input.value) && !isGivenUp) return type(input.value);
+      if (!before) return;
+      // A composition may pass through a number ("1", then "1a"), which is
+      // typed then. Back to what was typed before, or else to the value: undone,
+      // it is no typing of its own (#712).
+      ctx.batch(() => {
+        type(before.value);
+        draft.set(before.typed);
+      });
+      input.value = text();
+      input.setSelectionRange(before.start, before.end);
       editing.api.revert();
     };
 
@@ -645,8 +686,23 @@ export const numberInput = defineBehavior({
         if (next === undefined) return;
         if (next === null || !isPartial(next)) event.preventDefault();
       };
+      // Typed over the same digits, the text is no change to TextInput. While
+      // an answer is on its way it is typing all the same (#712).
+      const onInput = (event: Event) => {
+        if (draft.get() !== undefined || !asked.isPending()) return;
+        const { isComposing: isComposed, inputType } = event as InputEvent;
+        // A composition's end is `onCompositionEnd`'s: some engines send this
+        // after it.
+        if (isComposed || inputType === 'insertCompositionText') return;
+        if (!isPartial(input.value)) return;
+        type(input.value);
+      };
       input.addEventListener('beforeinput', onBeforeInput);
-      return () => input.removeEventListener('beforeinput', onBeforeInput);
+      input.addEventListener('input', onInput);
+      return () => {
+        input.removeEventListener('beforeinput', onBeforeInput);
+        input.removeEventListener('input', onInput);
+      };
     });
 
     const isFocusWithin = (input: HTMLElement) => {
@@ -813,6 +869,7 @@ export const numberInput = defineBehavior({
           readonly value: number | null;
           readonly text: string;
           readonly isRtl: boolean;
+          hasStepped: boolean;
           steps: number;
           pointer: { x: number; y: number };
         }
@@ -838,7 +895,8 @@ export const numberInput = defineBehavior({
             );
       // Announced once, when the scrub ends.
       draft.set(undefined);
-      if (isChange(next)) report(next, changeOf('scrub', event));
+      if (session) session.hasStepped = true;
+      report(next, changeOf('scrub', event));
     };
 
     /** A control inside the scrub area keeps its own press and click. */
@@ -859,9 +917,10 @@ export const numberInput = defineBehavior({
       onDragStart: (detail) => {
         cursorOrigin.set({ x: 0, y: 0 });
         session = {
-          value: committed(),
+          value: asked.latest(),
           text: text(),
           isRtl: isRtl(detail.target),
+          hasStepped: false,
           steps: 0,
           pointer: { x: detail.x, y: detail.y },
         };
@@ -886,14 +945,15 @@ export const numberInput = defineBehavior({
         cursor.set(null);
         if (!started) return;
         // Escape and the window losing focus put back the value it started
-        // from, as a slider's drag does; the rest keep what it reached.
+        // from, as a slider's drag does; the rest keep what it reached. That is
+        // the number asked for last, while it counts (#699).
         // Back to the text it started with, it announces nothing: a
         // controlled value still shows the scrubbed one until it renders.
         if (detail.cause === 'escape' || detail.cause === 'blur') {
-          draft.set(undefined);
+          // Its first step dropped what was typed; without one it stays.
           if (follower) {
             follower.onScrubEnd(changeOf('scrub', detail.event), true);
-          } else if (!Object.is(started.value, committed())) {
+          } else if (started.hasStepped) {
             report(started.value, changeOf('scrub', detail.event));
           }
           return;

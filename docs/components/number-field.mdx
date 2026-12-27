@@ -476,6 +476,11 @@ while the input has focus. After a commit or a step, the field reports the new
 value and keeps showing yours until you answer; a value you don't take is
 replaced by yours.
 
+**An app that sets the value late,** as one that waits for a server, takes no digits
+away: its answer leaves what is typed since, also when it is another number because
+you keep a limit or round. A value that you set for another reason still replaces
+the typing.
+
 Your value is shown as given, even off the step or out of range: UniAria
 never changes it without reporting. Commits and steps always land in range,
 so a value out of range comes from you (a new `maxValue`, a stored value).

@@ -85,7 +85,7 @@ function Picker({ first, isLate = false, children }: PickerProps) {
     },
   });
   return (
-    <form>
+    <form onSubmit={(event) => event.preventDefault()}>
       <OwnerProvider owner={picker}>
         <div {...picker.parts.root}>
           <button {...picker.parts.clear}>Clear</button>
@@ -204,4 +204,75 @@ it('clear, the first control of an inline picker, gives focus to the next', asyn
   await keyboard.press('Enter');
   await expect.poll(() => asked).toEqual([null]);
   await expect.poll(() => document.activeElement).toBe(input());
+});
+
+it.each([false, true])(
+  'digits typed while the app answers late stay (in a picker: %s)',
+  async (isInPicker) => {
+    function Red() {
+      const [value, setValue] = useState<Value>('#404040');
+      const { parts } = useColorChannelField({
+        channel: 'red',
+        value,
+        onValueChange(next) {
+          asked.push(next);
+          answers.push(() => setValue(next));
+        },
+      });
+      return (
+        <div {...parts.root}>
+          <input {...parts.input} data-name="red" />
+        </div>
+      );
+    }
+    show(
+      isInPicker ? (
+        <Picker first="#404040" isLate>
+          <Channel />
+        </Picker>
+      ) : (
+        <Red />
+      ),
+    );
+    const answer = () => flushSync(answers.shift()!);
+    await type('1');
+    await keyboard.press('Enter');
+    await type('12');
+    answer();
+    expect(input().value).toBe('12');
+    await keyboard.press('Enter');
+    await type('120');
+    answer();
+    expect(input().value).toBe('120');
+    await keyboard.press('Enter');
+    // The number that the app still holds, while 120 has no answer.
+    await type('12');
+    await keyboard.press('Enter');
+    await type('120');
+    await keyboard.press('Enter');
+    while (answers.length > 0) answer();
+    expect(asked).toEqual([
+      '#014040',
+      '#0c4040',
+      '#784040',
+      '#0c4040',
+      '#784040',
+    ]);
+    expect(input().value).toBe('120');
+  },
+);
+
+it('the number that shows is asked for, while another field’s color has no answer', async () => {
+  show(
+    <Picker first="#404040" isLate>
+      <Text />
+      <Channel />
+    </Picker>,
+  );
+  await type('#ff0000', 'text');
+  await keyboard.press('Enter');
+  await type('64');
+  await keyboard.press('Enter');
+  for (const answer of answers) flushSync(answer);
+  expect([asked[0], asked.length, input().value]).toEqual(['#ff0000', 2, '64']);
 });
