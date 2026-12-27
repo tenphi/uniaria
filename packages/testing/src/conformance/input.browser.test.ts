@@ -193,22 +193,35 @@ test('after a native drag the browser left open, releaseInput lets the next pres
 });
 
 test('a key reaches the page right after focus has left it and come back', async () => {
-  // WebKit sent it to the page around, and Escape closed no dialog.
+  // WebKit hears where focus is from the page's next rendering update, and
+  // sent the key to the page around: Escape closed no dialog. A page that is
+  // busy as the key comes has no such update before it.
   document.body.innerHTML = '<input aria-label="Only" />';
   const input = document.querySelector('input')!;
   const heard: string[] = [];
   input.addEventListener('keydown', (event) => heard.push(event.key));
-  for (let times = 0; times < 5; times += 1) {
-    input.focus();
-    await keyboard.press('a');
-    await keyboard.tab();
-    await expect.poll(() => document.hasFocus()).toBe(false);
-    input.focus();
-    await keyboard.press('Escape');
+  const around = window.parent.document;
+  const outside = around.body.appendChild(around.createElement('button'));
+  try {
+    for (let times = 0; times < 3; times += 1) {
+      input.focus();
+      await keyboard.press('a');
+      outside.focus();
+      await expect.poll(() => document.hasFocus()).toBe(false);
+      // Until WebKit has heard that focus left.
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      input.focus();
+      const press = keyboard.press('Escape');
+      setTimeout(() => {
+        const start = performance.now();
+        while (performance.now() - start < 200);
+      });
+      await press;
+    }
+  } finally {
+    outside.remove();
   }
-  expect(heard.filter((key) => key !== 'Tab').join(' ')).toBe(
-    Array.from({ length: 5 }, () => 'a Escape').join(' '),
-  );
+  expect(heard).toEqual(['a', 'Escape', 'a', 'Escape', 'a', 'Escape']);
 });
 
 test('releaseInput takes the mouse off what is next to come under it', async () => {
