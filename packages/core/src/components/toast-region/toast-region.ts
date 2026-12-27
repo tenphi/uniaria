@@ -64,6 +64,7 @@ import type {
 import { afterFrame } from '../../dom/after-frame';
 import { focusedElementIn, holdsFocus } from '../../dom/focusable';
 import { isOpenLayer } from '../../dom/layers';
+import { keepShown } from '../../dom/moved';
 import { containsDeep, deepActiveElement } from '../../dom/shadow';
 import { animationsBefore, exitAnimations } from '../../dom/presence';
 import { createPlainItemPress } from '../../dom/press';
@@ -574,6 +575,21 @@ export const toastRegion = defineBehavior({
       tick();
     });
 
+    /** How many times it has started. */
+    let starts = 0;
+    /** It stopped with toasts, and what had focus in it then. */
+    let stopped: {
+      readonly starts: number;
+      readonly focused: HTMLElement | null;
+    } | null = null;
+    ctx.effect(() => {
+      starts++;
+      // One whose toasts have gone meanwhile has nothing to come back to.
+      queueMicrotask(() => {
+        stopped = null;
+      });
+    });
+
     // While it has toasts: in the top layer, live above every layer, and
     // following the window and the page.
     partEffect(
@@ -587,9 +603,25 @@ export const toastRegion = defineBehavior({
         if (isNative) {
           // The element adapter attaches a part before the binder writes it.
           if (element.popover !== 'manual') element.popover = 'manual';
-          if (!element.matches(':popover-open')) element.showPopover();
         }
+        const isOnTop = () => !isNative || element.matches(':popover-open');
+        const show = () => {
+          if (!isOnTop()) element.showPopover();
+        };
+        // One that stopped comes back by the rules of a move (#762): a custom
+        // element whose host is moved, a `<KeepAlive>`.
+        const isBack = stopped !== null && stopped.starts !== starts;
+        if (!isBack) show();
         const release = bindPersistentLayer(element);
+        // Moved in the page, it is shown again, above what is open (#762).
+        const kept = keepShown(element, {
+          isOpen: () => !isEmpty(),
+          isOnTop,
+          show,
+          // A toast gets back the focus it had, and nothing else takes it.
+          focus: () => undefined,
+        });
+        if (isBack) kept.resume(stopped!.focused);
 
         let blurring: number | undefined;
         const followWindow = () => {
@@ -626,6 +658,7 @@ export const toastRegion = defineBehavior({
           view.removeEventListener('blur', onBlur);
           view.removeEventListener('focus', onFocus);
           doc.removeEventListener('visibilitychange', onVisibility);
+          stopped = { starts, focused: kept.stop(true) };
           release();
           if (isNative && element.matches(':popover-open')) {
             element.hidePopover();
