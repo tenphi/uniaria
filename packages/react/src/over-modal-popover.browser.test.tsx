@@ -171,12 +171,21 @@ async function open(name: string) {
   await pause();
   expect(isShown(name)).toBe(true);
 }
+/**
+ * It hides in the next frame, and a dialog ends its exit there, once the browser
+ * has told that it closed: that can be late on a busy machine.
+ */
+async function closed(name: string) {
+  await pause();
+  await expect
+    .poll(() => [isShown(name), $(name).hasAttribute('data-exiting')])
+    .toEqual([false, false]);
+}
 async function close(name: string) {
   const overlay = $(name);
   if (overlay instanceof HTMLDialogElement) overlay.close();
   else $(`open-${name}`).click();
-  await pause();
-  expect(isShown(name)).toBe(false);
+  await closed(name);
 }
 const readable = (...ids: string[]) => ids.filter(isReadable);
 
@@ -338,7 +347,7 @@ describe('moved in the page', () => {
     expect(isShown('B')).toBe(false);
     expect(readable('A', 'B', 'C')).toEqual(['A', 'C']);
     await close('C');
-    expect(isShown('B')).toBe(true);
+    await expect.poll(() => isShown('B')).toBe(true);
     expect(readable('A', 'B', 'C')).toEqual(['A', 'B']);
   });
 });
@@ -413,8 +422,8 @@ describe('opened inside a modal popover that is over another one', () => {
       expect(readable('B', 'beside', 'C')).toEqual(['B', 'beside', 'C']);
     }
     await keyboard.press('Escape');
-    await pause();
-    expect([isShown('B'), isShown('C')]).toEqual([true, false]);
+    await closed('C');
+    expect(isShown('B')).toBe(true);
     expect(readable('A', 'B', 'beside', 'page')).toEqual(['B', 'beside']);
     await close('B');
     await open('B');
