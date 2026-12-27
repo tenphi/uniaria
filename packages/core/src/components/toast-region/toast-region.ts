@@ -575,23 +575,11 @@ export const toastRegion = defineBehavior({
       tick();
     });
 
-    /** How many times it has started. */
-    let starts = 0;
     /**
-     * It stopped with toasts, and what had focus in it then: only for that task,
-     * in which a move puts it back. One that comes back later takes no focus.
+     * What had focus in it as it stopped: only for that task, in which a move
+     * puts it back. One that comes back later takes no focus.
      */
-    let stopped: {
-      readonly starts: number;
-      focused: HTMLElement | null;
-    } | null = null;
-    ctx.effect(() => {
-      starts++;
-      // One whose toasts have gone meanwhile has nothing to come back to.
-      queueMicrotask(() => {
-        stopped = null;
-      });
-    });
+    let focusedAtStop: HTMLElement | null = null;
 
     // While it has toasts: in the top layer, live above every layer, and
     // following the window and the page.
@@ -611,20 +599,20 @@ export const toastRegion = defineBehavior({
         const show = () => {
           if (!isOnTop()) element.showPopover();
         };
-        // One that stopped comes back by the rules of a move (#762): a custom
-        // element whose host is moved, a `<KeepAlive>`.
-        const isBack = stopped !== null && stopped.starts !== starts;
-        if (!isBack) show();
         const release = bindPersistentLayer(element);
         // Moved in the page, it is shown again, above what is open (#762).
         const kept = keepShown(element, {
-          isOpen: () => !isEmpty(),
+          // Also while it has stopped and gives focus back in a moment: a dialog
+          // around it that comes back first leaves focus to it.
+          isOpen: () => !isEmpty() || focusedAtStop !== null,
           isOnTop,
           show,
           // A toast gets back the focus it had, and nothing else takes it.
           focus: () => undefined,
         });
-        if (isBack) kept.resume(stopped!.focused);
+        // Shown by the rules of a move from the start: a custom element whose
+        // host is moved, or a `<KeepAlive>`, stops and starts again.
+        kept.resume(focusedAtStop);
 
         let blurring: number | undefined;
         const followWindow = () => {
@@ -661,8 +649,12 @@ export const toastRegion = defineBehavior({
           view.removeEventListener('blur', onBlur);
           view.removeEventListener('focus', onFocus);
           doc.removeEventListener('visibilitychange', onVisibility);
-          const own = (stopped = { starts, focused: kept.stop(true) });
-          if (own.focused) view.setTimeout(() => (own.focused = null));
+          const focused = (focusedAtStop = kept.stop(true));
+          if (focused) {
+            view.setTimeout(() => {
+              if (focusedAtStop === focused) focusedAtStop = null;
+            });
+          }
           release();
           if (isNative && element.matches(':popover-open')) {
             element.hidePopover();

@@ -25,6 +25,7 @@
 
 import { isFocusable, settleFocus } from './focusable';
 import { layerElements, watchLayers } from './layers';
+import { isInPersistentLayer } from './persistent-layer';
 import {
   containsDeep,
   deepActiveElement,
@@ -140,6 +141,16 @@ const isAway = (element: Element) => {
   const overlay = overlays.get(element);
   return overlay !== undefined && overlay.isOpen() && !overlay.isOnTop();
 };
+
+/**
+ * Whether `element` was moved and is shown again in a moment, not only once
+ * what is open over it has closed.
+ */
+export const isComingBack = (element: Element): boolean =>
+  isAway(element) &&
+  ![...(waiting.get(element.ownerDocument.defaultView!) ?? [])].some(
+    ({ root }) => root === element,
+  );
 
 /** Whether `target` is in an overlay inside `root` that comes back next. */
 function isInHidden(root: Element, target: Element): boolean {
@@ -264,7 +275,8 @@ export function keepShown(
       before !== doc.body &&
       (containsDeep(root, before) ||
         !(
-          isTaking ||
+          // A toast region isn't hidden with the page.
+          (isTaking && !isInPersistentLayer(before)) ||
           overlay.isBlocking ||
           // One below took it a moment ago, and only because nothing had it.
           (isBack && last !== null && taken.get(doc) === before)

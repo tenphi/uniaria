@@ -17,6 +17,7 @@ import {
   topModalDialog,
   watchModalDialogs,
 } from '../../dom/modal-dialogs';
+import { isComingBack } from '../../dom/moved';
 import { rootsAround } from '../../dom/shadow';
 import type { ToastLane, ToastPlace, ToastSeat } from './queue';
 
@@ -79,7 +80,10 @@ function watchPlaces(
 export function settleSeats(lane: ToastLane): void {
   const { active, seats } = lane;
   const isIdle = lane.records.size === 0 && !active?.seat.isBusy();
-  const next = isIdle ? null : placeFor(seats);
+  // Its dialog is moved, and another region started again before that is back.
+  const isMoving =
+    active?.modal && seats.includes(active.seat) && isComingBack(active.modal);
+  const next = isIdle ? null : isMoving ? active : placeFor(seats);
   if (isIdle || seats.length === 0) {
     stopWatching(lane);
   } else if (!watches.has(lane)) {
