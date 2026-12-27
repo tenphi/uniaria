@@ -14,8 +14,9 @@
  * `clear()`; native forms and UniAria's Form; public state, render counts,
  * spoken output and the agent bridge.
  *
- * Phase 26. Every scenario here is skipped until the implementation raises
- * the adapters to it.
+ * Phase 26, and 82 for an owner that writes tags its own way, or that a tag is
+ * removed for while another waits for its answer. Every scenario here is
+ * skipped until the implementation raises the adapters to it.
  *
  * The mount contract renders a fixed template, so a scenario renders a tag
  * for each value it starts with: a value added later has no tag element,
@@ -34,7 +35,7 @@ import type {
   TemplateElement,
   TemplateNode,
 } from '@uniaria/testing';
-import { expect } from 'vitest';
+import { expect, vi } from 'vitest';
 
 import type { FormProps, FormState, FormValues } from '../form/types';
 import type { TagFieldProps, TagFieldState, TagFieldTag } from './types';
@@ -44,6 +45,8 @@ type MountedField = Mounted<TagFieldProps, TagFieldState>;
 type MountedForm = Mounted<FormProps, FormState>;
 
 const PHASE = { phase: 26 } as const;
+/** What an answer says about the tags asked for (#735, #731). */
+const ANSWERED = { phase: 82 } as const;
 
 const COMPONENT = 'tag-field';
 
@@ -260,6 +263,16 @@ async function add(
   await typeIn(mounted, keyboard, text);
   await keyboard.press('Enter');
 }
+
+/** Runs `act` within the second an answer counts for, however slow the page is. */
+const inTime = async (act: () => Promise<void>) => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  try {
+    await act();
+  } finally {
+    vi.useRealTimers();
+  }
+};
 
 /** Presses `key` with modifiers held, released in reverse. */
 async function chord(
@@ -832,6 +845,106 @@ export const tagFieldConformance = defineConformance<
         });
       },
       PHASE,
+    );
+
+    scenario(
+      'an owner that writes the tag its own way took it: the text leaves, and the next tag stays',
+      async ({ mount, keyboard }) => {
+        for (const answer of [
+          ['ANA', 'RED FIG'],
+          ['ana', 'red-fig'],
+          ['t1', 't2'],
+          ['RED FIG', 'ANA'],
+        ]) {
+          await inTime(async () => {
+            const mounted = await mount({
+              template: recipients(),
+              props: { value: ['Ana'] },
+              events: EVENTS,
+            });
+            await add(mounted, keyboard, 'Red Fig');
+            await typeIn(mounted, keyboard, 'a');
+            await mounted.setProps({ value: answer });
+            expect(input(mounted).value).toBe('a');
+            await add(mounted, keyboard, 'b');
+            expect(changes(mounted)).toEqual([
+              ['Ana', 'Red Fig'],
+              [...answer, 'ab'],
+            ]);
+          });
+        }
+      },
+      ANSWERED,
+    );
+
+    scenario(
+      'an answer with no more tags than before refuses: the text stays',
+      async ({ mount, keyboard }) => {
+        for (const answer of [
+          ['Bo', 'Kiwi'],
+          ['Kiwi', 'Bo'],
+          ['KIWI', 'BO'],
+        ]) {
+          await inTime(async () => {
+            const mounted = await mount({
+              template: recipients(),
+              props: { value: ['Kiwi', 'Bo'] },
+              events: EVENTS,
+            });
+            await add(mounted, keyboard, 'kiwi');
+            await mounted.setProps({ value: answer });
+            expect(input(mounted).value).toBe('kiwi');
+            await add(mounted, keyboard, 's');
+            expect(changes(mounted).at(-1)).toEqual([...answer, 'kiwis']);
+          });
+        }
+      },
+      ANSWERED,
+    );
+
+    scenario(
+      'of several tags, those that the owner left out stay in the input',
+      async ({ mount, keyboard }) => {
+        await inTime(async () => {
+          const mounted = await mount({
+            template: recipients(),
+            props: { value: [] },
+            events: EVENTS,
+          });
+          await typeIn(mounted, keyboard, 'x');
+          paste(mounted, 'a,b,c');
+          const [asked] = changes(mounted) as string[][];
+          expect(asked).toHaveLength(3);
+          await mounted.setProps({ value: [asked![0]!, asked![2]!] });
+          expect(input(mounted).value).toBe('b');
+        });
+      },
+      ANSWERED,
+    );
+
+    scenario(
+      'a tag removed before the answer to an added one takes nothing with it',
+      async ({ mount, keyboard }) => {
+        await inTime(async () => {
+          const mounted = await mount({
+            template: recipients({ tags: ['Ana', 'Cy'] }),
+            props: { value: ['Ana', 'Cy'] },
+            events: EVENTS,
+          });
+          await add(mounted, keyboard, 'Bo');
+          removePart(mounted, 'Ana').click();
+          removePart(mounted, 'Cy').click();
+          expect(changes(mounted)).toEqual([
+            ['Ana', 'Cy', 'Bo'],
+            ['Cy', 'Bo'],
+            ['Bo'],
+          ]);
+          await mounted.setProps({ value: ['Bo'] });
+          expect(input(mounted).value).toBe('');
+          expect(mounted.state().value).toEqual(['Bo']);
+        });
+      },
+      ANSWERED,
     );
   });
 
