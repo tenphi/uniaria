@@ -75,7 +75,7 @@ import {
   warn,
 } from '../../dom';
 import type { DomItemPartProps, DomPartProps } from '../../dom';
-import { markRecoverable } from '../../dom/focus-recovery';
+import { markRecoverable, wasLeft } from '../../dom/focus-recovery';
 import {
   createIndicator,
   directionBetween,
@@ -384,12 +384,15 @@ export const tabs = defineBehavior({
     // Each change a tab or panel shows names its keys (see the module notes).
     followItems(ctx, selectedKey);
     followItems(ctx, tabStop);
+    /** The tab that had focus last, which may have left the page. */
+    let heldTab: HTMLElement | null = null;
     /** A tab took focus. */
     const enterTab = (active: EventTarget | null, key: string) => {
       const element = tabElement(key);
       if (!element || active !== element) return;
       focusedKey.set(key);
       // Focus moves to the tab now shown once it leaves (Focus).
+      heldTab = element;
       markRecoverable(element);
     };
     const noteLeft = followFocusedItem(ctx, focusedKey, {
@@ -528,7 +531,7 @@ export const tabs = defineBehavior({
           // moves to the tab now shown (Focus).
           if (focusEvent.relatedTarget !== null || !element) return;
           element.ownerDocument.defaultView?.setTimeout(() => {
-            if (!element.isConnected) ctx.afterFlush(() => focusShown(null));
+            if (!element.isConnected) ctx.afterFlush(() => focusShown(element));
           });
         },
         keydown: (keyEvent, key) => onTabKeyDown(key, keyEvent),
@@ -564,8 +567,12 @@ export const tabs = defineBehavior({
       indicatorHoverKey.set(null);
     };
 
-    /** Moves focus to the tab now shown, unless focus went elsewhere. */
+    /**
+     * Moves focus to the tab now shown, unless focus went elsewhere, or a person
+     * is about to send it there (#726).
+     */
     const focusShown = (from: HTMLElement | null) => {
+      if (wasLeft(from)) return;
       const shown = selectedKey();
       const element = shown === null ? null : tabElement(shown);
       if (!element) return;
@@ -580,17 +587,19 @@ export const tabs = defineBehavior({
     ctx.watch(collection, (next) => {
       const key = focusedKey.get();
       if (key === null || next.isEnabled(key)) return;
-      const from = tabElement(key);
+      // Now: a new tab may take focus until then.
+      const from = heldTab;
       focusedKey.set(null);
       ctx.afterFlush(() => focusShown(from));
     });
     // Its element went away while its item stayed: no focusout comes.
     ctx.itemEffect('tab', (key) => () => {
       if (focusedKey.get() !== key) return;
+      const from = heldTab;
       queueMicrotask(() => {
         if (focusedKey.get() !== key || tabElement(key) !== null) return;
         ctx.batch(() => focusedKey.set(null));
-        ctx.afterFlush(() => focusShown(null));
+        ctx.afterFlush(() => focusShown(from));
       });
     });
     // A row that unmounts under a resting pointer gets no pointerleave.

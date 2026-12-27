@@ -335,6 +335,8 @@ export const listbox = defineBehavior({
 
     // Each change an option shows names its keys (see the module notes).
     followItems(ctx, tabStop);
+    /** The option that had focus last, which may have left the page. */
+    let heldOption: HTMLElement | null = null;
     /** An option took focus. */
     const enterOption = (active: EventTarget | null, key: string) => {
       const element = optionElement(key);
@@ -342,6 +344,7 @@ export const listbox = defineBehavior({
       focusedKey.set(key);
       lastFocused.set(key);
       // Recovery moves focus on from it once it leaves (below).
+      heldOption = element;
       markRecoverable(element);
     };
     const noteLeft = followFocusedItem(ctx, focusedKey, {
@@ -691,7 +694,8 @@ export const listbox = defineBehavior({
         previous.options.slice(option.index + 1).find(isLeft) ??
         previous.options.slice(0, option.index).reverse().find(isLeft);
       focusedKey.set(null);
-      const left = optionElement(key);
+      // Now: a new option may take focus until then.
+      const left = heldOption;
       const doc = partElement(ctx, 'list')?.ownerDocument;
       queueMicrotask(() => {
         if (!isFocusLost(doc, left)) return;

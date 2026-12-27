@@ -2652,7 +2652,9 @@ It follows the data: after a change to `collection()` leaves the focused
 item out, or unable to take focus, it moves focus a microtask later, once
 the element is gone. It only moves focus that is lost (on the page's body,
 or still on the item, in a shadow root too): focus that went elsewhere
-meanwhile, such as into a dialog the removal opened, stays there.
+meanwhile, such as into a dialog the removal opened, stays there. A person who
+leaves the item with Tab or a click gets where they go, also if your app removes
+the item as it hears of it.
 
 | Option                 | Description                                                                                                                                                                                 |
 | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
