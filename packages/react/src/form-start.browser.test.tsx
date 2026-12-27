@@ -165,7 +165,10 @@ it('a submit in the task a field joins in checks that field, which shows its err
     '[data-element="Error"]',
   );
   expect(error!.hidden).toBe(false);
-  expect(document.activeElement).toBe(document.querySelectorAll('input')[1]);
+  // In the next frame, which a busy page may get late.
+  await expect
+    .poll(() => document.activeElement)
+    .toBe(document.querySelectorAll('input')[1]);
 });
 
 it('a submit in the task a field leaves in is not held up by it', async () => {
