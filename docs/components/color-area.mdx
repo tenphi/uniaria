@@ -100,10 +100,13 @@ const area = useColorArea({
 </Tab>
 </Tabs>
 
+**It has no look of its own.** Take the [default styles](#default-styles), or start from the CSS in
+[Drawing it](#drawing-it). Without either, the thumb has no size and there is nothing to see, only invisible inputs that cover the page.
+
 ### Drawing it
 
 Two gradients over each other are the whole area. UniAria writes the hue's full color and the
-thumb's place:
+thumb's place, and lays the inputs over the thumb:
 
 ```css
 [data-uni='color-area'] {
@@ -119,7 +122,18 @@ thumb's place:
   inset-inline-start: var(--area-x);
   top: var(--area-y);
   translate: -50% -50%;
+  box-sizing: border-box;
+  width: 24px;
+  height: 24px;
+  border: 3px solid #fff;
+  border-radius: 50%;
   background: var(--thumb-color);
+  /* A dark ring, for a light color. */
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.6);
+}
+[data-uni='color-area'] [data-element='Thumb'][data-focus-visible] {
+  outline: 2px solid Highlight;
+  outline-offset: 2px;
 }
 [data-uni='color-area']:dir(rtl) {
   background:
