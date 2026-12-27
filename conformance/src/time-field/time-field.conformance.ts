@@ -6,8 +6,8 @@
  * steps, seconds, limits that go over midnight, paste and copy, forms,
  * announcements, spoken output and the agent bridge.
  *
- * Phase 45. Every scenario here is skipped until the implementation raises
- * the adapters to it.
+ * Phase 45, and 80 for an owner that answers late with another time. Every
+ * scenario here is skipped until the implementation raises the adapters to it.
  *
  * Every scenario sets `locale`. In `en-US` place 0 holds the hour, 1 the
  * minute and 2 AM/PM. The scenarios find a segment by what it holds.
@@ -16,7 +16,7 @@
 import { createAgent } from '@uniaria/core/agent';
 import { defineConformance, h, nested, partSelector } from '@uniaria/testing';
 import type { Mounted, TemplateNode } from '@uniaria/testing';
-import { expect } from 'vitest';
+import { expect, vi } from 'vitest';
 
 import type { FormProps, FormState } from '../form/types';
 import {
@@ -43,6 +43,8 @@ import type { TimeFieldProps, TimeFieldState, TimeSegmentType } from './types';
 type MountedField = Mounted<TimeFieldProps, TimeFieldState>;
 
 const PHASE = { phase: 45 } as const;
+/** An answer to an earlier change, with another value than the one asked for (#717). */
+const ANSWERED = { phase: 80 } as const;
 const COMPONENT = 'time-field';
 const EVENTS = ['valueChange'];
 
@@ -58,6 +60,16 @@ const at = (mounted: MountedField, type: TimeSegmentType) =>
 
 const attributes = (element: HTMLElement, names: readonly string[]) =>
   Object.fromEntries(names.map((name) => [name, element.getAttribute(name)]));
+
+/** Runs `act` within the second an answer counts for, however slow the page is. */
+const inTime = async (act: () => Promise<void>) => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  try {
+    await act();
+  } finally {
+    vi.useRealTimers();
+  }
+};
 
 export const timeFieldConformance = defineConformance<
   TimeFieldProps,
@@ -767,6 +779,28 @@ export const timeFieldConformance = defineConformance<
         expect(changes(mounted)).toEqual(['14:31', '14:31:01']);
       },
       PHASE,
+    );
+
+    scenario(
+      'an answer with another time leaves the minutes that are typed since',
+      async ({ mount, keyboard }) => {
+        await inTime(async () => {
+          const mounted = await mount({
+            template: starts(),
+            props: { ...BASE, value: '13:30' },
+            events: EVENTS,
+          });
+          at(mounted, 'hour').focus();
+          await typeText(keyboard, '74');
+          expect(changes(mounted)).toEqual(['19:30']);
+          // Its owner is open until 5 PM.
+          await mounted.setProps({ value: '17:00' });
+          expect(shown(mounted)).toBe('05:4 PM');
+          await typeText(keyboard, '5');
+          expect(changes(mounted)).toEqual(['19:30', '17:45']);
+        });
+      },
+      ANSWERED,
     );
 
     scenario(

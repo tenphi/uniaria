@@ -8,8 +8,8 @@
  * late; the limits; states, public state, forms, render counts,
  * announcements, spoken output and the agent bridge.
  *
- * Phase 44. Every scenario here is skipped until the implementation raises
- * the adapters to it.
+ * Phase 44, and 80 for an owner that answers late with another date. Every
+ * scenario here is skipped until the implementation raises the adapters to it.
  *
  * Every scenario sets `locale`, unless it is about the page's language. In
  * `en-US` place 0 holds the month, 1 the day and 2 the year. Where today
@@ -24,7 +24,7 @@ import type {
   TemplateElement,
   TemplateNode,
 } from '@uniaria/testing';
-import { expect } from 'vitest';
+import { expect, vi } from 'vitest';
 
 import type { FormProps, FormState } from '../form/types';
 import type { DateChange, DateFieldProps, DateFieldState } from './types';
@@ -33,6 +33,8 @@ type MountedField = Mounted<DateFieldProps, DateFieldState>;
 
 const PHASE = { phase: 44 } as const;
 const TOUCH = { phase: 44, needs: ['touch'] } as const;
+/** An answer to an earlier change, with another value than the one asked for (#717). */
+const ANSWERED = { phase: 80 } as const;
 
 const COMPONENT = 'date-field';
 const EVENTS = ['valueChange'];
@@ -185,6 +187,16 @@ const settle = () => pause(500);
 
 const attributes = (element: HTMLElement, names: readonly string[]) =>
   Object.fromEntries(names.map((name) => [name, element.getAttribute(name)]));
+
+/** Runs `act` within the second an answer counts for, however slow the page is. */
+const inTime = async (act: () => Promise<void>) => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  try {
+    await act();
+  } finally {
+    vi.useRealTimers();
+  }
+};
 
 export const dateFieldConformance = defineConformance<
   DateFieldProps,
@@ -1424,6 +1436,34 @@ export const dateFieldConformance = defineConformance<
         expect(changes(mounted)).toEqual([...asked, '1999-11-20']);
       },
       PHASE,
+    );
+
+    scenario(
+      'an answer with another date leaves what was typed since, and a date of its owner does not',
+      async ({ mount, keyboard }) => {
+        await inTime(async () => {
+          const mounted = await mount({
+            template: due(),
+            props: { ...BASE, value: DATE },
+            events: EVENTS,
+          });
+          place(mounted, 0).focus();
+          await typeText(keyboard, '112420');
+          expect(changes(mounted)).toEqual(['2026-11-23', '2026-11-24']);
+          await mounted.setProps({ value: '2026-11-23' });
+          expect(shown(mounted)).toBe('11/24/20');
+          // Its owner lets no day pass 20.
+          await mounted.setProps({ value: '2026-11-20' });
+          expect(shown(mounted)).toBe('11/20/20');
+          expect(focused(mounted)).toBe(2);
+          await typeText(keyboard, '2');
+          expect(shown(mounted)).toBe('11/20/202');
+          // Nothing waits for an answer.
+          await mounted.setProps({ value: '2027-01-02' });
+          expect(shown(mounted)).toBe('01/02/2027');
+        });
+      },
+      ANSWERED,
     );
 
     scenario(
