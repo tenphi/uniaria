@@ -295,3 +295,33 @@ it('a tooltip moved while it is open is shown again', async () => {
   expect(isOpenNow('over')).toBe(true);
   expect(document.activeElement?.id).toBe('trigger');
 });
+
+it.each(['dialog', 'popover'])(
+  'an open %s whose element is replaced stays open, and closes without one (#724)',
+  async (kind) => {
+    const tag = kind === 'dialog' ? 'dialog' : 'div';
+    document.body.innerHTML = `<uni-${kind} id="over-host"><${tag} data-uni="${kind}" id="over" aria-label="Over"></${tag}></uni-${kind}>`;
+    const host = find<Host>('over-host');
+    const changes: unknown[] = [];
+    host.addEventListener('openchange', (event) =>
+      changes.push((event as CustomEvent).detail),
+    );
+    host.open();
+    await pause(80);
+    changes.length = 0;
+    const next = find('over').cloneNode() as HTMLElement;
+    next.removeAttribute('open');
+    next.innerHTML = '<button>New</button>';
+    find('over').replaceWith(next);
+    await pause(80);
+    expect([
+      host.isOpen,
+      find('over').matches(':popover-open, :modal'),
+      changes,
+    ]).toEqual([true, true, []]);
+    expect(next.contains(document.activeElement)).toBe(true);
+    next.remove();
+    await pause(80);
+    expect([host.isOpen, changes]).toEqual([false, [false]]);
+  },
+);

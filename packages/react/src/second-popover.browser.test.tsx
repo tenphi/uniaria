@@ -83,6 +83,12 @@ async function toggle(name: string) {
   await pause();
 }
 
+/** It hides in the next frame, which can be late on a busy machine. */
+async function closed(name: string) {
+  await expect.poll(() => isShown(name)).toBe(false);
+  await pause();
+}
+
 const HOSTS = Object.entries({ Page, Dialog, Drawer });
 
 async function openBoth(Host: (props: HostProps) => ReactNode) {
@@ -108,7 +114,7 @@ it.each(HOSTS)('%s: Tab stays in it, Escape goes back', async (_, Host) => {
   await keyboard.press('Tab');
   expect(document.activeElement).toBe($('first-B'));
   await keyboard.press('Escape');
-  await pause();
+  await closed('B');
   expect([isShown('A'), isShown('B')]).toEqual([true, false]);
   expect(hasFocus('A')).toBe(true);
   $('last-A').focus();
@@ -119,6 +125,7 @@ it.each(HOSTS)('%s: Tab stays in it, Escape goes back', async (_, Host) => {
 it.each(HOSTS)('%s: the one below closes first', async (_, Host) => {
   await openBoth(Host);
   await toggle('A');
+  await closed('A');
   expect([isShown('A'), isShown('B')]).toEqual([false, true]);
   expect(hasFocus('B')).toBe(true);
 });
@@ -203,7 +210,7 @@ describe('what is on top of the first one holds no focus itself', () => {
     await keyboard.press('Tab');
     expect(document.activeElement).toBe($('first-B'));
     await keyboard.press('Escape');
-    await pause();
+    await closed('B');
     expect([isShown('A'), isShown('N'), isShown('B')]).toEqual([
       true,
       true,
@@ -229,7 +236,7 @@ it('one inside a popover takes focus from a popover that is not', async () => {
   expect(hasFocus('B')).toBe(true);
   // Its parent is the popover around it, which gets focus back.
   await keyboard.press('Escape');
-  await pause();
+  await closed('B');
   expect([isShown('A'), isShown('B')]).toEqual([true, false]);
   expect(hasFocus('A')).toBe(true);
 });
@@ -246,6 +253,7 @@ it('gives focus back in a dialog over a popover that never had it', async () => 
   const host = $('host') as HTMLDialogElement;
   host.close();
   await pause();
+  await expect.poll(() => host.hasAttribute('data-exiting')).toBe(false);
   await toggle('A');
   expect(isShown('A')).toBe(true);
   $('open-host').click();
@@ -254,6 +262,6 @@ it('gives focus back in a dialog over a popover that never had it', async () => 
   await pause();
   expect(hasFocus('B')).toBe(true);
   await keyboard.press('Escape');
-  await pause();
+  await closed('B');
   expect(document.activeElement).toBe($('open-B'));
 });

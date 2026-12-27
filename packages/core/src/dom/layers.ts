@@ -152,6 +152,12 @@ interface Entry {
   readonly order: number;
   readonly options: LayerOptions;
   dismiss(reason: DismissReason): void;
+  /**
+   * Closes it with the layer it was opened from. One that was just asked to
+   * close is asked again only if it is still open once its owner had time to
+   * answer: a controlled one closes with the render that comes next (#723).
+   */
+  dismissWithParent(): void;
 }
 
 interface Stack {
@@ -536,11 +542,35 @@ export function createLayer(
     if (!view) return;
     const stack = stackFor(view);
     if (order === 0) order = stack.opened = (stack.opened ?? 0) + 1;
+    let isAsked = false;
+    let isOwed = false;
     const entry: Entry = {
       element,
       order,
       options,
-      dismiss: (reason) => ctx.batch(() => options.onDismiss(reason)),
+      dismiss(reason) {
+        const isFirst = !isAsked;
+        isAsked = true;
+        try {
+          ctx.batch(() => options.onDismiss(reason));
+        } finally {
+          // Behind the render that the owner's answer has scheduled, and before
+          // a frame, which would show its trigger gone with the parent.
+          if (isFirst) {
+            queueMicrotask(() => {
+              isAsked = false;
+              if (isOwed && stack.entries.includes(entry)) {
+                entry.dismiss('parent');
+              }
+              isOwed = false;
+            });
+          }
+        }
+      },
+      dismissWithParent() {
+        if (isAsked) isOwed = true;
+        else entry.dismiss('parent');
+      },
     };
     const place = stack.entries.findIndex((each) => each.order > entry.order);
     if (place === -1) stack.entries.push(entry);
@@ -599,7 +629,7 @@ export function createLayer(
           containsDeep(element, layer.element) ||
           (source !== null && containsDeep(element, source))
         ) {
-          layer.dismiss('parent');
+          layer.dismissWithParent();
         }
       }
     };
