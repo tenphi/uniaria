@@ -99,6 +99,18 @@ it('its toast keeps the focus it had', async () => {
   expect(document.activeElement?.id).toBe('before');
 });
 
+it('takes no focus as it comes back later', async () => {
+  queue.add({ title: 'Saved', duration: null });
+  await settle();
+  await keyboard.press('F8');
+  expect(root().contains(document.activeElement)).toBe(true);
+  host.remove();
+  await settle();
+  move();
+  await settle();
+  expect([isShown(), document.activeElement]).toEqual([true, document.body]);
+});
+
 it('removed for good, it leaves nothing, and takes no focus', async () => {
   queue.add({ title: 'Saved', duration: null });
   await settle();

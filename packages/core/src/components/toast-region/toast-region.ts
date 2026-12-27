@@ -577,10 +577,13 @@ export const toastRegion = defineBehavior({
 
     /** How many times it has started. */
     let starts = 0;
-    /** It stopped with toasts, and what had focus in it then. */
+    /**
+     * It stopped with toasts, and what had focus in it then: only for that task,
+     * in which a move puts it back. One that comes back later takes no focus.
+     */
     let stopped: {
       readonly starts: number;
-      readonly focused: HTMLElement | null;
+      focused: HTMLElement | null;
     } | null = null;
     ctx.effect(() => {
       starts++;
@@ -658,7 +661,8 @@ export const toastRegion = defineBehavior({
           view.removeEventListener('blur', onBlur);
           view.removeEventListener('focus', onFocus);
           doc.removeEventListener('visibilitychange', onVisibility);
-          stopped = { starts, focused: kept.stop(true) };
+          const own = (stopped = { starts, focused: kept.stop(true) });
+          if (own.focused) view.setTimeout(() => (own.focused = null));
           release();
           if (isNative && element.matches(':popover-open')) {
             element.hidePopover();
