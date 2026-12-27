@@ -633,6 +633,90 @@ describe.each(TYPED)('typed into a %s right after a reset', (...given) => {
   });
 });
 
+describe('a slider right after a reset that has no answer yet', () => {
+  let asked: unknown[];
+  let commits: unknown[];
+  let answers: (() => void)[];
+  const thumbs = () => [
+    ...container.querySelectorAll<HTMLInputElement>('input'),
+  ];
+  const show = (first: number | readonly number[]) => {
+    asked = [];
+    commits = [];
+    answers = [];
+    function App() {
+      const [value, setValue] = useState(first);
+      const { parts } = useSlider({
+        value,
+        onValueChange(next) {
+          asked.push(next);
+          answers.push(() => setValue(next));
+        },
+        onValueCommit: (next) => commits.push(next),
+      });
+      return (
+        <form>
+          <input {...parts.input} aria-label="From" />
+          {Array.isArray(first) && (
+            <input {...parts.endInput} aria-label="To" />
+          )}
+        </form>
+      );
+    }
+    flushSync(() => root.render(<App />));
+  };
+  const answer = () => {
+    for (const each of answers.splice(0)) flushSync(each);
+  };
+  const reset = async () => {
+    container.querySelector('form')!.reset();
+    await settle();
+  };
+
+  it('asks for the value that it still shows', async () => {
+    show(20);
+    thumbs()[0]!.focus();
+    await keyboard.press('End');
+    answer();
+    expect(commits).toEqual([100]);
+    await reset();
+    await keyboard.press('End');
+    expect(asked).toEqual([100, 20, 100]);
+    answer();
+    await settle();
+    // The reset commits nothing, so the last commit holds still.
+    expect([thumbs()[0]!.value, commits]).toEqual(['100', [100]]);
+  });
+
+  it('commits nothing with a key that changes nothing', async () => {
+    show(0);
+    thumbs()[0]!.focus();
+    await keyboard.press('End');
+    answer();
+    await reset();
+    answer();
+    await settle();
+    await keyboard.press('Home');
+    await settle();
+    expect([asked, commits]).toEqual([[100, 0], [100]]);
+  });
+
+  it('moves one thumb, and the other one goes back', async () => {
+    show([20, 80]);
+    thumbs()[0]!.focus();
+    await keyboard.press('ArrowRight');
+    answer();
+    await reset();
+    thumbs()[1]!.focus();
+    await keyboard.press('ArrowRight');
+    expect(asked).toEqual([
+      [21, 80],
+      [20, 80],
+      [20, 81],
+    ]);
+  });
+});
+
 it('in a Form that holds its value, goes back to what the form has', async () => {
   const seen: unknown[] = [];
   let form!: ReturnType<typeof useForm>;

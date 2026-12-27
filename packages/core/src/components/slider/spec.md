@@ -316,7 +316,8 @@ the slider and the window:
   bounds: submitting a record changes nothing in it that nobody touched.
 - A form reset puts back `defaultValue`, or without one the value it mounted
   with, as every field (root AGENTS.md → Controlled and uncontrolled values).
-  It reports `valueChange` with `reset`, and no `valueCommit`.
+  It reports `valueChange` with `reset`, and no `valueCommit`. While an owner
+  hasn't answered it, the next change counts from the reset's value (#716).
 - An input moved before hydration or upgrade, in the server's HTML, keeps its
   value: it is one adjustment, reported once with the reason `input` and
   committed at once (#518). One that the browser puts back after Back, once the
