@@ -45,6 +45,7 @@ const AHEAD: Readonly<Record<string, number>> = {
   menu: 70,
   meter: 57,
   'number-field': 68,
+  popover: 85,
   'one-time-code-field': 69,
   progress: 57,
   rating: 60,

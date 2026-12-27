@@ -1623,6 +1623,11 @@ options)` places a floating part against an anchor while active and
     opens; React Aria mounts portals on open and never meets this. Each
     call records what it hides and lifts, and the newest call with a say
     decides, so calls revert in any order.
+  - What opens over a modal popover without hiding the page itself, a modal
+    `<dialog>` or a non-modal popover, calls `exposeOver(element)` while it is
+    shown: every active call exposes it, also one that has hidden it already
+    (#745). React Aria's non-modal popover is only kept from being hidden
+    later (§9.19).
   - State is per window under `Symbol.for('@uniaria/hide-outside/v1')`,
     with one count per attribute: an `aria-hidden` call and an `inert` call
     each add and remove their own attribute. React Aria shares one count, so
