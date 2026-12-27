@@ -484,6 +484,8 @@ describe('the next tag, with an owner that answers late', () => {
     [...container.querySelectorAll<HTMLElement>('[role=option]')]
       .filter((option) => option.checkVisibility())
       .map((option) => option.textContent);
+  /** For a list that must not open. */
+  const timeToOpen = () => new Promise((resolve) => setTimeout(resolve, 100));
   const fruits: TagProps = {
     hasSuggestions: true,
     items: FRUITS.map((key) => ({ key, textValue: key })),
@@ -718,8 +720,10 @@ describe('the next tag, with an owner that answers late', () => {
     await enter();
     await keys('p');
     await keyboard.press('Escape');
-    expect(options()).toEqual([]);
+    // It leaves the screen a moment after it closed.
+    await expect.poll(options).toEqual([]);
     answer();
+    await timeToOpen();
     expect([input().value, options()]).toEqual(['p', []]);
   });
 
@@ -729,7 +733,9 @@ describe('the next tag, with an owner that answers late', () => {
     await enter();
     await keys('ki');
     input().blur();
+    await expect.poll(options).toEqual([]);
     answer();
+    await timeToOpen();
     expect([input().value, options()]).toEqual(['ki', []]);
   });
 
