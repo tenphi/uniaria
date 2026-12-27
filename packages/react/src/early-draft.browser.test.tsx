@@ -14,6 +14,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { useCheckbox } from './checkbox';
 import { useCheckboxGroup } from './checkbox-group';
+import { useColorSwatchGroup } from './color-swatch-group';
 import { useField } from './field';
 import type { FormHandle } from './form';
 import { useForm } from './form';
@@ -36,6 +37,8 @@ afterEach(() => {
 });
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 60));
+
+const SWATCHES = ['#ff0000', '#00ff00', '#0000ff'];
 
 interface Props {
   readonly onChange: (value: unknown) => void;
@@ -105,6 +108,23 @@ function Stars({ onChange }: Props) {
       <span {...parts.label}>Stars</span>
       {['1', '2', '3'].map((key) => (
         <span key={key} {...getItemProps('star', key)}>
+          <input {...getItemProps('input', key)} />
+        </span>
+      ))}
+    </div>
+  );
+}
+function Swatches({ onChange }: Props) {
+  const { parts, getItemProps } = useColorSwatchGroup({
+    items: SWATCHES.map((key) => ({ key })),
+    name: 'f',
+    onValueChange: onChange,
+  });
+  return (
+    <div {...parts.root}>
+      <span {...parts.label}>Color</span>
+      {SWATCHES.map((key) => (
+        <span key={key} {...getItemProps('swatch', key)}>
           <input {...getItemProps('input', key)} />
         </span>
       ))}
@@ -188,6 +208,15 @@ const FIELDS: Kind[] = [
     (all) => all.findIndex((each) => each.checked) + 1,
     click(1),
     2,
+  ],
+  [
+    'swatches',
+    Swatches,
+    '#ff0000',
+    '#0000ff',
+    (all) => SWATCHES.find((_, at) => all[at]!.checked),
+    click(1),
+    '#00ff00',
   ],
   [
     'a slider',

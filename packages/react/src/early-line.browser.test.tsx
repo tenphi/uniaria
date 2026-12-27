@@ -13,7 +13,7 @@ import {
   useEffect,
   useState,
 } from 'react';
-import type { ReactElement, ReactNode } from 'react';
+import type { ComponentProps, ReactElement, ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { hydrateRoot } from 'react-dom/client';
 import type { Root } from 'react-dom/client';
@@ -22,6 +22,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { useCheckbox } from './checkbox';
 import { useCheckboxGroup } from './checkbox-group';
+import { useColorPicker } from './color-picker';
+import { useColorSwatchGroup } from './color-swatch-group';
 import { useField } from './field';
 import { useFileField } from './file-field';
 import { useForm } from './form';
@@ -203,6 +205,67 @@ it.each([false, true])(
       'my a',
       'my b',
       'my c',
+    ]);
+  },
+);
+
+const SWATCHES = ['#ff0000', '#00ff00'];
+function Swatches(props: {
+  readonly name?: string;
+  readonly value?: string | null;
+  onValueChange?(value: string | null): void;
+}) {
+  const { parts, getItemProps } = useColorSwatchGroup({
+    items: SWATCHES.map((key) => ({ key })),
+    ...props,
+  });
+  return (
+    <div {...parts.root}>
+      {SWATCHES.map((key) => (
+        <span key={key} {...getItemProps('swatch', key)}>
+          <input {...getItemProps('input', key)} />
+        </span>
+      ))}
+    </div>
+  );
+}
+
+it.each([false, true])(
+  'swatches of one state object each keep what was picked (in pickers: %s)',
+  async (isInPicker) => {
+    let held: Record<string, string | null> = {};
+    function Picker(props: ComponentProps<typeof Swatches>) {
+      const picker = useColorPicker(props);
+      return (
+        <OwnerProvider owner={picker}>
+          <div {...picker.parts.root}>
+            <Swatches />
+          </div>
+        </OwnerProvider>
+      );
+    }
+    const Color = isInPicker ? Picker : Swatches;
+    function App() {
+      const [colors, setColors] = useState<Record<string, string | null>>({});
+      held = colors;
+      return ['text', 'back', 'line'].map((name) => (
+        <Color
+          key={name}
+          name={name}
+          value={colors[name] ?? null}
+          onValueChange={(value) => setColors({ ...colors, [name]: value })}
+        />
+      ));
+    }
+    const page = await hydrate(<App />, (html) => {
+      for (const at of [1, 2, 5]) inputs(html)[at]!.click();
+    });
+    await wait(60);
+    expect(held).toEqual({ text: '#00ff00', back: '#ff0000', line: '#00ff00' });
+    expect(inputs(page).map((input) => input.checked)).toEqual([
+      ...[false, true],
+      ...[true, false],
+      ...[false, true],
     ]);
   },
 );
