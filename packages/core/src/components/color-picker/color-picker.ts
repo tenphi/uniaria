@@ -178,10 +178,15 @@ export const colorPicker = defineBehavior({
     // The popover counts as inside, wherever it is rendered.
     const focusWithin = createFocusWithin(ctx, { part: ['root', 'popover'] });
     ctx.watch(focusWithin.isFocusWithin, (isFocusWithin) => {
-      if (!isFocusWithin) holder.leave();
+      if (isFocusWithin) return;
+      // A number typed in a channel field counts from the color asked for last,
+      // so it goes before the picker forgets that one. A window that lost focus
+      // takes nothing: the typing goes on.
+      if (!focusWithin.holdsFocus()) settle();
+      holder.leave();
     });
     /** The trigger, inline the first control inside. */
-    const focusTarget = () => {
+    const focusTarget = (without?: Element | null) => {
       const trigger = partElement(ctx, 'trigger');
       if (trigger) return trigger;
       const root = partElement(ctx, 'root');
@@ -189,6 +194,7 @@ export const colorPicker = defineBehavior({
         root &&
         (focusableWalker(root, {
           isTabbable: true,
+          accept: (element) => element !== without,
         }).nextNode() as HTMLElement | null)
       );
     };
@@ -212,13 +218,16 @@ export const colorPicker = defineBehavior({
     });
 
     /** What takes the text that somebody is still typing in a field inside. */
-    const takers = new Set<() => void>();
+    const typings = new Set<{ take(): void; drop(): void }>();
     const settle = () =>
       ctx.batch(() => {
-        for (const take of takers) take();
+        for (const { take } of typings) take();
       });
+    const drop = () => {
+      for (const typing of typings) typing.drop();
+    };
 
-    followColorForm(ctx, { value: props.value, writeHidden, settle });
+    followColorForm(ctx, { value: props.value, writeHidden, settle, drop });
 
     /** A disabled or read-only picker keeps its color. */
     const isLocked = () => isDisabled() || isReadOnly();
@@ -249,9 +258,10 @@ export const colorPicker = defineBehavior({
         onPress(pressEvent: unknown) {
           const popup = partElement(ctx, 'popover');
           // The button goes away, so focus moves on: what it was pressed in.
-          const isInside = popup?.contains(partElement(ctx, 'clear')) ?? false;
+          const own = partElement(ctx, 'clear');
+          const isInside = popup?.contains(own) ?? false;
           clearColor(changeOf('clear', pressEvent));
-          ctx.afterFlush(() => (isInside ? popup : focusTarget())?.focus());
+          ctx.afterFlush(() => (isInside ? popup : focusTarget(own))?.focus());
         },
       }),
       { parts: { root: 'clear', ...NO_ITEM_PARTS } },
@@ -289,9 +299,10 @@ export const colorPicker = defineBehavior({
       isInvalid: field.isInvalid,
       isRequired: () => props.isRequired(),
       errorId,
-      onSettle(take: () => void) {
-        takers.add(take);
-        return () => void takers.delete(take);
+      onSettle(take: () => void, drop: () => void) {
+        const typing = { take, drop };
+        typings.add(typing);
+        return () => void typings.delete(typing);
       },
       picked(change: ChangeOptions) {
         if (props.shouldCloseOnSelect() && props.isOpen.get()) {

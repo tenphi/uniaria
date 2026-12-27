@@ -242,9 +242,11 @@ export const colorChannelField = defineBehavior({
       { parts: { root: 'wrapper' } },
     );
     input.api.ownedBy(() => field.hasOwner());
-    input.api.follow({ onScrubEnd: letGo });
-    ctx.watch(input.api.isHeld, (isHeld) => {
-      if (!isHeld && held?.by === 'stepper') letGo(changeOf('step'));
+    input.api.follow({
+      onScrubEnd: letGo,
+      onHoldEnd(change) {
+        if (held?.by === 'stepper') letGo(change);
+      },
     });
     // Disabling it or stopping ends what is held, as finished.
     const isLocked = () => field.isDisabled() || field.isReadOnly();
@@ -279,7 +281,12 @@ export const colorChannelField = defineBehavior({
       },
     });
     // The picker's form reads its value, so the picker asks for the number.
-    partEffect(ctx, 'input', () => picker()?.onSettle(settle), hasPicker);
+    partEffect(
+      ctx,
+      'input',
+      () => picker()?.onSettle(settle, () => void input.api.revertTyped()),
+      hasPicker,
+    );
 
     const endKey = (keyEvent: Event) => {
       if (held?.by === 'key') letGo(changeOf('step', keyEvent));

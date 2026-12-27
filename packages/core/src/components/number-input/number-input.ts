@@ -193,6 +193,11 @@ function scrubCursor(
 export interface NumberInputFollower {
   /** A scrub ended. Taken back, by Escape or a window that lost focus. */
   onScrubEnd(change: ChangeOptions, isTakenBack: boolean): void;
+  /**
+   * A stepper was let go. Called and not watched as state: a screen reader's
+   * click presses and lets go at once, so no state would show it.
+   */
+  onHoldEnd(change: ChangeOptions): void;
 }
 
 export const numberInput = defineBehavior({
@@ -720,6 +725,7 @@ export const numberInput = defineBehavior({
           onPressEnd: (event: PressEvent) => {
             held.set(null);
             repeatPress.onPressEnd(event);
+            follower?.onHoldEnd(changeOf('step', event));
           },
           onPress: (event: PressEvent) => {
             if (event.pointerType === 'touch') focusOnPress(event);

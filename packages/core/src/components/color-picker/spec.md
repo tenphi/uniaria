@@ -158,7 +158,7 @@ The pieces cost time to mount: about 4 ms for each picker in a table of them (me
 ### Clearing
 
 - **`clear` stays in the Tab order,** as FileField's, since no key does the same.
-- **Focus** then goes to the trigger. From inside the popover it goes to the popover, inline to the first control.
+- **Focus** then goes to the trigger. From inside the popover it goes to the popover, inline to the first control beside `clear`. Where `clear` is the only one, focus is left to the page.
 - **"No color" is announced,** once the value took it, as Rating does.
 
 ### Closing from a swatch

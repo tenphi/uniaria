@@ -47,7 +47,7 @@ optional drawn cursor stands in for the hidden one.
   own references.
 - **Custom element:** yes, `<uni-number-field>`, hosting consumer markup.
 - **For UniAria's own composites:** NumberInput's `api.follow()` tells a composer
-  of every request, also for the number that is there, and of where a scrub ends.
+  of every request, also for the number that is there, and of where a scrub or a held stepper ends.
   ColorChannelField needs it: its value is the whole color. It is internal.
 
 Not part of NumberField:

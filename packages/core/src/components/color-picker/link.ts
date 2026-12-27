@@ -18,8 +18,11 @@ export interface ColorPickerApi extends ColorHolder {
   isInvalid(): boolean;
   isRequired(): boolean;
   errorId(): string | undefined;
-  /** Runs `take` before the form reads the value; returns how to stop. */
-  onSettle(take: () => void): () => void;
+  /**
+   * What is still being typed: `take` runs before the form reads the value,
+   * `drop` as the form is reset. Returns how to stop.
+   */
+  onSettle(take: () => void, drop: () => void): () => void;
   /** Enter in a text field: submits the picker's form, not in its popover. */
   submitFrom(input: Element): void;
   /** A swatch was picked, not only reached: the picker may close on it. */
