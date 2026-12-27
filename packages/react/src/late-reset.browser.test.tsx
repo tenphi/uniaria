@@ -10,7 +10,7 @@ import type { ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 import type { Root } from 'react-dom/client';
-import { afterEach, beforeEach, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { useAutocomplete } from './autocomplete';
 import { useColorChannelField } from './color-channel-field';
@@ -184,6 +184,73 @@ it.each(['form.reset()', 'its button'])(
     expect(held).toBe('#404140');
   },
 );
+
+const Red = ({ value, set }: Held<string | null>) => {
+  const { parts } = useColorChannelField({
+    value,
+    onValueChange: set,
+    channel: 'red',
+  });
+  return (
+    <>
+      <input {...parts.input} aria-label="red" />
+      <input {...parts.hiddenInput} />
+    </>
+  );
+};
+describe.each([
+  ['a channel field', Red],
+  ['a picker', Picker],
+])('a reset that the app hasn’t taken, in %s', (_, Field) => {
+  // It holds #800000, and was asked for #400000.
+  const start = async () => {
+    show<string | null>('#400000', Field);
+    input().focus();
+    input().select();
+    await keys('1', '2', '8', 'Enter');
+    await answer();
+    await reset();
+    expect([asked, held]).toEqual([['#800000', '#400000'], '#800000']);
+  };
+  const later = (ms: number) =>
+    vi.spyOn(Date, 'now').mockReturnValue(Date.now() + ms);
+  // Focus never leaves the field, so nothing else ends the wait.
+  const step = async () => {
+    await keys('ArrowUp');
+    return asked.at(-1);
+  };
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('counts for a second', async () => {
+    later(0);
+    await start();
+    later(999);
+    expect(await step()).toBe('#410000');
+  });
+
+  it('was refused after that: a step counts from what shows', async () => {
+    later(0);
+    await start();
+    later(1000);
+    expect(await step()).toBe('#810000');
+    // The refused one is given up.
+    answers.shift();
+    await answer();
+    expect([held, input().value]).toEqual(['#810000', '129']);
+    expect(await step()).toBe('#820000');
+  });
+
+  it('still arrives after that', async () => {
+    later(0);
+    await start();
+    later(5000);
+    await answer();
+    expect([held, input().value]).toEqual(['#400000', '64']);
+    expect(await step()).toBe('#410000');
+  });
+});
 
 it.each([false, true])(
   'a color that is typed and not taken yet goes, the app holds it: %s',
