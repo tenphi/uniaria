@@ -227,8 +227,8 @@ function activate(element: HTMLElement, options: FocusScopeOptions) {
 
   // The innermost scope around it in the DOM, else the active one (a popover
   // placed elsewhere, opened from inside a dialog). Also when both are in that
-  // scope, as two popovers in a dialog: the active one holds focus, and lets
-  // it go only to its children (#753).
+  // scope, as two popovers in a dialog: the active one, or one it was opened
+  // from, holds focus, and lets it go only to its children (#753).
   let parent: Scope | null = null;
   for (const other of registry.scopes) {
     if (other.element !== element && isInScope(element, other)) {
@@ -236,14 +236,7 @@ function activate(element: HTMLElement, options: FocusScopeOptions) {
     }
   }
   const { active: current } = registry;
-  if (
-    !parent ||
-    (current &&
-      isAncestor(parent, current) &&
-      current.options.shouldContain?.())
-  ) {
-    parent = current;
-  }
+  if (!parent || (current && isAncestor(parent, current))) parent = current;
 
   const roots = rootsAround(element);
   /**
