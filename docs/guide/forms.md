@@ -148,6 +148,12 @@ reports the change. A controlled control reports `default<Value>`, or
 without one the value it started with, through its change event, and waits
 for you. A `reset` listener that calls `preventDefault()` cancels this.
 
+If you set a value late, for example after a server answered, a reset still
+wins over a change that you haven't answered yet: you get one more change, with
+the reason `reset`. To refuse a change, call `cancel()` on it. If you only keep
+the old value, a reset within a second reports that value once, though you hold
+it already.
+
 Autocomplete resets its text the same way, to `defaultInputValue`, since a
 form submits the input's text if you name it. It keeps its selection, as
 Listbox does: a list has no form value.

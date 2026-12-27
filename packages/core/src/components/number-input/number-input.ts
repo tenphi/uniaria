@@ -72,9 +72,10 @@ import {
 } from '../../dom/focusable';
 import { createAsked } from '../../dom/asked';
 import { followForm } from '../../dom/control-form';
-import { UNANSWERED } from '../../dom/owed';
+import { resetAsked } from '../../dom/reset-asked';
 import { isTakenEarly } from '../../dom/restored';
 import type { ChangeOptions } from '../../runtime';
+import { UNANSWERED } from '../../runtime/change';
 import { bindable, defineBehavior, event, prop } from '../../runtime';
 import { NO_ITEM_PARTS, button } from '../button/button';
 import { passProps } from '../pass-props';
@@ -381,6 +382,9 @@ export const numberInput = defineBehavior({
       });
       if (!isTaken || props.value.isControlled()) writeAgain();
     };
+
+    /** A reset asked for `value`: its answer leaves what is typed since. */
+    const noteAsked = asked.reset;
 
     // The text typed since the last commit; without one the input shows the
     // committed value. A new value, locale or format shows it again.
@@ -814,11 +818,15 @@ export const numberInput = defineBehavior({
       const onReset = (event: Event) => {
         ctx.batch(() => {
           draft.set(undefined);
-          props.value.reset({
-            change: changeOf('reset', event),
-            fallback: initial,
-            readDefault: (raw) => numberOf(raw, parser()),
-          });
+          resetAsked(
+            props.value,
+            {
+              change: changeOf('reset', event),
+              fallback: initial,
+              readDefault: (raw) => numberOf(raw, parser()),
+            },
+            noteAsked,
+          );
           if (props.value.isControlled()) writeAgain();
         });
         // The native reset runs after this event and puts back the value
@@ -1103,6 +1111,7 @@ export const numberInput = defineBehavior({
       }),
       /** Whether a stepper is held down. */
       isHeld: () => held.get() !== null,
+      noteAsked,
       follow(next: NumberInputFollower) {
         follower = next;
       },

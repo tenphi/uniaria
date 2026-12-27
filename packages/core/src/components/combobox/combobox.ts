@@ -25,6 +25,7 @@ import {
 import type { DomHandlers, DomPartProps, PositionArea } from '../../dom';
 import { createLeave, holdsFocus, passingFocus } from '../../dom/focusable';
 import { followForm } from '../../dom/control-form';
+import { resetAsked } from '../../dom/reset-asked';
 import type { ChangeDetails, ChangeOptions, PartProps } from '../../runtime';
 import { bindable, defineBehavior, event, prop } from '../../runtime';
 import { autocomplete } from '../autocomplete/autocomplete';
@@ -526,7 +527,6 @@ export const combobox = defineBehavior({
       const onReset = (resetEvent: Event) => {
         if (initial === undefined) return;
         ctx.batch(() => {
-          search.api.revertText();
           search.actions.showAll();
           close(changeOf('reset', resetEvent));
           const restored = value.reset({
@@ -536,7 +536,15 @@ export const combobox = defineBehavior({
             beforeReport: writeHidden,
           });
           putBack();
-          setText(textOf(restored), changeOf('reset', resetEvent));
+          const change = changeOf('reset', resetEvent);
+          const next = textOf(restored);
+          if (!props.inputValue.isControlled()) return setText(next, change);
+          // The value's text, whatever `defaultInputValue` is.
+          resetAsked(
+            props.inputValue,
+            { change, fallback: next, readDefault: () => next },
+            () => search.api.editing.api.noteAsked(next),
+          );
         });
         // The native reset runs after this event and puts back the hidden
         // input's value attribute, so its value is written again after it.

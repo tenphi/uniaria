@@ -10,7 +10,7 @@ import type { ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 import type { Root } from 'react-dom/client';
-import { afterEach, beforeEach, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { useColorChannelField } from './color-channel-field';
 import { useColorField } from './color-field';
@@ -369,4 +369,146 @@ it.each([
   expect(input().value).toBe(shown);
   input().blur();
   expect(asked).toEqual([]);
+});
+
+describe('right after a reset that the app answers late (#716)', () => {
+  function Fields({ channel }: { readonly channel: string }) {
+    const [value, setValue] = useState<Value>('#404040');
+    const props = {
+      value,
+      onValueChange(next: Value) {
+        asked.push(next);
+        answers.push(() => setValue(next));
+      },
+      onValueCommit: (next: Value) => commits.push(next),
+    };
+    const red = useColorChannelField({ channel: 'red', ...props });
+    const text = useColorField(props);
+    const { parts } = channel === 'red' ? red : text;
+    return (
+      <form onSubmit={(event) => event.preventDefault()}>
+        <input {...parts.input} data-name={channel} aria-label="a" />
+        <input {...parts.hiddenInput} />
+      </form>
+    );
+  }
+  const reset = async () => {
+    container.querySelector('form')!.reset();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  };
+
+  it.each([
+    ['red', '10', '20', '#144040'],
+    ['text', '#0000ff', '#00ff00', '#00ff00'],
+  ])('what is typed into %s stays', async (label, first, then, color) => {
+    show(<Fields channel={label} />);
+    await type(first, label);
+    await keyboard.press('Enter');
+    await reset();
+    await type(then, label);
+    answerNext();
+    answerNext();
+    expect(input(label).value).toBe(then);
+    await keyboard.press('Enter');
+    expect(asked.at(-1)).toBe(color);
+  });
+
+  it('a step counts from the color of the reset', async () => {
+    show(<Fields channel="red" />);
+    await type('10');
+    await keyboard.press('Enter');
+    await reset();
+    input().focus();
+    await keyboard.press('ArrowUp');
+    expect(asked).toEqual(['#0a4040', '#404040', '#414040']);
+  });
+
+  it('digits typed into a picker’s field stay', async () => {
+    show(
+      <Picker first="#404040" isLate>
+        <Channel />
+      </Picker>,
+    );
+    await type('10');
+    await keyboard.press('Enter');
+    await reset();
+    await type('20');
+    answerNext();
+    answerNext();
+    expect(input().value).toBe('20');
+  });
+
+  it('a field that holds its own color owes nothing after one', async () => {
+    function Own() {
+      const { parts } = useColorField({
+        defaultValue: '#404040',
+        onValueChange: (next) => asked.push(next),
+      });
+      return (
+        <form onSubmit={(event) => event.preventDefault()}>
+          <input {...parts.input} data-name="text" aria-label="a" />
+          <input {...parts.hiddenInput} />
+        </form>
+      );
+    }
+    show(<Own />);
+    await type('#00ff00', 'text');
+    await keyboard.press('Enter');
+    await reset();
+    await type('#404040', 'text');
+    await keyboard.press('Enter');
+    expect(asked).toEqual(['#00ff00', '#404040']);
+  });
+
+  it('a change after it commits once', async () => {
+    show(<Fields channel="red" />);
+    await type('10');
+    await keyboard.press('Enter');
+    answerNext();
+    await reset();
+    answerNext();
+    commits.length = 0;
+    await type('20');
+    await keyboard.press('Enter');
+    answerNext();
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    expect(commits).toEqual(['#144040']);
+  });
+
+  it.each([
+    ['red', '10', '#0a4040', true],
+    ['red', '10', '#0a4040', false],
+    ['text', '#0000ff', '#0000ff', true],
+    ['text', '#0000ff', '#0000ff', false],
+  ])(
+    'the color committed last is committed again: %s %s %s, late %s',
+    async (label, typed, color, isLate) => {
+      show(<Fields channel={label} />);
+      const enter = async () => {
+        await type(typed, label);
+        await keyboard.press('Enter');
+      };
+      await enter();
+      answerNext();
+      expect(commits).toEqual([color]);
+      await reset();
+      if (!isLate) answerNext();
+      await enter();
+      for (const each of answers.splice(0)) flushSync(each);
+      await new Promise((resolve) => setTimeout(resolve, 150));
+      expect(commits).toEqual([color, color]);
+    },
+  );
+
+  it('the reset commits nothing', async () => {
+    show(<Fields channel="red" />);
+    await type('10');
+    await keyboard.press('Enter');
+    answerNext();
+    commits.length = 0;
+    await reset();
+    answerNext();
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    expect([input().value, commits]).toEqual(['64', []]);
+  });
 });

@@ -192,6 +192,9 @@ late looks like one that keeps a limit of its own. So:
    committed, also where the owner keeps a limit. A drag to the same place does too. A
    value that the owner sets for another reason in that time counts as the answer too:
    it is what shows.
+5. **After a form's reset** the next change is committed, also one back to the value
+   committed last: the owner may have stored the reset's value. The reset itself commits
+   nothing, nor does a drag that ends at its value (#716).
 
 A late owner can get two commits, and the last is the right one. The next change
 drops a commit that waits; a press that asks for nothing doesn't. Escape commits
@@ -316,7 +319,8 @@ the slider and the window:
   bounds: submitting a record changes nothing in it that nobody touched.
 - A form reset puts back `defaultValue`, or without one the value it mounted
   with, as every field (root AGENTS.md → Controlled and uncontrolled values).
-  It reports `valueChange` with `reset`, and no `valueCommit`.
+  It reports `valueChange` with `reset`, and no `valueCommit`. While an owner
+  hasn't answered it, the next change counts from the reset's value (#716).
 - An input moved before hydration or upgrade, in the server's HTML, keeps its
   value: it is one adjustment, reported once with the reason `input` and
   committed at once (#518). One that the browser puts back after Back, once the

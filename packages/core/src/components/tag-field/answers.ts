@@ -9,7 +9,7 @@
  * back.
  */
 
-import { UNANSWERED } from '../../dom/owed';
+import { UNANSWERED } from '../../runtime/change';
 import { hasSameKeys } from '../listbox/keys';
 
 /** A change that has no answer yet. */

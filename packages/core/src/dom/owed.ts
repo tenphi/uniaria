@@ -11,8 +11,7 @@
  * late: it would be asked for the refused number again with each change.
  */
 
-/** How long a value asked for counts while its answer is missing, in ms. */
-export const UNANSWERED = 1000;
+import { UNANSWERED } from '../runtime/change';
 
 export interface Owed {
   /** The value to change the number at `index` of: the others as asked for. */

@@ -9,10 +9,12 @@ import { useState } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 import type { Root } from 'react-dom/client';
-import { afterEach, beforeEach, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { useColorArea } from './color-area';
+import { useColorPicker } from './color-picker';
 import { useColorSlider } from './color-slider';
+import { OwnerProvider } from './owner';
 
 type Value = string | null;
 
@@ -224,4 +226,64 @@ it('an arrow key steps on from the last color, though an end shows', async () =>
   const reds = asked.map((each) => Number.parseInt(each!.slice(1, 3), 16));
   expect(reds.slice(0, 2)).toEqual([before, before - 1]);
   expect(reds).not.toContain(255);
+});
+
+describe('in a picker, after a form’s reset (#716)', () => {
+  function PickerSlider() {
+    const { parts } = useColorSlider({ channel: 'red' });
+    return (
+      <div {...parts.track}>
+        <input {...parts.input} />
+      </div>
+    );
+  }
+  function PickerArea() {
+    const { parts } = useColorArea();
+    return (
+      <div {...parts.root} style={{ width: 100, height: 100 }}>
+        <div {...parts.thumb}>
+          <input {...parts.xInput} />
+          <input {...parts.yInput} />
+        </div>
+      </div>
+    );
+  }
+  function Picker({ isArea }: { readonly isArea: boolean }) {
+    const picker = useColorPicker(useApp({ first: '#804040', isLate: true }));
+    return (
+      <form>
+        <OwnerProvider owner={picker}>
+          <div {...picker.parts.root}>
+            {isArea ? <PickerArea /> : <PickerSlider />}
+            <input {...picker.parts.hiddenInput} />
+          </div>
+        </OwnerProvider>
+      </form>
+    );
+  }
+
+  it.each([
+    ['slider', 'End', true],
+    ['slider', 'End', false],
+    ['area', 'Home', true],
+    ['area', 'Home', false],
+  ])(
+    'its %s commits %s again, an app that is late: %s',
+    async (piece, key, isLate) => {
+      show(<Picker isArea={piece === 'area'} />);
+      await keyboard.press(key);
+      await answer();
+      const [first] = commits;
+      expect(commits).toHaveLength(1);
+      container.querySelector('form')!.reset();
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      expect(asked.at(-1)).toBe('#804040');
+      if (!isLate) await answer();
+      await keyboard.press(key);
+      await answer();
+      await new Promise((resolve) => setTimeout(resolve, 150));
+      expect(asked.at(-1)).toBe(first);
+      expect(commits).toEqual([first, first]);
+    },
+  );
 });

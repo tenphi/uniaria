@@ -65,6 +65,7 @@ import {
   createSafeArea,
   getSettings,
   isComposing,
+  isDevelopmentMode,
   isRtl,
   mergeHandlers,
   partEffect,
@@ -574,6 +575,28 @@ export const menu = defineBehavior({
         registration?.parent.submenuOpenChange(registration.key, isNowOpen);
       },
     );
+    // Beside the menu it opens from, it looks right until that closes: what
+    // has focus in it isn't in that menu then, so focus is lost (#768).
+    if (isDevelopmentMode) {
+      let hasWarned = false;
+      partEffect(
+        ctx,
+        'root',
+        (popup) => {
+          const nested = submenuAt();
+          const item = nested?.parent.itemElementOf(nested.key);
+          if (hasWarned || !item?.isConnected || !popup.isConnected) return;
+          if (containsDeep(item, popup)) return;
+          hasWarned = true;
+          warn(
+            `menu: the popup of a submenu must be inside its item, '${nested!.key}'. ` +
+              'Elsewhere, focus is lost when the menu closes. Render it in that item.',
+          );
+        },
+        () => isOpen.get(),
+      );
+    }
+
     // Open from the start (`defaultOpen`, a consumer's `isOpen` on mount),
     // which the watch above never sees change: placed as open() would once
     // started. Popover falls back to the trigger, but a submenu's anchor is

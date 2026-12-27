@@ -7,6 +7,7 @@ import { keyboard, releaseInput } from '@uniaria/testing/browser';
 import { afterEach, expect, it } from 'vitest';
 
 import './number-field';
+import './one-time-code-field';
 import type { UniNumberFieldElement } from './number-field';
 import './tag-field';
 import type { UniTagFieldElement } from './tag-field';
@@ -179,3 +180,68 @@ it('a field moved in the page as a word ends takes later answers (#742)', async 
   await task();
   expect([asked.at(-1), input.value]).toEqual([['fig', 'a'], '']);
 });
+
+it('a page that answers a reset at once owes nothing after it (#716)', async () => {
+  document.body.innerHTML = `<form><uni-text-field><div data-uni="text-field">
+    <input data-element="Input" aria-label="Text"></div></uni-text-field></form>`;
+  const host = document.querySelector<UniTextFieldElement>('uni-text-field')!;
+  host.value = 'z';
+  await Promise.resolve();
+  let isLate = false;
+  host.addEventListener('valuechange', (event) => {
+    if (!isLate) host.value = (event as CustomEvent<string>).detail;
+  });
+  document.querySelector('form')!.reset();
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  expect(host.value).toBe('');
+  host.value = 'z';
+  await Promise.resolve();
+  isLate = true;
+  const input = document.querySelector('input')!;
+  input.focus();
+  await keyboard.press('End');
+  await keyboard.press('x');
+  expect(input.value).toBe('zx');
+  // The page's own, and no answer to that reset.
+  host.value = '';
+  await Promise.resolve();
+  expect(input.value).toBe('');
+});
+
+it.each([
+  ['number-field', 5, '1', 3],
+  ['text-field', 'a', 'none', ''],
+  ['one-time-code-field', '12', '99', ''],
+])(
+  'a page that answers the reset of a %s at once, its own way, owes nothing (#716)',
+  async (name, first, own, next) => {
+    document.body.innerHTML = `<form><uni-${name}><div data-uni="${name}">
+      <input data-element="Input" aria-label="A"></div></uni-${name}></form>`;
+    const host = document.querySelector<HTMLElement & { value: unknown }>(
+      `uni-${name}`,
+    )!;
+    host.value = first;
+    await Promise.resolve();
+    // Never empty.
+    host.addEventListener('valuechange', (event) => {
+      const { detail } = event as CustomEvent<unknown>;
+      host.value = detail || (name === 'number-field' ? 1 : own);
+    });
+    document.querySelector('form')!.reset();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    const input = document.querySelector('input')!;
+    expect(input.value).toBe(own);
+    input.focus();
+    input.select();
+    // Late from here on.
+    const late = (event: Event) => event.stopImmediatePropagation();
+    host.addEventListener('valuechange', late, true);
+    document.addEventListener('valuechange', late, true);
+    await keyboard.press('7');
+    host.value = next;
+    await Promise.resolve();
+    document.removeEventListener('valuechange', late, true);
+    // The page's own value, and no answer to the reset.
+    expect(input.value).toBe(String(next));
+  },
+);
