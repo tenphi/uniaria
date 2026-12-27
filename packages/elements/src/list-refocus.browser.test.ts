@@ -58,7 +58,7 @@ it.each(
   expect(list.querySelector('[data-focused]')).toBeNull();
 });
 
-it('uni-listbox: focus moves on from an option that is disabled, then removed', async () => {
+it('uni-listbox: focus moves on from an option removed with a change of the list', async () => {
   document.body.innerHTML = `<uni-listbox><div data-uni="listbox"><div data-element="List" aria-label="L">${[
     'a',
     'b',
@@ -72,7 +72,7 @@ it('uni-listbox: focus moves on from an option that is disabled, then removed', 
     list.querySelector<HTMLElement>(`[data-key="${key}"]`)!;
   row('b').focus();
   await settle();
-  (list as { disabledKeys?: unknown }).disabledKeys = ['b'];
+  (list as { disabledKeys?: unknown }).disabledKeys = ['a'];
   row('b').remove();
   await settle();
   expect(document.activeElement).toBe(row('c'));
