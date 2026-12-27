@@ -21,6 +21,8 @@ import type { CheckboxProps, CheckboxState } from './types';
 type MountedCheckbox = Mounted<CheckboxProps, CheckboxState>;
 
 const PHASE = { phase: 3 } as const;
+/** A form's reset while a change waits for its owner's answer (#716). */
+const LATE_RESET = { phase: 81 } as const;
 
 /** isFocusableWhenDisabled came with Tooltip (Tooltip spec, Resolved questions 12). */
 const FOCUSABLE_PHASE = { phase: 4 } as const;
@@ -139,6 +141,12 @@ function countNativeEvents(mounted: MountedCheckbox): { count: number } {
     mounted.container.addEventListener(type, () => counter.count++);
   }
   return counter;
+}
+
+const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+function formOf(mounted: MountedCheckbox): HTMLFormElement {
+  return mounted.container.querySelector('form')!;
 }
 
 /** A form with the checkbox and a reset button. */
@@ -472,6 +480,52 @@ export const checkboxConformance = defineConformance<
         expect(input.indeterminate).toBe(true);
       },
       PHASE,
+    );
+  });
+
+  group('a reset with a change still unanswered', () => {
+    const start = async (
+      mount: Parameters<Parameters<typeof scenario>[1]>[0]['mount'],
+    ) => {
+      const mounted = await mount({
+        template: inForm(terms()),
+        props: { ...IN_LABEL, isSelected: false },
+        events: EVENTS,
+      });
+      inputOf(mounted).click();
+      expect(changes(mounted)).toEqual([true]);
+      return mounted;
+    };
+
+    scenario(
+      'is asked for once, and wins over that change',
+      async ({ mount }) => {
+        const mounted = await start(mount);
+        formOf(mounted).reset();
+        // The app holds that value still, and the change is on its way to it.
+        await expect.poll(() => changes(mounted)).toEqual([true, false]);
+        formOf(mounted).reset();
+        await wait(50);
+        expect(changes(mounted)).toEqual([true, false]);
+        for (const isSelected of [true, false]) {
+          await mounted.setProps({ isSelected });
+        }
+        expect(inputOf(mounted).checked).toBe(false);
+      },
+      LATE_RESET,
+    );
+
+    scenario(
+      'asks for nothing a second later, since the app refused that change',
+      async ({ mount }) => {
+        const mounted = await start(mount);
+        await wait(1100);
+        formOf(mounted).reset();
+        await wait(50);
+        expect(changes(mounted)).toEqual([true]);
+        expect(inputOf(mounted).checked).toBe(false);
+      },
+      LATE_RESET,
     );
   });
 

@@ -27,6 +27,8 @@ const TOUCH = { phase: 11, needs: ['touch'] } as const;
 const THUMBS = { phase: 29 } as const;
 /** An owner that answers after the gesture has ended (#671). */
 const LATE = { phase: 77 } as const;
+/** A form's reset while a change waits for its owner's answer (#716). */
+const LATE_RESET = { phase: 81 } as const;
 /** An owner that answers an adjustment at once, with its own value. */
 const AT_ONCE = { phase: 78 } as const;
 /** What counts as the value while an owner hasn't answered (#699). */
@@ -368,6 +370,10 @@ async function reset(
   await pointer.click(
     mounted.container.querySelector<HTMLElement>('button[type="reset"]')!,
   );
+}
+
+function formOf(mounted: MountedSlider): HTMLFormElement {
+  return mounted.container.querySelector('form')!;
 }
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 50));
@@ -1947,6 +1953,50 @@ export const sliderConformance = defineConformance<SliderProps, SliderState>(
           expect(inputOf(mounted).value).toBe('40');
         },
         PHASE,
+      );
+    });
+
+    group('a reset with a change still unanswered', () => {
+      const start = async (
+        mount: Parameters<Parameters<typeof scenario>[1]>[0]['mount'],
+      ) => {
+        const mounted = await mount({
+          template: formPage(),
+          props: { value: 20 },
+          events: EVENTS,
+        });
+        adjust(inputOf(mounted), '30');
+        expect(changes(mounted)).toEqual([30]);
+        return mounted;
+      };
+
+      scenario(
+        'is asked for once, and wins over that change',
+        async ({ mount }) => {
+          const mounted = await start(mount);
+          formOf(mounted).reset();
+          // The app holds that value still, and the change is on its way to it.
+          await expect.poll(() => changes(mounted)).toEqual([30, 20]);
+          formOf(mounted).reset();
+          await wait(50);
+          expect(changes(mounted)).toEqual([30, 20]);
+          for (const value of [30, 20]) await mounted.setProps({ value });
+          expect(inputOf(mounted).value).toBe('20');
+        },
+        LATE_RESET,
+      );
+
+      scenario(
+        'asks for nothing a second later, since the app refused that change',
+        async ({ mount }) => {
+          const mounted = await start(mount);
+          await wait(1100);
+          formOf(mounted).reset();
+          await wait(50);
+          expect(changes(mounted)).toEqual([30]);
+          expect(inputOf(mounted).value).toBe('20');
+        },
+        LATE_RESET,
       );
     });
 
