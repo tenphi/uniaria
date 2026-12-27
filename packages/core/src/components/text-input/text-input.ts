@@ -40,6 +40,7 @@ import { isEdited } from '../../dom/edited';
 import { holdsFocus } from '../../dom/focusable';
 import { followRestored, runEarly } from '../../dom/restored';
 import { followForm } from '../../dom/control-form';
+import { resetAsked } from '../../dom/reset-asked';
 import type { ChangeOptions } from '../../runtime';
 import { bindable, defineBehavior, event, prop } from '../../runtime';
 import { answeredBy, isAlike } from './answer';
@@ -111,6 +112,13 @@ export const textInput = defineBehavior({
     const drop = () => {
       pending = [];
       draft.set(undefined);
+    };
+
+    /** A reset asked for `value`: its answer leaves what is typed since. */
+    const noteAsked = (value: string) => {
+      if (value !== props.value.get() || pending.length > 0) {
+        pending.push(value);
+      }
     };
 
     // An answer to a reported value keeps the draft until the one to the latest
@@ -427,11 +435,14 @@ export const textInput = defineBehavior({
       let timer: ReturnType<typeof setTimeout> | undefined;
       const onReset = (resetEvent: Event) => {
         ctx.batch(() => {
-          drop();
-          props.value.reset({
-            fallback: initial,
-            change: changeOf('reset', resetEvent),
-          });
+          // The answers on their way still come, before the one to the reset.
+          if (props.value.isControlled()) draft.set(undefined);
+          else drop();
+          resetAsked(
+            props.value,
+            { fallback: initial, change: changeOf('reset', resetEvent) },
+            noteAsked,
+          );
         });
         // The native reset runs after this event and puts back the value
         // attribute, so the value is written again after it.
@@ -449,6 +460,7 @@ export const textInput = defineBehavior({
       text,
       setText,
       changeText,
+      noteAsked,
       onLeft,
       ownedBy,
       /** Has it take no text that the browser puts back (a one-time code). */
